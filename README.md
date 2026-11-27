@@ -196,6 +196,7 @@ OLLAMA_EMBEDDING_DIMENSIONS=1024
 OLLAMA_EMBEDDING_NUM_GPU=0          # embeddings on CPU so the chat model keeps the GPU
 OLLAMA_NUM_CTX=8192                 # keep fixed: changing it makes Ollama reload the model
 OLLAMA_THINK=false
+RESUME_AI_MODE=off                  # Stage 1 AI enrichment: off | background | sync (use background on 8 GB+ GPUs)
 
 # Coding sandbox
 CODE_EXECUTION_ENABLED=true
@@ -229,7 +230,7 @@ cd ..\frontend; npx tsc -b; npm run build
 
 The `e2e_interview_smoke.py` command runs the live journey against a running app.
 
-**Performance on an RTX 2050 (4 GB):** `qwen3:4b` generates about 4-5 tokens/s (55% of the model fits on the GPU). Expect about 10-40 s per generated question, 30-90 s per answer evaluation and 1-4 min for the one-time resume analysis. See `OVERNIGHT_PROGRESS.md` for measurements.
+**Performance on an RTX 2050 (4 GB):** `qwen3:4b` generates about 4-5 tokens/s (55% of the model fits on the GPU). Expect about 10-40 s per generated question and 30-90 s per answer evaluation. The optional AI resume analysis takes about 5 min on this GPU and blocks the model while it runs, so it is off by default (`RESUME_AI_MODE`); Stage 1's deterministic analysis is always complete. See `OVERNIGHT_PROGRESS.md` for measurements.
 
 ---
 

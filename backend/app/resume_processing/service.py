@@ -82,9 +82,12 @@ class ResumeProcessingService:
         # as a separate, validated block. It is never merged into the deterministic fields.
         ai_data = None
         analysis_source = "deterministic"
-        # RESUME_AI_MODE: "background" (default; deterministic result returned immediately, the
-        # local-LLM analysis is cached when ready), "sync" (wait for it) or "off".
-        mode = os.getenv("RESUME_AI_MODE", "background").strip().lower()
+        # RESUME_AI_MODE:
+        #   "off" (default): deterministic analysis only. On a 4 GB GPU the ~6k-token AI analysis
+        #         occupies the model for ~5 min and makes interview evaluations queue and fall back.
+        #   "background": deterministic result immediately, AI analysis cached when ready (8 GB+ GPU).
+        #   "sync": wait for the AI analysis (fast GPU only).
+        mode = os.getenv("RESUME_AI_MODE", "off").strip().lower()
         ai_status = "disabled"
         try:
             if mode == "sync":
