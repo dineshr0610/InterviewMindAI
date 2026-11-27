@@ -77,12 +77,16 @@ class OllamaChatModel(Runnable):
         timeout = kwargs.pop("timeout", None)
         temperature = kwargs.pop("temperature", None)
         num_ctx = kwargs.pop("num_ctx", None)
+        max_tokens = kwargs.pop("max_tokens", None)
+        if max_tokens is None and json_schema is QUESTION_JSON_SCHEMA:
+            max_tokens = self.client.config.max_tokens_question
         result = self.client.chat(
             to_ollama_messages(input),
             json_schema=json_schema,
             timeout=timeout,
             temperature=temperature,
             num_ctx=num_ctx,
+            max_tokens=max_tokens,
         )
         return AIMessage(
             content=result.content,

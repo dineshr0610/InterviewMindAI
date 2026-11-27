@@ -111,15 +111,17 @@ async def upload_resume(
     """Upload a PDF or DOCX resume and extract its text for personalized interviews."""
     filename = file.filename or "resume.pdf"
     lower_fn = filename.lower()
-    is_valid_ext = lower_fn.endswith(".pdf") or lower_fn.endswith(".docx") or lower_fn.endswith(".doc")
+    # Legacy binary .doc is not supported by the DOCX parser, so it is rejected up front.
+    is_valid_ext = lower_fn.endswith(".pdf") or lower_fn.endswith(".docx")
     
     if not is_valid_ext or file.content_type not in ALLOWED_MIME_TYPES:
         raise HTTPException(
             status_code=400,
-            detail="Please upload a valid PDF or DOCX resume.",
+            detail="Please upload a valid PDF or DOCX resume (legacy .doc is not supported).",
         )
 
-    content = await file.read()
+    # Read at most one byte past the limit so oversized uploads are never fully buffered.
+    content = await file.read(MAX_RESUME_SIZE_BYTES + 1)
     if not content:
         raise HTTPException(
             status_code=400,

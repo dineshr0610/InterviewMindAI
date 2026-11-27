@@ -93,6 +93,23 @@ def build_final_assessment(
     )
     recommendations = build_recommendations(skill_gaps, weak_topics, coding, resume_match)
 
+    from app.domain.training_plan import build_stage_scores, build_training_plan
+
+    stage_scores = build_stage_scores(
+        resume_match=resume_match,
+        messages=messages,
+        technical_performance=technical_performance,
+        communication_performance=communication_performance,
+        coding=coding,
+    )
+    training_plan = build_training_plan(
+        stage_scores=stage_scores,
+        skill_gaps=skill_gaps,
+        weak_topics=weak_topics,
+        misconceptions=misconceptions_detected,
+        coding=coding,
+    )
+
     overall_parts = [part for part in [technical_performance, communication_performance] if part is not None]
     if coding_performance is not None:
         overall_parts.append(coding_performance)
@@ -132,6 +149,8 @@ def build_final_assessment(
         "misconceptions_detected": misconceptions_detected[:10],
         "difficulty_progression": [row["difficulty"] for row in question_breakdown if row["difficulty"]],
         "evaluation_sources": evaluation_sources,
+        "stage_scores": stage_scores,
+        "training_plan": training_plan,
         # AI enrichment fields
         "analysis_source": analysis_source,
         "ai_interview_focus_areas": ai_focus_areas[:8],

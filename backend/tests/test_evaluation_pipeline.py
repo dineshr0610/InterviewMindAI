@@ -170,3 +170,41 @@ def test_fallback_notice_is_not_duplicated():
     out = normalize_technical_evaluation(raw, QUESTION, "some answer", "PostgreSQL")
     assert out["explanation"].lower().count("unavailable") == 1
     assert out["evaluation_source"] == "heuristic_fallback"
+
+
+def test_stage_scores_exclude_unmeasured_stages_and_plan_links_evidence():
+    from app.domain.assessment import build_final_assessment
+    from app.domain.roles import resolve_role
+
+    messages = [
+        {"answer": "a", "technical_score": 4, "topic": "SQL", "question": "Q1", "difficulty": "Medium",
+         "misconceptions": ["B-tree indexes hash every key"], "evaluation_source": "llm", "reasoning": 5,
+         "communication_score": 7},
+    ]
+    resume_match = {"resume_strength": 62, "missing_skills": ["Docker"], "module1_output": {"role_match_score": 70}}
+    report = build_final_assessment(candidate_name="C", role=resolve_role("Backend Developer"), profile={},
+                                    resume_match=resume_match, messages=messages)
+    stages = report["stage_scores"]["stages"]
+    assert stages["coding"] == {"score": None, "measured": False, "source": "stage3_sandbox", "detail": "Coding test not taken"}
+    assert stages["technical_knowledge"]["score"] == 40.0
+    assert stages["role_match"]["score"] == 70.0
+    assert "coding" not in report["stage_scores"]["overall_basis"]
+    assert report["stage_scores"]["complete"] is False
+
+    plan = report["training_plan"]
+    reasons = " ".join(f["reason"] for f in plan["focus_areas"])
+    assert "Misconception detected" in reasons and "not evidenced on the resume" in reasons
+    docker = next(f for f in plan["focus_areas"] if f["focus"] == "Docker")
+    assert docker["topic_id"] == "docker" and docker["resources"]
+    assert plan["schedule"][-1]["focus_areas"] == ["Retake a mock interview and coding test to measure progress"]
+
+
+def test_coding_result_flows_into_stage_scores():
+    from app.domain.assessment import build_final_assessment
+    from app.domain.roles import resolve_role
+
+    coding = {"coding_score": 8.5, "passed": 9, "total": 10, "complexity_score": 10, "coding_topic": "hash maps"}
+    report = build_final_assessment(candidate_name="C", role=resolve_role("Backend Developer"), profile={},
+                                    resume_match={}, messages=[], coding=coding)
+    assert report["stage_scores"]["stages"]["coding"]["score"] == 85.0
+    assert any("Coding test: 9/10" in f["reason"] for f in report["training_plan"]["focus_areas"])

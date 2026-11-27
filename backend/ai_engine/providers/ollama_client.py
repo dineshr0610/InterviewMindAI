@@ -89,13 +89,19 @@ class OllamaConfig:
     embedding_model: str = "qwen3-embedding:0.6b"
     embedding_dimensions: int = 1024
     connect_timeout: float = 5.0
-    request_timeout: float = 120.0
+    request_timeout: float = 180.0
     max_retries: int = 2
     retry_backoff: float = 1.5
     temperature: float = 0.2
     num_ctx: int = 8192
     keep_alive: str = "30m"
     think: bool = False
+    # Embedding model placement: 0 = CPU. Keeps the 4 GB GPU for the chat model.
+    embedding_num_gpu: Optional[int] = 0
+    # Output caps per task (tokens). At ~5 tok/s on an RTX 2050 these bound latency.
+    max_tokens_question: int = 160
+    max_tokens_evaluation: int = 450
+    max_tokens_resume: int = 1200
 
     @classmethod
     def from_env(cls) -> "OllamaConfig":
@@ -113,6 +119,13 @@ class OllamaConfig:
             num_ctx=_env_int("OLLAMA_NUM_CTX", cls.num_ctx),
             keep_alive=os.getenv("OLLAMA_KEEP_ALIVE", cls.keep_alive),
             think=os.getenv("OLLAMA_THINK", "false").strip().lower() in ("1", "true", "yes"),
+            embedding_num_gpu=(
+                None if os.getenv("OLLAMA_EMBEDDING_NUM_GPU", "0").strip().lower() in ("", "auto")
+                else _env_int("OLLAMA_EMBEDDING_NUM_GPU", 0)
+            ),
+            max_tokens_question=_env_int("OLLAMA_MAX_TOKENS_QUESTION", cls.max_tokens_question),
+            max_tokens_evaluation=_env_int("OLLAMA_MAX_TOKENS_EVALUATION", cls.max_tokens_evaluation),
+            max_tokens_resume=_env_int("OLLAMA_MAX_TOKENS_RESUME", cls.max_tokens_resume),
         )
 
 
@@ -247,17 +260,18 @@ class OllamaClient:
         timeout: Optional[float] = None,
         use_fallback_model: bool = True,
         num_ctx: Optional[int] = None,
+        max_tokens: Optional[int] = None,
     ) -> ChatResult:
         """Run a chat completion. Falls back to the smaller model only for model/memory errors."""
         primary = model or self.config.chat_model
         try:
-            return self._chat_once(primary, messages, json_schema, temperature, timeout, num_ctx)
+            return self._chat_once(primary, messages, json_schema, temperature, timeout, num_ctx, max_tokens)
         except OllamaModelError as exc:
             fallback = self.config.fallback_chat_model
             if not use_fallback_model or not fallback or fallback == primary:
                 raise
             logger.warning("Primary model '%s' failed (%s); using fallback model '%s'.", primary, exc, fallback)
-            return self._chat_once(fallback, messages, json_schema, temperature, timeout, num_ctx)
+            return self._chat_once(fallback, messages, json_schema, temperature, timeout, num_ctx, max_tokens)
 
     def _chat_once(
         self,
@@ -267,6 +281,7 @@ class OllamaClient:
         temperature: Optional[float],
         timeout: Optional[float],
         num_ctx: Optional[int] = None,
+        max_tokens: Optional[int] = None,
     ) -> ChatResult:
         payload: Dict[str, Any] = {
             "model": model,
@@ -279,6 +294,8 @@ class OllamaClient:
                 "num_ctx": num_ctx or self.config.num_ctx,
             },
         }
+        if max_tokens:
+            payload["options"]["num_predict"] = int(max_tokens)
         if json_schema is not None:
             payload["format"] = json_schema
         started = time.perf_counter()
@@ -310,6 +327,7 @@ class OllamaClient:
         timeout: Optional[float] = None,
         validation_retries: int = 1,
         num_ctx: Optional[int] = None,
+        max_tokens: Optional[int] = None,
     ) -> T:
         """Return a Pydantic-validated object, using Ollama's JSON-schema structured output."""
         json_schema = schema.model_json_schema()
@@ -317,7 +335,8 @@ class OllamaClient:
         convo = list(messages)
         for attempt in range(validation_retries + 1):
             result = self.chat(
-                convo, model=model, json_schema=json_schema, temperature=temperature, timeout=timeout, num_ctx=num_ctx
+                convo, model=model, json_schema=json_schema, temperature=temperature, timeout=timeout, num_ctx=num_ctx,
+                max_tokens=max_tokens,
             )
             try:
                 return schema.model_validate(extract_json(result.content))
@@ -335,11 +354,10 @@ class OllamaClient:
         if not texts:
             return []
         model_name = model or self.config.embedding_model
-        data = self._post(
-            "/api/embed",
-            {"model": model_name, "input": list(texts), "keep_alive": self.config.keep_alive, "truncate": True},
-            timeout=timeout,
-        )
+        payload: Dict[str, Any] = {"model": model_name, "input": list(texts), "keep_alive": self.config.keep_alive, "truncate": True}
+        if self.config.embedding_num_gpu is not None:
+            payload["options"] = {"num_gpu": self.config.embedding_num_gpu}
+        data = self._post("/api/embed", payload, timeout=timeout)
         vectors = data.get("embeddings") or []
         if len(vectors) != len(texts):
             raise AIResponseError(f"Expected {len(texts)} embeddings from '{model_name}', got {len(vectors)}.")
@@ -390,7 +408,11 @@ class OllamaClient:
     def warm_up(self) -> None:
         """Load the chat and embedding models into memory so the first user request is not slow."""
         try:
-            self._post("/api/generate", {"model": self.config.chat_model, "prompt": "", "keep_alive": self.config.keep_alive})
+            self._post(
+                "/api/generate",
+                {"model": self.config.chat_model, "prompt": "", "keep_alive": self.config.keep_alive,
+                 "options": {"num_ctx": self.config.num_ctx}},  # same num_ctx as real calls: no reload later
+            )
             self.embed(["warm up"])
             logger.info("Ollama models warmed up (%s, %s).", self.config.chat_model, self.config.embedding_model)
         except AIProviderError as exc:

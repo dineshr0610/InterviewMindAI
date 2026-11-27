@@ -766,13 +766,16 @@ class InterviewService:
 
         controller = AdaptiveQuestionController(topic)
         candidate_pool: List[QuestionCandidate] = []
+        # Each LLM candidate costs one local generation (~10-30 s on a 4 GB GPU).
+        # Spend the budget in priority order: follow-up > resume > bank > missing skill.
+        llm_budget = max(0, int(os.getenv("AI_MAX_LLM_QUESTION_CANDIDATES", "1")))
 
         # ------------------------------------------------------------------
         # 3. GENERATE CANDIDATE POOL (Multi-Source Generation)
         # ------------------------------------------------------------------
 
         # --- Candidate A: Conversational Follow-Up (if candidate provided substantive answer) ---
-        if last_answer and len(last_answer.strip()) >= 20 and strategy in ("follow_up", "clarification", "deeper_probe", "edge_case", "tradeoff", "scenario", "architecture", "misconception_diagnostic"):
+        if llm_budget > 0 and last_answer and len(last_answer.strip()) >= 20 and strategy in ("follow_up", "clarification", "deeper_probe", "edge_case", "tradeoff", "scenario", "architecture", "misconception_diagnostic"):
             # Build coverage awareness for the follow-up prompt
             remaining_summary = ""
             if remaining_projects:
@@ -831,6 +834,7 @@ Return ONLY valid JSON:
 """
             try:
                 from ai_engine.models.llm import QUESTION_JSON_SCHEMA, llm
+                llm_budget -= 1
                 if llm:
                     response = llm.invoke(follow_up_prompt, format=QUESTION_JSON_SCHEMA)
                     raw_text = extract_llm_text(response)
@@ -915,7 +919,7 @@ Return ONLY valid JSON:
         retrieved_bank_context = "\n".join(retrieved_bank_context_items) or "None retrieved"
 
         # --- Candidate B: LLM Resume-Grounded Question (RESUME_PLUS_BANK mode) ---
-        if has_resume and interview_phase == "resume_phase":
+        if llm_budget > 0 and has_resume and interview_phase == "resume_phase":
             cleaned_resume = sanitize_resume_for_prompt(resume_text or "")
             context_str = profile.to_prompt_context()
             if not any([profile.programming_languages, profile.core_skills, profile.frameworks, profile.projects, profile.experience, profile.demonstrated_strengths]):
@@ -993,6 +997,7 @@ Return ONLY valid JSON:
 """
             try:
                 from ai_engine.models.llm import QUESTION_JSON_SCHEMA, llm
+                llm_budget -= 1
                 if llm:
                     response = llm.invoke(resume_prompt, format=QUESTION_JSON_SCHEMA)
                     raw_text = extract_llm_text(response)
@@ -1038,7 +1043,7 @@ Return ONLY valid JSON:
                 logger.warning("Resume-grounded question generation error: %s", exc)
 
         # --- Candidate B2: LLM Bank-Grounded Question (BANK_ONLY mode when no resume) ---
-        if not has_resume and rag_results:
+        if llm_budget > 0 and not has_resume and rag_results:
             diff_rubric = DIFFICULTY_RUBRIC.get(difficulty, DIFFICULTY_RUBRIC.get("medium", ""))
             bank_only_prompt = f"""
 SYSTEM:
@@ -1073,6 +1078,7 @@ Return ONLY valid JSON:
 """
             try:
                 from ai_engine.models.llm import QUESTION_JSON_SCHEMA, llm
+                llm_budget -= 1
                 if llm:
                     response = llm.invoke(bank_only_prompt, format=QUESTION_JSON_SCHEMA)
                     raw_text = extract_llm_text(response)
@@ -1129,7 +1135,7 @@ Return ONLY valid JSON:
         total_resume_items = len(projects_inventory) + len(technologies_inventory)
         explored_count = len(projects_covered) + len(technologies_covered)
         coverage_ratio = explored_count / max(1, total_resume_items)
-        if unexplored_missing and has_resume and (coverage_ratio >= 0.4 or strategy == "missing_skill" or turn_count >= 3):
+        if llm_budget > 0 and unexplored_missing and has_resume and (coverage_ratio >= 0.4 or strategy == "missing_skill" or turn_count >= 3):
             target_missing = unexplored_missing[0]
             diff_rubric = DIFFICULTY_RUBRIC.get(difficulty, DIFFICULTY_RUBRIC.get("medium", ""))
             
@@ -1172,6 +1178,7 @@ Return ONLY valid JSON:
 """
             try:
                 from ai_engine.models.llm import QUESTION_JSON_SCHEMA, llm
+                llm_budget -= 1
                 if llm:
                     response = llm.invoke(missing_skill_prompt, format=QUESTION_JSON_SCHEMA)
                     raw_text = extract_llm_text(response)

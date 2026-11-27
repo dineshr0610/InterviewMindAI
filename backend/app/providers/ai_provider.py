@@ -22,7 +22,7 @@ import os
 # Local models are slower than hosted APIs; these bound how long a request may
 # wait for question generation / evaluation before the labelled fallback runs.
 QUESTION_TIMEOUT_SECONDS = float(os.getenv("AI_QUESTION_TIMEOUT_SECONDS", "120"))
-EVALUATION_TIMEOUT_SECONDS = float(os.getenv("AI_EVALUATION_TIMEOUT_SECONDS", "90"))
+EVALUATION_TIMEOUT_SECONDS = float(os.getenv("AI_EVALUATION_TIMEOUT_SECONDS", "150"))
 
 try:
     from ai_engine.services.interview_service import (

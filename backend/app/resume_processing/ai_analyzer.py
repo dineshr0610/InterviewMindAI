@@ -648,6 +648,7 @@ DETERMINISTIC COMPETENCY MATRIX (Verified Evidence):
                 timeout=AI_ANALYSIS_TIMEOUT_SECONDS,
                 format=AI_ANALYSIS_JSON_SCHEMA,
                 temperature=0.0,
+                max_tokens=llm.client.config.max_tokens_resume,
             )
             logger.info(
                 "AI resume analysis completed in %.2f seconds (prompt ~%d tokens, num_ctx=%d).",

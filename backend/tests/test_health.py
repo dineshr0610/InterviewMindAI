@@ -35,3 +35,14 @@ async def test_health_database_check(client: AsyncClient) -> None:
     response = await client.get("/api/health")
     data = response.json()
     assert "database" in data["checks"]
+
+
+@pytest.mark.asyncio
+async def test_resume_upload_rejects_doc_and_oversized_files(client: AsyncClient) -> None:
+    doc = await client.post("/api/interview/resume/upload",
+                            files={"file": ("cv.doc", b"binary", "application/msword")})
+    assert doc.status_code == 400
+    big = await client.post("/api/interview/resume/upload",
+                            files={"file": ("cv.pdf", b"%PDF-1.4" + b"0" * (5 * 1024 * 1024 + 10), "application/pdf")})
+    assert big.status_code == 400
+    assert "too large" in big.text

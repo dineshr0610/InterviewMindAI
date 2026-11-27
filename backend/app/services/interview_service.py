@@ -595,11 +595,16 @@ class InterviewService:
             )
         role_config = getattr(interview, "role_snapshot", None) or resolve_role(interview.role)
         prior = await self.repository.list_code_submissions(interview_id)
-        problem = select_coding_problem(
-            role_config["id"],
-            asked_problem_ids=[submission.problem_id for submission in prior],
-            difficulty=difficulty,
-        )
+        # Default the coding difficulty to where the adaptive interview ended.
+        target_difficulty = difficulty or self._state(interview).get("current_difficulty") or getattr(interview, "difficulty", None)
+        try:
+            problem = select_coding_problem(
+                role_config["id"],
+                asked_problem_ids=[submission.problem_id for submission in prior],
+                difficulty=target_difficulty,
+            )
+        except LookupError as exc:
+            raise CodingAssessmentException(str(exc)) from exc
         if language and language.lower() != problem.get("language", "").lower():
             raise CodingAssessmentException(
                 f"{language} is not available for this role-specific problem. "
@@ -1103,6 +1108,7 @@ class InterviewService:
             "misconceptions": technical.get("misconceptions"),
             "missing_points": technical.get("missing_points"),
             "evaluation_source": technical.get("evaluation_source"),
+            "reasoning": technical.get("reasoning"),
         }
 
     @staticmethod
