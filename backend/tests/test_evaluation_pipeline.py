@@ -224,3 +224,31 @@ def test_reference_answer_is_attached_only_for_exact_bank_questions():
     assert "NOT verified" in prompt and result["reference_answer_used"] is True
     client2 = FakeClient(evaluation(7))
     assert EvaluationService(client=client2).evaluate(QUESTION, "a", "x")["reference_answer_used"] is False
+
+
+class TwoPassClient(FakeClient):
+    """Structured evaluation returns no misconceptions; the second pass returns a false claim."""
+
+    def __init__(self, payload):
+        super().__init__(payload)
+        self.chat_calls = 0
+
+    def chat(self, messages, **kwargs):
+        self.chat_calls += 1
+        from ai_engine.providers.ollama_client import ChatResult
+
+        return ChatResult(content='{"false_claims": ["Claims B-trees hash keys"]}', model="fake", duration_seconds=0.1)
+
+
+def test_second_pass_fills_misconceptions_only_for_clearly_wrong_on_topic_answers():
+    wrong = TwoPassClient(evaluation(1, technical_correctness=1))
+    r = EvaluationService(client=wrong).evaluate(QUESTION, "A B-tree index hashes keys so range queries are O(1).", "DB")
+    assert r["misconceptions"] == ["Claims B-trees hash keys"] and r["misconception_source"] == "second_pass"
+
+    correct = TwoPassClient(evaluation(9, technical_correctness=9))
+    r = EvaluationService(client=correct).evaluate(QUESTION, "A B-tree keeps keys sorted so range scans walk leaf pages.", "DB")
+    assert correct.chat_calls == 0 and r["misconceptions"] == []
+
+    offtopic = TwoPassClient(evaluation(0, technical_correctness=0))
+    r = EvaluationService(client=offtopic).evaluate(QUESTION, "I enjoy agile teams and clear stakeholder communication.", "DB")
+    assert offtopic.chat_calls == 0 and r["misconceptions"] == []

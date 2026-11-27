@@ -1,0 +1,31 @@
+{
+  "embeddings": {
+    "model": "qwen3-embedding:0.6b",
+    "dims": 1024,
+    "batch3_s": 0.383,
+    "query_s": 0.197,
+    "sim_related": 0.948,
+    "sim_unrelated": 0.433,
+    "num_gpu": 0,
+    "recorded_at": "2026-11-28 00:57:09"
+  },
+  "question_generation": {
+    "model": "qwen3:4b",
+    "total_s": 7.87,
+    "output_tokens": 24,
+    "tokens_per_s": 4.16,
+    "think": false,
+    "question": "How does PostgreSQL handle index bloat, and what are the best practices to prevent it?",
+    "recorded_at": "2026-11-28 00:57:17"
+  },
+  "evaluation": {
+    "model": "qwen3:4b",
+    "total_s": 64.11,
+    "score": 0,
+    "misconceptions": [
+      "A B-tree hashes every key into a bucket, so range queries take constant time."
+    ],
+    "max_tokens": 450,
+    "recorded_at": "2026-11-28 01:03:11"
+  }
+}

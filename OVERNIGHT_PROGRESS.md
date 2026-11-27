@@ -60,15 +60,23 @@ Configuration chosen: schema-constrained output with Pydantic validation; CPU em
 
 ## Test results
 
-- Backend (mocked AI): **366 passed, 5 skipped** (the 5 are opt-in real-model tests).
+- Backend (mocked AI): **367 passed, 5 skipped** (the 5 are opt-in real-model tests).
 - Includes the coding sandbox containment tests (file read, env secrets, subprocess, `os.system`, sockets, `ctypes`, forged stdout, infinite loop, memory bomb: all blocked) and the **mocked four-stage e2e through the real API and a real SQLite database**.
 - Frontend: `npx tsc -b` passes; `vite build` passes.
 - Dataset validation: `validate_question_bank.py` 0 errors; `test_coding_dataset.py` verifies all 16 references; `test_evaluation_dataset.py` passes.
-- Real-model smoke and live e2e: see below.
+- Real-model smoke tests (`RUN_OLLAMA_INTEGRATION=1`, results in `backend/data/smoke_results.json`): **3 passed** (2 extended tests skipped by design)
+  - Embeddings (CPU): 1024-d, batch of 3 in 0.38 s, query 0.20 s; related 0.948 vs unrelated 0.433.
+  - Question generation: 7.9 s, 24 tokens, 4.16 tok/s, `think: false`.
+  - Evaluation of a wrong answer ("B-trees hash keys"): score 0, misconception reported, 64 s. The first run failed: the model put the error in `missing_concepts`. Fixed with a gated second "false claims" pass (only when correctness ≤ 3 and the answer is on-topic; a standalone pass also flagged a correct answer, so it is never run ungated).
+- **Live end-to-end on the launched app** (`scripts/e2e_interview_smoke.py`, real Ollama, SQLite fallback DB): exit 0.
+  - Run 1 (`RESUME_AI_MODE=background`): the background resume analysis held the model for 5 min 30 s; question generation and the evaluation queued, hit 180 s and used the labelled fallbacks. This led to the default `RESUME_AI_MODE=off`.
+  - Run 2 (`off`): Stage 1 0.1 s (score 47.6); first question 21.8 s; 3 answer turns at 82 s, 69 s and 84 s, **all evaluated by the LLM** (`sources={'llm': 3}`); questions grounded in the resume; difficulty adapted Medium to Easy. Stage 3: two_sum 6/6 tests, sandbox `windows_job_object`. Stage 4: overall 45.9 with all 6 stage scores and a 5-week plan.
+  - The canned answers did not answer the generated questions, so they correctly scored 0 (the evaluator does not rubber-stamp).
 
 ## Remaining limitations
 
-- Local inference speed (see above). When the background resume analysis is running, the first interview question can wait behind it and fall back to a template question (observed: 120 s, fallback used).
+- Local inference speed: about 70-85 s per interview turn (evaluation plus next question) on the RTX 2050. Stage 1 AI enrichment is off by default on this GPU (`RESUME_AI_MODE`); enable `background` on 8 GB+ GPUs.
+- The second misconception pass adds about 10 s, and only for clearly wrong on-topic answers.
 - The Windows sandbox is defence in depth, not a VM; no network namespace (sockets blocked by audit hook only). Python only.
 - Supabase project in `.env` is unreachable (DNS does not resolve); pgvector paths are tested with mocks only. The app runs on the SQLite fallback.
 - `role_requirements.json` covers 2 of 10 roles; 122 near-duplicate question pairs; reference answers unverified (see `DATASET_AUDIT.md`).
