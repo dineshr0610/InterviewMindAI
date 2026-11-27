@@ -178,3 +178,12 @@ def test_docx_and_pdf_parsing_support():
     parsed = parse_resume_text(cleaned)
     assert "skills" in parsed.sections or "summary" in parsed.sections
     assert len(parsed.all_sentences) > 0
+
+
+def test_every_catalogue_role_id_and_name_resolves_in_stage1():
+    from app.domain.roles import list_roles
+    from app.resume_processing.config import get_role_by_identifier
+
+    for role in list_roles():
+        assert get_role_by_identifier(role["id"]), role["id"]
+        assert get_role_by_identifier(role["name"]), role["name"]

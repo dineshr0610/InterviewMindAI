@@ -1,0 +1,594 @@
+{
+  "role_catalogue": [
+    "ai_engineer",
+    "backend_developer",
+    "data_analyst",
+    "database_developer",
+    "devops_cloud_engineer",
+    "frontend_developer",
+    "full_stack_developer",
+    "java_developer",
+    "machine_learning_engineer",
+    "python_developer"
+  ],
+  "datasets": [
+    {
+      "name": "Question bank V3 (canonical)",
+      "path": "backend\\data\\question_bank_v3\\canonical_questions.jsonl",
+      "records": 3146,
+      "malformed_lines": 0,
+      "fields": {
+        "id": 3146,
+        "question": 3146,
+        "role": 3146,
+        "difficulty": 3146,
+        "intent": 3146,
+        "topic": 3146,
+        "provenance": 3146
+      },
+      "records_missing_id": 0,
+      "duplicate_ids": 0,
+      "unique_texts": 3146,
+      "exact_duplicate_texts": 0,
+      "roles": {
+        "Full Stack Developer": 408,
+        "Java Developer": 377,
+        "Python Developer": 370,
+        "ML Engineer": 354,
+        "AI Engineer": 303,
+        "DevOps / Cloud Engineer": 294,
+        "Database Developer": 283,
+        "Backend Developer": 280,
+        "Frontend Developer": 252,
+        "Data Analyst": 225
+      },
+      "roles_not_in_catalogue": [
+        "ML Engineer"
+      ],
+      "provenance_top": {
+        "fallback": 1103,
+        "Antigravity_Internal_Knowledge": 995,
+        "knowledge_base": 823,
+        "unknown": 202,
+        "JavaScript": 12,
+        "InterviewMind-AI-Curated-Dataset-v1": 6
+      },
+      "difficulty": {
+        "medium": 1467,
+        "hard": 1091,
+        "easy": 588
+      },
+      "used_by": "QuestionBankService local retrieval + local semantic index; pgvector seed"
+    },
+    {
+      "name": "Question bank V3 (quarantine)",
+      "path": "backend\\data\\question_bank_v3\\quarantine_questions.jsonl",
+      "records": 1854,
+      "malformed_lines": 0,
+      "fields": {
+        "id": 1854,
+        "question": 1854,
+        "role": 1854,
+        "difficulty": 1854,
+        "intent": 1854,
+        "topic": 1854,
+        "provenance": 1854,
+        "_quarantine_reasons": 1854
+      },
+      "records_missing_id": 0,
+      "duplicate_ids": 0,
+      "unique_texts": 1854,
+      "exact_duplicate_texts": 0,
+      "roles": {
+        "Data Analyst": 275,
+        "Frontend Developer": 248,
+        "Backend Developer": 220,
+        "Database Developer": 217,
+        "DevOps / Cloud Engineer": 206,
+        "AI Engineer": 197,
+        "ML Engineer": 146,
+        "Python Developer": 130,
+        "Java Developer": 123,
+        "Full Stack Developer": 92
+      },
+      "roles_not_in_catalogue": [
+        "ML Engineer"
+      ],
+      "provenance_top": {
+        "Antigravity_Internal_Knowledge": 843,
+        "fallback": 671,
+        "knowledge_base": 132,
+        "unknown": 96,
+        "JavaScript": 64,
+        "SystemDesign": 34
+      },
+      "difficulty": {
+        "medium": 896,
+        "hard": 545,
+        "easy": 413
+      },
+      "used_by": "not read by the running application"
+    },
+    {
+      "name": "Curated question bank V1",
+      "path": "backend\\data\\curated_question_bank_v1.jsonl",
+      "records": 1840,
+      "malformed_lines": 0,
+      "fields": {
+        "id": 1840,
+        "question": 1840,
+        "primary_role": 1840,
+        "applicable_roles": 1840,
+        "primary_skill": 1840,
+        "secondary_skills": 1840,
+        "technology": 1840,
+        "topic": 1840,
+        "category": 1840,
+        "intent": 1840,
+        "difficulty": 1840,
+        "question_type": 1840,
+        "expected_answer": 1840,
+        "evaluation_rubric": 1840,
+        "source": 1840,
+        "source_url": 1840,
+        "source_id": 1840,
+        "provenance_type": 1840,
+        "dataset_version": 1840,
+        "status": 1840
+      },
+      "records_missing_id": 0,
+      "duplicate_ids": 0,
+      "unique_texts": 1840,
+      "exact_duplicate_texts": 0,
+      "roles": {
+        "DevOps / Cloud Engineer": 905,
+        "Frontend Developer": 899,
+        "Backend Developer": 36
+      },
+      "roles_not_in_catalogue": [],
+      "provenance_top": {
+        "JavaScript": 477,
+        "React": 422,
+        "DevOps-AWS": 339,
+        "DevOps-Linux": 258,
+        "DevOps-K8s": 237,
+        "DevOps-Git": 36
+      },
+      "difficulty": {
+        "easy": 1561,
+        "medium": 210,
+        "hard": 69
+      },
+      "used_by": "not read by the running application"
+    },
+    {
+      "name": "Interview question bank V2",
+      "path": "backend\\data\\interview_question_bank_v2.jsonl",
+      "records": 413,
+      "malformed_lines": 0,
+      "fields": {
+        "id": 413,
+        "question": 413,
+        "primary_role": 413,
+        "applicable_roles": 413,
+        "primary_skill": 413,
+        "secondary_skills": 413,
+        "technology": 413,
+        "topic": 413,
+        "category": 413,
+        "intent": 413,
+        "difficulty": 413,
+        "question_type": 413,
+        "expected_answer": 413,
+        "evaluation_rubric": 413,
+        "source": 413,
+        "source_url": 413,
+        "source_id": 413,
+        "provenance_type": 413,
+        "dataset_version": 413,
+        "status": 413
+      },
+      "records_missing_id": 0,
+      "duplicate_ids": 0,
+      "unique_texts": 413,
+      "exact_duplicate_texts": 0,
+      "roles": {
+        "Frontend Developer": 390,
+        "Backend Developer": 23
+      },
+      "roles_not_in_catalogue": [],
+      "provenance_top": {
+        "https://raw.githubusercontent.com/sudheerj/javascript-interview-questions/master": 203,
+        "https://raw.githubusercontent.com/sudheerj/reactjs-interview-questions/master/RE": 148,
+        "https://github.com/sahil280114/codealpaca": 36,
+        "InterviewMind-AI-Curated-Dataset-v1": 23,
+        "https://raw.githubusercontent.com/donnemartin/system-design-primer/master/README": 3
+      },
+      "difficulty": {
+        "medium": 368,
+        "hard": 44,
+        "easy": 1
+      },
+      "used_by": "not read by the running application"
+    },
+    {
+      "name": "Interview question bank V2 (generated)",
+      "path": "backend\\data\\interview_question_bank_v2_generated.jsonl",
+      "records": 2142,
+      "malformed_lines": 0,
+      "fields": {
+        "primary_role": 2142,
+        "applicable_roles": 2142,
+        "primary_skill": 2142,
+        "secondary_skills": 2142,
+        "technology": 2142,
+        "topic": 2142,
+        "category": 2142,
+        "intent": 2142,
+        "difficulty": 2142,
+        "question_type": 2142,
+        "question": 2142,
+        "expected_answer": 2142,
+        "evaluation_rubric": 2142,
+        "id": 2142,
+        "source": 1842,
+        "provenance_type": 1842,
+        "dataset_version": 1842,
+        "status": 1842,
+        "source_url": 1592,
+        "source_id": 1592,
+        "generation_batch": 300
+      },
+      "records_missing_id": 0,
+      "duplicate_ids": 0,
+      "unique_texts": 2142,
+      "exact_duplicate_texts": 0,
+      "roles": {
+        "Java Developer": 250,
+        "Backend Developer": 247,
+        "DevOps / Cloud Engineer": 245,
+        "Python Developer": 200,
+        "AI Engineer": 200,
+        "Database Developer": 200,
+        "ML Engineer": 200,
+        "Data Analyst": 200,
+        "Full Stack Developer": 200,
+        "Frontend Developer": 200
+      },
+      "roles_not_in_catalogue": [
+        "ML Engineer"
+      ],
+      "provenance_top": {
+        "Antigravity_Internal_Knowledge": 1842,
+        "none": 300
+      },
+      "difficulty": {
+        "medium": 1074,
+        "hard": 642,
+        "easy": 426
+      },
+      "used_by": "QuestionBankService fallback path only if V3 file is missing"
+    },
+    {
+      "name": "Interview question bank V2 (pre role normalisation)",
+      "path": "backend\\data\\interview_question_bank_v2_generated.pre_role_normalization.jsonl",
+      "records": 2092,
+      "malformed_lines": 0,
+      "fields": {
+        "primary_role": 2092,
+        "applicable_roles": 2092,
+        "primary_skill": 2092,
+        "secondary_skills": 2092,
+        "technology": 2092,
+        "topic": 2092,
+        "category": 2092,
+        "intent": 2092,
+        "difficulty": 2092,
+        "question_type": 2092,
+        "question": 2092,
+        "expected_answer": 2092,
+        "evaluation_rubric": 2092,
+        "id": 2092,
+        "source": 1842,
+        "provenance_type": 1842,
+        "dataset_version": 1842,
+        "status": 1842,
+        "source_url": 1592,
+        "source_id": 1592,
+        "generation_batch": 250
+      },
+      "records_missing_id": 0,
+      "duplicate_ids": 0,
+      "unique_texts": 2092,
+      "exact_duplicate_texts": 0,
+      "roles": {
+        "Backend Developer": 247,
+        "DevOps / Cloud Engineer": 245,
+        "Python Developer": 200,
+        "Java Developer": 200,
+        "AI Engineer": 200,
+        "Database Developer": 200,
+        "Data Analyst": 200,
+        "Full Stack Developer": 200,
+        "Frontend Developer": 200,
+        "Machine Learning Engineer": 100,
+        "ML Engineer": 100
+      },
+      "roles_not_in_catalogue": [
+        "ML Engineer"
+      ],
+      "provenance_top": {
+        "Antigravity_Internal_Knowledge": 1842,
+        "none": 250
+      },
+      "difficulty": {
+        "medium": 1042,
+        "hard": 628,
+        "easy": 422
+      },
+      "used_by": "not read by the running application"
+    },
+    {
+      "name": "Knowledge base: real_technical_dataset",
+      "path": "backend\\data\\knowledge_base\\real_technical_dataset.jsonl",
+      "records": 6127,
+      "malformed_lines": 0,
+      "fields": {
+        "id": 6127,
+        "role": 6127,
+        "role_id": 6127,
+        "category": 6127,
+        "topic": 6127,
+        "subtopic": 6127,
+        "difficulty": 6127,
+        "content": 6127,
+        "metadata": 6127
+      },
+      "records_missing_id": 0,
+      "duplicate_ids": 634,
+      "unique_texts": 6127,
+      "exact_duplicate_texts": 0,
+      "roles": {
+        "Python Developer": 2272,
+        "Frontend Developer": 2051,
+        "Java Developer": 531,
+        "Database Developer": 457,
+        "Backend Developer": 253,
+        "DevOps / Cloud Engineer": 250,
+        "Full Stack Developer": 116,
+        "Data Analyst": 74,
+        "Machine Learning Engineer": 71,
+        "AI Engineer": 52
+      },
+      "roles_not_in_catalogue": [],
+      "provenance_top": {
+        "none": 6127
+      },
+      "difficulty": {
+        "easy": 2700,
+        "hard": 2600,
+        "medium": 827
+      },
+      "used_by": "ingest scripts (pgvector), not the runtime"
+    },
+    {
+      "name": "Knowledge base: technical_knowledge_5000",
+      "path": "backend\\data\\knowledge_base\\technical_knowledge_5000.jsonl",
+      "records": 5553,
+      "malformed_lines": 0,
+      "fields": {
+        "id": 5553,
+        "role": 5553,
+        "role_id": 5553,
+        "category": 5553,
+        "topic": 5553,
+        "subtopic": 5553,
+        "difficulty": 5553,
+        "entry_type": 5553,
+        "content": 5553,
+        "metadata": 5553
+      },
+      "records_missing_id": 0,
+      "duplicate_ids": 0,
+      "unique_texts": 3261,
+      "exact_duplicate_texts": 2292,
+      "roles": {
+        "Backend Developer": 560,
+        "Full Stack Developer": 560,
+        "Python Developer": 560,
+        "Java Developer": 560,
+        "AI Engineer": 560,
+        "Database Developer": 560,
+        "DevOps / Cloud Engineer": 560,
+        "Data Analyst": 557,
+        "Machine Learning Engineer": 557,
+        "Frontend Developer": 519
+      },
+      "roles_not_in_catalogue": [],
+      "provenance_top": {
+        "none": 5553
+      },
+      "difficulty": {
+        "easy": 1864,
+        "medium": 1864,
+        "hard": 1825
+      },
+      "used_by": "ingest scripts (pgvector), not the runtime"
+    },
+    {
+      "name": "Coding problems",
+      "path": "backend\\data\\coding\\coding_problems.json",
+      "records": 16,
+      "malformed_lines": 0,
+      "fields": {
+        "id": 16,
+        "title": 16,
+        "roles": 16,
+        "coding_topic": 16,
+        "problem_type": 16,
+        "difficulty": 16,
+        "language": 16,
+        "function_name": 16,
+        "starter": 16,
+        "statement": 16,
+        "input": 16,
+        "output": 16,
+        "constraints": 16,
+        "reference_time_complexity": 16,
+        "reference_space_complexity": 16,
+        "reference_solution": 16,
+        "examples": 16,
+        "hidden_tests": 16,
+        "provenance": 16,
+        "license": 16
+      },
+      "records_missing_id": 0,
+      "duplicate_ids": 0,
+      "unique_texts": 16,
+      "exact_duplicate_texts": 0,
+      "roles": {
+        "backend_developer": 7,
+        "frontend_developer": 5,
+        "full_stack_developer": 5,
+        "python_developer": 5,
+        "java_developer": 5,
+        "machine_learning_engineer": 4,
+        "ai_engineer": 4,
+        "data_analyst": 3,
+        "database_developer": 3,
+        "devops_cloud_engineer": 3
+      },
+      "roles_not_in_catalogue": [],
+      "provenance_top": {
+        "InterviewMind curated: classic interview pattern; statement and tests written fo": 16
+      },
+      "difficulty": {
+        "easy": 8,
+        "medium": 7,
+        "hard": 1
+      },
+      "used_by": "Stage 3 (app/domain/coding.py)",
+      "catalogue_roles_without_problems": [],
+      "examples": 28,
+      "hidden_tests": 54,
+      "reference_solutions_present": 16
+    },
+    {
+      "name": "Learning resources (training plans)",
+      "path": "backend/data/training/learning_resources.json",
+      "records": 29,
+      "resources": 36,
+      "links_checked_on": "2026-11-27",
+      "links_not_200": [
+        "https://github.com/donnemartin/system-design-primer"
+      ],
+      "used_by": "Stage 4 training plan (app/domain/training_plan.py)"
+    },
+    {
+      "name": "Answer evaluation cases",
+      "path": "backend\\data\\evaluation\\answer_evaluation_cases.jsonl",
+      "records": 10,
+      "malformed_lines": 0,
+      "fields": {
+        "id": 10,
+        "role": 10,
+        "question": 10,
+        "answer": 10,
+        "label": 10,
+        "expected_score_range": 10,
+        "expected_misconception_keywords": 10,
+        "provenance": 10,
+        "split": 10
+      },
+      "records_missing_id": 0,
+      "duplicate_ids": 0,
+      "unique_texts": 10,
+      "exact_duplicate_texts": 0,
+      "roles": {
+        "backend_developer": 5,
+        "python_developer": 2,
+        "frontend_developer": 2,
+        "machine_learning_engineer": 1
+      },
+      "roles_not_in_catalogue": [],
+      "provenance_top": {
+        "InterviewMind author-labelled (not expert-validated)": 10
+      },
+      "difficulty": {
+        "": 10
+      },
+      "used_by": "tests (labelled regression/smoke cases)"
+    }
+  ],
+  "role_data": {
+    "role_requirements.json": {
+      "roles": [
+        "backend_developer",
+        "frontend_developer"
+      ],
+      "source": {
+        "dataset": "ESCO",
+        "version": "1.2.1",
+        "language": "en",
+        "content": "Classification",
+        "source_files": [
+          "occupations_en.csv",
+          "occupationSkillRelations_en.csv",
+          "skills_en.csv"
+        ]
+      },
+      "used_by": "skill-importance ranking in ai_engine/services/interview_service.py",
+      "catalogue_roles_missing": [
+        "ai_engineer",
+        "data_analyst",
+        "database_developer",
+        "devops_cloud_engineer",
+        "full_stack_developer",
+        "java_developer",
+        "machine_learning_engineer",
+        "python_developer"
+      ]
+    },
+    "technical_roles.json": {
+      "roles": [
+        "python_developer",
+        "frontend_developer",
+        "java_developer",
+        "database_developer",
+        "devops_cloud_engineer",
+        "backend_developer",
+        "data_analyst",
+        "ai_engineer",
+        "ml_engineer",
+        "full_stack_developer"
+      ],
+      "used_by": "Stage 1 resume processing",
+      "catalogue_roles_missing": [
+        "machine_learning_engineer"
+      ]
+    },
+    "domain role catalogue (app/domain/roles.py)": [
+      "ai_engineer",
+      "backend_developer",
+      "data_analyst",
+      "database_developer",
+      "devops_cloud_engineer",
+      "frontend_developer",
+      "full_stack_developer",
+      "java_developer",
+      "machine_learning_engineer",
+      "python_developer"
+    ]
+  },
+  "sample_resumes": [
+    "1.Full Stack Developer Resume - Kanimozhi Selvaraj.pdf",
+    "2.Frontend Developer Resume - Soundarya Vijayakumar.pdf",
+    "3.Backend Developer Resume - Anitha Rajendran.pdf",
+    "AI Engineer Resume - Priyadharshini Sivakumar.pdf",
+    "Data Analyst Resume - Vignesh Natarajan.pdf",
+    "Database Developer Resume - Meenakshi Sundaram.pdf",
+    "DevOps Cloud Engineer Resume - Saravanan Murugan.pdf",
+    "Java Developer Resume - Muthuvel Pandian.pdf",
+    "Machine Learning Engineer Resume - Senthil Nathan.pdf"
+  ]
+}

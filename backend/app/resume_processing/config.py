@@ -115,13 +115,15 @@ def normalize_role_name(role_identifier: str) -> str:
     if not role_identifier:
         return ""
         
-    r = role_identifier.lower().strip()
-    
+    # Treat catalogue ids (e.g. "machine_learning_engineer") like display names.
+    r = re.sub(r"[_]+", " ", role_identifier.lower()).strip()
+    words = r.replace("/", " ").replace("-", " ").split()
+
     if "python" in r:
         return "Python Developer"
     if "java" in r and "javascript" not in r:
         return "Java Developer"
-    if "frontend" in r or "front-end" in r or "front end" in r or "react" in r or "ui" in r:
+    if "frontend" in r or "front-end" in r or "front end" in r or "react" in r or "ui" in words:
         return "Frontend Developer"
     if "backend" in r or "back-end" in r or "back end" in r or "api" in r or "server" in r:
         return "Backend Developer"
@@ -135,7 +137,7 @@ def normalize_role_name(role_identifier: str) -> str:
         return "Data Analyst"
     if "ai engineer" in r or "artificial intelligence" in r or "genai" in r or "llm" in r:
         return "AI Engineer"
-    if "ml engineer" in r or "machine learning" in r or "ml" in r.split():
+    if "ml engineer" in r or "machine learning" in r or "ml" in words:
         return "ML Engineer"
         
     return role_identifier.strip().title()

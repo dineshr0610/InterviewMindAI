@@ -8,7 +8,11 @@ heuristic fallback. This service never fabricates a score.
 
 from __future__ import annotations
 
+import json
 import logging
+import re
+from functools import lru_cache
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, Field, field_validator
@@ -105,6 +109,31 @@ Rules:
 - Return only JSON matching the schema."""
 
 
+_REFERENCE_PATH = Path(__file__).resolve().parents[2] / "data" / "question_bank_v3" / "reference_answers.jsonl"
+
+
+def _norm(text: str) -> str:
+    return " ".join(re.sub(r"[^a-z0-9 ]+", " ", (text or "").lower()).split())
+
+
+@lru_cache(maxsize=1)
+def _reference_index() -> Dict[str, Dict[str, Any]]:
+    index: Dict[str, Dict[str, Any]] = {}
+    try:
+        for line in _REFERENCE_PATH.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                rec = json.loads(line)
+                index[_norm(rec["question"])] = rec
+    except (OSError, ValueError, KeyError) as exc:
+        logger.warning("Reference answers unavailable: %s", exc)
+    return index
+
+
+def find_reference_answer(question: str) -> Optional[Dict[str, Any]]:
+    """Unverified reference answer for a question asked verbatim from the bank, else None."""
+    return _reference_index().get(_norm(question))
+
+
 class EvaluationService:
     def __init__(self, client: Optional[OllamaClient] = None) -> None:
         self._client = client
@@ -114,10 +143,22 @@ class EvaluationService:
         return self._client or get_ollama_client()
 
     def evaluate(self, question: str, answer: str, topic: Optional[str] = None, difficulty: str = "Easy") -> Dict[str, Any]:
+        reference = find_reference_answer(question)
+        reference_block = ""
+        if reference:
+            rubric = reference.get("evaluation_rubric") or {}
+            reference_block = (
+                "Reference notes (from the question bank; NOT verified and possibly incomplete or wrong. "
+                "Use them only as hints and judge correctness yourself):\n"
+                f"{reference['expected_answer'][:900]}\n"
+                + (f"Rubric hints: {json.dumps(rubric)[:400]}\n" if rubric else "")
+                + "\n"
+            )
         user_prompt = (
             f"Topic: {topic or 'General'}\n"
             f"Difficulty: {difficulty}\n"
             f"Interview question: {question}\n\n"
+            f"{reference_block}"
             f"[ANSWER]\n{answer}\n[/ANSWER]"
         )
         result = self.client.chat_structured(
@@ -126,7 +167,9 @@ class EvaluationService:
             temperature=0.0,
             max_tokens=self.client.config.max_tokens_evaluation,
         )
-        return self.to_public_dict(result, model=self.client.config.chat_model)
+        public = self.to_public_dict(result, model=self.client.config.chat_model)
+        public["reference_answer_used"] = bool(reference)
+        return public
 
     @staticmethod
     def to_public_dict(result: TechnicalEvaluation, model: Optional[str] = None) -> Dict[str, Any]:

@@ -208,3 +208,19 @@ def test_coding_result_flows_into_stage_scores():
                                     resume_match={}, messages=[], coding=coding)
     assert report["stage_scores"]["stages"]["coding"]["score"] == 85.0
     assert any("Coding test: 9/10" in f["reason"] for f in report["training_plan"]["focus_areas"])
+
+
+def test_reference_answer_is_attached_only_for_exact_bank_questions():
+    import json
+    from ai_engine.services.evaluation_service import _REFERENCE_PATH, find_reference_answer
+
+    first = json.loads(_REFERENCE_PATH.read_text(encoding="utf-8").splitlines()[0])
+    assert find_reference_answer(first["question"].upper())["id"] == first["id"]
+    assert find_reference_answer("A question that is not in the bank at all?") is None
+
+    client = FakeClient(evaluation(7))
+    result = EvaluationService(client=client).evaluate(first["question"], "my answer", "x")
+    prompt = client.prompts[0][1]["content"]
+    assert "NOT verified" in prompt and result["reference_answer_used"] is True
+    client2 = FakeClient(evaluation(7))
+    assert EvaluationService(client=client2).evaluate(QUESTION, "a", "x")["reference_answer_used"] is False
