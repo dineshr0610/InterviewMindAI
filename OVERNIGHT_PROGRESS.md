@@ -1,60 +1,75 @@
 # Overnight progress: InterviewMind AI
 
-Branch: `feature/ollama-migration` (local only; nothing pushed).
-Workflow preserved: Stage 1 Resume & Role Match → Stage 2 Technical Interview → Stage 3 Coding Test → Stage 4 Final Result & Training Plan.
+Branch `feature/ollama-migration` (local commits only; **nothing pushed**). Four-stage workflow preserved:
+Stage 1 Resume & Role Match → Stage 2 Technical Interview → Stage 3 Coding Test → Stage 4 Final Result & Training Plan.
 
 ## Status
 
-| # | Task | Status |
+| # | Task | Status | Evidence |
+|---|---|---|---|
+| A | Re-audit repo and git state | Done | Section "Bugs found" |
+| B | Backend/AI fixes | Done | Commits listed below; 366 backend tests |
+| C | Stage 3 coding: dataset, role ids, references, hidden tests, sandbox, UI | Done | `tests/test_coding_dataset.py` (36), mocked e2e, live run |
+| D | Stage 4: stage scores, gaps, plan, report (backend + UI) | Done | `tests/test_evaluation_pipeline.py`, mocked e2e |
+| E | Frontend integration across 4 stages | Done | `npx tsc -b` and `vite build` pass; StageProgress, CodingTest and FinalReport components |
+| F | Dataset audit | Done | `DATASET_AUDIT.md`, `backend/data/dataset_audit.json` |
+| G | run.bat / stop.bat / check.bat | Done, tested on this machine | Section "Launchers" |
+| H | Tests: unit, API, sandbox, mocked e2e, real-model smoke, live e2e | See "Test results" | |
+
+## Bugs found and fixed this session
+
+| Area | Bug | Fix |
 |---|---|---|
-| A | Re-audit repo and git state | Done |
-| B | Fix prioritized backend/AI issues | Done (see Fixes) |
-| C | Stage 3 coding: dataset, role mapping, references, hidden tests, sandbox | Backend done; frontend in progress |
-| D | Stage 4: stage scores, skill gaps, training plan, final report | Backend done; frontend in progress |
-| E | Frontend integration across 4 stages | In progress |
-| F | Dataset audit report | Pending |
-| G | run.bat / stop.bat / check.bat | Pending |
-| H | Full test suite + smoke + e2e | Pending (unit suite green so far) |
+| Stage 3 | Coding problems used 6 non-existent role ids; 5 of 10 roles got another role's problem, which submission then rejected, so Stage 3 was **unusable** for Java/Python/AI/Database/DevOps | Curated dataset with every role covered; selection never crosses roles |
+| Stage 3 | "Sandbox" inherited secrets (`.env` vars), allowed file/network/process access, and the child judged its own results (forgeable via stdout) | `app/domain/code_sandbox.py`: isolated interpreter, scrubbed env, Windows Job Object (memory, 1 process, kill-on-close) / POSIX rlimits, audit hook, parent-side judging with a nonce |
+| Stage 3 | No hidden tests or reference solutions; complexity guessed from keywords | 16 problems, 28 examples + 54 hidden tests, all verified against references; AST-based estimates labelled as estimates |
+| Stage 3 | No frontend at all | `CodingTest.tsx` (editor, run, per-test results, hidden tests not revealed) |
+| Stage 4 | No per-stage scores or training plan; frontend never showed the final assessment | `training_plan.py` (unmeasured = null), `FinalReport.tsx`, link-checked resource dataset |
+| Stage 1 | Catalogue ids with underscores (`machine_learning_engineer`, `full_stack_developer`, `ai_engineer`, `data_analyst`) did not resolve; `"ui"` matched inside other words | Separator normalisation, whole-word checks |
+| Stage 1 | A strong backend resume scored 23/100: substring matching (`ml`⊂`html`, `rag`⊂`storage`), a duplicate dict key discarding evidence, no implied evidence (Kafka→Message Queues), every alternative language/framework counted as required | Word-boundary matching, merged key, implied-evidence associations, alternative groups. Same-role samples now 30–46, mismatched pairs 1–6 |
+| Stage 1 | Upload buffered the whole file before the size check; `.doc` accepted but unparseable | Bounded read; `.doc` rejected |
+| Stage 1 | Synchronous AI resume analysis (~6k-token prompt at ~2.6 tok/s) always exceeded its timeout; client and analyzer retries could block a request for ~18 min | Background mode: deterministic result immediate, AI analysis cached when ready; timeouts never retried |
+| AI | `localhost` resolves to `::1` first on Windows; a refused IPv6 connect costs about 2 s per new connection to Ollama | Ollama URL normalised to `127.0.0.1` |
+| AI | Embedding model held 1.2 GB of VRAM, pushing the LLM further onto the CPU | `OLLAMA_EMBEDDING_NUM_GPU=0` |
+| Frontend | API timeout 120 s shorter than a local-LLM turn | 360 s |
+| Datasets | V3 bank has no expected answers | 1,209 linked by exact text (sidecar, unverified), used as clearly-marked evaluator hints |
 
-## Local inference: final measurements (benchmarking closed)
+## Local inference measurements (benchmarking closed)
 
-Hardware: RTX 2050 4 GB, Ryzen 5 5600H, 16 GB RAM. Ollama 0.40.18.
+Hardware: RTX 2050 4 GB, Ryzen 5 5600H, 16 GB RAM; Ollama 0.40.18; `qwen3:4b`, `think: false`, `num_ctx` 8192.
 
 | Measurement | Result |
 |---|---|
-| `qwen3:4b` placement at num_ctx 8192 | 4.2 GB, **55% GPU / 45% CPU** (display uses part of the 4 GB) |
-| `qwen3:4b` placement at num_ctx 4096 | 3.5 GB, 66% GPU; speed unchanged (4.7 tok/s), so 8192 kept |
-| Generation speed, warm | **4.1–5.1 tok/s** |
-| Prompt evaluation | 66–78 tok/s (0.25–0.3 s for short prompts) |
-| `qwen3:1.7b` (100% GPU) | 4.8 tok/s, not faster, so `qwen3:4b` kept for quality |
-| Embeddings on GPU vs CPU | warm query 0.075 s vs 0.054 s; cold batch of 8: 0.7 s vs 2.7 s |
-| Schema-constrained vs prompt-only JSON (warm, 100-token cap, same prompt, run twice each) | schema: 4.1 tok/s, 79 tokens, 19.5 s, **valid**. Prompt-only: 4.1–4.7 tok/s, hit the 100-token cap, 21.7–24.9 s, **invalid JSON** |
-| Local semantic index build (3,146 questions, GPU embeddings) | 154 s once, then cached; 42 ms per query |
+| `qwen3:4b` placement | 4.2 GB, 55% GPU / 45% CPU |
+| Generation, short prompt (warm) | 4.1–5.1 tok/s |
+| Generation, ~6k-token resume prompt | ~2.6 tok/s |
+| Prompt evaluation | 66–78 tok/s |
+| Schema vs prompt-only JSON (100-token cap, same prompt, warm, 2 runs each) | schema: 79 tokens in 19.5 s, valid. Prompt-only: hit the 100-token cap, 21.7–24.9 s, **invalid** |
+| `qwen3:1.7b` (100% GPU) | 4.8 tok/s, no faster |
+| Embeddings, warm query | 0.054 s on CPU vs 0.075 s on GPU |
+| Local semantic index build | 154 s once (3,146 vectors), then cached; 42 ms per query |
+| Ollama connect via `localhost` vs `127.0.0.1` | 3.3 s vs 0.78 s (new connection) |
 
-**Decisions**
-- Keep JSON-schema structured output and Pydantic validation (plus one corrective retry). The schema is not the bottleneck and it produces shorter, valid output.
-- Embeddings run on the **CPU** (`OLLAMA_EMBEDDING_NUM_GPU=0`) so the chat model keeps the GPU. Query latency is unchanged.
-- `think: false` (supported by Ollama 0.40.18 and qwen3). Thinking at ~5 tok/s would add minutes per answer.
-- Fixed `num_ctx=8192` for every call, including warm-up, so models are never reloaded.
-- Output caps: question 160, evaluation 450, resume analysis 1200 tokens.
-- At most **1 LLM question candidate per turn** (`AI_MAX_LLM_QUESTION_CANDIDATES`); bank candidates still compete.
-- Timeouts: evaluation 150 s, Ollama request 180 s.
-- Expected latency: question ~10–40 s; evaluation ~30–90 s; resume analysis ~1–4 min, run once per resume and cached.
+Configuration chosen: schema-constrained output with Pydantic validation; CPU embeddings; fixed `num_ctx`; per-task token caps (question 160, evaluation 450, resume 900); one LLM question candidate per turn; background resume analysis; no retry on timeouts.
 
-## Fixes so far (this session)
+## Launchers (tested on this machine, 2026-11-28)
 
-1. Stage 3 broken for 5/10 roles: problems were tagged with non-existent role ids, so submissions were rejected. Fixed with a curated dataset of 16 problems covering every role.
-2. The coding "sandbox" inherited secrets, allowed file/network/process access, and let candidates forge results via stdout. Replaced with a layered sandbox; the parent judges results and hidden tests stay server-side.
-3. No hidden tests or reference solutions existed. Added both; all references verified against every test.
-4. Stage 4 had no stage scores or training plan. Added `stage_scores` (unmeasured stages are null, never placeholders) and an evidence-linked 4-week plan using link-checked official resources.
-5. Upload read the whole file before the size check, and accepted `.doc`, which can't be parsed. Fixed.
-6. A real-model evaluation took more than 120 s and timed out. Fixed with token caps, CPU embeddings and the candidate budget.
+- `check.bat`: 0 failures, 1 warning (stale `GEMINI_*` lines in `backend\.env`).
+- `run.bat`: started backend and frontend in separate windows, health OK (`database=sqlite_fallback ai=ok`). A second `run.bat` refused to start duplicates.
+- `stop.bat`: first version failed on Windows PowerShell 5.1 JSON arrays; fixed, re-tested, stopped exactly the two recorded process trees and released ports 8000/3000.
 
-## Test results (latest)
+## Test results
 
-- Backend: **354 passed, 5 skipped** (the 5 are opt-in real-model tests), 2026-11-28.
-- Coding sandbox containment: file read, env secrets, subprocess, os.system, sockets, ctypes, forged stdout, infinite loop and memory bomb are all blocked (included above).
+- Backend (mocked AI): **366 passed, 5 skipped** (the 5 are opt-in real-model tests).
+- Includes the coding sandbox containment tests (file read, env secrets, subprocess, `os.system`, sockets, `ctypes`, forged stdout, infinite loop, memory bomb: all blocked) and the **mocked four-stage e2e through the real API and a real SQLite database**.
+- Frontend: `npx tsc -b` passes; `vite build` passes.
+- Dataset validation: `validate_question_bank.py` 0 errors; `test_coding_dataset.py` verifies all 16 references; `test_evaluation_dataset.py` passes.
+- Real-model smoke and live e2e: see below.
 
-## Next
+## Remaining limitations
 
-Stage 3/4 frontend → dataset report → launchers → smoke + e2e → docs.
+- Local inference speed (see above). When the background resume analysis is running, the first interview question can wait behind it and fall back to a template question (observed: 120 s, fallback used).
+- The Windows sandbox is defence in depth, not a VM; no network namespace (sockets blocked by audit hook only). Python only.
+- Supabase project in `.env` is unreachable (DNS does not resolve); pgvector paths are tested with mocks only. The app runs on the SQLite fallback.
+- `role_requirements.json` covers 2 of 10 roles; 122 near-duplicate question pairs; reference answers unverified (see `DATASET_AUDIT.md`).
+- No authentication (local single-user app).

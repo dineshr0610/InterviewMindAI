@@ -581,6 +581,9 @@ class RoleMatcher:
                 ("rest api", 0.90),
                 ("swagger", 0.90),
                 ("openapi", 0.90),
+                ("graphql", 0.84),
+                ("grpc", 0.84),
+                ("api gateway", 0.86),
             ],
             "problem solving": [
                 ("problem solving", 0.95),
