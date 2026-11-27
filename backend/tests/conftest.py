@@ -64,6 +64,7 @@ def offline_local_ai(request, monkeypatch):
     ai_analyzer._ANALYSIS_CACHE.clear()
     supabase_store.circuit.reset()
     monkeypatch.setenv("AI_WARMUP_ON_STARTUP", "false")
+    monkeypatch.setenv("RESUME_AI_MODE", "sync")  # LLM is mocked; background mode has its own tests
     monkeypatch.setattr("app.core.config.settings.AI_WARMUP_ON_STARTUP", False)
     monkeypatch.setattr("app.core.config.settings.LOCAL_SEMANTIC_INDEX", False)
 

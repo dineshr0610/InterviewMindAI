@@ -101,7 +101,7 @@ class OllamaConfig:
     # Output caps per task (tokens). At ~5 tok/s on an RTX 2050 these bound latency.
     max_tokens_question: int = 160
     max_tokens_evaluation: int = 450
-    max_tokens_resume: int = 1200
+    max_tokens_resume: int = 900
 
     @classmethod
     def from_env(cls) -> "OllamaConfig":
@@ -212,8 +212,8 @@ class OllamaClient:
                     kwargs["timeout"] = httpx.Timeout(timeout, connect=self.config.connect_timeout)
                 response = self._http().post(path, **kwargs)
             except httpx.TimeoutException as exc:
-                last_exc = OllamaTimeoutError(f"Ollama request to {path} timed out.")
-                last_exc.__cause__ = exc
+                # Not retried: a generation that hit the timeout will hit it again on the same hardware.
+                raise OllamaTimeoutError(f"Ollama request to {path} timed out.") from exc
             except httpx.TransportError as exc:
                 last_exc = OllamaUnavailableError(
                     f"Cannot reach Ollama at {self.config.base_url}. Is `ollama serve` running?"

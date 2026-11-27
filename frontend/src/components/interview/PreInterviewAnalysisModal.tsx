@@ -54,6 +54,8 @@ export interface Module1AnalysisResult {
   feedback: FeedbackData
   interview_context: MatchedArea[]
   analysis_source?: 'hybrid' | 'deterministic'
+  /** ready | pending (local model still working) | failed | disabled */
+  ai_analysis_status?: string
   ai_analysis?: {
     summary?: string;
     ai_match_score?: number;
@@ -257,9 +259,13 @@ export const PreInterviewAnalysisModal: React.FC<PreInterviewAnalysisModalProps>
             {/* AI Resume Analysis Section */}
             {!isAiAvailable ? (
               <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30">
-                <p className="text-sm font-semibold text-amber-400 mb-1">AI assessment unavailable</p>
+                <p className="text-sm font-semibold text-amber-400 mb-1">
+                  {analysis.ai_analysis_status === 'pending' ? 'AI assessment in progress' : 'AI assessment unavailable'}
+                </p>
                 <p className="text-xs text-amber-200/80 leading-relaxed">
-                  Only resume facts and baseline matching are shown below. No qualitative AI-generated conclusions or fit evaluations are displayed.
+                  {analysis.ai_analysis_status === 'pending'
+                    ? 'The local AI model is still analysing this resume (this can take a few minutes). The scores below are the complete deterministic analysis; the AI notes will be used once ready.'
+                    : 'Only resume facts and baseline matching are shown below. No qualitative AI-generated conclusions or fit evaluations are displayed.'}
                 </p>
               </div>
             ) : (

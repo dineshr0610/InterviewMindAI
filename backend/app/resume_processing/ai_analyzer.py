@@ -36,19 +36,25 @@ logger = logging.getLogger("interviewmind.resume_processing.ai_analyzer")
 # Ollama structured-output schema; the result is still sanitized/grounded below.
 AI_ANALYSIS_JSON_SCHEMA = AIResumeAnalysisOutput.model_json_schema()
 
-AI_ANALYSIS_TIMEOUT_SECONDS = float(os.getenv("RESUME_AI_TIMEOUT_SECONDS", "180"))
+AI_ANALYSIS_TIMEOUT_SECONDS = float(os.getenv("RESUME_AI_TIMEOUT_SECONDS", "600"))
 # How long a successful analysis for the same resume+role is reused.
 AI_ANALYSIS_CACHE_TTL_SECONDS = float(os.getenv("RESUME_AI_CACHE_TTL_SECONDS", "3600"))
 AI_ANALYSIS_CACHE_MAX_ENTRIES = 64
 AI_ANALYSIS_RAW_TEXT_CHARS = int(os.getenv("RESUME_AI_RAW_TEXT_CHARS", "3000"))
 # One extra attempt after a short pause when the local model is busy or times out.
-AI_ANALYSIS_RETRY_BACKOFF_SECONDS = float(os.getenv("RESUME_AI_RETRY_BACKOFF_SECONDS", "4"))
+# 0 disables the retry: re-running a generation that just timed out on the same hardware rarely helps.
+AI_ANALYSIS_RETRY_BACKOFF_SECONDS = float(os.getenv("RESUME_AI_RETRY_BACKOFF_SECONDS", "0"))
+# After a failed analysis, do not start another for the same input for this long.
+AI_ANALYSIS_FAILURE_COOLDOWN_SECONDS = float(os.getenv("RESUME_AI_FAILURE_COOLDOWN_SECONDS", "600"))
 
 # prompt-hash -> (expires_at, sanitized_result)
 _ANALYSIS_CACHE: Dict[str, Tuple[float, Dict[str, Any]]] = {}
 _CACHE_LOCK = threading.Lock()
 # prompt-hash -> lock, so concurrent identical requests share one LLM call.
 _INFLIGHT_LOCKS: Dict[str, threading.Lock] = {}
+# prompt-hash keys with a background analysis running / last failure time
+_BACKGROUND: Set[str] = set()
+_FAILED: Dict[str, float] = {}
 
 VALID_STATUSES = ("strong_match", "partial_match", "missing_evidence")
 MAX_ITEMS = 15
@@ -541,6 +547,44 @@ class AIResumeAnalyzer:
 
     def analyze(self, competency_matrix: Any, profile: ExtractedCandidateProfile, role: RoleProfile) -> Optional[Dict[str, Any]]:
         """Return a sanitized ai_analysis dict, or None if the local LLM is unavailable / output unusable."""
+        prompt = self._build_prompt(competency_matrix, profile, role)
+        return self._analyze_prompt(prompt, profile, role)
+
+    def analyze_in_background(
+        self, competency_matrix: Any, profile: ExtractedCandidateProfile, role: RoleProfile
+    ) -> Tuple[Optional[Dict[str, Any]], str]:
+        """Non-blocking variant for slow local models.
+
+        Returns ``(result, "ready")`` from cache, otherwise starts (at most one)
+        background analysis for this resume+role and returns ``(None, "pending")``.
+        Returns ``(None, "failed")`` if the last attempt for this input failed recently.
+        """
+        prompt = self._build_prompt(competency_matrix, profile, role)
+        key = hashlib.sha256(prompt.encode("utf-8")).hexdigest()
+        cached = self._cache_get(key)
+        if cached is not None:
+            return cached, "ready"
+        with _CACHE_LOCK:
+            failed_at = _FAILED.get(key)
+            if failed_at and time.time() - failed_at < AI_ANALYSIS_FAILURE_COOLDOWN_SECONDS:
+                return None, "failed"
+            if key in _BACKGROUND:
+                return None, "pending"
+            _BACKGROUND.add(key)
+
+        def worker() -> None:
+            try:
+                if self._analyze_prompt(prompt, profile, role) is None:
+                    with _CACHE_LOCK:
+                        _FAILED[key] = time.time()
+            finally:
+                with _CACHE_LOCK:
+                    _BACKGROUND.discard(key)
+
+        threading.Thread(target=worker, daemon=True, name="resume-ai-analysis").start()
+        return None, "pending"
+
+    def _build_prompt(self, competency_matrix: Any, profile: ExtractedCandidateProfile, role: RoleProfile) -> str:
         resume_data = {
             "skills": sorted(profile.all_skills),
             "projects": profile.projects,
@@ -573,6 +617,9 @@ DETERMINISTIC COMPETENCY MATRIX (Verified Evidence):
 
 {SCHEMA_INSTRUCTION}
 """
+        return prompt
+
+    def _analyze_prompt(self, prompt: str, profile: ExtractedCandidateProfile, role: RoleProfile) -> Optional[Dict[str, Any]]:
         cache_key = hashlib.sha256(prompt.encode("utf-8")).hexdigest()
         cached = self._cache_get(cache_key)
         if cached is not None:

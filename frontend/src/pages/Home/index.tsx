@@ -103,7 +103,7 @@ export default function HomePage() {
 
     const timer = setTimeout(() => {
       validateAndFetch()
-    }, 500)
+    }, 1000) // resume analysis is a slow local-LLM call; avoid firing it per keystroke
 
     return () => {
       active = false
