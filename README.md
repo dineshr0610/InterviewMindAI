@@ -1,6 +1,6 @@
 # InterviewMind AI — Production-Grade AI Interview Platform
 
-**InterviewMind AI** is an end-to-end, full-stack mock technical interview platform powered by **FastAPI**, **React + Vite**, **LangGraph**, and **Google Gemini AI**, backed by **Supabase PostgreSQL**.
+**InterviewMind AI** is an end-to-end, full-stack mock technical interview platform powered by **FastAPI**, **React + Vite**, **LangGraph**, and **local Ollama models** (no cloud AI API keys), backed by **Supabase PostgreSQL + pgvector**.
 
 ---
 
@@ -49,19 +49,19 @@ flowchart TD
     subgraph AI_Engine ["AI Engine (backend/ai_engine)"]
         LANGGRAPH["LangGraph State Graph"]
         CHAINS["Evaluation & RAG Chains"]
-        GEMINI_MODEL["ChatGoogleGenerativeAI"]
+        OLLAMA_CLIENT["OllamaClient (chat + embeddings)"]
 
         AI_FACADE --> LANGGRAPH
         LANGGRAPH --> CHAINS
-        CHAINS --> GEMINI_MODEL
+        CHAINS --> OLLAMA_CLIENT
     end
 
     subgraph Data ["Cloud Infrastructure"]
         SUPABASE[("Supabase PostgreSQL DB")]
-        GEMINI_API["Google Gemini API"]
+        OLLAMA["Ollama server (qwen3:4b, qwen3-embedding:0.6b)"]
 
         REPO -->|AsyncPG| SUPABASE
-        GEMINI_MODEL -->|HTTPS| GEMINI_API
+        OLLAMA_CLIENT -->|HTTP localhost:11434| OLLAMA
     end
 
     API_CLIENT -->|REST API| FASTAPI
@@ -74,7 +74,7 @@ flowchart TD
 - **Frontend**: React 18, Vite, TypeScript, TailwindCSS, Lucide Icons
 - **Backend**: Python 3.12, FastAPI, Uvicorn, Pydantic v2
 - **Database**: PostgreSQL (Supabase), SQLAlchemy 2.0 (AsyncIO), AsyncPG, Alembic
-- **AI Engine**: LangGraph, LangChain Core, LangChain Google GenAI, Google Gemini 2.0 Flash
+- **AI Engine**: LangGraph, LangChain Core, Ollama (`qwen3:4b` primary, `qwen3:1.7b` fallback, `qwen3-embedding:0.6b` embeddings). See `backend/docs/OLLAMA_MIGRATION.md`.
 - **Deployment**: Vercel (Frontend SPA), Render (Backend Web Service), Supabase (Database)
 
 ---
@@ -87,7 +87,8 @@ project/
 │   ├── ai_engine/               # AI Engine (Graphs, Chains, Prompts, Models)
 │   │   ├── chains/              # LangChain output parser & evaluation chains
 │   │   ├── graphs/              # LangGraph state machine & nodes
-│   │   ├── models/              # Gemini Chat LLM initialization
+│   │   ├── models/              # LangChain Runnable over the Ollama client
+│   │   ├── providers/           # Centralized Ollama client (timeouts, retries, structured output, health)
 │   │   ├── prompts/             # System prompt templates
 │   │   ├── services/            # Interview & Evaluation AI Services
 │   │   ├── utils/               # AI Helper utilities
@@ -163,7 +164,11 @@ DIRECT_URL=postgresql://postgres.your_ref:password%40@aws-1-ap-south-1.pooler.su
 SUPABASE_URL=https://your_ref.supabase.co
 SUPABASE_PUBLISHABLE_KEY=your_key
 SUPABASE_SECRET_KEY=your_secret
-GEMINI_API_KEY=your_gemini_key
+OLLAMA_BASE_URL=http://localhost:11434
+OLLAMA_CHAT_MODEL=qwen3:4b
+OLLAMA_FALLBACK_CHAT_MODEL=qwen3:1.7b
+OLLAMA_EMBEDDING_MODEL=qwen3-embedding:0.6b
+OLLAMA_EMBEDDING_DIMENSIONS=1024
 HOST=0.0.0.0
 PORT=8000
 DEBUG=true
@@ -189,6 +194,15 @@ alembic upgrade head
 ---
 
 ## 10. Running the Project
+
+### Start Ollama (local AI)
+```bash
+ollama pull qwen3:4b
+ollama pull qwen3:1.7b
+ollama pull qwen3-embedding:0.6b
+# The Ollama desktop app runs the server; otherwise: ollama serve
+```
+`GET /api/health` reports whether Ollama is reachable and each model is installed.
 
 ### Start Backend
 ```bash

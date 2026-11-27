@@ -28,7 +28,7 @@ LangGraph AI Engine      Supabase PostgreSQL
 - **SQLAlchemy 2.0 + asyncpg** — Async ORM with PostgreSQL
 - **Alembic** — Schema database migrations
 - **LangGraph & LangChain** — AI state machine and chain execution
-- **Google Gemini API** — LLM response generation
+- **Ollama** — local LLM (`qwen3:4b`) and embeddings (`qwen3-embedding:0.6b`); see `docs/OLLAMA_MIGRATION.md`
 - **Supabase PostgreSQL** — Database storage
 
 ---
@@ -40,7 +40,8 @@ backend/
 ├── ai_engine/                         # Integrated AI Engine Package
 │   ├── chains/                        # Output parsers & evaluation chains
 │   ├── graphs/                        # LangGraph state machine & nodes
-│   ├── models/                        # Gemini Chat LLM initialization
+│   ├── models/                        # LangChain Runnable over the Ollama client
+│   ├── providers/                     # Centralized Ollama client
 │   ├── prompts/                       # System prompt templates
 │   ├── services/                      # AI Interview & Evaluation services
 │   └── vectorstores/                  # Supabase pgvector retriever
@@ -75,7 +76,9 @@ DIRECT_URL=postgresql://postgres.[REF]:[ENCODED_PASS]@aws-1-ap-south-1.pooler.su
 SUPABASE_URL=https://[YOUR-PROJECT].supabase.co
 SUPABASE_PUBLISHABLE_KEY=your-supabase-publishable-key
 SUPABASE_SECRET_KEY=your-supabase-secret-key
-GEMINI_API_KEY=your-gemini-api-key
+OLLAMA_BASE_URL=http://localhost:11434
+OLLAMA_CHAT_MODEL=qwen3:4b
+OLLAMA_EMBEDDING_MODEL=qwen3-embedding:0.6b
 HOST=0.0.0.0
 PORT=8000
 DEBUG=true

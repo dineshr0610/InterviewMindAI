@@ -4,7 +4,7 @@ This document outlines the step-by-step procedure to deploy **InterviewMind AI**
 - **Database**: Supabase (PostgreSQL + pgvector)
 - **Backend Service**: Render (FastAPI + LangGraph AI Engine)
 - **Frontend SPA**: Vercel (React + Vite + TypeScript)
-- **AI Service**: Google Gemini API
+- **AI Service**: Ollama (self-hosted, on a machine with a GPU)
 
 ---
 
@@ -14,14 +14,14 @@ Follow this sequence to ensure zero-downtime integration:
 
 ```mermaid
 flowchart LR
-    Step1["1. Supabase Database"] --> Step2["2. Google Gemini API"]
+    Step1["1. Supabase Database"] --> Step2["2. Ollama host"]
     Step2 --> Step3["3. Render Backend"]
     Step3 --> Step4["4. Vercel Frontend"]
 ```
 
 1. **Supabase Database**: Provision PostgreSQL instance and run Alembic migrations.
-2. **Google Gemini API**: Generate production API key.
-3. **Render Backend**: Deploy FastAPI web service configured with database & Gemini keys.
+2. **Ollama host**: Run Ollama with the configured models on a GPU machine reachable from the backend.
+3. **Render Backend**: Deploy FastAPI web service configured with the database and `OLLAMA_BASE_URL`.
 4. **Vercel Frontend**: Deploy Vite SPA pointing `VITE_API_URL` to Render backend URL.
 
 ---
@@ -44,11 +44,16 @@ flowchart LR
 
 ---
 
-## 3. Step 2: AI Service (Google Gemini API)
+## 3. Step 2: AI Service (Ollama)
 
-1. Go to [Google AI Studio](https://aistudio.google.com/).
-2. Create a new API Key for model `gemini-2.0-flash`.
-3. Save this key for configuring `GEMINI_API_KEY` on Render.
+Render web services have no GPU, so the models must run on a separate host:
+
+1. On a GPU machine (4 GB VRAM or more), install Ollama and run `ollama pull qwen3:4b`, `ollama pull qwen3:1.7b` and `ollama pull qwen3-embedding:0.6b`.
+2. Make it reachable from the backend **over a private network only** (VPN, Tailscale, private networking or a tunnel with authentication). The Ollama API has no authentication, so never expose port 11434 publicly.
+3. Set `OLLAMA_BASE_URL` on Render to that private address.
+4. Run `alembic/pgvector_ollama_migration.sql` in Supabase, then `python scripts/backfill_ollama_embeddings.py --apply`.
+
+Without a reachable Ollama host, the backend still runs. Questions come from the curated bank, and answers are scored by a heuristic that is labelled as such in the UI.
 
 ---
 
@@ -78,7 +83,7 @@ flowchart LR
    | `SUPABASE_URL` | `https://[YOUR_REF].supabase.co` |
    | `SUPABASE_PUBLISHABLE_KEY` | Your Supabase Publishable Key |
    | `SUPABASE_SECRET_KEY` | Your Supabase Secret Key |
-   | `GEMINI_API_KEY` | Your Google Gemini API Key |
+   | `OLLAMA_BASE_URL` | Private URL of your Ollama host |
    | `HOST` | `0.0.0.0` |
    | `PORT` | `10000` (Render defaults to `$PORT`) |
    | `DEBUG` | `false` |
@@ -122,4 +127,4 @@ flowchart LR
 - [ ] **Frontend Application**: `https://your-app.vercel.app` loads React UI cleanly
 - [ ] **CORS**: Verify no CORS errors appear in browser developer console
 - [ ] **Database Persistence**: Verify interview sessions create records in Supabase `interviews` table
-- [ ] **AI Responses**: Verify live Gemini AI responses are returned during interview sessions
+- [ ] **AI Responses**: `GET /api/health` reports `ai_provider: ok` and interview answers show AI (not heuristic) scores
