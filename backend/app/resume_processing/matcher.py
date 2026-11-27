@@ -48,6 +48,30 @@ class MatchResult:
     candidate_profile: Optional[ExtractedCandidateProfile] = None
 
 
+LANGUAGE_ALTERNATIVES_REQUIRED = 2
+
+# Role-definition keys whose entries are interchangeable options (a backend role accepts
+# Spring Boot OR Django OR FastAPI ...). Value = how many options a candidate is expected to show.
+ALTERNATIVE_GROUPS = {
+    "programming_languages": LANGUAGE_ALTERNATIVES_REQUIRED,
+    "frameworks": 2,
+    "databases": 2,
+    "cloud_platforms": 1,
+    "visualization": 2,
+}
+
+
+def alternative_groups(role_profile) -> list:
+    """[(items, needed)] for the alternative groups present in this role definition."""
+    raw = role_profile.raw_role_data or {}
+    groups = []
+    for key, needed in ALTERNATIVE_GROUPS.items():
+        items = raw.get(key)
+        if isinstance(items, list) and items:
+            groups.append(([str(i) for i in items], min(needed, len(items))))
+    return groups
+
+
 class RoleMatcher:
     """Matches a candidate profile strictly against one selected technical role."""
 
@@ -167,6 +191,14 @@ class RoleMatcher:
                     partial_matches.append(match)
             else:
                 missing_areas.append(role_skill)
+
+        # Alternative groups (languages, frameworks, databases, cloud platforms...): once the
+        # candidate evidences enough options, the remaining options are not reported as gaps.
+        strong = {m.topic for m in matched_areas}
+        for items, needed in alternative_groups(role_profile):
+            if sum(1 for i in items if i in strong) >= needed:
+                options = set(items)
+                missing_areas = [m for m in missing_areas if m not in options]
 
         # Identify unrelated skills (skills present on resume but outside selected role)
         unrelated_skills: List[str] = []
@@ -330,6 +362,14 @@ class RoleMatcher:
                 ("random forest", 0.93),
                 ("scikit-learn", 0.92),
                 ("churn prediction", 0.90),
+                ("machine learning", 0.95),
+                ("ml", 0.92),
+                ("rag", 0.92),
+                ("retrieval-augmented generation", 0.95),
+                ("embeddings", 0.92),
+                ("chromadb", 0.90),
+                ("hugging face", 0.92),
+                ("langgraph", 0.92),
             ],
             "supervised learning": [
                 ("classification", 0.90),
@@ -556,19 +596,6 @@ class RoleMatcher:
                 ("developed", 0.88),
                 ("application development", 0.92),
             ],
-            "machine learning": [
-                ("machine learning", 0.95),
-                ("ml", 0.92),
-                ("classification model", 0.95),
-                ("rag", 0.92),
-                ("retrieval-augmented generation", 0.95),
-                ("embeddings", 0.92),
-                ("chromadb", 0.90),
-                ("hugging face", 0.92),
-                ("langgraph", 0.92),
-                ("scikit-learn", 0.92),
-                ("xgboost", 0.92),
-            ],
             "network security": [
                 ("firewall", 0.90),
                 ("ids", 0.90),
@@ -581,6 +608,41 @@ class RoleMatcher:
                 ("vulnerability assessment", 0.95),
                 ("penetration testing", 0.92),
                 ("security audit", 0.88),
+            ],
+            # --- Implied evidence for common backend/engineering concepts ---------
+            "message queues": [
+                ("message queue", 0.90), ("message broker", 0.88), ("rabbitmq", 0.88), ("kafka", 0.88),
+                ("amazon sqs", 0.86), ("pub/sub", 0.84), ("celery", 0.80), ("amqp", 0.86),
+            ],
+            "sql": [
+                ("sql", 0.92), ("postgresql", 0.85), ("mysql", 0.85), ("sql server", 0.88), ("sqlite", 0.80),
+                ("relational database", 0.82), ("query optimization", 0.82), ("stored procedure", 0.84),
+            ],
+            "concurrency": [
+                ("concurrency", 0.92), ("distributed lock", 0.85), ("multithreading", 0.86), ("multi-threading", 0.86),
+                ("goroutine", 0.84), ("thread pool", 0.84), ("race condition", 0.84), ("asyncio", 0.80),
+                ("mutex", 0.84), ("parallel processing", 0.80),
+            ],
+            "backend development": [
+                ("backend engineer", 0.88), ("backend developer", 0.90), ("back-end", 0.84), ("backend services", 0.86),
+                ("server-side", 0.84), ("microservices", 0.80),
+            ],
+            "server-side programming": [
+                ("server-side", 0.88), ("backend engineer", 0.84), ("backend developer", 0.84), ("node.js", 0.80),
+                ("nestjs", 0.80), ("django", 0.80), ("spring boot", 0.80), ("fastapi", 0.80), ("express", 0.78),
+            ],
+            "http": [
+                ("http", 0.92), ("rest api", 0.82), ("restful", 0.82), ("grpc", 0.78), ("websocket", 0.80),
+            ],
+            "crud operations": [
+                ("crud", 0.92), ("rest api", 0.78), ("restful", 0.78),
+            ],
+            "server architecture": [
+                ("microservices", 0.82), ("distributed system", 0.84), ("domain-driven design", 0.82),
+                ("load balanc", 0.82), ("system design", 0.82), ("event-driven", 0.80),
+            ],
+            "caching": [
+                ("cache", 0.88), ("caching", 0.92), ("redis", 0.82), ("memcached", 0.84), ("cdn", 0.78),
             ],
         }
 
@@ -596,13 +658,13 @@ class RoleMatcher:
                     for bullet in item.bullet_points or [item.description]:
                         b_lower = bullet.lower()
                         for assoc_phrase, conf in associations:
-                            if assoc_phrase in b_lower:
+                            if _phrase_in(assoc_phrase, b_lower):
                                 return conf, bullet.strip(), sec_disp, item.title or sec_disp
 
         for sentence in (candidate.parsed_resume.all_sentences if candidate.parsed_resume else []):
             s_lower = sentence.lower()
             for assoc_phrase, conf in associations:
-                if assoc_phrase in s_lower:
+                if _phrase_in(assoc_phrase, s_lower):
                     return conf, sentence.strip(), "General Resume", "Resume"
 
         return None
@@ -621,6 +683,16 @@ class RoleMatcher:
 
 # Global matcher instance
 _matcher_instance: Optional[RoleMatcher] = None
+
+
+def _phrase_in(phrase: str, text: str) -> bool:
+    """Whole-word/phrase containment; a trailing partial word (e.g. 'load balanc') may extend."""
+    if not phrase or not text:
+        return False
+    prefix = r"(?<![a-z0-9])" if phrase[0].isalnum() else ""
+    # Allow plural endings ("distributed lock" matches "distributed locks").
+    suffix = "" if phrase.endswith(("balanc",)) else (r"(?:s|es)?(?![a-z0-9])" if phrase[-1].isalnum() else "")
+    return re.search(prefix + re.escape(phrase) + suffix, text) is not None
 
 
 def get_matcher() -> RoleMatcher:
