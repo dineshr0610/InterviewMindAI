@@ -13,12 +13,15 @@ Design contract
 
 from __future__ import annotations
 
+import copy
+import hashlib
 import json
 import logging
 import os
 import re
+import threading
 import time
-from typing import Any, Dict, Iterable, List, Optional, Set
+from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
@@ -31,6 +34,17 @@ from app.resume_processing.schemas import AIResumeAnalysisOutput
 logger = logging.getLogger("interviewmind.resume_processing.ai_analyzer")
 
 AI_ANALYSIS_TIMEOUT_SECONDS = float(os.getenv("RESUME_AI_TIMEOUT_SECONDS", "45"))
+# How long a successful analysis for the same resume+role is reused.
+AI_ANALYSIS_CACHE_TTL_SECONDS = float(os.getenv("RESUME_AI_CACHE_TTL_SECONDS", "3600"))
+AI_ANALYSIS_CACHE_MAX_ENTRIES = 64
+# One extra attempt after a short pause when Gemini is overloaded (503) or times out.
+AI_ANALYSIS_RETRY_BACKOFF_SECONDS = float(os.getenv("RESUME_AI_RETRY_BACKOFF_SECONDS", "4"))
+
+# prompt-hash -> (expires_at, sanitized_result)
+_ANALYSIS_CACHE: Dict[str, Tuple[float, Dict[str, Any]]] = {}
+_CACHE_LOCK = threading.Lock()
+# prompt-hash -> lock, so concurrent identical requests share one Gemini call.
+_INFLIGHT_LOCKS: Dict[str, threading.Lock] = {}
 
 VALID_STATUSES = ("strong_match", "partial_match", "missing_evidence")
 MAX_ITEMS = 15
@@ -553,6 +567,61 @@ DETERMINISTIC COMPETENCY MATRIX (Verified Evidence):
 
 {SCHEMA_INSTRUCTION}
 """
+        cache_key = hashlib.sha256(prompt.encode("utf-8")).hexdigest()
+        cached = self._cache_get(cache_key)
+        if cached is not None:
+            logger.info("Gemini resume analysis served from cache.")
+            return cached
+
+        with _CACHE_LOCK:
+            inflight = _INFLIGHT_LOCKS.setdefault(cache_key, threading.Lock())
+
+        with inflight:
+            # Another request may have completed the same analysis while we waited.
+            cached = self._cache_get(cache_key)
+            if cached is not None:
+                logger.info("Gemini resume analysis served from cache (deduplicated).")
+                return cached
+
+            result = self._call_gemini(prompt, profile, role)
+            if result is None and AI_ANALYSIS_RETRY_BACKOFF_SECONDS > 0:
+                logger.warning(
+                    "Retrying Gemini resume analysis once in %.0fs...",
+                    AI_ANALYSIS_RETRY_BACKOFF_SECONDS,
+                )
+                time.sleep(AI_ANALYSIS_RETRY_BACKOFF_SECONDS)
+                result = self._call_gemini(prompt, profile, role)
+
+            if result:
+                self._cache_put(cache_key, result)
+
+        with _CACHE_LOCK:
+            _INFLIGHT_LOCKS.pop(cache_key, None)
+        return result
+
+    @staticmethod
+    def _cache_get(key: str) -> Optional[Dict[str, Any]]:
+        with _CACHE_LOCK:
+            entry = _ANALYSIS_CACHE.get(key)
+            if not entry:
+                return None
+            expires_at, value = entry
+            if time.time() >= expires_at:
+                _ANALYSIS_CACHE.pop(key, None)
+                return None
+            return copy.deepcopy(value)
+
+    @staticmethod
+    def _cache_put(key: str, value: Dict[str, Any]) -> None:
+        with _CACHE_LOCK:
+            if len(_ANALYSIS_CACHE) >= AI_ANALYSIS_CACHE_MAX_ENTRIES:
+                oldest = min(_ANALYSIS_CACHE, key=lambda k: _ANALYSIS_CACHE[k][0])
+                _ANALYSIS_CACHE.pop(oldest, None)
+            _ANALYSIS_CACHE[key] = (time.time() + AI_ANALYSIS_CACHE_TTL_SECONDS, copy.deepcopy(value))
+
+    def _call_gemini(
+        self, prompt: str, profile: ExtractedCandidateProfile, role: RoleProfile
+    ) -> Optional[Dict[str, Any]]:
         try:
             messages = [
                 SystemMessage(content=SYSTEM_PROMPT),

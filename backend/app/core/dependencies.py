@@ -9,7 +9,7 @@ from typing import AsyncGenerator
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.database import async_session_factory
+from app.core.database import get_session_factory
 
 
 async def get_db_session() -> AsyncGenerator[AsyncSession, None]:
@@ -19,7 +19,7 @@ async def get_db_session() -> AsyncGenerator[AsyncSession, None]:
     Yields:
         An async SQLAlchemy session.
     """
-    async with async_session_factory() as session:
+    async with get_session_factory()() as session:
         try:
             yield session
             await session.commit()

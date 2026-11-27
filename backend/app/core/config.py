@@ -29,6 +29,9 @@ class Settings(BaseSettings):
     DATABASE_URL: str = "postgresql+asyncpg://postgres:postgres@localhost:5432/interviewmind"
     DIRECT_URL: str = "postgresql+asyncpg://postgres:postgres@localhost:5432/interviewmind"
     DATABASE_ECHO: bool = False
+    # Use a local SQLite DB if the primary DB is unreachable at startup.
+    DB_FALLBACK_TO_SQLITE: bool = True
+    SQLITE_FALLBACK_URL: str = "sqlite+aiosqlite:///./interviewmind_local.db"
 
     # Supabase Credentials
     SUPABASE_URL: str = ""
