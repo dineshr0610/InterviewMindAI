@@ -1,5 +1,5 @@
 import api from './api'
-import { StartInterviewRequest, AnswerRequest } from '../types'
+import { StartInterviewRequest, AnswerRequest, CodingProblem, CodeSubmissionResponse, FinalAssessment } from '../types'
 
 function topicFromRole(role?: string): string {
   const r = (role || '').toLowerCase().trim()
@@ -125,6 +125,34 @@ export const interviewService = {
     const response = await api.get(`/api/interview/roles/normalize?role=${encodeURIComponent(role)}`)
     const resData = response.data
     return (resData.data && resData.data.normalized_role) || resData.normalized_role || role
+  },
+
+  /** Stage 3: fetch a role-specific coding problem (interview must be completed). */
+  async getCodingProblem(interviewId: string, difficulty?: string): Promise<CodingProblem> {
+    const response = await api.post(`/api/interview/${interviewId}/coding/problem`, {
+      difficulty: difficulty || undefined,
+    })
+    const resData = response.data
+    const payload = resData.data || resData
+    return payload.problem
+  },
+
+  /** Stage 3: run a submission in the backend sandbox; returns the result and the updated final assessment. */
+  async submitCode(interviewId: string, problemId: string, sourceCode: string): Promise<CodeSubmissionResponse> {
+    const response = await api.post(`/api/interview/${interviewId}/coding/submit`, {
+      problem_id: problemId,
+      source_code: sourceCode,
+    })
+    const resData = response.data
+    return resData.data || resData
+  },
+
+  /** Stage 4: the stored final assessment for a completed interview. */
+  async getFinalAssessment(interviewId: string): Promise<FinalAssessment> {
+    const response = await api.get(`/api/interview/${interviewId}/assessment`)
+    const resData = response.data
+    const payload = resData.data || resData
+    return payload.final_assessment || payload
   },
 
   async checkHealth() {

@@ -3,6 +3,11 @@ import { useEffect, useState } from 'react'
 import { Header } from '../../components/layout/Header'
 import { Footer } from '../../components/layout/Footer'
 import { PerformanceAnalysis } from '../../components/interview/PerformanceAnalysis'
+import { CodingTest } from '../../components/interview/CodingTest'
+import { FinalReport } from '../../components/interview/FinalReport'
+import { StageProgress } from '../../components/interview/StageProgress'
+import { interviewService } from '../../services/interviewService'
+import type { FinalAssessment } from '../../types'
 import { ChatTimeline } from '../../components/interview/ChatTimeline'
 import { LoadingSpinner } from '../../components/common/LoadingSpinner'
 import { Button } from '../../components/ui/Button'
@@ -39,6 +44,31 @@ export default function InterviewPage() {
   const [recording, setRecording] = useState(false)
   const [questionSpeaking, setQuestionSpeaking] = useState(false)
   const [isListeningForInput, setIsListeningForInput] = useState(false)
+  // Post-interview stage flow: Stage 2 review -> Stage 3 coding -> Stage 4 report.
+  const [postStage, setPostStage] = useState<'review' | 'coding' | 'report'>('review')
+  const [codingSkipped, setCodingSkipped] = useState(false)
+  const [assessment, setAssessment] = useState<FinalAssessment | null>(null)
+  const [reportError, setReportError] = useState<string | null>(null)
+  const [reportLoading, setReportLoading] = useState(false)
+
+  const openReport = async (fromCoding: FinalAssessment | null, skipped: boolean) => {
+    if (!session) return
+    setCodingSkipped(skipped)
+    setPostStage('report')
+    setReportError(null)
+    if (fromCoding) {
+      setAssessment(fromCoding)
+      return
+    }
+    setReportLoading(true)
+    try {
+      setAssessment(await interviewService.getFinalAssessment(session.id))
+    } catch (err) {
+      setReportError(err instanceof Error ? err.message : 'Could not load the final report')
+    } finally {
+      setReportLoading(false)
+    }
+  }
 
   const media = useMediaDevices()
 
@@ -161,21 +191,60 @@ export default function InterviewPage() {
         <Header title={`Interview Complete - ${session.role}`} />
 
         <main className="flex-1 px-4 py-8 md:px-6 lg:px-8">
-          <div className="max-w-5xl mx-auto">
-            <PerformanceAnalysis
-              messages={session.messages}
-              candidateName={session.candidateName}
-              role={session.role}
-              startTime={session.startTime}
-              endTime={session.endTime}
-              resumeUsed={session.resumeUsed}
+          <div className="max-w-5xl mx-auto space-y-6">
+            <StageProgress
+              current={postStage === 'review' ? 'interview' : postStage}
+              completed={[
+                ...(session.resumeUsed ? (['resume'] as const) : []),
+                'interview',
+                ...(postStage === 'report' && !codingSkipped ? (['coding'] as const) : []),
+                ...(postStage === 'report' && assessment ? (['report'] as const) : []),
+              ]}
+              skipped={[
+                ...(session.resumeUsed ? [] : (['resume'] as const)),
+                ...(codingSkipped ? (['coding'] as const) : []),
+              ]}
             />
 
-            <div className="mt-6 flex justify-center">
-              <Button variant="outline" onClick={() => navigate('/')}>
-                Start New Interview
-              </Button>
-            </div>
+            {postStage === 'review' && (
+              <>
+                <PerformanceAnalysis
+                  messages={session.messages}
+                  candidateName={session.candidateName}
+                  role={session.role}
+                  startTime={session.startTime}
+                  endTime={session.endTime}
+                  resumeUsed={session.resumeUsed}
+                />
+                <div className="flex flex-wrap justify-center gap-3">
+                  <Button onClick={() => setPostStage('coding')}>Continue to Stage 3: Coding Test</Button>
+                  <Button variant="ghost" onClick={() => openReport(null, true)}>Skip coding and view final report</Button>
+                </div>
+              </>
+            )}
+
+            {postStage === 'coding' && (
+              <CodingTest
+                interviewId={session.id}
+                difficulty={session.currentDifficulty || session.difficulty}
+                onFinished={(fa) => openReport(fa, false)}
+                onSkip={() => openReport(null, true)}
+              />
+            )}
+
+            {postStage === 'report' && (
+              <>
+                {reportLoading && <LoadingSpinner message="Building your final report..." />}
+                {reportError && <p className="text-warning">{reportError}</p>}
+                {assessment && <FinalReport assessment={assessment} />}
+                <div className="flex flex-wrap justify-center gap-3">
+                  {codingSkipped && (
+                    <Button variant="outline" onClick={() => setPostStage('coding')}>Take the coding test</Button>
+                  )}
+                  <Button variant="outline" onClick={() => navigate('/')}>Start New Interview</Button>
+                </div>
+              </>
+            )}
           </div>
         </main>
 
