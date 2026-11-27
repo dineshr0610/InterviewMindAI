@@ -38,6 +38,7 @@ def main() -> int:
     parser.add_argument("--base", default="http://localhost:8000")
     parser.add_argument("--resume", required=True)
     parser.add_argument("--role", default="Backend Developer")
+    parser.add_argument("--answers", type=int, default=len(ANSWERS), help="number of answers to submit (each is a real LLM evaluation)")
     args = parser.parse_args()
 
     c = httpx.Client(base_url=args.base, timeout=600)
@@ -70,7 +71,7 @@ def main() -> int:
     step(f"start: id={interview_id}", t)
     print(f"  Q1: {question}")
 
-    for i, answer in enumerate(ANSWERS, 1):
+    for i, answer in enumerate(ANSWERS[: args.answers], 1):
         t = time.perf_counter()
         res = data(c.post("/api/interview/answer", json={"interview_id": interview_id, "answer": answer}))
         tech = res.get("technical_evaluation") or {}
@@ -86,6 +87,26 @@ def main() -> int:
     step(f"end: overall={fa.get('overall_assessment')} answered={fa.get('questions_answered')} "
          f"sources={fa.get('evaluation_sources')} misconceptions={fa.get('misconceptions_detected')} "
          f"difficulty={fa.get('difficulty_progression')}", t)
+
+    # Stage 3: coding test, submitting the dataset's reference solution
+    t = time.perf_counter()
+    problem = data(c.post(f"/api/interview/{interview_id}/coding/problem", json={}))["problem"]
+    step(f"coding problem: {problem['id']} ({problem['difficulty']}), {problem.get('hidden_test_count')} hidden tests", t)
+    import json as _json
+    dataset = _json.loads((Path(__file__).resolve().parent.parent / "data" / "coding" / "coding_problems.json").read_text(encoding="utf-8"))
+    ref = next(p for p in dataset["problems"] if p["id"] == problem["id"])["reference_solution"]
+    source = (Path(__file__).resolve().parent.parent / "data" / "coding" / ref).read_text(encoding="utf-8")
+    t = time.perf_counter()
+    sub = data(c.post(f"/api/interview/{interview_id}/coding/submit", json={"problem_id": problem["id"], "source_code": source}))
+    r = sub["result"]
+    step(f"coding submit: {r['passed']}/{r['total']} passed, score={r['coding_score']}, exec={r.get('execution_time_ms')} ms, sandbox={r.get('sandbox')}", t)
+
+    # Stage 4: final report from stored results
+    t = time.perf_counter()
+    fa = data(c.get(f"/api/interview/{interview_id}/assessment"))["final_assessment"]
+    stages = {k: v["score"] for k, v in fa["stage_scores"]["stages"].items()}
+    step(f"final report: overall={fa['stage_scores']['overall_score']} stages={stages} "
+         f"plan_focus={len(fa['training_plan']['focus_areas'])} weeks={len(fa['training_plan']['schedule'])}", t)
 
     t = time.perf_counter()
     hist = data(c.get(f"/api/interview/{interview_id}/history"))

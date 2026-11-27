@@ -6,18 +6,26 @@
 
 ## 1. Project Overview
 
-InterviewMind AI automates technical interviewing by generating adaptive, role-specific questions and providing real-time evaluation feedback (scores, strengths, improvements, and follow-up questions). The platform adapts question difficulty based on candidate performance and maintains complete interview history transcripts.
+InterviewMind AI is a four-stage interview-preparation platform. Every stage feeds the next:
+
+| Stage | What happens | Output |
+|---|---|---|
+| **1. Resume check & job-role match** | Upload a PDF/DOCX resume, pick one of 10 roles. Text is extracted, cleaned and matched deterministically against the role; a local LLM adds a grounded qualitative analysis | Role match score (0-100), resume strength, matched/missing skills, project & experience evidence, recommendations |
+| **2. Technical interview** | Questions from the resume, the role and a 3,146-question bank (semantic + rule-based retrieval). Answers by text or voice (browser speech-to-text). Adaptive difficulty, bounded follow-ups, misconception diagnosis | Per-answer score, correctness/understanding/reasoning/communication, misconceptions, a better example answer |
+| **3. Coding test** | A role-specific problem (16 problems, every role covered) runs in an isolated sandbox against public and hidden tests | Tests passed, execution time, estimated complexity vs. reference, code quality, coding score |
+| **4. Final result & training plan** | Combines the stored results of stages 1-3 | Per-stage scores (unmeasured stages are shown as "Not measured"), skill gaps, misconceptions, prioritised training plan with official resources and a weekly roadmap |
+
+All AI runs locally through **Ollama**; no cloud AI keys are needed. When the model is unavailable, the app keeps working with clearly labelled fallbacks and never invents AI scores.
 
 ---
 
 ## 2. Core Features
 
-- **Adaptive Question Generation**: Dynamically crafts interview questions based on topic, role, and difficulty level (Easy, Medium, Hard).
-- **Intelligent Answer Evaluation**: Scores candidate responses on a scale of 1-10 with detailed feedback, strengths, and area-for-improvement recommendations.
-- **LangGraph AI Engine Integration**: Modular AI agent workflow built with state graphs and LLM chains.
-- **Supabase PostgreSQL & Vector Store**: Fully asynchronous ORM with Alembic schema migration control and pgvector integration.
-- **Interactive OpenAPI Documentation**: Built-in Swagger UI and ReDoc interface for all REST endpoints.
-- **Production-Ready Architecture**: Decoupled frontend (Vercel) and backend (Render) setup with fallback rule-based evaluation safeguards.
+- **Local AI provider** (`backend/ai_engine/providers/ollama_client.py`): timeouts, bounded retries, fallback model, JSON-schema output validated with Pydantic, health checks.
+- **Deterministic interview control**: the LLM writes and grades questions; state transitions, difficulty and follow-up depth are rule-based (no infinite loops).
+- **Sandboxed code execution**: separate interpreter, scrubbed environment, Windows Job Object or POSIX rlimits, audit hook, judging outside the sandbox.
+- **Offline-capable retrieval**: Supabase pgvector when configured, otherwise a local embedding index over the curated bank.
+- **SQLite fallback**: if the configured PostgreSQL database is unreachable, the backend uses `backend/interviewmind_local.db`.
 
 ---
 
@@ -124,120 +132,134 @@ project/
 
 ---
 
-## 6. Backend Setup
+## 6. Quick start on Windows (recommended)
 
-```bash
-cd backend
+Prerequisites, each installed once:
+1. **Python 3.10+** from https://www.python.org/downloads/ (tick *Add python.exe to PATH*).
+2. **Node.js 18+ LTS** from https://nodejs.org/.
+3. **Ollama**: `winget install --id Ollama.Ollama`, then pull the models (about 4.5 GB):
+   ```powershell
+   ollama pull qwen3:4b
+   ollama pull qwen3:1.7b
+   ollama pull qwen3-embedding:0.6b
+   ```
 
-# Create virtual environment
-python -m venv venv
+Then, from the project folder (double-click or run in a terminal):
 
-# Activate virtual environment
-# Windows:
-.\venv\Scripts\activate
-# Linux/macOS:
-source venv/bin/activate
+| Script | What it does |
+|---|---|
+| `check.bat` | Checks Python, Node/npm, backend and frontend dependencies, `.env` files, Ollama and its models, and ports 8000/3000. Changes nothing. |
+| `run.bat` | Runs the same checks and installs missing dependencies **only if they are missing**. Starts Ollama if needed, then the backend (port 8000) and frontend (port 3000) in **separate windows**. Waits for `/api/health` and prints the URLs. Refuses to start a second copy of a server that is already running. |
+| `stop.bat` | Stops only the processes `run.bat` started (recorded in `.launcher\pids.json`). |
 
-# Install dependencies
-pip install -r requirements.txt
-```
+Open **http://localhost:3000**. API docs: http://127.0.0.1:8000/docs.
+
+The launchers never create or overwrite `.env` files and never delete databases, datasets or `node_modules`.
+`run.bat --no-pause` skips the final "press any key" prompt.
 
 ---
 
-## 7. Frontend Setup
+## 7. Manual setup (any OS)
 
 ```bash
-cd frontend
+# Backend
+cd backend
+python -m venv .venv                     # optional; run.bat also uses .venv if present
+.venv\Scripts\activate                   # Windows  (source .venv/bin/activate on Linux/macOS)
+pip install -r requirements.txt
+python -m uvicorn main:app --host 127.0.0.1 --port 8000
 
-# Install node dependencies
+# Frontend (second terminal)
+cd frontend
 npm install
+npm run dev                              # http://localhost:3000
 ```
 
 ---
 
 ## 8. Environment Variables
 
-### Backend (`backend/.env`)
+`backend/.env` is optional; every value has a working local default. See `backend/.env.example` for the full list.
+
 ```env
+# Database: leave unset (or unreachable) to use the local SQLite fallback
 DATABASE_URL=postgresql://postgres.your_ref:password%40@aws-1-ap-south-1.pooler.supabase.com:5432/postgres
-DIRECT_URL=postgresql://postgres.your_ref:password%40@aws-1-ap-south-1.pooler.supabase.com:5432/postgres
 SUPABASE_URL=https://your_ref.supabase.co
-SUPABASE_PUBLISHABLE_KEY=your_key
 SUPABASE_SECRET_KEY=your_secret
-OLLAMA_BASE_URL=http://localhost:11434
+
+# Local AI (defaults shown)
+OLLAMA_BASE_URL=http://127.0.0.1:11434
 OLLAMA_CHAT_MODEL=qwen3:4b
 OLLAMA_FALLBACK_CHAT_MODEL=qwen3:1.7b
 OLLAMA_EMBEDDING_MODEL=qwen3-embedding:0.6b
 OLLAMA_EMBEDDING_DIMENSIONS=1024
-HOST=0.0.0.0
-PORT=8000
-DEBUG=true
-CORS_ORIGINS=["http://localhost:5173","http://localhost:3000"]
+OLLAMA_EMBEDDING_NUM_GPU=0          # embeddings on CPU so the chat model keeps the GPU
+OLLAMA_NUM_CTX=8192                 # keep fixed: changing it makes Ollama reload the model
+OLLAMA_THINK=false
+
+# Coding sandbox
+CODE_EXECUTION_ENABLED=true
+CODE_EXECUTION_TIMEOUT_SECONDS=8
+CODE_EXECUTION_MEMORY_MB=256
 ```
 
-### Frontend (`frontend/.env`)
-```env
-VITE_API_URL=http://localhost:8000
-```
+`frontend/.env`: `VITE_API_URL=http://localhost:8000` (this is also the default).
 
 ---
 
-## 9. Database Setup
+## 9. Database
 
-Apply database schema migrations to Supabase:
-
-```bash
-cd backend
-alembic upgrade head
-```
+- **Local (default)**: SQLite at `backend/interviewmind_local.db`, created automatically. Nothing to run.
+- **Supabase/PostgreSQL**: set `DATABASE_URL`, run `cd backend && alembic upgrade head`, then for semantic search run
+  `alembic/pgvector_ollama_migration.sql` and `python scripts/backfill_ollama_embeddings.py --apply` (the backfill is a dry run without `--apply`).
 
 ---
 
-## 10. Running the Project
+## 10. Testing
 
-### Start Ollama (local AI)
-```bash
-ollama pull qwen3:4b
-ollama pull qwen3:1.7b
-ollama pull qwen3-embedding:0.6b
-# The Ollama desktop app runs the server; otherwise: ollama serve
-```
-`GET /api/health` reports whether Ollama is reachable and each model is installed.
-
-### Start Backend
-```bash
+```powershell
 cd backend
-uvicorn main:app --reload --port 8000
+python -m pytest -q                                   # unit, API, sandbox and mocked end-to-end tests (no model needed)
+$env:RUN_OLLAMA_INTEGRATION=1; python -m pytest tests/integration -q -s   # 3 short real-model smoke tests
+python scripts/validate_question_bank.py              # dataset validation
+python scripts/audit_datasets.py                      # dataset audit (see DATASET_AUDIT.md)
+python scripts/e2e_interview_smoke.py --base http://127.0.0.1:8000 --answers 1 --resume "..\RESUME\3.Backend Developer Resume - Anitha Rajendran.pdf"
+cd ..\frontend; npx tsc -b; npm run build
 ```
 
-### Start Frontend
-```bash
-cd frontend
-npm run dev
-```
+The `e2e_interview_smoke.py` command runs the live journey against a running app.
 
-Visit the application at: `http://localhost:5173`
+**Performance on an RTX 2050 (4 GB):** `qwen3:4b` generates about 4-5 tokens/s (55% of the model fits on the GPU). Expect about 10-40 s per generated question, 30-90 s per answer evaluation and 1-4 min for the one-time resume analysis. See `OVERNIGHT_PROGRESS.md` for measurements.
 
 ---
 
 ## 11. API Documentation
 
-Interactive OpenAPI documentation is generated automatically:
+Interactive docs: **Swagger UI** `http://127.0.0.1:8000/docs`, **ReDoc** `http://127.0.0.1:8000/redoc`.
 
-- **Swagger UI**: `http://localhost:8000/docs`
-- **ReDoc**: `http://localhost:8000/redoc`
-
-### Core API Endpoints
-- `GET /api/health` — Health check status (DB + AI Provider)
-- `POST /api/interview/start` — Initiate new interview session
-- `POST /api/interview/answer` — Submit answer & receive evaluation
-- `GET /api/interview/{id}` — Retrieve current interview status
-- `GET /api/interview/{id}/history` — Retrieve full Q&A transcript
-- `POST /api/interview/{id}/end` — Conclude interview session
+| Stage | Endpoint |
+|---|---|
+| - | `GET /api/health`: database mode, Ollama status, installed models, semantic index state |
+| 1 | `POST /api/interview/resume/upload`: PDF/DOCX, at most 5 MB; returns extracted text |
+| 1 | `POST /api/interview/resume/analyze`: deterministic match plus optional AI analysis |
+| 2 | `POST /api/interview/start`, `POST /api/interview/answer`, `GET /api/interview/{id}/history`, `POST /api/interview/{id}/end` |
+| 3 | `POST /api/interview/{id}/coding/problem`, `POST /api/interview/{id}/coding/submit` (interview must be completed) |
+| 4 | `GET /api/interview/{id}/assessment`: final report with `stage_scores` and `training_plan` |
 
 ---
 
-## 12. Deployment Overview
+## 12. Known limitations
+
+- **Speed:** local inference is slow on a 4 GB GPU (see Testing). A GPU with 8 GB or more can use `OLLAMA_CHAT_MODEL=qwen3:8b`.
+- **Coding sandbox:** layered process isolation, not a VM. Windows has no network namespace (sockets are blocked by an audit hook). Python only. For untrusted multi-user hosting, use a container or judge service and set `CODE_EXECUTION_ENABLED=false`.
+- **Estimates:** complexity and code quality come from static analysis and are labelled as estimates.
+- **Datasets:** see `DATASET_AUDIT.md`. Reference answers are unverified, `role_requirements.json` covers 2 of 10 roles, and there are 122 near-duplicate question pairs.
+- **No authentication:** the app is designed for local single-user use.
+- **Supabase:** the configured project in this repository's `.env` was unreachable during development, so pgvector paths are tested with mocks only.
+
+---
+
+## 13. Deployment Overview
 
 - **Frontend**: Deployed as a static Single Page Application to **Vercel**.
 - **Backend**: Deployed as an async Python Web Service to **Render**.

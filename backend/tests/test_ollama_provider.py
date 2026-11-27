@@ -177,3 +177,10 @@ def test_no_gemini_dependency_remains_importable():
     import importlib.util
 
     assert importlib.util.find_spec("ai_engine.key_pool") is None
+
+
+def test_localhost_base_url_is_normalised_to_ipv4(monkeypatch):
+    monkeypatch.setenv("OLLAMA_BASE_URL", "http://localhost:11434/")
+    assert OllamaConfig.from_env().base_url == "http://127.0.0.1:11434"
+    monkeypatch.setenv("OLLAMA_BASE_URL", "http://gpu-box.local:11434")
+    assert OllamaConfig.from_env().base_url == "http://gpu-box.local:11434"

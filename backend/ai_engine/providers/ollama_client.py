@@ -83,7 +83,7 @@ def _env_int(name: str, default: int) -> int:
 
 @dataclass(frozen=True)
 class OllamaConfig:
-    base_url: str = "http://localhost:11434"
+    base_url: str = "http://127.0.0.1:11434"
     chat_model: str = "qwen3:4b"
     fallback_chat_model: str = "qwen3:1.7b"
     embedding_model: str = "qwen3-embedding:0.6b"
@@ -106,7 +106,9 @@ class OllamaConfig:
     @classmethod
     def from_env(cls) -> "OllamaConfig":
         return cls(
-            base_url=os.getenv("OLLAMA_BASE_URL", cls.base_url).rstrip("/"),
+            # On Windows "localhost" resolves to ::1 first and a refused IPv6 connect costs ~2 s;
+            # Ollama listens on IPv4 by default, so use the loopback address directly.
+            base_url=re.sub(r"//localhost(?=[:/]|$)", "//127.0.0.1", os.getenv("OLLAMA_BASE_URL", cls.base_url)).rstrip("/"),
             chat_model=os.getenv("OLLAMA_CHAT_MODEL", cls.chat_model).strip(),
             fallback_chat_model=os.getenv("OLLAMA_FALLBACK_CHAT_MODEL", cls.fallback_chat_model).strip(),
             embedding_model=os.getenv("OLLAMA_EMBEDDING_MODEL", cls.embedding_model).strip(),
