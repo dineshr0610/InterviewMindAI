@@ -68,11 +68,39 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         logger.warning("Database initialization skipped: %s", exc)
         logger.info("Will connect on first database access.")
 
+    _start_local_ai()
+
     yield
 
     logger.info("Shutting down %s...", settings.APP_NAME)
     await close_db()
     logger.info("Shutdown complete.")
+
+
+def _start_local_ai() -> None:
+    """Warm up Ollama models and build the offline semantic index without blocking startup."""
+    import threading
+
+    def worker() -> None:
+        try:
+            from ai_engine.providers.ollama_client import get_ollama_client
+
+            client = get_ollama_client()
+            health = client.health()
+            logger.info("Ollama status: %s (%s)", health.get("status"), health.get("models"))
+            if health.get("status") == "unavailable":
+                logger.warning("Ollama is not reachable; AI features will use labelled fallbacks until it is started.")
+                return
+            if settings.AI_WARMUP_ON_STARTUP:
+                client.warm_up()
+            if settings.LOCAL_SEMANTIC_INDEX:
+                from ai_engine.services.question_bank_service import get_question_bank_service
+
+                get_question_bank_service().start_semantic_index(background=False)
+        except Exception as exc:  # never block or crash startup
+            logger.warning("Local AI startup tasks failed: %s", exc)
+
+    threading.Thread(target=worker, daemon=True, name="local-ai-startup").start()
 
 
 def create_app() -> FastAPI:

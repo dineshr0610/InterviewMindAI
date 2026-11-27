@@ -1,0 +1,92 @@
+"""
+Pytest configuration and shared fixtures for backend testing.
+
+No test may reach a real model server: an autouse fixture installs a fake
+Ollama client whose network methods raise ``OllamaUnavailableError`` (the same
+failure the app sees when Ollama is not running). Tests that need model output
+mock ``OllamaChatModel.invoke`` / the client explicitly. Real-model checks live
+in ``tests/integration`` and are skipped unless ``RUN_OLLAMA_INTEGRATION=1``.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from typing import AsyncGenerator, Generator
+
+import pytest
+from httpx import AsyncClient, ASGITransport
+
+from main import app
+
+
+@pytest.fixture(scope="session")
+def event_loop() -> Generator[asyncio.AbstractEventLoop, None, None]:
+    """Create a single event loop for the test session."""
+    loop = asyncio.new_event_loop()
+    yield loop
+    loop.close()
+
+
+class OfflineOllamaClient:
+    """Stand-in client: configuration is real, every model call fails as 'unavailable'."""
+
+    def __init__(self) -> None:
+        from ai_engine.providers.ollama_client import OllamaConfig
+
+        self.config = OllamaConfig()
+
+    def _fail(self, *args, **kwargs):
+        from ai_engine.providers.ollama_client import OllamaUnavailableError
+
+        raise OllamaUnavailableError("Ollama disabled in unit tests")
+
+    chat = chat_structured = embed = list_models = _fail
+
+    def health(self):
+        return {"status": "unavailable", "base_url": "test", "error": "disabled in unit tests", "models": {}}
+
+    def warm_up(self):
+        return None
+
+
+@pytest.fixture(autouse=True)
+def offline_local_ai(request, monkeypatch):
+    """Isolate every test from the real Ollama server and from cross-test caches."""
+    if request.node.get_closest_marker("ollama_integration"):
+        yield
+        return
+
+    from ai_engine.providers import ollama_client
+    from ai_engine.vectorstores import supabase_store
+    from app.resume_processing import ai_analyzer
+
+    ollama_client.set_ollama_client(OfflineOllamaClient())
+    ai_analyzer._ANALYSIS_CACHE.clear()
+    supabase_store.circuit.reset()
+    monkeypatch.setenv("AI_WARMUP_ON_STARTUP", "false")
+    monkeypatch.setattr("app.core.config.settings.AI_WARMUP_ON_STARTUP", False)
+    monkeypatch.setattr("app.core.config.settings.LOCAL_SEMANTIC_INDEX", False)
+
+    # Same canned response the suite used before the migration, so resume-analysis
+    # tests that do not patch the LLM keep their established expectations.
+    from langchain_core.messages import AIMessage
+    from ai_engine.models.llm import OllamaChatModel
+
+    def mock_invoke(*args, **kwargs):
+        return AIMessage(
+            content='{"summary": "Mock summary", "core_requirements": '
+            '[{"requirement": "Mock Req", "status": "missing_evidence", "confidence": 0.0}]}'
+        )
+
+    monkeypatch.setattr(OllamaChatModel, "invoke", mock_invoke)
+    yield
+    ollama_client.set_ollama_client(None)
+    ai_analyzer._ANALYSIS_CACHE.clear()
+
+
+@pytest.fixture
+async def async_client() -> AsyncGenerator[AsyncClient, None]:
+    """Provide an async test client for API testing."""
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        yield client

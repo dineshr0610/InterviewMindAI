@@ -1,10 +1,28 @@
+"""Supabase PostgreSQL + pgvector question retrieval.
+
+Embeddings are produced locally by Ollama (see ``embedding_provider``). They
+are stored in a dedicated column (default ``embedding_ollama``) next to the
+legacy 1536-d Gemini ``embedding`` column, so vectors from different models are
+never compared. Rows also carry ``metadata.embedding_model``; retrieval filters
+on it as a second guard.
+
+If Supabase is unreachable the retriever returns no documents and a circuit
+breaker skips remote calls for a cool-down period, so the local question bank
+fallback answers immediately instead of waiting on network timeouts.
+"""
+
 from __future__ import annotations
 
+import asyncio
+import json
 import logging
 import os
-from typing import List, Optional
+import re
+import threading
+import time
+from typing import Any, Dict, List, Optional
 
-import requests
+import httpx
 from dotenv import load_dotenv
 from langchain_core.callbacks import CallbackManagerForRetrieverRun
 from langchain_core.documents import Document
@@ -16,284 +34,181 @@ load_dotenv()
 
 logger = logging.getLogger("interviewmind.vectorstores.supabase")
 
-
 RAG_CANDIDATE_POOL_SIZE = 8
+_IDENT = re.compile(r"^[a-z_][a-z0-9_]*$")
+
+
+def _safe_identifier(value: str, default: str) -> str:
+    value = (value or "").strip()
+    return value if _IDENT.match(value) else default
+
+
+EMBEDDING_COLUMN = _safe_identifier(os.getenv("PGVECTOR_EMBEDDING_COLUMN", "embedding_ollama"), "embedding_ollama")
+MATCH_FUNCTION = _safe_identifier(
+    os.getenv("PGVECTOR_MATCH_FUNCTION", "match_document_embeddings_ollama"), "match_document_embeddings_ollama"
+)
+CIRCUIT_COOLDOWN_SECONDS = float(os.getenv("VECTOR_STORE_COOLDOWN_SECONDS", "300"))
+REMOTE_TIMEOUT_SECONDS = float(os.getenv("VECTOR_STORE_TIMEOUT_SECONDS", "5"))
+
+
+class _CircuitBreaker:
+    def __init__(self) -> None:
+        self._open_until = 0.0
+        self._lock = threading.Lock()
+
+    def is_open(self) -> bool:
+        with self._lock:
+            return time.time() < self._open_until
+
+    def trip(self, reason: str) -> None:
+        with self._lock:
+            self._open_until = time.time() + CIRCUIT_COOLDOWN_SECONDS
+        logger.warning("Vector store disabled for %.0fs: %s", CIRCUIT_COOLDOWN_SECONDS, reason)
+
+    def reset(self) -> None:
+        with self._lock:
+            self._open_until = 0.0
+
+
+circuit = _CircuitBreaker()
+
 
 class SupabaseVectorRetriever(BaseRetriever):
     k: int = RAG_CANDIDATE_POOL_SIZE
-    similarity_threshold: float = 0.70
+    similarity_threshold: float = float(os.getenv("PGVECTOR_SIMILARITY_THRESHOLD", "0.55"))
 
-    def get_filtered_documents(self, query: str, metadata_filter: dict = None) -> List[Document]:
-        supabase_url = os.getenv("SUPABASE_URL")
-        supabase_key = os.getenv("SUPABASE_SECRET_KEY")
-        db_url = os.getenv("DATABASE_URL")
+    # -- public API ------------------------------------------------------
+    def get_filtered_documents(self, query: str, metadata_filter: Optional[dict] = None) -> List[Document]:
+        supabase_url = os.getenv("SUPABASE_URL", "").strip()
+        supabase_key = os.getenv("SUPABASE_SECRET_KEY", "").strip()
+        db_url = os.getenv("DATABASE_URL", "").strip()
 
-        if not supabase_url and not db_url:
-            logger.warning("Neither SUPABASE_URL nor DATABASE_URL is configured.")
+        if not (supabase_url and supabase_key) and "postgres" not in db_url.lower():
+            return []
+        if circuit.is_open():
             return []
 
         try:
             query_embedding = embedding_provider.embed_query(query)
         except Exception as exc:
-            logger.error("Embedding generation failed: %s", exc)
+            logger.error("Query embedding failed: %s", exc)
             return []
 
-        if len(query_embedding) != 1536:
-            logger.error(
-                "Expected 1536-dimensional query embedding, got %d", len(query_embedding)
-            )
+        expected = embedding_provider.DIMENSIONS
+        if len(query_embedding) != expected:
+            logger.error("Expected %d-dimensional query embedding, got %d", expected, len(query_embedding))
             return []
 
-        rows = []
+        model_filter = dict(metadata_filter or {})
+        model_filter["embedding_model"] = embedding_provider.MODEL
+
+        rows: List[Dict[str, Any]] = []
+        remote_failed = False
         if supabase_url and supabase_key:
-            # Use the new filtered RPC
-            rpc_url = (
-                supabase_url.rstrip("/")
-                + "/rest/v1/rpc/match_document_embeddings_filtered"
-            )
-
-            headers = {
-                "apikey": supabase_key,
-                "Authorization": "Bearer " + supabase_key,
-                "Content-Type": "application/json",
-            }
-
-            payload = {
-                "query_embedding": query_embedding,
-                "match_threshold": self.similarity_threshold,
-                "match_count": self.k,
-            }
-            if metadata_filter:
-                payload["metadata_filter"] = metadata_filter
-
             try:
-                session = requests.Session()
-                from urllib3.util import Retry
-                from requests.adapters import HTTPAdapter
+                rows = self._query_rest(supabase_url, supabase_key, query_embedding, model_filter)
+            except Exception as exc:
+                remote_failed = True
+                logger.warning("Supabase REST vector search failed: %s", exc)
 
-                retries = Retry(total=2, backoff_factor=0.5, status_forcelist=[500, 502, 503, 504])
-                session.mount("https://", HTTPAdapter(max_retries=retries))
-
-                response = session.post(
-                    rpc_url,
-                    headers=headers,
-                    json=payload,
-                    timeout=3,
-                )
-                if response.status_code == 200:
-                    rows = response.json() or []
-                else:
-                    logger.error("Supabase REST RPC error: %s", response.text)
-            except Exception as rest_exc:
-                logger.warning("Supabase REST RPC retrieval failed, trying direct DB: %s", rest_exc)
-
-        if not rows and db_url and "postgres" in db_url.lower():
+        if not rows and "postgres" in db_url.lower():
             try:
-                import json
-                import asyncio
-                from sqlalchemy.ext.asyncio import create_async_engine
-                from sqlalchemy import text as sql_text
+                rows = _run_coro(self._query_direct(db_url, query_embedding, model_filter))
+                remote_failed = False
+            except Exception as exc:
+                remote_failed = True
+                logger.warning("Direct pgvector search failed: %s", exc)
 
-                async def _query_db():
-                    clean_db_url = db_url.replace("postgresql://", "postgresql+asyncpg://") if not db_url.startswith("postgresql+asyncpg") else db_url
-                    engine = create_async_engine(clean_db_url)
-                    emb_str = "[" + ",".join(str(f) for f in query_embedding) + "]"
-                    out_rows = []
-                    filter_clause = "AND metadata @> :filter" if metadata_filter else ""
-                    async with engine.connect() as conn:
-                        db_res = await conn.execute(
-                            sql_text(f"""
-                                SELECT id, content, metadata, (1 - (embedding <=> CAST(:emb AS vector))) AS similarity
-                                FROM public.document_embeddings
-                                WHERE embedding IS NOT NULL
-                                  {filter_clause}
-                                  AND (metadata->>'status' IS NULL OR metadata->>'status' != 'inactive')
-                                  AND (1 - (embedding <=> CAST(:emb AS vector))) >= :thresh
-                                ORDER BY similarity DESC
-                                LIMIT :k;
-                            """),
-                            {
-                                "emb": emb_str, 
-                                "thresh": self.similarity_threshold, 
-                                "k": self.k,
-                                "filter": json.dumps(metadata_filter) if metadata_filter else "{}"
-                            }
-                        )
-                        for r in db_res.fetchall():
-                            meta = r[2] if isinstance(r[2], dict) else json.loads(r[2] or "{}")
-                            out_rows.append({
-                                "id": str(r[0]),
-                                "content": r[1],
-                                "metadata": meta,
-                                "similarity": float(r[3]) if r[3] is not None else 0.0
-                            })
-                    await engine.dispose()
-                    return out_rows
-
-                try:
-                    loop = asyncio.get_running_loop()
-                    import nest_asyncio
-                    nest_asyncio.apply()
-                    rows = loop.run_until_complete(_query_db())
-                except RuntimeError:
-                    rows = asyncio.run(_query_db())
-
-            except Exception as db_exc:
-                logger.error("Direct DB vector search failed: %s", db_exc)
+        if remote_failed and not rows:
+            circuit.trip("Supabase/pgvector unreachable")
+            return []
 
         documents: List[Document] = []
         for row in rows:
             metadata = dict(row.get("metadata") or {})
             metadata["similarity"] = row.get("similarity")
             metadata["source"] = "supabase_pgvector"
-
-            doc = Document(
-                page_content=row.get("content", ""),
-                metadata=metadata,
-            )
-            documents.append(doc)
-            logger.info(
-                "[RAG Diagnostic] Query: '%s' | Threshold: %.2f | "
-                "Retrieved ID: %s | Similarity: %.4f | Content preview: %.100s...",
-                query, self.similarity_threshold, row.get("id", "N/A"),
-                metadata["similarity"] if metadata["similarity"] is not None else 0.0,
-                doc.page_content.replace('\n', ' ')
-            )
-
+            documents.append(Document(page_content=row.get("content", ""), metadata=metadata))
         logger.info("Retrieved %d documents from Supabase pgvector.", len(documents))
         return documents
 
     def _get_relevant_documents(
-        self,
-        query: str,
-        *,
-        run_manager: Optional[CallbackManagerForRetrieverRun] = None,
+        self, query: str, *, run_manager: Optional[CallbackManagerForRetrieverRun] = None
     ) -> List[Document]:
-        supabase_url = os.getenv("SUPABASE_URL")
-        supabase_key = os.getenv("SUPABASE_SECRET_KEY")
-        db_url = os.getenv("DATABASE_URL")
+        return self.get_filtered_documents(query)
 
-        if not supabase_url and not db_url:
-            logger.warning("Neither SUPABASE_URL nor DATABASE_URL is configured.")
-            return []
-
-        try:
-            query_embedding = embedding_provider.embed_query(query)
-        except Exception as exc:
-            logger.error("Embedding generation failed: %s", exc)
-            return []
-
-        if len(query_embedding) != 1536:
-            logger.error(
-                "Expected 1536-dimensional query embedding, got %d", len(query_embedding)
-            )
-            return []
-
-        rows = []
-        if supabase_url and supabase_key:
-            rpc_url = (
-                supabase_url.rstrip("/")
-                + "/rest/v1/rpc/match_document_embeddings"
-            )
-
-            headers = {
-                "apikey": supabase_key,
-                "Authorization": "Bearer " + supabase_key,
-                "Content-Type": "application/json",
-            }
-
-            payload = {
-                "query_embedding": query_embedding,
+    # -- transports --------------------------------------------------------
+    def _query_rest(self, url: str, key: str, embedding: List[float], metadata_filter: dict) -> List[Dict[str, Any]]:
+        response = httpx.post(
+            url.rstrip("/") + f"/rest/v1/rpc/{MATCH_FUNCTION}",
+            headers={"apikey": key, "Authorization": "Bearer " + key, "Content-Type": "application/json"},
+            json={
+                "query_embedding": embedding,
+                "metadata_filter": metadata_filter,
                 "match_threshold": self.similarity_threshold,
                 "match_count": self.k,
-            }
+            },
+            timeout=REMOTE_TIMEOUT_SECONDS,
+        )
+        if response.status_code != 200:
+            raise RuntimeError(f"RPC {MATCH_FUNCTION} returned {response.status_code}: {response.text[:200]}")
+        return response.json() or []
 
-            try:
-                session = requests.Session()
-                from urllib3.util import Retry
-                from requests.adapters import HTTPAdapter
+    async def _query_direct(self, db_url: str, embedding: List[float], metadata_filter: dict) -> List[Dict[str, Any]]:
+        import asyncpg
 
-                retries = Retry(total=2, backoff_factor=0.5, status_forcelist=[500, 502, 503, 504])
-                session.mount("https://", HTTPAdapter(max_retries=retries))
-
-                response = session.post(
-                    rpc_url,
-                    headers=headers,
-                    json=payload,
-                    timeout=3,
-                )
-                if response.status_code == 200:
-                    rows = response.json() or []
-            except Exception as rest_exc:
-                logger.warning("Supabase REST RPC retrieval failed, trying direct DB: %s", rest_exc)
-
-        if not rows and db_url and "postgres" in db_url.lower():
-            try:
-                import json
-                import asyncio
-                from sqlalchemy.ext.asyncio import create_async_engine
-                from sqlalchemy import text as sql_text
-
-                async def _query_db():
-                    clean_db_url = db_url.replace("postgresql://", "postgresql+asyncpg://") if not db_url.startswith("postgresql+asyncpg") else db_url
-                    engine = create_async_engine(clean_db_url)
-                    emb_str = "[" + ",".join(str(f) for f in query_embedding) + "]"
-                    out_rows = []
-                    async with engine.connect() as conn:
-                        db_res = await conn.execute(
-                            sql_text("""
-                                SELECT id, content, metadata, (1 - (embedding <=> CAST(:emb AS vector))) AS similarity
-                                FROM public.document_embeddings
-                                WHERE embedding IS NOT NULL
-                                  AND (1 - (embedding <=> CAST(:emb AS vector))) >= :thresh
-                                ORDER BY similarity DESC
-                                LIMIT :k;
-                            """),
-                            {"emb": emb_str, "thresh": self.similarity_threshold, "k": self.k}
-                        )
-                        for r in db_res.fetchall():
-                            meta = r[2] if isinstance(r[2], dict) else json.loads(r[2] or "{}")
-                            out_rows.append({
-                                "id": str(r[0]),
-                                "content": r[1],
-                                "metadata": meta,
-                                "similarity": float(r[3]) if r[3] is not None else 0.0
-                            })
-                    await engine.dispose()
-                    return out_rows
-
-                try:
-                    loop = asyncio.get_running_loop()
-                    import nest_asyncio
-                    nest_asyncio.apply()
-                    rows = loop.run_until_complete(_query_db())
-                except RuntimeError:
-                    rows = asyncio.run(_query_db())
-
-            except Exception as db_exc:
-                logger.error("Direct DB vector search failed: %s", db_exc)
-
-        documents: List[Document] = []
-        for row in rows:
-            metadata = dict(row.get("metadata") or {})
-            metadata["similarity"] = row.get("similarity")
-            metadata["source"] = "supabase_pgvector"
-
-            doc = Document(
-                page_content=row.get("content", ""),
-                metadata=metadata,
+        dsn = db_url.replace("postgresql+asyncpg://", "postgresql://")
+        conn = await asyncio.wait_for(asyncpg.connect(dsn, statement_cache_size=0), timeout=REMOTE_TIMEOUT_SECONDS)
+        try:
+            emb = "[" + ",".join(f"{v:.7g}" for v in embedding) + "]"
+            records = await conn.fetch(
+                f"""
+                SELECT id, content, metadata, 1 - ({EMBEDDING_COLUMN} <=> $1::vector) AS similarity
+                FROM public.document_embeddings
+                WHERE {EMBEDDING_COLUMN} IS NOT NULL
+                  AND metadata @> $2::jsonb
+                  AND (metadata->>'status' IS NULL OR metadata->>'status' != 'inactive')
+                  AND 1 - ({EMBEDDING_COLUMN} <=> $1::vector) >= $3
+                ORDER BY {EMBEDDING_COLUMN} <=> $1::vector
+                LIMIT $4
+                """,
+                emb, json.dumps(metadata_filter), self.similarity_threshold, self.k,
             )
-            documents.append(doc)
-            logger.info(
-                "[RAG Diagnostic] Query: '%s' | Threshold: %.2f | "
-                "Retrieved ID: %s | Similarity: %.4f | Content preview: %.100s...",
-                query, self.similarity_threshold, row.get("id", "N/A"),
-                metadata["similarity"] if metadata["similarity"] is not None else 0.0,
-                doc.page_content.replace('\n', ' ')
-            )
+        finally:
+            await conn.close()
+        out = []
+        for r in records:
+            meta = r["metadata"]
+            out.append({
+                "id": str(r["id"]),
+                "content": r["content"],
+                "metadata": meta if isinstance(meta, dict) else json.loads(meta or "{}"),
+                "similarity": float(r["similarity"] or 0.0),
+            })
+        return out
 
-        logger.info("Retrieved %d documents from Supabase pgvector.", len(documents))
-        return documents
+
+def _run_coro(coro):
+    """Run a coroutine from sync code (retrieval runs in worker threads, not the event loop)."""
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return asyncio.run(coro)
+    # Called from inside a running loop: execute in a private thread + loop.
+    result: Dict[str, Any] = {}
+
+    def runner() -> None:
+        try:
+            result["value"] = asyncio.run(coro)
+        except BaseException as exc:  # propagate to caller
+            result["error"] = exc
+
+    thread = threading.Thread(target=runner, daemon=True)
+    thread.start()
+    thread.join()
+    if "error" in result:
+        raise result["error"]
+    return result.get("value")
 
 
 retriever = SupabaseVectorRetriever()

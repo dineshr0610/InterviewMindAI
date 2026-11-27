@@ -52,7 +52,10 @@ from app.utils.resume import sanitize_resume_for_prompt
 logger = logging.getLogger("interviewmind.ai_engine.interview_service")
 
 # Standard Question Source Identifiers
-SOURCE_GEMINI_RESUME = "gemini_resume"
+SOURCE_LLM_RESUME = "llm_resume"
+SOURCE_LLM_BANK = "llm_bank"
+# Legacy identifiers persisted by sessions created before the Ollama migration.
+LEGACY_LLM_SOURCES = ("gemini_resume", "gemini_bank")
 SOURCE_SUPABASE_BANK = "supabase_bank"
 SOURCE_LOCAL_BANK = "local_question_bank"
 SOURCE_FOLLOW_UP = "follow_up"
@@ -61,7 +64,7 @@ SOURCE_ROLE_BANK = "role_bank"
 
 
 def extract_llm_text(response: Any) -> str:
-    """Extract clean string text from LLM response across LangChain, Google GenAI, and fallback objects."""
+    """Extract clean string text from an LLM response (LangChain message, plain string, or parts list)."""
     if response is None:
         return ""
     if isinstance(response, str):
@@ -80,6 +83,7 @@ def extract_llm_text(response: Any) -> str:
                 parts.append(str(part["text"]))
             elif hasattr(part, "text"):
                 parts.append(str(part.text))
+        return "".join(parts).strip()
     return str(response).strip()
 
 
@@ -472,7 +476,7 @@ class QuestionQualityEvaluator:
                                 return candidate
 
         # 4. Hallucination check: False claims of experience with unverified tools
-        if candidate.source == SOURCE_GEMINI_RESUME and unsupported_technologies:
+        if candidate.source in (SOURCE_LLM_RESUME, LEGACY_LLM_SOURCES[0]) and unsupported_technologies:
             for unsupp in unsupported_technologies:
                 u_term = unsupp.lower().strip()
                 if u_term and u_term in q_lower:
@@ -545,7 +549,7 @@ class QuestionQualityEvaluator:
         # B. Resume Relevance & Grounding (0 to 10)
         if candidate.source == SOURCE_FOLLOW_UP:
             candidate.resume_relevance = 9.8 if last_answer else 9.0
-        elif candidate.source in (SOURCE_GEMINI_RESUME, "gemini_bank"):
+        elif candidate.source in (SOURCE_LLM_RESUME, SOURCE_LLM_BANK, *LEGACY_LLM_SOURCES):
             candidate.resume_relevance = 9.5
         elif candidate.source == SOURCE_MISSING_SKILL:
             candidate.resume_relevance = 7.5
@@ -826,9 +830,9 @@ Return ONLY valid JSON:
 }}
 """
             try:
-                from ai_engine.models.llm import llm
+                from ai_engine.models.llm import QUESTION_JSON_SCHEMA, llm
                 if llm:
-                    response = llm.invoke(follow_up_prompt)
+                    response = llm.invoke(follow_up_prompt, format=QUESTION_JSON_SCHEMA)
                     raw_text = extract_llm_text(response)
                     q_text = parse_llm_question_json(raw_text)
                     if not q_text and raw_text:
@@ -910,7 +914,7 @@ Return ONLY valid JSON:
                 retrieved_bank_context_items.append(f"- {item.strip()}")
         retrieved_bank_context = "\n".join(retrieved_bank_context_items) or "None retrieved"
 
-        # --- Candidate B: Gemini Resume-Grounded Question (RESUME_PLUS_BANK mode) ---
+        # --- Candidate B: LLM Resume-Grounded Question (RESUME_PLUS_BANK mode) ---
         if has_resume and interview_phase == "resume_phase":
             cleaned_resume = sanitize_resume_for_prompt(resume_text or "")
             context_str = profile.to_prompt_context()
@@ -988,9 +992,9 @@ Return ONLY valid JSON:
 }}
 """
             try:
-                from ai_engine.models.llm import llm
+                from ai_engine.models.llm import QUESTION_JSON_SCHEMA, llm
                 if llm:
-                    response = llm.invoke(resume_prompt)
+                    response = llm.invoke(resume_prompt, format=QUESTION_JSON_SCHEMA)
                     raw_text = extract_llm_text(response)
                     q_text = parse_llm_question_json(raw_text)
                     if not q_text and raw_text:
@@ -1011,7 +1015,7 @@ Return ONLY valid JSON:
                             logger.info("Generated question is near duplicate; retrying with alternate focus")
                             retry_prompt = resume_prompt + f"\nCRITICAL: The question '{q_text}' was too close to an earlier turn. Formulate a distinctly different question focusing on trade-offs or implementation challenges in {target_technology or topic}."
                             try:
-                                retry_resp = llm.invoke(retry_prompt)
+                                retry_resp = llm.invoke(retry_prompt, format=QUESTION_JSON_SCHEMA)
                                 retry_q = parse_llm_question_json(extract_llm_text(retry_resp))
                                 if retry_q and len(retry_q) >= 15:
                                     q_text = retry_q
@@ -1021,7 +1025,7 @@ Return ONLY valid JSON:
                         intent = detect_question_intent(q_text, desired_intent)
                         candidate_pool.append(QuestionCandidate(
                             text=q_text,
-                            source=SOURCE_GEMINI_RESUME,
+                            source=SOURCE_LLM_RESUME,
                             category=target_category,
                             topic=target_technology or topic,
                             intent=intent,
@@ -1031,9 +1035,9 @@ Return ONLY valid JSON:
                             selection_reason=f"Probing {target_category} grounded in verified resume experience for {target_technology}."
                         ))
             except Exception as exc:
-                logger.warning("Gemini resume question generation error: %s", exc)
+                logger.warning("Resume-grounded question generation error: %s", exc)
 
-        # --- Candidate B2: Gemini Bank-Grounded Question (BANK_ONLY mode when no resume) ---
+        # --- Candidate B2: LLM Bank-Grounded Question (BANK_ONLY mode when no resume) ---
         if not has_resume and rag_results:
             diff_rubric = DIFFICULTY_RUBRIC.get(difficulty, DIFFICULTY_RUBRIC.get("medium", ""))
             bank_only_prompt = f"""
@@ -1068,20 +1072,20 @@ Return ONLY valid JSON:
 }}
 """
             try:
-                from ai_engine.models.llm import llm
+                from ai_engine.models.llm import QUESTION_JSON_SCHEMA, llm
                 if llm:
-                    response = llm.invoke(bank_only_prompt)
+                    response = llm.invoke(bank_only_prompt, format=QUESTION_JSON_SCHEMA)
                     raw_text = extract_llm_text(response)
                     q_text = parse_llm_question_json(raw_text)
                     if q_text and len(q_text) >= 15:
                         candidate_pool.append(QuestionCandidate(
                             text=q_text,
-                            source="gemini_bank",
+                            source=SOURCE_LLM_BANK,
                             category=target_category,
                             topic=topic,
                             intent=detect_question_intent(q_text),
                             difficulty=difficulty,
-                            selection_reason="Gemini question formulated from technical question bank context."
+                            selection_reason="LLM question formulated from technical question bank context."
                         ))
             except Exception as exc:
                 logger.warning("Bank-only question generation error: %s", exc)
@@ -1167,9 +1171,9 @@ Return ONLY valid JSON:
 }}
 """
             try:
-                from ai_engine.models.llm import llm
+                from ai_engine.models.llm import QUESTION_JSON_SCHEMA, llm
                 if llm:
-                    response = llm.invoke(missing_skill_prompt)
+                    response = llm.invoke(missing_skill_prompt, format=QUESTION_JSON_SCHEMA)
                     raw_text = extract_llm_text(response)
                     q_text = parse_llm_question_json(raw_text)
                     if not q_text and raw_text:

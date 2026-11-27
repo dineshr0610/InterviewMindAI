@@ -108,7 +108,14 @@ def adapt_after_answer(
     missing_points: List[str],
     strengths: List[str],
     weaknesses: List[str],
+    misconceptions: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
+    """Update interview state after an evaluated answer.
+
+    ``missing_points`` are omissions; ``misconceptions`` are factually wrong
+    statements reported by the evaluator. Only genuine, not-yet-diagnosed
+    misconceptions trigger a ``misconception_diagnostic`` follow-up.
+    """
     from ai_engine.services.question_controller import (
         DEEPENING_STRATEGIES,
         choose_next_strategy,
@@ -123,8 +130,17 @@ def adapt_after_answer(
 
     difficulty = _adjust_difficulty(technical_score, current_difficulty)
     follow_up_depth = int(next_state.get("follow_up_depth") or 0)
-    has_misconception = bool(missing_points)
+    diagnosed = list(next_state.get("misconceptions_diagnosed") or [])
+    diagnosed_keys = {d.strip().lower() for d in diagnosed}
+    new_misconceptions = [
+        m for m in (misconceptions or [])
+        if str(m).strip() and str(m).strip().lower() not in diagnosed_keys
+    ]
+    has_misconception = bool(new_misconceptions)
     strategy = choose_next_strategy(technical_score, follow_up_depth, has_misconception=has_misconception)
+    if strategy == "misconception_diagnostic":
+        # Probe each misconception once; never re-diagnose the same one.
+        diagnosed = _merge_unique(diagnosed, new_misconceptions)
     if strategy in DEEPENING_STRATEGIES:
         follow_up_depth += 1
     else:
@@ -139,17 +155,12 @@ def adapt_after_answer(
     # Track strong and weak areas dynamically based on technical scores
     strong_areas = list(next_state.get("strong_areas") or [])
     weak_areas = list(next_state.get("weak_areas") or [])
-    misconceptions = list(next_state.get("misconceptions") or [])
+    all_misconceptions = _merge_unique(next_state.get("misconceptions") or [], misconceptions or [])
 
     if technical_score >= 8 and current_topic not in strong_areas:
         strong_areas.append(current_topic)
     elif technical_score <= 4 and current_topic not in weak_areas:
         weak_areas.append(current_topic)
-
-    if missing_points:
-        for mp in missing_points:
-            if mp not in misconceptions:
-                misconceptions.append(mp)
 
     if interview_phase == "resume_phase":
         resume_questions_count += 1
@@ -204,7 +215,9 @@ def adapt_after_answer(
             "weaknesses": _merge_unique(next_state.get("weaknesses") or [], weaknesses + missing_points)[:12],
             "strong_areas": strong_areas[:10],
             "weak_areas": weak_areas[:10],
-            "misconceptions": misconceptions[:10],
+            "misconceptions": all_misconceptions[:10],
+            "misconceptions_diagnosed": diagnosed[:20],
+            "missing_concepts": _merge_unique(next_state.get("missing_concepts") or [], missing_points)[:20],
             "current_objective": current_obj,
             "last_concept": concept,
             "topics_covered": updated_topics_covered,

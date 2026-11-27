@@ -304,6 +304,7 @@ class InterviewService:
             missing_points=technical["missing_points"],
             strengths=technical["strengths"],
             weaknesses=technical["weaknesses"],
+            misconceptions=technical.get("misconceptions") or [],
         )
 
         # The legacy graph response is merely a compatibility hint. Persisted
@@ -1097,6 +1098,11 @@ class InterviewService:
             "communication_strengths": communication.get("strengths"),
             "communication_improvements": communication.get("improvements"),
             "topic": getattr(message, "topic", None),
+            "question": getattr(message, "question", None),
+            "difficulty": getattr(message, "question_difficulty", None),
+            "misconceptions": technical.get("misconceptions"),
+            "missing_points": technical.get("missing_points"),
+            "evaluation_source": technical.get("evaluation_source"),
         }
 
     @staticmethod

@@ -91,8 +91,22 @@ class QuestionBankService:
         self._data_path = self._resolve_data_path(data_path or jsonl_path)
         self._all_records: List[Dict[str, Any]] = []
         self._by_role: Dict[str, List[Dict[str, Any]]] = {r: [] for r in CANONICAL_ROLES}
+        from ai_engine.services.local_vector_index import LocalVectorIndex
+
+        self.vector_index = LocalVectorIndex()
         if data_path or jsonl_path:
             self.load()
+
+    def start_semantic_index(self, background: bool = True) -> bool:
+        """Build (or load from cache) local embeddings for every loaded question."""
+        if not self._loaded:
+            self.load()
+        if not self._all_records:
+            return False
+        if background:
+            self.vector_index.build_async(self._all_records, self._data_path)
+            return True
+        return self.vector_index.build(self._all_records, self._data_path)
 
     def count(self) -> int:
         return self.total_records
@@ -303,6 +317,16 @@ class QuestionBankService:
 
         scored_candidates: List[tuple[float, Dict[str, Any]]] = []
 
+        # Optional semantic signal from the local embedding index (offline RAG).
+        semantic: Dict[str, float] = {}
+        semantic_query = " ".join(x for x in [search_query, technology, skill, topic] if x)
+        if self.vector_index.ready and semantic_query:
+            try:
+                semantic = self.vector_index.similarities(semantic_query, [str(r.get("id")) for r in pool])
+            except Exception as exc:
+                logger.warning("[QuestionBank] Semantic scoring unavailable, keyword ranking only: %s", exc)
+                semantic = {}
+
         for record in pool:
             q_text = str(record.get("question") or "").strip()
             clean_q = re.sub(r"\s+", " ", q_text.lower())
@@ -363,6 +387,11 @@ class QuestionBankService:
                 overlap = sum(1 for t in query_tokens if t in corpus)
                 score += min(overlap, 10) * 1.0
 
+            sem = semantic.get(str(record.get("id")))
+            if sem is not None:
+                # Cosine similarity in [-1, 1]; weight comparable to a technology match.
+                score += max(0.0, sem) * 50.0
+
             scored_candidates.append((score, record))
 
         # Sort descending by calculated score
@@ -370,6 +399,8 @@ class QuestionBankService:
 
         results: List[Dict[str, Any]] = []
         for rank_idx, (cand_score, rec) in enumerate(scored_candidates[:limit]):
+            sem = semantic.get(str(rec.get("id")))
+            method = "semantic_hybrid" if sem is not None else "deterministic_rank"
             formatted = {
                 "question": rec.get("question"),
                 "ideal_answer": rec.get("ideal_answer") or rec.get("expected_answer") or "",
@@ -382,8 +413,8 @@ class QuestionBankService:
                 "intent": rec.get("intent") or "explain",
                 "id": str(rec.get("id") or f"local_{rank_idx}"),
                 "source": "local_question_bank",
-                "retrieval_method": "deterministic_rank",
-                "similarity": round(cand_score / 100.0, 4),
+                "retrieval_method": method,
+                "similarity": round(sem, 4) if sem is not None else round(cand_score / 100.0, 4),
                 "rank": rank_idx + 1,
                 "metadata": {
                     "id": str(rec.get("id") or f"local_{rank_idx}"),
@@ -395,8 +426,9 @@ class QuestionBankService:
                     "difficulty": rec.get("difficulty"),
                     "intent": rec.get("intent"),
                     "source": "local_question_bank",
-                    "retrieval_method": "deterministic_rank",
+                    "retrieval_method": method,
                     "retrieval_score": cand_score,
+                    "semantic_similarity": round(sem, 4) if sem is not None else None,
                 },
             }
             results.append(formatted)

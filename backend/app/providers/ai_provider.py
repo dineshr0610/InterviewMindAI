@@ -17,6 +17,13 @@ if str(backend_dir) not in sys.path:
 
 logger = logging.getLogger("interviewmind.providers.ai")
 
+import os
+
+# Local models are slower than hosted APIs; these bound how long a request may
+# wait for question generation / evaluation before the labelled fallback runs.
+QUESTION_TIMEOUT_SECONDS = float(os.getenv("AI_QUESTION_TIMEOUT_SECONDS", "120"))
+EVALUATION_TIMEOUT_SECONDS = float(os.getenv("AI_EVALUATION_TIMEOUT_SECONDS", "90"))
+
 try:
     from ai_engine.services.interview_service import (
         InterviewService as AIInterviewService,
@@ -111,7 +118,7 @@ class AIProvider:
                             "follow_up_depth": 0,
                         },
                     ),
-                    timeout=30.0,
+                    timeout=QUESTION_TIMEOUT_SECONDS,
                 )
                 question = result.get("question") if isinstance(result, dict) else None
                 if question:
@@ -135,7 +142,7 @@ class AIProvider:
                         interview_phase=interview_phase,
                         state=state,
                     ),
-                    timeout=30.0,
+                    timeout=QUESTION_TIMEOUT_SECONDS,
                 )
 
                 if isinstance(result, dict):
@@ -216,7 +223,7 @@ class AIProvider:
                             "follow_up_depth": 0,
                         },
                     ),
-                    timeout=30.0,
+                    timeout=QUESTION_TIMEOUT_SECONDS + EVALUATION_TIMEOUT_SECONDS,
                 )
                 if isinstance(result, dict) and "score" in result:
                     score = max(0, min(10, round(float(result.get("score", 0)))))
@@ -259,64 +266,23 @@ class AIProvider:
                         topic,
                         difficulty,
                     ),
-                    timeout=30.0,
+                    timeout=EVALUATION_TIMEOUT_SECONDS,
                 )
 
                 if isinstance(result, dict) and "score" in result:
-
-                    raw_score = float(result.get("score", 0))
-
-                    # Support both 0-10 and 0-100 evaluator outputs.
-                    if raw_score > 10:
-                        score = round(raw_score / 10)
-                    else:
-                        score = round(raw_score)
-
-                    score = max(0, min(10, score))
-
-                    strengths = result.get(
-                        "strengths",
-                        ["Demonstrated subject knowledge"],
-                    )
-
-                    improvements = result.get(
-                        "improvements",
-                        ["Provide more concrete technical examples"],
-                    )
-
-                    if isinstance(strengths, str):
-                        strengths = [
-                            s.strip()
-                            for s in strengths.split(",")
-                            if s.strip()
-                        ]
-
-                    if isinstance(improvements, str):
-                        improvements = [
-                            s.strip()
-                            for s in improvements.split(",")
-                            if s.strip()
-                        ]
-
-                    return {
-                        "score": score,
-                        "feedback": str(
-                            result.get(
-                                "feedback",
-                                "Good effort.",
-                            )
-                        ),
-                        "strengths": strengths,
-                        "improvements": improvements,
-                    }
+                    # Structured, schema-validated LLM evaluation: pass it through
+                    # unchanged (scores are already clamped to 0-10 by the schema).
+                    return dict(result)
 
             except Exception as exc:
                 logger.error(
-                    "Answer evaluation failed: %s",
+                    "LLM answer evaluation failed; using labelled heuristic fallback: %s",
                     exc,
                 )
 
-        # Deterministic fallback evaluation (evidence-aware heuristic).
+        # Deterministic fallback evaluation (evidence-aware heuristic). It is
+        # always labelled evaluation_source="heuristic_fallback" so the UI and
+        # final report never present it as an AI evaluation.
         import re
 
         stop_words = {
@@ -386,8 +352,11 @@ class AIProvider:
 
         return {
             "score": score,
+            "evaluation_source": "heuristic_fallback",
+            "misconceptions": [],
             "feedback": (
-                "The answer has been evaluated using a fallback heuristic. "
+                "The AI evaluator was unavailable, so this answer was scored with a keyword-coverage "
+                "heuristic that cannot judge correctness. "
                 "Ensure your answers directly address the technical concepts "
                 "mentioned in the question."
             ),

@@ -13,3 +13,6 @@ venv/
 .env.*
 !.env.example
 interviewmind_local.db
+
+# Generated local embedding cache (rebuilt automatically)
+data/question_bank_v3/embedding_cache/
