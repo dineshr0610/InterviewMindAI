@@ -16,6 +16,11 @@ export function parseEvaluation(input: any): Evaluation {
           ? input.weaknesses
           : (typeof input.improvements === 'string' ? parseList(input.improvements) : []))
     const nextQuestion = input.next_question || input.nextQuestion || ''
+    const technical = (input.technical_evaluation && typeof input.technical_evaluation === 'object')
+      ? input.technical_evaluation
+      : {}
+    const asList = (value: unknown): string[] =>
+      Array.isArray(value) ? value.map((v) => String(v)).filter(Boolean) : []
 
     return {
       score,
@@ -23,6 +28,9 @@ export function parseEvaluation(input: any): Evaluation {
       strengths,
       weaknesses,
       nextQuestion,
+      misconceptions: asList(technical.misconceptions),
+      missingConcepts: asList(technical.missing_points),
+      evaluationSource: technical.evaluation_source,
       raw: JSON.stringify(input),
     }
   }

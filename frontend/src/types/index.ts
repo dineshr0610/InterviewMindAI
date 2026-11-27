@@ -6,6 +6,12 @@ export interface Evaluation {
   nextQuestion?: string
   difficulty?: 'Easy' | 'Medium' | 'Hard' | string
   difficultyShift?: 'increased' | 'decreased' | 'unchanged'
+  /** Factually wrong statements found by the AI evaluator. */
+  misconceptions?: string[]
+  /** Important concepts the answer omitted. */
+  missingConcepts?: string[]
+  /** 'llm' = local AI evaluation; 'heuristic_fallback' = keyword heuristic used because the AI was unavailable. */
+  evaluationSource?: 'llm' | 'heuristic_fallback' | 'legacy' | string
   raw?: string
 }
 

@@ -24,7 +24,7 @@ export function InterviewResults({ history, onStartAgain }: InterviewResultsProp
         </section>
         <section className="grid gap-4 sm:grid-cols-3">
           <div className="rounded-lg border border-surface-light bg-surface p-4"><p className="text-sm text-text-secondary">Questions answered</p><p className="text-2xl font-bold text-text">{answered.length}</p></div>
-          <div className="rounded-lg border border-surface-light bg-surface p-4"><p className="text-sm text-text-secondary">Final score</p><p className="text-2xl font-bold text-text">{finalScore}/10</p></div>
+          <div className="rounded-lg border border-surface-light bg-surface p-4"><p className="text-sm text-text-secondary">Last answer score</p><p className="text-2xl font-bold text-text">{finalScore}/10</p></div>
           <div className="rounded-lg border border-surface-light bg-surface p-4"><p className="text-sm text-text-secondary">Average score</p><p className="text-2xl font-bold text-text">{average.toFixed(1)}/10</p></div>
         </section>
         <section className="grid gap-6 md:grid-cols-2">

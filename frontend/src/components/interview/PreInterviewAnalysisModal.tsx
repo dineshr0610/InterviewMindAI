@@ -53,7 +53,7 @@ export interface Module1AnalysisResult {
   unrelated_skills?: string[]
   feedback: FeedbackData
   interview_context: MatchedArea[]
-  analysis_source?: 'gemini' | 'hybrid' | 'deterministic'
+  analysis_source?: 'hybrid' | 'deterministic'
   ai_analysis?: {
     summary?: string;
     ai_match_score?: number;
