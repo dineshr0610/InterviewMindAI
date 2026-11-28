@@ -1,6 +1,7 @@
 import { BookOpen, CalendarDays, ExternalLink } from 'lucide-react'
 import { Card } from '../ui/Card'
 import type { FinalAssessment } from '../../types'
+import { AiReportPanel } from './AiReportPanel'
 
 const STAGE_LABELS: Record<string, string> = {
   resume_strength: 'Resume strength',
@@ -12,7 +13,7 @@ const STAGE_LABELS: Record<string, string> = {
 }
 
 /** Stage 4: per-stage scores, gaps and the personalised training plan, from the backend assessment. */
-export function FinalReport({ assessment }: { assessment: FinalAssessment }) {
+export function FinalReport({ assessment, interviewId }: { assessment: FinalAssessment; interviewId?: string }) {
   const stages = assessment.stage_scores?.stages ?? {}
   const plan = assessment.training_plan
   const overall = assessment.stage_scores?.overall_score
@@ -48,6 +49,8 @@ export function FinalReport({ assessment }: { assessment: FinalAssessment }) {
           ))}
         </div>
       </Card>
+
+      {interviewId && <AiReportPanel interviewId={interviewId} />}
 
       {(assessment.misconceptions_detected?.length ?? 0) > 0 && (
         <Card className="p-6">

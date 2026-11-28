@@ -38,11 +38,12 @@ import os
 import re
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
 from pydantic import BaseModel, Field, ValidationError
+
+from ai_engine.providers import ai_queue
 
 logger = logging.getLogger("interviewmind.resume_processing.ai_insights")
 
@@ -524,7 +525,6 @@ class InsightsService:
     def __init__(self) -> None:
         self._jobs: Dict[str, _Job] = {}
         self._lock = threading.Lock()
-        self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="resume-ai")
         self._queue: List[str] = []
 
     # -- public API ----------------------------------------------------------
@@ -540,7 +540,7 @@ class InsightsService:
             job = _Job(id=key, inp=inp)
             self._jobs[key] = job
             self._queue.append(key)
-        self._executor.submit(self._run, key)
+        ai_queue.submit(self._run, key)
         return job
 
     def retry(self, job_id: str) -> Optional[_Job]:
@@ -552,7 +552,7 @@ class InsightsService:
                 return job                       # never duplicate a running or finished job
             job.status, job.error, job.result = "pending", None, None
             self._queue.append(job_id)
-        self._executor.submit(self._run, job_id)
+        ai_queue.submit(self._run, job_id)
         return job
 
     def get(self, job_id: str) -> Optional[Dict[str, Any]]:

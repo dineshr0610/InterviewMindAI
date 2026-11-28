@@ -98,3 +98,29 @@ def test_question_bank_without_index_still_works(tmp_path):
     path.write_text(json.dumps({"id": "a", "question": "Explain database index selectivity?", "role": "Backend Developer"}), encoding="utf-8")
     results = QuestionBankService(data_path=str(path)).retrieve_candidates("Backend Developer", search_query="index")
     assert results and results[0]["retrieval_method"] == "deterministic_rank"
+
+
+def test_interrupted_build_resumes_from_checkpoint(tmp_path, monkeypatch):
+    """A full CPU build takes ~13 min; a restart must resume, not start over."""
+    from ai_engine.services import local_vector_index as lvi
+
+    monkeypatch.setattr(lvi, "CHECKPOINT_RECORDS", 2)
+    records = [{"id": str(i), "question": f"Question {i} about index and cache"} for i in range(6)]
+
+    class Crashing(FakeEmbedder):
+        def embed_documents(self, texts, batch_size=64):
+            if self.calls == 2:
+                raise RuntimeError("process killed")
+            return super().embed_documents(texts, batch_size)
+
+    first = LocalVectorIndex(embedder=Crashing(), cache_dir=tmp_path)
+    assert first.build(records, "catalog:abc") is False          # interrupted after 2 checkpoints (4 records)
+    assert list(tmp_path.glob("*.partial.npz"))
+
+    resumed_embedder = FakeEmbedder()
+    second = LocalVectorIndex(embedder=resumed_embedder, cache_dir=tmp_path)
+    assert second.build(records, "catalog:abc") is True
+    assert resumed_embedder.calls == 1 and second.size == 6      # only the remaining 2 records were embedded
+    assert not list(tmp_path.glob("*.partial.npz")) and len(list(tmp_path.glob("*.npz"))) == 1
+    third = LocalVectorIndex(embedder=FakeEmbedder(), cache_dir=tmp_path)
+    assert third.build(records, "catalog:abc") is True and third.embedder.calls == 0   # served from the cache

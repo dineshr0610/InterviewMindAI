@@ -202,6 +202,50 @@ async def analyze_resume(
         )
 
 
+@router.post(
+    "/{interview_id}/assessment/ai-explanation",
+    response_model=dict,
+    summary="Start (or reuse) the local-AI explanation of the final report",
+)
+async def start_assessment_explanation(
+    interview_id: UUID,
+    retry: bool = False,
+    service: InterviewService = Depends(get_interview_service),
+) -> dict:
+    from app.domain.ai_report import get_report_explainer
+    from app.resume_processing.ai_insights import ai_mode
+
+    if ai_mode() == "off":
+        raise HTTPException(status_code=409, detail="AI explanations are turned off (RESUME_AI_MODE=off).")
+    data = await service.get_final_assessment(interview_id)
+    assessment = data.get("final_assessment")
+    if not assessment:
+        raise HTTPException(status_code=409, detail="The final report is not available yet.")
+    role_id = assessment.get("role_id")
+    try:
+        from app.data.catalog import get_catalog
+
+        role_skills = get_catalog().role_requirements(role_id)["required"] if role_id else []
+    except Exception:
+        role_skills = []
+    return success_response(get_report_explainer().submit(
+        assessment, assessment.get("selected_role") or "", role_skills, retry=retry))
+
+
+@router.get(
+    "/assessment/ai-explanation/{job_id}",
+    response_model=dict,
+    summary="Status and result of a final-report explanation job",
+)
+async def get_assessment_explanation(job_id: str) -> dict:
+    from app.domain.ai_report import get_report_explainer
+
+    info = get_report_explainer().get(job_id)
+    if info is None:
+        raise HTTPException(status_code=404, detail="Unknown or expired explanation job. Open the report again.")
+    return success_response(info)
+
+
 @router.get(
     "/resume/ai-insights/{job_id}",
     response_model=dict,

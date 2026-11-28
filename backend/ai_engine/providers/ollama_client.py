@@ -89,11 +89,11 @@ class OllamaConfig:
     embedding_model: str = "qwen3-embedding:0.6b"
     embedding_dimensions: int = 1024
     connect_timeout: float = 5.0
-    request_timeout: float = 180.0
+    request_timeout: float = 120.0
     max_retries: int = 2
     retry_backoff: float = 1.5
     temperature: float = 0.2
-    num_ctx: int = 8192
+    num_ctx: int = 4096  # measured: 4096 -> 66% on the 4 GB GPU, ~20 tok/s; 8192 -> 55%, ~14 tok/s
     keep_alive: str = "30m"
     think: bool = False
     # Embedding model placement: 0 = CPU. Keeps the 4 GB GPU for the chat model.
@@ -310,6 +310,16 @@ class OllamaClient:
             "Ollama chat model=%s duration=%.2fs prompt_tokens=%s completion_tokens=%s",
             model, elapsed, data.get("prompt_eval_count"), data.get("eval_count"),
         )
+        # Ollama silently truncates prompts that overflow num_ctx and silently stops at num_predict.
+        # Make both visible (sizes only; never content) so a cut-off answer is not mistaken for a model error.
+        ctx = payload["options"]["num_ctx"]
+        used = int(data.get("prompt_eval_count") or 0) + int(data.get("eval_count") or 0)
+        if used >= ctx - 16:
+            logger.warning("Ollama context window full for model=%s (%d of num_ctx=%d tokens); the prompt may "
+                           "have been truncated. Raise OLLAMA_NUM_CTX or shorten the prompt.", model, used, ctx)
+        if data.get("done_reason") == "length":
+            logger.warning("Ollama output for model=%s stopped at the token limit (num_predict=%s).",
+                           model, payload["options"].get("num_predict"))
         return ChatResult(
             content=content,
             model=model,

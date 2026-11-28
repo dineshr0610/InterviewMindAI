@@ -136,3 +136,35 @@ def test_extended_resume_analysis(client, monkeypatch):
     insights = output.ai_insights
     assert insights["overall_assessment"] and insights["interview_prep"]["likely_questions"]
     assert all(p["project"] in ("Ledger Service",) for p in insights["project_insights"])
+
+@extended
+def test_extended_report_explanation(client):
+    """Real Ollama: Stage 4 explanation is generated, grounded, and never restates scores."""
+    import json as _json
+    import time as _time
+
+    from app.domain.ai_report import get_report_explainer
+
+    assessment = {
+        "selected_role": "Backend Developer", "role_id": "backend_developer",
+        "stage_scores": {"stages": {
+            "role_match": {"score": 77.0, "measured": True, "detail": "Resume vs role requirements"},
+            "technical_knowledge": {"score": 30.0, "measured": True, "detail": "3 answers evaluated by the LLM"},
+            "coding": {"score": None, "measured": False, "detail": "Coding test not taken"}}},
+        "skill_gaps": {"missing_skills": ["Microservices"], "weak_topics": ["Caching"], "weak_concepts": ["cache invalidation"]},
+        "misconceptions_detected": ["Caching is the source of truth"],
+        "training_plan": {"focus_areas": [{"focus": "Caching", "reason": "Scored 2/10 in the technical interview"}]},
+    }
+    explainer = get_report_explainer()
+    explainer.clear()
+    t = _time.perf_counter()
+    job = explainer.submit(assessment, "Backend Developer", ["Microservices", "Caching"])
+    while explainer.get(job["job_id"])["status"] in ("pending", "running") and _time.perf_counter() - t < 400:
+        _time.sleep(1)
+    info = explainer.get(job["job_id"])
+    record("report_explanation", total_s=round(_time.perf_counter() - t, 1), status=info["status"], model=info.get("model"),
+           completion_tokens=info.get("completion_tokens"))
+    assert info["status"] == "ready", info.get("error")
+    ex = info["explanation"]
+    assert ex["overall_summary"] and ex["priorities"]
+    assert not any(ch in _json.dumps(ex) for ch in ("/100",)), "scores must not be restated"

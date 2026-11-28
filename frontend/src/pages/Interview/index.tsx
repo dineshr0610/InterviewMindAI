@@ -236,7 +236,7 @@ export default function InterviewPage() {
               <>
                 {reportLoading && <LoadingSpinner message="Building your final report..." />}
                 {reportError && <p className="text-warning">{reportError}</p>}
-                {assessment && <FinalReport assessment={assessment} />}
+                {assessment && <FinalReport assessment={assessment} interviewId={session.id} />}
                 <div className="flex flex-wrap justify-center gap-3">
                   {codingSkipped && (
                     <Button variant="outline" onClick={() => setPostStage('coding')}>Take the coding test</Button>
