@@ -86,6 +86,10 @@ class Module1Output(BaseModel):
             "role_match_score and score_breakdown are ALWAYS deterministic."
         ),
     )
+    ai_analysis_status: Optional[str] = Field(
+        default=None,
+        description="ready | pending (local model still working; deterministic results shown) | failed | disabled",
+    )
 
 
 class Module1AnalysisRequest(BaseModel):

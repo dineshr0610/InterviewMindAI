@@ -1,139 +1,46 @@
-"""Role-specific coding problems and local Python execution.
+"""Stage 3 coding assessment: problem selection, sandboxed execution and scoring.
 
-External multi-language execution (Judge0, Docker sandboxes, etc.) is not a
-current project dependency. Python problems run in a subprocess with a timeout.
-Other languages return a structured 'runtime unavailable' result plus static review.
+Problems come from the curated dataset ``data/coding/coding_problems.json``
+(built by ``scripts/build_coding_dataset.py``). Each problem has public
+examples (shown to the candidate) and hidden tests (never sent to the client).
+
+Execution happens in :mod:`app.domain.code_sandbox`; judging (comparison with
+expected outputs) happens here, in the API process.
+
+Scoring is deterministic and explainable:
+* 70% test results (examples + hidden tests)
+* 15% estimated time complexity vs. the reference solution (static AST analysis)
+* 15% code quality heuristics (structure, naming, size)
+Complexity and quality are *estimates* and are labelled as such.
 """
 
 from __future__ import annotations
 
+import ast
 import json
-import subprocess
-import sys
-import tempfile
-import textwrap
+import re
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from app.domain.code_sandbox import EXECUTION_ENABLED, run_python_function, values_equal
 
-CODING_PROBLEMS: List[Dict[str, Any]] = [
-    {
-        "id": "two_sum",
-        "roles": ["software_engineer", "backend_developer", "full_stack_developer", "frontend_developer"],
-        "coding_topic": "hash maps",
-        "problem_type": "algorithms",
-        "difficulty": "Easy",
-        "language": "python",
-        "title": "Two Sum",
-        "statement": (
-            "Given a list of integers nums and an integer target, return the indices of "
-            "the two numbers that add up to target. You may assume exactly one solution "
-            "exists and you may not use the same element twice."
-        ),
-        "input": "nums: list[int], target: int",
-        "output": "list[int] of two indices",
-        "constraints": "2 <= len(nums) <= 10^4; exactly one valid pair",
-        "function_name": "two_sum",
-        "starter": "def two_sum(nums, target):\n    pass\n",
-        "tests": [
-            {"args": [[2, 7, 11, 15], 9], "expected": [0, 1]},
-            {"args": [[3, 2, 4], 6], "expected": [1, 2]},
-            {"args": [[3, 3], 6], "expected": [0, 1]},
-        ],
-    },
-    {
-        "id": "valid_parentheses",
-        "roles": ["software_engineer", "backend_developer", "full_stack_developer"],
-        "coding_topic": "stacks",
-        "problem_type": "algorithms",
-        "difficulty": "Easy",
-        "language": "python",
-        "title": "Valid Parentheses",
-        "statement": (
-            "Given a string s containing just the characters '(', ')', '{', '}', '[' and ']', "
-            "determine if the input string is valid. Brackets must close in the correct order."
-        ),
-        "input": "s: str",
-        "output": "bool",
-        "constraints": "1 <= len(s) <= 10^4",
-        "function_name": "is_valid",
-        "starter": "def is_valid(s):\n    pass\n",
-        "tests": [
-            {"args": ["()"], "expected": True},
-            {"args": ["()[]{}"], "expected": True},
-            {"args": ["(]"], "expected": False},
-            {"args": ["([)]"], "expected": False},
-        ],
-    },
-    {
-        "id": "longest_unique",
-        "roles": ["frontend_developer", "full_stack_developer", "software_engineer"],
-        "coding_topic": "strings",
-        "problem_type": "algorithms",
-        "difficulty": "Medium",
-        "language": "python",
-        "title": "Longest Substring Without Repeating Characters",
-        "statement": (
-            "Given a string s, return the length of the longest substring without repeating characters."
-        ),
-        "input": "s: str",
-        "output": "int",
-        "constraints": "0 <= len(s) <= 5 * 10^4",
-        "function_name": "length_of_longest_substring",
-        "starter": "def length_of_longest_substring(s):\n    pass\n",
-        "tests": [
-            {"args": ["abcabcbb"], "expected": 3},
-            {"args": ["bbbbb"], "expected": 1},
-            {"args": ["pwwkew"], "expected": 3},
-            {"args": [""], "expected": 0},
-        ],
-    },
-    {
-        "id": "group_by_key",
-        "roles": ["data_engineer", "data_analyst", "data_scientist", "machine_learning_engineer"],
-        "coding_topic": "aggregation",
-        "problem_type": "data processing",
-        "difficulty": "Easy",
-        "language": "python",
-        "title": "Group Counts",
-        "statement": (
-            "Given a list of dictionaries, each containing a string field 'key', return a dictionary "
-            "mapping each key to how many times it appears."
-        ),
-        "input": "rows: list[dict]",
-        "output": "dict[str, int]",
-        "constraints": "0 <= len(rows) <= 10^4",
-        "function_name": "group_counts",
-        "starter": "def group_counts(rows):\n    pass\n",
-        "tests": [
-            {"args": [[{"key": "a"}, {"key": "b"}, {"key": "a"}]], "expected": {"a": 2, "b": 1}},
-            {"args": [[]], "expected": {}},
-        ],
-    },
-    {
-        "id": "normalize_path",
-        "roles": ["devops_engineer", "cloud_engineer", "qa_engineer"],
-        "coding_topic": "string processing",
-        "problem_type": "utilities",
-        "difficulty": "Easy",
-        "language": "python",
-        "title": "Normalize Unix Path",
-        "statement": (
-            "Simplify a Unix path. '.' means current directory, '..' means parent. "
-            "Return the simplified canonical path starting with '/'."
-        ),
-        "input": "path: str",
-        "output": "str",
-        "constraints": "1 <= len(path) <= 3000",
-        "function_name": "simplify_path",
-        "starter": "def simplify_path(path):\n    pass\n",
-        "tests": [
-            {"args": ["/home/"], "expected": "/home"},
-            {"args": ["/../"], "expected": "/"},
-            {"args": ["/home//foo/"], "expected": "/home/foo"},
-        ],
-    },
-]
+DATASET_PATH = Path(__file__).resolve().parents[2] / "data" / "coding" / "coding_problems.json"
+DIFFICULTY_ORDER = ["Easy", "Medium", "Hard"]
+
+
+@lru_cache(maxsize=1)
+def _load_problems() -> List[Dict[str, Any]]:
+    data = json.loads(DATASET_PATH.read_text(encoding="utf-8"))
+    return data["problems"]
+
+
+def _problems() -> List[Dict[str, Any]]:
+    return [dict(p) for p in _load_problems()]
+
+
+# Backwards-compatible module attribute (read-only snapshot of the dataset).
+CODING_PROBLEMS: List[Dict[str, Any]] = _problems()
 
 
 def select_coding_problem(
@@ -141,36 +48,38 @@ def select_coding_problem(
     asked_problem_ids: Optional[List[str]] = None,
     difficulty: Optional[str] = None,
 ) -> Dict[str, Any]:
+    """Pick an unasked problem assigned to ``role_id``, preferring the requested difficulty.
+
+    Never returns a problem from another role (that would make submission fail
+    the role check); raises ``LookupError`` if the role has no problems.
+    """
     asked = set(asked_problem_ids or [])
-    candidates = [
-        problem for problem in CODING_PROBLEMS
-        if role_id in problem["roles"] and problem["id"] not in asked
-    ]
+    role_problems = [p for p in _problems() if role_id in p["roles"]]
+    if not role_problems:
+        raise LookupError(f"No coding problems are defined for role '{role_id}'.")
+    candidates = [p for p in role_problems if p["id"] not in asked] or role_problems
     if difficulty:
-        preferred = [p for p in candidates if p["difficulty"].lower() == difficulty.lower()]
-        candidates = preferred or candidates
-    if not candidates:
-        candidates = [p for p in CODING_PROBLEMS if p["id"] not in asked] or CODING_PROBLEMS
-    problem = dict(candidates[0])
-    problem["test_cases"] = [
-        {
-            "input": test["args"],
-            "output": test["expected"],
-        }
-        for test in problem["tests"]
-    ]
-    return {k: v for k, v in problem.items() if k != "tests"}
+        target = difficulty.strip().capitalize()
+        exact = [p for p in candidates if p["difficulty"] == target]
+        if exact:
+            candidates = exact
+        elif target in DIFFICULTY_ORDER:
+            idx = DIFFICULTY_ORDER.index(target)
+            candidates.sort(key=lambda p: abs(DIFFICULTY_ORDER.index(p["difficulty"]) - idx))
+    return candidates[0]
 
 
 def get_coding_problem(problem_id: str) -> Optional[Dict[str, Any]]:
-    """Return the internal problem definition, including executable tests."""
-    for problem in CODING_PROBLEMS:
+    """Return the internal problem definition, including hidden tests."""
+    for problem in _problems():
         if problem["id"] == problem_id:
-            return dict(problem)
+            return problem
     return None
 
 
 def public_problem_view(problem: Dict[str, Any]) -> Dict[str, Any]:
+    """Client-safe view: public examples only, never hidden tests or the reference solution."""
+    examples = problem.get("examples") or []
     return {
         "id": problem.get("id"),
         "title": problem.get("title"),
@@ -184,179 +93,246 @@ def public_problem_view(problem: Dict[str, Any]) -> Dict[str, Any]:
         "constraints": problem.get("constraints"),
         "starter": problem.get("starter"),
         "function_name": problem.get("function_name"),
-        "test_cases": problem.get("test_cases") or [],
+        "test_cases": [{"input": t["args"], "output": t["expected"]} for t in examples],
+        "hidden_test_count": len(problem.get("hidden_tests") or []),
     }
+
+
+# ---------------------------------------------------------------------------
+# Static analysis (estimates)
+# ---------------------------------------------------------------------------
+
+_COMPLEXITY_RANK = {"O(1)": 0, "O(log n)": 1, "O(n)": 2, "O(n log n)": 3, "O(n^2)": 4, "O(n^3)": 5, "O(2^n)": 6}
+
+
+def _reference_rank(reference: str) -> int:
+    ref = (reference or "").replace(" ", "").lower()
+    if "nlogn" in ref:
+        return 3
+    if "n^2" in ref or "n*n" in ref or re.search(r"o\(n\*[a-z]\)", ref):
+        return 4  # O(n*d): two nested loops are expected
+    if "logn" in ref:
+        return 1
+    if "o(1)" in ref and "per" in (reference or "").lower():
+        return 2  # "O(1) per operation" over n operations
+    if "o(1)" in ref:
+        return 0
+    return 2
+
+
+def analyze_code(source_code: str, function_name: str) -> Dict[str, Any]:
+    """Estimate complexity and quality from the AST. Never executes the code."""
+    try:
+        tree = ast.parse(source_code or "")
+    except SyntaxError as exc:
+        return {"parse_error": f"SyntaxError: {exc.msg} (line {exc.lineno})", "estimated_time_complexity": "Unknown",
+                "quality_score": 0, "quality_notes": ["The code does not parse."]}
+
+    max_depth = 0
+    sorts = recursion = False
+
+    class Visitor(ast.NodeVisitor):
+        depth = 0
+
+        def _loop(self, node):
+            nonlocal max_depth
+            self.depth += 1
+            max_depth = max(max_depth, self.depth)
+            self.generic_visit(node)
+            self.depth -= 1
+
+        visit_For = visit_While = visit_AsyncFor = _loop
+
+        def visit_comprehension(self, node):
+            self._loop(node)
+
+        def visit_Call(self, node):
+            nonlocal sorts, recursion
+            name = getattr(node.func, "id", None) or getattr(node.func, "attr", None)
+            if name in ("sorted", "sort"):
+                sorts = True
+            if name == function_name:
+                recursion = True
+            # linear membership test on a list inside a loop is a common hidden O(n^2)
+            self.generic_visit(node)
+
+    Visitor().visit(tree)
+    if max_depth >= 3:
+        estimate = "O(n^3)"
+    elif max_depth == 2:
+        estimate = "O(n^2)"
+    elif sorts:
+        estimate = "O(n log n)"
+    elif max_depth == 1 or recursion:
+        estimate = "O(n)"
+    else:
+        estimate = "O(1)"
+
+    functions = [n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
+    names = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
+    single_letter = [n for n in names if len(n) == 1 and n not in {"i", "j", "k", "n", "x", "y", "_"}]
+    lines = [ln for ln in (source_code or "").splitlines() if ln.strip() and not ln.strip().startswith("#")]
+    body_is_stub = any(
+        isinstance(f, ast.FunctionDef) and f.name == function_name and all(isinstance(b, (ast.Pass, ast.Expr)) for b in f.body)
+        for f in functions
+    )
+
+    quality = 10
+    notes: List[str] = []
+    if body_is_stub:
+        quality, notes = 0, ["The function body is still a stub."]
+    else:
+        if not any(f.name == function_name for f in functions):
+            quality -= 4
+            notes.append(f"Define the required function `{function_name}`.")
+        if len(lines) > 60:
+            quality -= 2
+            notes.append("The solution is long; extract helpers or simplify.")
+        if single_letter:
+            quality -= 1
+            notes.append("Use descriptive variable names (e.g. " + ", ".join(sorted(single_letter)[:3]) + ").")
+        if max_depth >= 3:
+            quality -= 2
+            notes.append("Deeply nested loops are hard to read and usually slow.")
+        if re.search(r"except\s*:", source_code or ""):
+            quality -= 1
+            notes.append("Avoid bare `except:`; catch specific exceptions.")
+        if not notes:
+            notes.append("Clear structure with no obvious style problems.")
+    return {
+        "estimated_time_complexity": estimate,
+        "max_loop_nesting": max_depth,
+        "uses_sorting": sorts,
+        "uses_recursion": recursion,
+        "quality_score": max(0, min(10, quality)),
+        "quality_notes": notes,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Execution + scoring
+# ---------------------------------------------------------------------------
 
 
 def execute_submission(problem: Dict[str, Any], source_code: str) -> Dict[str, Any]:
     language = (problem.get("language") or "python").lower()
-    if language != "python":
-        return {
-            "compiled": False,
-            "execution_available": False,
-            "missing_dependency": (
-                "A multi-language sandbox such as Judge0 is not configured. "
-                "Only Python execution is implemented locally."
-            ),
-            "passed": 0,
-            "failed": 0,
-            "total": len(problem.get("tests") or problem.get("test_cases") or []),
-            "test_results": [],
-            "runtime_error": None,
-            "compile_error": None,
-            **review_code(source_code, problem, passed_ratio=0.0),
-        }
+    examples = problem.get("examples") or []
+    hidden = problem.get("hidden_tests") or []
+    tests = [("example", t) for t in examples] + [("hidden", t) for t in hidden]
+    analysis = analyze_code(source_code, problem.get("function_name") or "solve")
 
-    tests = problem.get("tests")
-    if not tests:
-        tests = [
-            {"args": case.get("input"), "expected": case.get("output")}
-            for case in (problem.get("test_cases") or [])
-        ]
-    return _run_python(problem, source_code, tests)
-
-
-def review_code(source_code: str, problem: Dict[str, Any], passed_ratio: float) -> Dict[str, Any]:
-    code = source_code or ""
-    lowered = code.lower()
-    algorithm_quality = 3
-    if "dict" in lowered or "set(" in lowered or "hash" in lowered:
-        algorithm_quality = 7
-    if "for " in lowered and "for " in lowered[lowered.find("for ") + 3:]:
-        algorithm_quality = min(algorithm_quality, 5)
-    if passed_ratio >= 1:
-        algorithm_quality = max(algorithm_quality, 8)
-    elif passed_ratio >= 0.5:
-        algorithm_quality = max(algorithm_quality, 6)
-
-    time_complexity = "Unknown"
-    space_complexity = "Unknown"
-    if "dict" in lowered or "set(" in lowered:
-        time_complexity = "Likely O(n) with hash lookups"
-        space_complexity = "O(n) auxiliary map/set"
-    elif "for " in lowered:
-        time_complexity = "At least O(n); nested loops may be O(n^2)"
-        space_complexity = "O(1) extra unless additional structures are used"
-
-    quality = 4
-    if "def " in lowered:
-        quality += 2
-    if len(code.strip()) > 40:
-        quality += 1
-    if "pass" in lowered and passed_ratio == 0:
-        quality = 2
-
-    return {
-        "algorithm_quality": min(10, algorithm_quality),
-        "time_complexity": time_complexity,
-        "space_complexity": space_complexity,
-        "code_quality": min(10, quality),
-        "coding_score": int(round(max(0, min(10, passed_ratio * 7 + algorithm_quality * 0.2 + quality * 0.1)))),
+    base = {
+        "language": language,
+        "total": len(tests),
+        "examples_total": len(examples),
+        "hidden_total": len(hidden),
+        "reference_time_complexity": problem.get("reference_time_complexity"),
+        "reference_space_complexity": problem.get("reference_space_complexity"),
+        "estimated_time_complexity": analysis.get("estimated_time_complexity"),
+        "code_quality": analysis.get("quality_score", 0),
+        "quality_notes": analysis.get("quality_notes", []),
+        "analysis_method": "static AST analysis (estimate)",
     }
 
+    if language != "python":
+        return {**base, "compiled": False, "execution_available": False, "passed": 0, "failed": 0,
+                "test_results": [], "runtime_error": None, "compile_error": None, "coding_score": None,
+                "missing_dependency": "Only Python execution is available in the local sandbox."}
+    if not EXECUTION_ENABLED:
+        return {**base, "compiled": None, "execution_available": False, "passed": 0, "failed": 0,
+                "test_results": [], "runtime_error": None, "compile_error": None, "coding_score": None,
+                "missing_dependency": "Code execution is disabled (CODE_EXECUTION_ENABLED=false)."}
+    if analysis.get("parse_error"):
+        return {**base, "compiled": False, "execution_available": True, "passed": 0, "failed": len(tests),
+                "test_results": [], "runtime_error": None, "compile_error": analysis["parse_error"],
+                "coding_score": 0, "feedback": ["Fix the syntax error so the code can run."]}
 
-def _run_python(problem: Dict[str, Any], source_code: str, tests: List[Dict[str, Any]]) -> Dict[str, Any]:
-    function_name = problem.get("function_name") or "solve"
-    runner = textwrap.dedent(
-        f"""
-        import json, sys
-        USER_CODE = {source_code!r}
-        TESTS = {json.dumps(tests)}
-        FN = {function_name!r}
-        ns = {{}}
-        try:
-            exec(USER_CODE, ns, ns)
-        except Exception as exc:
-            json.dump({{"compile_error": str(exc), "results": []}}, sys.stdout)
-            raise SystemExit(0)
-        if FN not in ns or not callable(ns[FN]):
-            json.dump({{"compile_error": "Missing function " + FN, "results": []}}, sys.stdout)
-            raise SystemExit(0)
-        results = []
-        for index, test in enumerate(TESTS):
-            args = test.get("args") or []
-            expected = test.get("expected")
-            try:
-                actual = ns[FN](*args) if isinstance(args, list) else ns[FN](args)
-                passed = actual == expected
-                results.append({{
-                    "index": index,
-                    "passed": passed,
-                    "expected": expected,
-                    "actual": actual,
-                    "error": None,
-                }})
-            except Exception as exc:
-                results.append({{
-                    "index": index,
-                    "passed": False,
-                    "expected": expected,
-                    "actual": None,
-                    "error": str(exc),
-                }})
-        json.dump({{"compile_error": None, "results": results}}, sys.stdout)
-        """
-    )
-    with tempfile.TemporaryDirectory() as tmp:
-        script = Path(tmp) / "runner.py"
-        script.write_text(runner, encoding="utf-8")
-        try:
-            completed = subprocess.run(
-                [sys.executable, str(script)],
-                capture_output=True,
-                text=True,
-                timeout=6,
-                cwd=tmp,
-            )
-        except subprocess.TimeoutExpired:
-            return {
-                "compiled": True,
-                "execution_available": True,
-                "passed": 0,
-                "failed": len(tests),
-                "total": len(tests),
-                "test_results": [],
-                "runtime_error": "Execution timed out after 6 seconds.",
-                "compile_error": None,
-                **review_code(source_code, problem, 0.0),
-                "coding_score": 1,
-            }
+    run = run_python_function(source_code, problem["function_name"], [t["args"] for _, t in tests])
+    if run.get("sandbox_error"):
+        return {**base, "compiled": None, "execution_available": False, "passed": 0, "failed": 0,
+                "test_results": [], "runtime_error": None, "compile_error": None, "coding_score": None,
+                "missing_dependency": run["sandbox_error"]}
+    if run.get("timed_out"):
+        return {**base, "compiled": True, "execution_available": True, "passed": 0, "failed": len(tests),
+                "test_results": [], "runtime_error": "Execution timed out (possible infinite loop or very slow algorithm).",
+                "compile_error": None, "coding_score": 0, "execution_time_ms": run.get("wall_ms"),
+                "feedback": ["The program exceeded the time limit."]}
+    if run.get("crashed"):
+        return {**base, "compiled": True, "execution_available": True, "passed": 0, "failed": len(tests),
+                "test_results": [], "runtime_error": run["crashed"], "compile_error": None, "coding_score": 0,
+                "execution_time_ms": run.get("wall_ms"), "feedback": [run["crashed"]]}
+    if run.get("compile_error"):
+        return {**base, "compiled": False, "execution_available": True, "passed": 0, "failed": len(tests),
+                "test_results": [], "runtime_error": None, "compile_error": run["compile_error"], "coding_score": 0,
+                "feedback": ["The code failed to load: " + run["compile_error"]]}
 
-    payload: Dict[str, Any]
-    try:
-        payload = json.loads(completed.stdout or "{}")
-    except json.JSONDecodeError:
-        payload = {"compile_error": completed.stderr or "Malformed runner output", "results": []}
+    by_index = {r["index"]: r for r in run.get("results") or []}
+    test_results = []
+    for index, (kind, test) in enumerate(tests):
+        r = by_index.get(index, {"actual": None, "error": "No result", "elapsed_ms": None})
+        passed = r.get("error") is None and values_equal(r.get("actual"), test["expected"])
+        entry = {"index": index, "kind": kind, "passed": passed, "error": r.get("error"), "elapsed_ms": r.get("elapsed_ms")}
+        if kind == "example":  # hidden inputs/expected outputs are never revealed
+            entry.update({"input": test["args"], "expected": test["expected"], "actual": r.get("actual")})
+        test_results.append(entry)
 
-    compile_error = payload.get("compile_error")
-    results = payload.get("results") or []
-    if compile_error:
-        return {
-            "compiled": False,
-            "execution_available": True,
-            "passed": 0,
-            "failed": len(tests),
-            "total": len(tests),
-            "test_results": [],
-            "runtime_error": None,
-            "compile_error": compile_error,
-            **review_code(source_code, problem, 0.0),
-            "coding_score": 1,
-        }
+    passed = sum(1 for t in test_results if t["passed"])
+    hidden_passed = sum(1 for t in test_results if t["passed"] and t["kind"] == "hidden")
+    ratio = passed / max(1, len(tests))
+    est_rank = _COMPLEXITY_RANK.get(analysis["estimated_time_complexity"], 2)
+    ref_rank = _reference_rank(problem.get("reference_time_complexity", ""))
+    complexity_score = 10 if est_rank <= ref_rank else max(0, 10 - 4 * (est_rank - ref_rank))
+    coding_score = round(10 * (0.70 * ratio) + 0.15 * complexity_score + 0.15 * analysis["quality_score"], 1)
+    if passed == 0:
+        coding_score = min(coding_score, 2.0)  # style alone cannot earn a passing score
 
-    passed = sum(1 for item in results if item.get("passed"))
-    failed = len(results) - passed
-    ratio = passed / max(1, len(results))
-    review = review_code(source_code, problem, ratio)
-    runtime_error = next((item.get("error") for item in results if item.get("error")), None)
+    feedback: List[str] = []
+    if passed == len(tests):
+        feedback.append("All example and hidden tests passed.")
+    else:
+        feedback.append(f"Passed {passed}/{len(tests)} tests ({hidden_passed}/{len(hidden)} hidden).")
+        first_error = next((t["error"] for t in test_results if t["error"]), None)
+        if first_error:
+            feedback.append("First runtime error: " + first_error)
+    if est_rank > ref_rank:
+        feedback.append(
+            f"Estimated complexity {analysis['estimated_time_complexity']} is worse than the expected "
+            f"{problem.get('reference_time_complexity')}; consider a more efficient approach."
+        )
+    feedback.extend(n for n in analysis["quality_notes"] if n not in feedback)
+
+    timings = [t["elapsed_ms"] for t in test_results if t.get("elapsed_ms") is not None]
+    runtime_error = next((t["error"] for t in test_results if t["error"]), None)
     return {
+        **base,
         "compiled": True,
         "execution_available": True,
         "passed": passed,
-        "failed": failed,
-        "total": len(results),
-        "test_results": results,
+        "failed": len(tests) - passed,
+        "hidden_passed": hidden_passed,
+        "test_results": test_results,
         "runtime_error": runtime_error,
         "compile_error": None,
-        **review,
+        "complexity_score": complexity_score,
+        "coding_score": coding_score,
+        "execution_time_ms": round(sum(timings), 3) if timings else None,
+        "max_test_time_ms": max(timings) if timings else None,
+        "sandbox": run.get("sandbox"),
+        "feedback": feedback,
+        # legacy keys used by assessment/recommendations
+        "algorithm_quality": complexity_score,
+        "time_complexity": analysis["estimated_time_complexity"] + " (estimated)",
+        "space_complexity": "Reference: " + (problem.get("reference_space_complexity") or "n/a"),
+    }
+
+
+def review_code(source_code: str, problem: Dict[str, Any], passed_ratio: float) -> Dict[str, Any]:
+    """Backwards-compatible static review used by older callers."""
+    analysis = analyze_code(source_code, problem.get("function_name") or "solve")
+    return {
+        "algorithm_quality": 10 if analysis.get("estimated_time_complexity") in ("O(1)", "O(n)") else 5,
+        "time_complexity": f"{analysis.get('estimated_time_complexity', 'Unknown')} (estimated)",
+        "space_complexity": "Unknown",
+        "code_quality": analysis.get("quality_score", 0),
+        "coding_score": round(passed_ratio * 7 + analysis.get("quality_score", 0) * 0.3, 1),
     }

@@ -114,12 +114,16 @@ CATEGORY_QUESTION_TEMPLATES = {
 
 
 def choose_next_strategy(score: int, follow_up_depth: int = 0, has_misconception: bool = False) -> str:
-    """Choose the most appropriate next-interview action for the last answer."""
-    if has_misconception:
-        return "misconception_diagnostic"
-        
+    """Choose the most appropriate next-interview action for the last answer.
+
+    The depth cap is checked first so that no deepening strategy (including
+    misconception diagnosis) can keep the interview on one subject forever.
+    """
     if follow_up_depth >= MAX_FOLLOW_UP_DEPTH:
         return TOPIC_TRANSITION
+
+    if has_misconception:
+        return "misconception_diagnostic"
 
     if score >= 8:
         return [

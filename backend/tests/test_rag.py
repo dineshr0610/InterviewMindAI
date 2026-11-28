@@ -27,11 +27,11 @@ def test_relevant_query_retrieval() -> None:
 
     retriever = SupabaseVectorRetriever(k=2, similarity_threshold=0.0)
 
-    with patch.dict(os.environ, {"DATABASE_URL": ""}), \
+    with patch.dict(os.environ, {"DATABASE_URL": "", "SUPABASE_URL": "https://example.supabase.co", "SUPABASE_SECRET_KEY": "test"}), \
          patch.object(embedding_provider, "embed_query") as mock_embed, \
-         patch("requests.Session.post") as mock_post:
+         patch("ai_engine.vectorstores.supabase_store.httpx.post") as mock_post:
         
-        mock_embed.return_value = [0.1] * 1536
+        mock_embed.return_value = [0.1] * embedding_provider.DIMENSIONS
         mock_resp = MagicMock()
         mock_resp.status_code = 200
         mock_resp.json.return_value = mock_rows
@@ -47,11 +47,11 @@ def test_unrelated_query_no_false_retrieval() -> None:
     """Test 2: High similarity threshold prevents returning low similarity documents."""
     retriever = SupabaseVectorRetriever(k=2, similarity_threshold=0.9)
 
-    with patch.dict(os.environ, {"DATABASE_URL": ""}), \
+    with patch.dict(os.environ, {"DATABASE_URL": "", "SUPABASE_URL": "https://example.supabase.co", "SUPABASE_SECRET_KEY": "test"}), \
          patch.object(embedding_provider, "embed_query") as mock_embed, \
-         patch("requests.Session.post") as mock_post:
+         patch("ai_engine.vectorstores.supabase_store.httpx.post") as mock_post:
 
-        mock_embed.return_value = [0.1] * 1536
+        mock_embed.return_value = [0.1] * embedding_provider.DIMENSIONS
         mock_resp = MagicMock()
         mock_resp.status_code = 200
         mock_resp.json.return_value = []
@@ -65,11 +65,11 @@ def test_empty_database_handled_safely() -> None:
     """Test 3: Empty database returns empty document list without raising exception."""
     retriever = SupabaseVectorRetriever(k=2, similarity_threshold=0.0)
 
-    with patch.dict(os.environ, {"DATABASE_URL": ""}), \
+    with patch.dict(os.environ, {"DATABASE_URL": "", "SUPABASE_URL": "https://example.supabase.co", "SUPABASE_SECRET_KEY": "test"}), \
          patch.object(embedding_provider, "embed_query") as mock_embed, \
-         patch("requests.Session.post") as mock_post:
+         patch("ai_engine.vectorstores.supabase_store.httpx.post") as mock_post:
 
-        mock_embed.return_value = [0.1] * 1536
+        mock_embed.return_value = [0.1] * embedding_provider.DIMENSIONS
         mock_resp = MagicMock()
         mock_resp.status_code = 200
         mock_resp.json.return_value = []
@@ -84,11 +84,11 @@ def test_retrieval_network_failure_handled_safely() -> None:
     """Test 4: Network failure during REST retrieval is caught and returns empty list safely."""
     retriever = SupabaseVectorRetriever(k=2, similarity_threshold=0.0)
 
-    with patch.dict(os.environ, {"DATABASE_URL": ""}), \
+    with patch.dict(os.environ, {"DATABASE_URL": "", "SUPABASE_URL": "https://example.supabase.co", "SUPABASE_SECRET_KEY": "test"}), \
          patch.object(embedding_provider, "embed_query") as mock_embed, \
          patch("requests.Session.post", side_effect=Exception("Connection reset")):
 
-        mock_embed.return_value = [0.1] * 1536
+        mock_embed.return_value = [0.1] * embedding_provider.DIMENSIONS
 
         docs = retriever._get_relevant_documents("Binary Search")
         assert isinstance(docs, list)
@@ -118,9 +118,9 @@ def test_malformed_document_handled_safely() -> None:
     ]
 
     with patch.object(embedding_provider, "embed_query") as mock_embed, \
-         patch("requests.Session.post") as mock_post:
+         patch("ai_engine.vectorstores.supabase_store.httpx.post") as mock_post:
 
-        mock_embed.return_value = [0.1] * 1536
+        mock_embed.return_value = [0.1] * embedding_provider.DIMENSIONS
         mock_resp = MagicMock()
         mock_resp.status_code = 200
         mock_resp.json.return_value = mock_rows
@@ -138,11 +138,11 @@ def test_rag_threshold_below_70_rejected() -> None:
 
     # In actual DB, the query itself filters it. We can simulate the DB return if we want,
     # but the simplest way to prove the app rejects it is checking the payload threshold.
-    with patch.dict(os.environ, {"DATABASE_URL": ""}), \
+    with patch.dict(os.environ, {"DATABASE_URL": "", "SUPABASE_URL": "https://example.supabase.co", "SUPABASE_SECRET_KEY": "test"}), \
          patch.object(embedding_provider, "embed_query") as mock_embed, \
-         patch("requests.Session.post") as mock_post:
+         patch("ai_engine.vectorstores.supabase_store.httpx.post") as mock_post:
          
-        mock_embed.return_value = [0.1] * 1536
+        mock_embed.return_value = [0.1] * embedding_provider.DIMENSIONS
         mock_resp = MagicMock()
         mock_resp.status_code = 200
         mock_resp.json.return_value = [] # DB filters out < 0.70
@@ -169,11 +169,11 @@ def test_rag_threshold_above_70_accepted() -> None:
         }
     ]
 
-    with patch.dict(os.environ, {"DATABASE_URL": ""}), \
+    with patch.dict(os.environ, {"DATABASE_URL": "", "SUPABASE_URL": "https://example.supabase.co", "SUPABASE_SECRET_KEY": "test"}), \
          patch.object(embedding_provider, "embed_query") as mock_embed, \
-         patch("requests.Session.post") as mock_post:
+         patch("ai_engine.vectorstores.supabase_store.httpx.post") as mock_post:
          
-        mock_embed.return_value = [0.1] * 1536
+        mock_embed.return_value = [0.1] * embedding_provider.DIMENSIONS
         mock_resp = MagicMock()
         mock_resp.status_code = 200
         mock_resp.json.return_value = mock_rows
@@ -183,6 +183,6 @@ def test_rag_threshold_above_70_accepted() -> None:
         
         call_kwargs = mock_post.call_args.kwargs
         assert call_kwargs["json"]["match_threshold"] == 0.70
-        assert call_kwargs["json"]["metadata_filter"] == {"role": "Backend Developer"}
+        assert call_kwargs["json"]["metadata_filter"] == {"role": "Backend Developer", "embedding_model": embedding_provider.MODEL}
         assert len(docs) == 1
         assert docs[0].metadata["similarity"] >= 0.70

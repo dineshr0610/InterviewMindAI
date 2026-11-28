@@ -75,8 +75,8 @@ def test_multimodal_content_fix(monkeypatch):
         return MockResponse()
         
     try:
-        from ai_engine.models.llm import PoolableLLM
-        monkeypatch.setattr(PoolableLLM, "invoke", mock_invoke)
+        from ai_engine.models.llm import OllamaChatModel
+        monkeypatch.setattr(OllamaChatModel, "invoke", mock_invoke)
     except ImportError:
         pass
         
@@ -93,8 +93,8 @@ def test_malformed_json(monkeypatch):
         return MockResponse()
         
     try:
-        from ai_engine.models.llm import PoolableLLM
-        monkeypatch.setattr(PoolableLLM, "invoke", mock_invoke)
+        from ai_engine.models.llm import OllamaChatModel
+        monkeypatch.setattr(OllamaChatModel, "invoke", mock_invoke)
     except ImportError:
         pass
         
@@ -110,8 +110,8 @@ def test_malformed_fields_validation(monkeypatch):
         return MockResponse()
         
     try:
-        from ai_engine.models.llm import PoolableLLM
-        monkeypatch.setattr(PoolableLLM, "invoke", mock_invoke)
+        from ai_engine.models.llm import OllamaChatModel
+        monkeypatch.setattr(OllamaChatModel, "invoke", mock_invoke)
     except ImportError:
         pass
         

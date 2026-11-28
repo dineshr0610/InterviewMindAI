@@ -113,6 +113,14 @@ export function PerformanceAnalysis({
     new Set(evaluations.flatMap((e) => e.weaknesses || []))
   ).slice(0, 5)
 
+  const misconceptions = Array.from(
+    new Set(evaluations.flatMap((e) => e.misconceptions || []))
+  ).slice(0, 8)
+
+  const heuristicCount = evaluations.filter(
+    (e) => e.evaluationSource === 'heuristic_fallback'
+  ).length
+
   const TrendIcon =
     trendDelta > 0.25
       ? TrendingUp
@@ -306,20 +314,66 @@ export function PerformanceAnalysis({
               <div className="flex items-center justify-between gap-4 mb-2">
                 <span className="font-semibold text-text">
                   Question {index + 1}
+                  {evaluation.difficulty && (
+                    <span className="ml-2 text-xs font-normal text-text-secondary">
+                      next difficulty: {evaluation.difficulty}
+                    </span>
+                  )}
                 </span>
 
-                <span className="font-bold text-accent">
-                  {evaluation.score}/10
+                <span className="flex items-center gap-2">
+                  {evaluation.evaluationSource === 'heuristic_fallback' && (
+                    <span className="rounded border border-warning/40 px-2 py-0.5 text-xs text-warning">
+                      heuristic score
+                    </span>
+                  )}
+                  <span className="font-bold text-accent">
+                    {evaluation.score}/10
+                  </span>
                 </span>
               </div>
 
               <p className="text-sm text-text-secondary leading-relaxed">
                 {evaluation.feedback || 'Evaluation completed.'}
               </p>
+
+              {(evaluation.misconceptions?.length ?? 0) > 0 && (
+                <ul className="mt-2 space-y-1 text-sm text-warning">
+                  {evaluation.misconceptions!.map((item, i) => (
+                    <li key={i}>Misconception: {item}</li>
+                  ))}
+                </ul>
+              )}
             </div>
           ))}
         </div>
       </Card>
+
+      {(misconceptions.length > 0 || heuristicCount > 0) && (
+        <Card className="p-6">
+          <h2 className="text-lg font-bold text-text mb-3">
+            Misconceptions &amp; Evaluation Notes
+          </h2>
+          {misconceptions.length > 0 ? (
+            <ul className="space-y-2 text-sm text-text-secondary">
+              {misconceptions.map((item, index) => (
+                <li key={index} className="flex gap-3">
+                  <span className="text-warning">•</span>
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-text-secondary">No factual misconceptions were detected.</p>
+          )}
+          {heuristicCount > 0 && (
+            <p className="text-xs text-warning mt-4">
+              {heuristicCount} of {evaluations.length} answers were scored by a keyword heuristic
+              because the local AI evaluator was unavailable. Those scores do not verify correctness.
+            </p>
+          )}
+        </Card>
+      )}
 
       <Card className="p-6">
         <h2 className="text-lg font-bold text-text mb-3">

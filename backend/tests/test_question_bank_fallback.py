@@ -6,7 +6,7 @@ Comprehensive unit & integration tests for Phase 5:
 - Difficulty and intent compatibility filtering
 - Supabase-empty -> local question bank fallback
 - Supabase-error -> local question bank fallback
-- Resume + bank context reaching Gemini
+- Resume + bank context reaching LLM
 - Bank-only generation
 - Resume-only generation
 - Follow-up generation
@@ -47,7 +47,7 @@ from ai_engine.services.rag_service import (
 from ai_engine.services.interview_service import (
     InterviewService,
     SOURCE_SUPABASE_BANK,
-    SOURCE_GEMINI_RESUME,
+    SOURCE_LLM_RESUME,
     SOURCE_FOLLOW_UP,
 )
 
@@ -237,8 +237,8 @@ class TestRAGFallback:
 class TestInterviewServiceGeneration:
     """Tests for generation modes, resume grounding, duplicate prevention, and follow-ups."""
 
-    def test_resume_plus_bank_context_reaches_gemini(self):
-        """Retrieved bank context and resume facts reach Gemini prompt."""
+    def test_resume_plus_bank_context_reaches_llm(self):
+        """Retrieved bank context and resume facts reach LLM prompt."""
         engine = InterviewService()
         sample_resume = "Alex Morgan\nBuilt real-time Kafka transaction processing pipeline with PostgreSQL."
 
@@ -257,7 +257,7 @@ class TestInterviewServiceGeneration:
 
             assert res is not None
             assert "Kafka" in res["answer"]
-            assert res["source"] == SOURCE_GEMINI_RESUME
+            assert res["source"] == SOURCE_LLM_RESUME
             prompt_called = mock_llm.invoke.call_args[0][0]
             assert "Kafka" in prompt_called
             assert "PostgreSQL" in prompt_called

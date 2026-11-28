@@ -1,0 +1,790 @@
+{
+  "dataset": "data\\question_bank_v3\\canonical_questions.jsonl",
+  "records": 3146,
+  "unique_ids": 3146,
+  "unique_questions": 3146,
+  "sha256": "b5618cb8ab8c7234e8284612e35159dc4410f5babfe750b589eb2c701465dbff",
+  "roles": {
+    "Full Stack Developer": 408,
+    "Java Developer": 377,
+    "Python Developer": 370,
+    "ML Engineer": 354,
+    "AI Engineer": 303,
+    "DevOps / Cloud Engineer": 294,
+    "Database Developer": 283,
+    "Backend Developer": 280,
+    "Frontend Developer": 252,
+    "Data Analyst": 225
+  },
+  "difficulty": {
+    "medium": 1467,
+    "hard": 1091,
+    "easy": 588
+  },
+  "intent": {
+    "assessment": 823,
+    "scenario": 404,
+    "diagnose": 333,
+    "tradeoff": 330,
+    "implement": 294,
+    "explain": 238,
+    "concept": 179,
+    "debug": 169,
+    "architecture": 151,
+    "fundamentals": 109,
+    "compare": 69,
+    "optimize": 44,
+    "design": 3
+  },
+  "provenance": {
+    "fallback": 1103,
+    "Antigravity_Internal_Knowledge": 995,
+    "knowledge_base": 823,
+    "unknown": 202,
+    "JavaScript": 12,
+    "InterviewMind-AI-Curated-Dataset-v1": 6,
+    "https://raw.githubusercontent.com/donnemartin/system-design-primer/master/README.md": 3,
+    "SystemDesign": 2
+  },
+  "questions_without_question_mark_or_imperative": 698,
+  "semantic_near_duplicates": [
+    {
+      "a": 74,
+      "b": 1446,
+      "similarity": 0.9821,
+      "same_role": true
+    },
+    {
+      "a": 159,
+      "b": 778,
+      "similarity": 0.9662,
+      "same_role": true
+    },
+    {
+      "a": 192,
+      "b": 584,
+      "similarity": 0.9644,
+      "same_role": false
+    },
+    {
+      "a": 296,
+      "b": 1378,
+      "similarity": 0.9741,
+      "same_role": true
+    },
+    {
+      "a": 419,
+      "b": 836,
+      "similarity": 0.9874,
+      "same_role": true
+    },
+    {
+      "a": 633,
+      "b": 1403,
+      "similarity": 0.9632,
+      "same_role": false
+    },
+    {
+      "a": 1107,
+      "b": 1804,
+      "similarity": 0.9501,
+      "same_role": true
+    },
+    {
+      "a": 1141,
+      "b": 1302,
+      "similarity": 0.9725,
+      "same_role": true
+    },
+    {
+      "a": 1462,
+      "b": 1749,
+      "similarity": 0.953,
+      "same_role": true
+    },
+    {
+      "a": 2360,
+      "b": 2974,
+      "similarity": 0.9796,
+      "same_role": true
+    },
+    {
+      "a": 2360,
+      "b": 2990,
+      "similarity": 0.9801,
+      "same_role": true
+    },
+    {
+      "a": 2361,
+      "b": 2975,
+      "similarity": 0.99,
+      "same_role": true
+    },
+    {
+      "a": 2361,
+      "b": 2991,
+      "similarity": 0.9909,
+      "same_role": true
+    },
+    {
+      "a": 2362,
+      "b": 2976,
+      "similarity": 0.9921,
+      "same_role": true
+    },
+    {
+      "a": 2362,
+      "b": 2992,
+      "similarity": 0.9903,
+      "same_role": true
+    },
+    {
+      "a": 2364,
+      "b": 2977,
+      "similarity": 0.9914,
+      "same_role": true
+    },
+    {
+      "a": 2364,
+      "b": 2993,
+      "similarity": 0.9927,
+      "same_role": true
+    },
+    {
+      "a": 2365,
+      "b": 2978,
+      "similarity": 0.9822,
+      "same_role": true
+    },
+    {
+      "a": 2365,
+      "b": 2994,
+      "similarity": 0.9777,
+      "same_role": true
+    },
+    {
+      "a": 2366,
+      "b": 2979,
+      "similarity": 0.9922,
+      "same_role": true
+    },
+    {
+      "a": 2366,
+      "b": 2995,
+      "similarity": 0.993,
+      "same_role": true
+    },
+    {
+      "a": 2367,
+      "b": 2980,
+      "similarity": 0.9911,
+      "same_role": true
+    },
+    {
+      "a": 2367,
+      "b": 2996,
+      "similarity": 0.9915,
+      "same_role": true
+    },
+    {
+      "a": 2369,
+      "b": 2981,
+      "similarity": 0.9915,
+      "same_role": true
+    },
+    {
+      "a": 2369,
+      "b": 2997,
+      "similarity": 0.992,
+      "same_role": true
+    },
+    {
+      "a": 2370,
+      "b": 2982,
+      "similarity": 0.98,
+      "same_role": true
+    },
+    {
+      "a": 2370,
+      "b": 2998,
+      "similarity": 0.9843,
+      "same_role": true
+    },
+    {
+      "a": 2371,
+      "b": 2983,
+      "similarity": 0.9876,
+      "same_role": true
+    },
+    {
+      "a": 2371,
+      "b": 2999,
+      "similarity": 0.9892,
+      "same_role": true
+    },
+    {
+      "a": 2372,
+      "b": 2984,
+      "similarity": 0.9861,
+      "same_role": true
+    },
+    {
+      "a": 2372,
+      "b": 3000,
+      "similarity": 0.9879,
+      "same_role": true
+    },
+    {
+      "a": 2374,
+      "b": 2985,
+      "similarity": 0.9898,
+      "same_role": true
+    },
+    {
+      "a": 2374,
+      "b": 3001,
+      "similarity": 0.9898,
+      "same_role": true
+    },
+    {
+      "a": 2375,
+      "b": 2986,
+      "similarity": 0.9829,
+      "same_role": true
+    },
+    {
+      "a": 2375,
+      "b": 3002,
+      "similarity": 0.9826,
+      "same_role": true
+    },
+    {
+      "a": 2376,
+      "b": 2987,
+      "similarity": 0.9918,
+      "same_role": true
+    },
+    {
+      "a": 2376,
+      "b": 3003,
+      "similarity": 0.9927,
+      "same_role": true
+    },
+    {
+      "a": 2377,
+      "b": 2988,
+      "similarity": 0.9888,
+      "same_role": true
+    },
+    {
+      "a": 2377,
+      "b": 3004,
+      "similarity": 0.9835,
+      "same_role": true
+    },
+    {
+      "a": 2379,
+      "b": 2989,
+      "similarity": 0.9925,
+      "same_role": true
+    },
+    {
+      "a": 2379,
+      "b": 3005,
+      "similarity": 0.9941,
+      "same_role": true
+    },
+    {
+      "a": 2380,
+      "b": 3006,
+      "similarity": 0.9789,
+      "same_role": true
+    },
+    {
+      "a": 2380,
+      "b": 3010,
+      "similarity": 0.9814,
+      "same_role": true
+    },
+    {
+      "a": 2381,
+      "b": 3007,
+      "similarity": 0.991,
+      "same_role": true
+    },
+    {
+      "a": 2381,
+      "b": 3011,
+      "similarity": 0.9918,
+      "same_role": true
+    },
+    {
+      "a": 2382,
+      "b": 3008,
+      "similarity": 0.9906,
+      "same_role": true
+    },
+    {
+      "a": 2382,
+      "b": 3012,
+      "similarity": 0.9868,
+      "same_role": true
+    },
+    {
+      "a": 2384,
+      "b": 3009,
+      "similarity": 0.9885,
+      "same_role": true
+    },
+    {
+      "a": 2384,
+      "b": 3013,
+      "similarity": 0.99,
+      "same_role": true
+    },
+    {
+      "a": 2385,
+      "b": 3014,
+      "similarity": 0.9806,
+      "same_role": true
+    },
+    {
+      "a": 2385,
+      "b": 3018,
+      "similarity": 0.9826,
+      "same_role": true
+    },
+    {
+      "a": 2386,
+      "b": 3015,
+      "similarity": 0.991,
+      "same_role": true
+    },
+    {
+      "a": 2386,
+      "b": 3019,
+      "similarity": 0.9909,
+      "same_role": true
+    },
+    {
+      "a": 2387,
+      "b": 3016,
+      "similarity": 0.9904,
+      "same_role": true
+    },
+    {
+      "a": 2387,
+      "b": 3020,
+      "similarity": 0.9878,
+      "same_role": true
+    },
+    {
+      "a": 2389,
+      "b": 3017,
+      "similarity": 0.9919,
+      "same_role": true
+    },
+    {
+      "a": 2389,
+      "b": 3021,
+      "similarity": 0.9925,
+      "same_role": true
+    },
+    {
+      "a": 2390,
+      "b": 3022,
+      "similarity": 0.9816,
+      "same_role": true
+    },
+    {
+      "a": 2390,
+      "b": 3026,
+      "similarity": 0.9817,
+      "same_role": true
+    },
+    {
+      "a": 2391,
+      "b": 3023,
+      "similarity": 0.9872,
+      "same_role": true
+    },
+    {
+      "a": 2391,
+      "b": 3027,
+      "similarity": 0.985,
+      "same_role": true
+    },
+    {
+      "a": 2392,
+      "b": 3024,
+      "similarity": 0.9896,
+      "same_role": true
+    },
+    {
+      "a": 2392,
+      "b": 3028,
+      "similarity": 0.9836,
+      "same_role": true
+    },
+    {
+      "a": 2394,
+      "b": 3025,
+      "similarity": 0.9911,
+      "same_role": true
+    },
+    {
+      "a": 2394,
+      "b": 3029,
+      "similarity": 0.9919,
+      "same_role": true
+    },
+    {
+      "a": 2941,
+      "b": 2946,
+      "similarity": 0.953,
+      "same_role": true
+    },
+    {
+      "a": 2974,
+      "b": 2990,
+      "similarity": 0.9979,
+      "same_role": true
+    },
+    {
+      "a": 2975,
+      "b": 2991,
+      "similarity": 0.997,
+      "same_role": true
+    },
+    {
+      "a": 2976,
+      "b": 2992,
+      "similarity": 0.9983,
+      "same_role": true
+    },
+    {
+      "a": 2977,
+      "b": 2993,
+      "similarity": 0.9963,
+      "same_role": true
+    },
+    {
+      "a": 2978,
+      "b": 2994,
+      "similarity": 0.9967,
+      "same_role": true
+    },
+    {
+      "a": 2979,
+      "b": 2995,
+      "similarity": 0.998,
+      "same_role": true
+    },
+    {
+      "a": 2980,
+      "b": 2996,
+      "similarity": 0.9955,
+      "same_role": true
+    },
+    {
+      "a": 2981,
+      "b": 2997,
+      "similarity": 0.9972,
+      "same_role": true
+    },
+    {
+      "a": 2982,
+      "b": 2998,
+      "similarity": 0.997,
+      "same_role": true
+    },
+    {
+      "a": 2983,
+      "b": 2999,
+      "similarity": 0.998,
+      "same_role": true
+    },
+    {
+      "a": 2984,
+      "b": 3000,
+      "similarity": 0.9972,
+      "same_role": true
+    },
+    {
+      "a": 2985,
+      "b": 3001,
+      "similarity": 0.9982,
+      "same_role": true
+    },
+    {
+      "a": 2986,
+      "b": 3002,
+      "similarity": 0.9984,
+      "same_role": true
+    },
+    {
+      "a": 2987,
+      "b": 3003,
+      "similarity": 0.9954,
+      "same_role": true
+    },
+    {
+      "a": 2988,
+      "b": 3004,
+      "similarity": 0.9971,
+      "same_role": true
+    },
+    {
+      "a": 2989,
+      "b": 3005,
+      "similarity": 0.9965,
+      "same_role": true
+    },
+    {
+      "a": 3006,
+      "b": 3010,
+      "similarity": 0.9981,
+      "same_role": true
+    },
+    {
+      "a": 3007,
+      "b": 3011,
+      "similarity": 0.9971,
+      "same_role": true
+    },
+    {
+      "a": 3008,
+      "b": 3012,
+      "similarity": 0.9974,
+      "same_role": true
+    },
+    {
+      "a": 3009,
+      "b": 3013,
+      "similarity": 0.9966,
+      "same_role": true
+    },
+    {
+      "a": 3014,
+      "b": 3018,
+      "similarity": 0.9969,
+      "same_role": true
+    },
+    {
+      "a": 3015,
+      "b": 3019,
+      "similarity": 0.9963,
+      "same_role": true
+    },
+    {
+      "a": 3016,
+      "b": 3020,
+      "similarity": 0.9982,
+      "same_role": true
+    },
+    {
+      "a": 3017,
+      "b": 3021,
+      "similarity": 0.9966,
+      "same_role": true
+    },
+    {
+      "a": 3022,
+      "b": 3026,
+      "similarity": 0.9969,
+      "same_role": true
+    },
+    {
+      "a": 3023,
+      "b": 3027,
+      "similarity": 0.9966,
+      "same_role": true
+    },
+    {
+      "a": 3024,
+      "b": 3028,
+      "similarity": 0.995,
+      "same_role": true
+    },
+    {
+      "a": 3025,
+      "b": 3029,
+      "similarity": 0.9948,
+      "same_role": true
+    },
+    {
+      "a": 3030,
+      "b": 3036,
+      "similarity": 0.9869,
+      "same_role": true
+    },
+    {
+      "a": 3030,
+      "b": 3041,
+      "similarity": 0.9869,
+      "same_role": true
+    },
+    {
+      "a": 3032,
+      "b": 3037,
+      "similarity": 0.9779,
+      "same_role": true
+    },
+    {
+      "a": 3032,
+      "b": 3042,
+      "similarity": 0.9812,
+      "same_role": true
+    },
+    {
+      "a": 3033,
+      "b": 3038,
+      "similarity": 0.987,
+      "same_role": true
+    },
+    {
+      "a": 3033,
+      "b": 3043,
+      "similarity": 0.987,
+      "same_role": true
+    },
+    {
+      "a": 3034,
+      "b": 3039,
+      "similarity": 0.9866,
+      "same_role": true
+    },
+    {
+      "a": 3034,
+      "b": 3044,
+      "similarity": 0.9865,
+      "same_role": true
+    },
+    {
+      "a": 3035,
+      "b": 3040,
+      "similarity": 0.9899,
+      "same_role": true
+    },
+    {
+      "a": 3035,
+      "b": 3045,
+      "similarity": 0.9901,
+      "same_role": true
+    },
+    {
+      "a": 3036,
+      "b": 3041,
+      "similarity": 0.9941,
+      "same_role": true
+    },
+    {
+      "a": 3037,
+      "b": 3042,
+      "similarity": 0.9964,
+      "same_role": true
+    },
+    {
+      "a": 3038,
+      "b": 3043,
+      "similarity": 0.9978,
+      "same_role": true
+    },
+    {
+      "a": 3039,
+      "b": 3044,
+      "similarity": 0.9927,
+      "same_role": true
+    },
+    {
+      "a": 3040,
+      "b": 3045,
+      "similarity": 0.9976,
+      "same_role": true
+    },
+    {
+      "a": 3082,
+      "b": 3117,
+      "similarity": 0.9773,
+      "same_role": true
+    },
+    {
+      "a": 3083,
+      "b": 3118,
+      "similarity": 0.9838,
+      "same_role": true
+    },
+    {
+      "a": 3084,
+      "b": 3119,
+      "similarity": 0.9913,
+      "same_role": true
+    },
+    {
+      "a": 3086,
+      "b": 3120,
+      "similarity": 0.9917,
+      "same_role": true
+    },
+    {
+      "a": 3087,
+      "b": 3121,
+      "similarity": 0.9858,
+      "same_role": true
+    },
+    {
+      "a": 3088,
+      "b": 3122,
+      "similarity": 0.9881,
+      "same_role": true
+    },
+    {
+      "a": 3089,
+      "b": 3123,
+      "similarity": 0.9867,
+      "same_role": true
+    },
+    {
+      "a": 3091,
+      "b": 3124,
+      "similarity": 0.9926,
+      "same_role": true
+    },
+    {
+      "a": 3092,
+      "b": 3125,
+      "similarity": 0.9821,
+      "same_role": true
+    },
+    {
+      "a": 3093,
+      "b": 3126,
+      "similarity": 0.976,
+      "same_role": true
+    },
+    {
+      "a": 3094,
+      "b": 3127,
+      "similarity": 0.9873,
+      "same_role": true
+    },
+    {
+      "a": 3096,
+      "b": 3128,
+      "similarity": 0.9925,
+      "same_role": true
+    },
+    {
+      "a": 3097,
+      "b": 3129,
+      "similarity": 0.9786,
+      "same_role": true
+    }
+  ],
+  "errors": [],
+  "warnings": [
+    "records with generic topic 'General': 1074",
+    "semantic near-duplicates (cosine >= 0.95): 122 pairs (120 within the same role)",
+    "canonical_sha256 in manifest differs from the file (file changed since manifest was written)"
+  ]
+}

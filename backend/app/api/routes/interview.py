@@ -111,15 +111,17 @@ async def upload_resume(
     """Upload a PDF or DOCX resume and extract its text for personalized interviews."""
     filename = file.filename or "resume.pdf"
     lower_fn = filename.lower()
-    is_valid_ext = lower_fn.endswith(".pdf") or lower_fn.endswith(".docx") or lower_fn.endswith(".doc")
+    # Legacy binary .doc is not supported by the DOCX parser, so it is rejected up front.
+    is_valid_ext = lower_fn.endswith(".pdf") or lower_fn.endswith(".docx")
     
     if not is_valid_ext or file.content_type not in ALLOWED_MIME_TYPES:
         raise HTTPException(
             status_code=400,
-            detail="Please upload a valid PDF or DOCX resume.",
+            detail="Please upload a valid PDF or DOCX resume (legacy .doc is not supported).",
         )
 
-    content = await file.read()
+    # Read at most one byte past the limit so oversized uploads are never fully buffered.
+    content = await file.read(MAX_RESUME_SIZE_BYTES + 1)
     if not content:
         raise HTTPException(
             status_code=400,
@@ -187,9 +189,6 @@ async def analyze_resume(
             candidate_name=request.candidate_name,
         )
         res_dump = result.model_dump()
-        import json
-        with open("scratch/latest_analyze_response.json", "w") as f:
-            json.dump(res_dump, f, indent=2)
         return success_response(res_dump)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))

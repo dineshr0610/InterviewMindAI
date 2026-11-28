@@ -1,10 +1,10 @@
-"""AI (Gemini) qualitative resume-vs-role analysis for Module 1.
+"""AI (local Ollama LLM) qualitative resume-vs-role analysis for Module 1.
 
 Design contract
 ---------------
 * The deterministic pipeline (match -> score -> feedback -> interview_context) is computed
   FIRST and is never modified by anything in this module. The deterministic score is authoritative.
-* Gemini output is treated as untrusted. ``sanitize_ai_analysis`` validates every item against
+* LLM output is treated as untrusted. ``sanitize_ai_analysis`` validates every item against
   (a) the authoritative role requirements used by the backend and (b) the candidate's resume text,
   and silently drops anything that is null, malformed, off-role, or not grounded in the resume.
 * The sanitized block is returned as a separate ``ai_analysis`` object. It is never merged into
@@ -13,12 +13,15 @@ Design contract
 
 from __future__ import annotations
 
+import copy
+import hashlib
 import json
 import logging
 import os
 import re
+import threading
 import time
-from typing import Any, Dict, Iterable, List, Optional, Set
+from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
@@ -30,7 +33,28 @@ from app.resume_processing.schemas import AIResumeAnalysisOutput
 
 logger = logging.getLogger("interviewmind.resume_processing.ai_analyzer")
 
-AI_ANALYSIS_TIMEOUT_SECONDS = float(os.getenv("RESUME_AI_TIMEOUT_SECONDS", "45"))
+# Ollama structured-output schema; the result is still sanitized/grounded below.
+AI_ANALYSIS_JSON_SCHEMA = AIResumeAnalysisOutput.model_json_schema()
+
+AI_ANALYSIS_TIMEOUT_SECONDS = float(os.getenv("RESUME_AI_TIMEOUT_SECONDS", "600"))
+# How long a successful analysis for the same resume+role is reused.
+AI_ANALYSIS_CACHE_TTL_SECONDS = float(os.getenv("RESUME_AI_CACHE_TTL_SECONDS", "3600"))
+AI_ANALYSIS_CACHE_MAX_ENTRIES = 64
+AI_ANALYSIS_RAW_TEXT_CHARS = int(os.getenv("RESUME_AI_RAW_TEXT_CHARS", "3000"))
+# One extra attempt after a short pause when the local model is busy or times out.
+# 0 disables the retry: re-running a generation that just timed out on the same hardware rarely helps.
+AI_ANALYSIS_RETRY_BACKOFF_SECONDS = float(os.getenv("RESUME_AI_RETRY_BACKOFF_SECONDS", "0"))
+# After a failed analysis, do not start another for the same input for this long.
+AI_ANALYSIS_FAILURE_COOLDOWN_SECONDS = float(os.getenv("RESUME_AI_FAILURE_COOLDOWN_SECONDS", "600"))
+
+# prompt-hash -> (expires_at, sanitized_result)
+_ANALYSIS_CACHE: Dict[str, Tuple[float, Dict[str, Any]]] = {}
+_CACHE_LOCK = threading.Lock()
+# prompt-hash -> lock, so concurrent identical requests share one LLM call.
+_INFLIGHT_LOCKS: Dict[str, threading.Lock] = {}
+# prompt-hash keys with a background analysis running / last failure time
+_BACKGROUND: Set[str] = set()
+_FAILED: Dict[str, float] = {}
 
 VALID_STATUSES = ("strong_match", "partial_match", "missing_evidence")
 MAX_ITEMS = 15
@@ -160,7 +184,7 @@ def _flatten_strings(value: Any) -> Iterable[str]:
 
 
 class _GroundingContext:
-    """Authoritative role requirements + resume text used to validate Gemini output."""
+    """Authoritative role requirements + resume text used to validate LLM output."""
 
     def __init__(self, profile: ExtractedCandidateProfile, role: RoleProfile) -> None:
         self.normalizer = get_normalizer()
@@ -371,7 +395,7 @@ def sanitize_ai_analysis(
     profile: ExtractedCandidateProfile,
     role: RoleProfile,
 ) -> Optional[Dict[str, Any]]:
-    """Validate raw Gemini output; return a clean ai_analysis dict or None if nothing usable remains."""
+    """Validate raw LLM output; return a clean ai_analysis dict or None if nothing usable remains."""
     if not isinstance(ai_data, dict):
         return None
 
@@ -522,12 +546,52 @@ class AIResumeAnalyzer:
         pass
 
     def analyze(self, competency_matrix: Any, profile: ExtractedCandidateProfile, role: RoleProfile) -> Optional[Dict[str, Any]]:
-        """Return a sanitized ai_analysis dict, or None if Gemini is unavailable / output unusable."""
+        """Return a sanitized ai_analysis dict, or None if the local LLM is unavailable / output unusable."""
+        prompt = self._build_prompt(competency_matrix, profile, role)
+        return self._analyze_prompt(prompt, profile, role)
+
+    def analyze_in_background(
+        self, competency_matrix: Any, profile: ExtractedCandidateProfile, role: RoleProfile
+    ) -> Tuple[Optional[Dict[str, Any]], str]:
+        """Non-blocking variant for slow local models.
+
+        Returns ``(result, "ready")`` from cache, otherwise starts (at most one)
+        background analysis for this resume+role and returns ``(None, "pending")``.
+        Returns ``(None, "failed")`` if the last attempt for this input failed recently.
+        """
+        prompt = self._build_prompt(competency_matrix, profile, role)
+        key = hashlib.sha256(prompt.encode("utf-8")).hexdigest()
+        cached = self._cache_get(key)
+        if cached is not None:
+            return cached, "ready"
+        with _CACHE_LOCK:
+            failed_at = _FAILED.get(key)
+            if failed_at and time.time() - failed_at < AI_ANALYSIS_FAILURE_COOLDOWN_SECONDS:
+                return None, "failed"
+            if key in _BACKGROUND:
+                return None, "pending"
+            _BACKGROUND.add(key)
+
+        def worker() -> None:
+            try:
+                if self._analyze_prompt(prompt, profile, role) is None:
+                    with _CACHE_LOCK:
+                        _FAILED[key] = time.time()
+            finally:
+                with _CACHE_LOCK:
+                    _BACKGROUND.discard(key)
+
+        threading.Thread(target=worker, daemon=True, name="resume-ai-analysis").start()
+        return None, "pending"
+
+    def _build_prompt(self, competency_matrix: Any, profile: ExtractedCandidateProfile, role: RoleProfile) -> str:
         resume_data = {
             "skills": sorted(profile.all_skills),
             "projects": profile.projects,
             "experience": profile.experience,
-            "raw_text": profile.raw_text[:5000] if profile.raw_text else "",
+            # Projects/experience are already structured above; a shorter raw excerpt keeps the
+            # whole prompt inside the model's fixed context window (see OLLAMA_NUM_CTX).
+            "raw_text": profile.raw_text[:AI_ANALYSIS_RAW_TEXT_CHARS] if profile.raw_text else "",
         }
 
         role_data = {
@@ -543,50 +607,115 @@ class AIResumeAnalyzer:
 
         prompt = f"""
 ROLE REQUIREMENTS:
-{json.dumps(role_data, indent=2)}
+{json.dumps(role_data, separators=(",", ":"), default=str)}
 
 CANDIDATE RESUME EVIDENCE:
-{json.dumps(resume_data, indent=2)}
+{json.dumps(resume_data, separators=(",", ":"), default=str)}
 
 DETERMINISTIC COMPETENCY MATRIX (Verified Evidence):
-{json.dumps(matrix_data, indent=2)}
+{json.dumps(matrix_data, separators=(",", ":"), default=str)}
 
 {SCHEMA_INSTRUCTION}
 """
+        return prompt
+
+    def _analyze_prompt(self, prompt: str, profile: ExtractedCandidateProfile, role: RoleProfile) -> Optional[Dict[str, Any]]:
+        cache_key = hashlib.sha256(prompt.encode("utf-8")).hexdigest()
+        cached = self._cache_get(cache_key)
+        if cached is not None:
+            logger.info("AI resume analysis served from cache.")
+            return cached
+
+        with _CACHE_LOCK:
+            inflight = _INFLIGHT_LOCKS.setdefault(cache_key, threading.Lock())
+
+        with inflight:
+            # Another request may have completed the same analysis while we waited.
+            cached = self._cache_get(cache_key)
+            if cached is not None:
+                logger.info("AI resume analysis served from cache (deduplicated).")
+                return cached
+
+            result = self._call_llm(prompt, profile, role)
+            if result is None and AI_ANALYSIS_RETRY_BACKOFF_SECONDS > 0:
+                logger.warning(
+                    "Retrying AI resume analysis once in %.0fs...",
+                    AI_ANALYSIS_RETRY_BACKOFF_SECONDS,
+                )
+                time.sleep(AI_ANALYSIS_RETRY_BACKOFF_SECONDS)
+                result = self._call_llm(prompt, profile, role)
+
+            if result:
+                self._cache_put(cache_key, result)
+
+        with _CACHE_LOCK:
+            _INFLIGHT_LOCKS.pop(cache_key, None)
+        return result
+
+    @staticmethod
+    def _cache_get(key: str) -> Optional[Dict[str, Any]]:
+        with _CACHE_LOCK:
+            entry = _ANALYSIS_CACHE.get(key)
+            if not entry:
+                return None
+            expires_at, value = entry
+            if time.time() >= expires_at:
+                _ANALYSIS_CACHE.pop(key, None)
+                return None
+            return copy.deepcopy(value)
+
+    @staticmethod
+    def _cache_put(key: str, value: Dict[str, Any]) -> None:
+        with _CACHE_LOCK:
+            if len(_ANALYSIS_CACHE) >= AI_ANALYSIS_CACHE_MAX_ENTRIES:
+                oldest = min(_ANALYSIS_CACHE, key=lambda k: _ANALYSIS_CACHE[k][0])
+                _ANALYSIS_CACHE.pop(oldest, None)
+            _ANALYSIS_CACHE[key] = (time.time() + AI_ANALYSIS_CACHE_TTL_SECONDS, copy.deepcopy(value))
+
+    def _call_llm(
+        self, prompt: str, profile: ExtractedCandidateProfile, role: RoleProfile
+    ) -> Optional[Dict[str, Any]]:
         try:
             messages = [
                 SystemMessage(content=SYSTEM_PROMPT),
                 HumanMessage(content=prompt),
             ]
+            # Every call uses the same configured context size: changing num_ctx per
+            # request makes Ollama reload the model (slow, and it may spill to CPU).
+            prompt_tokens = int((len(SYSTEM_PROMPT) + len(prompt)) / 3.5)
+            num_ctx = llm.client.config.num_ctx
+            if prompt_tokens + 1500 > num_ctx:
+                logger.warning(
+                    "Resume analysis prompt (~%d tokens) is close to OLLAMA_NUM_CTX=%d; output may be truncated.",
+                    prompt_tokens, num_ctx,
+                )
             start_time = time.time()
-            from ai_engine.key_pool import gemini_key_pool
-            max_keys = len(gemini_key_pool.keys) if gemini_key_pool.keys else 1
             response = llm.invoke(
                 messages,
                 timeout=AI_ANALYSIS_TIMEOUT_SECONDS,
-                pool_max_retries=max_keys,
-                fail_fast=True,
+                format=AI_ANALYSIS_JSON_SCHEMA,
+                temperature=0.0,
+                max_tokens=llm.client.config.max_tokens_resume,
             )
-            elapsed = time.time() - start_time
-            logger.info("Gemini resume analysis completed in %.2f seconds.", elapsed)
+            logger.info(
+                "AI resume analysis completed in %.2f seconds (prompt ~%d tokens, num_ctx=%d).",
+                time.time() - start_time, prompt_tokens, num_ctx,
+            )
 
             content_obj = response.content
             if isinstance(content_obj, list):
-                # Handle multimodal list format from LangChain
-                content_parts = []
-                for part in content_obj:
-                    if isinstance(part, str):
-                        content_parts.append(part)
-                    elif isinstance(part, dict) and "text" in part:
-                        content_parts.append(part["text"])
-                content = "".join(content_parts).strip()
+                content = "".join(
+                    part if isinstance(part, str) else str(part.get("text", ""))
+                    for part in content_obj
+                    if isinstance(part, (str, dict))
+                ).strip()
             else:
                 content = str(content_obj).strip()
 
             parsed = _extract_json_object(content)
             return sanitize_ai_analysis(parsed, profile, role)
         except Exception as e:
-            logger.error(f"AI Resume Analysis failed: {e}")
+            logger.error("AI Resume Analysis failed: %s", e)
             return None
 
 

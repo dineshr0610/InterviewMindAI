@@ -52,6 +52,23 @@ def build_final_assessment(
     ai_transferable_skills = ai_analysis.get("transferable_skills") or []
     analysis_source = module1_output.get("analysis_source") or resume_match.get("analysis_source") or "deterministic"
 
+    answered = [row for row in messages if row.get("answer")]
+    question_breakdown = [
+        {
+            "question_number": index + 1,
+            "question": row.get("question"),
+            "topic": row.get("topic"),
+            "difficulty": row.get("difficulty"),
+            "score": _score(row.get("technical_score", row.get("score"))),
+            "evaluation_source": row.get("evaluation_source") or "unknown",
+        }
+        for index, row in enumerate(answered)
+    ]
+    misconceptions_detected = _unique([item for row in answered for item in _list(row.get("misconceptions"))])
+    evaluation_sources: Dict[str, int] = {}
+    for row in question_breakdown:
+        evaluation_sources[row["evaluation_source"]] = evaluation_sources.get(row["evaluation_source"], 0) + 1
+
     weak_topics = []
     topic_scores = {}
     for row in messages:
@@ -75,6 +92,23 @@ def build_final_assessment(
         ai_focus_areas=ai_focus_areas,
     )
     recommendations = build_recommendations(skill_gaps, weak_topics, coding, resume_match)
+
+    from app.domain.training_plan import build_stage_scores, build_training_plan
+
+    stage_scores = build_stage_scores(
+        resume_match=resume_match,
+        messages=messages,
+        technical_performance=technical_performance,
+        communication_performance=communication_performance,
+        coding=coding,
+    )
+    training_plan = build_training_plan(
+        stage_scores=stage_scores,
+        skill_gaps=skill_gaps,
+        weak_topics=weak_topics,
+        misconceptions=misconceptions_detected,
+        coding=coding,
+    )
 
     overall_parts = [part for part in [technical_performance, communication_performance] if part is not None]
     if coding_performance is not None:
@@ -111,6 +145,12 @@ def build_final_assessment(
         "topic_scores": {topic: _average(scores) for topic, scores in topic_scores.items()},
         "overall_assessment": overall,
         "questions_answered": len(technical_scores),
+        "question_breakdown": question_breakdown,
+        "misconceptions_detected": misconceptions_detected[:10],
+        "difficulty_progression": [row["difficulty"] for row in question_breakdown if row["difficulty"]],
+        "evaluation_sources": evaluation_sources,
+        "stage_scores": stage_scores,
+        "training_plan": training_plan,
         # AI enrichment fields
         "analysis_source": analysis_source,
         "ai_interview_focus_areas": ai_focus_areas[:8],

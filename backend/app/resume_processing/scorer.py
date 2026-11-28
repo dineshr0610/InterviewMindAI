@@ -8,6 +8,7 @@ without artificial caps or double-counting.
 from __future__ import annotations
 
 import logging
+from app.resume_processing.matcher import alternative_groups
 from typing import Dict, List, Optional, Set
 
 from app.resume_processing.config import load_scoring_config
@@ -83,10 +84,34 @@ class DeterministicScorer:
 
         return overall_clamped, breakdown
 
-    def _calculate_category_score(self, required_items: List[str], matched_items) -> tuple[float, bool]:
+    def _calculate_category_score(self, required_items: List[str], matched_items, groups=None) -> tuple[float, bool]:
+        """Average match confidence over required items.
+
+        ``groups`` lists alternative-option groups ``[(items, needed)]``: only the best ``needed``
+        matches inside a group count, and the group contributes ``needed`` units (not one per option).
+        """
         req_set = set(required_items)
         if not req_set:
             return 0.0, False
+        if groups:
+            best: Dict[str, float] = {}
+            for m in matched_items:
+                best[m.topic.lower()] = max(best.get(m.topic.lower(), 0.0), m.confidence)
+            grouped = set()
+            units = 0
+            credit = 0.0
+            for items, needed in groups:
+                members = [i for i in items if i in req_set]
+                if not members:
+                    continue
+                grouped.update(i.lower() for i in members)
+                needed = min(needed, len(members))
+                units += needed
+                credit += sum(sorted((best.get(i.lower(), 0.0) for i in members), reverse=True)[:needed])
+            singles = [r for r in req_set if r.lower() not in grouped]
+            units += len(singles)
+            credit += sum(best.get(r.lower(), 0.0) for r in singles)
+            return (min(100.0, max(0.0, credit / units * 100.0)), True) if units else (0.0, False)
             
         best_matches = {}
         for m in matched_items:
@@ -101,17 +126,17 @@ class DeterministicScorer:
     def _calculate_core_skills_score(self, match: MatchResult) -> tuple[float, bool]:
         total_core = match.role_profile.core_skills + match.role_profile.programming_languages
         matched_core = match.category_matches.get("core_skills", []) + match.category_matches.get("programming_languages", [])
-        return self._calculate_category_score(total_core, matched_core)
+        return self._calculate_category_score(total_core, matched_core, alternative_groups(match.role_profile))
 
     def _calculate_technical_concepts_score(self, match: MatchResult) -> tuple[float, bool]:
         total_concepts = match.role_profile.technical_concepts
         matched_concepts = match.category_matches.get("technical_concepts", [])
-        return self._calculate_category_score(total_concepts, matched_concepts)
+        return self._calculate_category_score(total_concepts, matched_concepts, alternative_groups(match.role_profile))
 
     def _calculate_frameworks_tools_score(self, match: MatchResult) -> tuple[float, bool]:
         total_tools = match.role_profile.frameworks_tools
         matched_tools = match.category_matches.get("frameworks_tools", [])
-        return self._calculate_category_score(total_tools, matched_tools)
+        return self._calculate_category_score(total_tools, matched_tools, alternative_groups(match.role_profile))
 
     def _calculate_project_experience_score(self, match: MatchResult, assessable_universe: List[str]) -> tuple[float, bool]:
         if not assessable_universe:

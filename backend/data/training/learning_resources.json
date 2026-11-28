@@ -1,0 +1,705 @@
+{
+  "dataset": "InterviewMind learning resources",
+  "version": "1.0.0",
+  "generated_by": "scripts/build_training_dataset.py",
+  "links_checked_on": "2026-11-27",
+  "notes": "Official documentation entry points plus project-written practice tasks. Suggestions only; not a validated curriculum.",
+  "topics": [
+    {
+      "id": "python",
+      "aliases": [
+        "python",
+        "python fundamentals",
+        "generators",
+        "decorators",
+        "asyncio",
+        "gil",
+        "metaclasses"
+      ],
+      "category": "language",
+      "resources": [
+        {
+          "title": "Python Tutorial",
+          "url": "https://docs.python.org/3/tutorial/",
+          "type": "official_docs",
+          "link_status": 200
+        },
+        {
+          "title": "Python Standard Library",
+          "url": "https://docs.python.org/3/library/",
+          "type": "official_docs",
+          "link_status": 200
+        }
+      ],
+      "practice": [
+        "Implement a CLI tool using argparse and dataclasses",
+        "Explain generators vs lists with a memory benchmark"
+      ]
+    },
+    {
+      "id": "javascript",
+      "aliases": [
+        "javascript",
+        "js",
+        "event loop",
+        "closures",
+        "promises",
+        "async/await"
+      ],
+      "category": "language",
+      "resources": [
+        {
+          "title": "MDN JavaScript Guide",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide",
+          "type": "official_docs",
+          "link_status": 200
+        }
+      ],
+      "practice": [
+        "Write a promise-based retry helper with exponential backoff",
+        "Explain the event loop using a setTimeout/Promise ordering example"
+      ]
+    },
+    {
+      "id": "typescript",
+      "aliases": [
+        "typescript",
+        "ts",
+        "generics",
+        "type narrowing"
+      ],
+      "category": "language",
+      "resources": [
+        {
+          "title": "TypeScript Handbook",
+          "url": "https://www.typescriptlang.org/docs/handbook/intro.html",
+          "type": "official_docs",
+          "link_status": 200
+        }
+      ],
+      "practice": [
+        "Type an API client with generics and discriminated unions"
+      ]
+    },
+    {
+      "id": "java",
+      "aliases": [
+        "java",
+        "jvm",
+        "garbage collection",
+        "collections framework",
+        "concurrency"
+      ],
+      "category": "language",
+      "resources": [
+        {
+          "title": "Learn Java (dev.java)",
+          "url": "https://dev.java/learn/",
+          "type": "official_docs",
+          "link_status": 200
+        }
+      ],
+      "practice": [
+        "Implement a thread-safe bounded queue and explain its locking"
+      ]
+    },
+    {
+      "id": "react",
+      "aliases": [
+        "react",
+        "hooks",
+        "useeffect",
+        "state management",
+        "virtual dom",
+        "components"
+      ],
+      "category": "frontend",
+      "resources": [
+        {
+          "title": "React: Learn",
+          "url": "https://react.dev/learn",
+          "type": "official_docs",
+          "link_status": 200
+        }
+      ],
+      "practice": [
+        "Build a data-fetching component handling loading, error and race conditions",
+        "Profile and remove an unnecessary re-render"
+      ]
+    },
+    {
+      "id": "html_css",
+      "aliases": [
+        "html",
+        "css",
+        "accessibility",
+        "responsive design",
+        "dom"
+      ],
+      "category": "frontend",
+      "resources": [
+        {
+          "title": "MDN Learn Web Development",
+          "url": "https://developer.mozilla.org/en-US/docs/Learn",
+          "type": "official_docs",
+          "link_status": 200
+        }
+      ],
+      "practice": [
+        "Build an accessible form and check it with a screen reader"
+      ]
+    },
+    {
+      "id": "nodejs",
+      "aliases": [
+        "node",
+        "node.js",
+        "express"
+      ],
+      "category": "backend",
+      "resources": [
+        {
+          "title": "Node.js Learn",
+          "url": "https://nodejs.org/en/learn",
+          "type": "official_docs",
+          "link_status": 200
+        }
+      ],
+      "practice": [
+        "Build a REST endpoint with input validation and structured error responses"
+      ]
+    },
+    {
+      "id": "fastapi",
+      "aliases": [
+        "fastapi",
+        "pydantic",
+        "uvicorn"
+      ],
+      "category": "backend",
+      "resources": [
+        {
+          "title": "FastAPI Tutorial",
+          "url": "https://fastapi.tiangolo.com/tutorial/",
+          "type": "official_docs",
+          "link_status": 200
+        }
+      ],
+      "practice": [
+        "Add dependency-injected DB sessions and request validation to an API"
+      ]
+    },
+    {
+      "id": "django",
+      "aliases": [
+        "django"
+      ],
+      "category": "backend",
+      "resources": [
+        {
+          "title": "Django Getting Started",
+          "url": "https://docs.djangoproject.com/en/stable/intro/",
+          "type": "official_docs",
+          "link_status": 200
+        }
+      ],
+      "practice": [
+        "Model a one-to-many relationship and optimise its queries with select_related"
+      ]
+    },
+    {
+      "id": "spring",
+      "aliases": [
+        "spring",
+        "spring boot"
+      ],
+      "category": "backend",
+      "resources": [
+        {
+          "title": "Spring Guides",
+          "url": "https://spring.io/guides",
+          "type": "official_docs",
+          "link_status": 200
+        }
+      ],
+      "practice": [
+        "Build a Spring Boot REST service with validation and tests"
+      ]
+    },
+    {
+      "id": "http_api",
+      "aliases": [
+        "rest",
+        "api",
+        "api design",
+        "http",
+        "status codes",
+        "idempotency"
+      ],
+      "category": "backend",
+      "resources": [
+        {
+          "title": "MDN HTTP",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP",
+          "type": "official_docs",
+          "link_status": 200
+        }
+      ],
+      "practice": [
+        "Design idempotent PUT/DELETE endpoints and document their status codes"
+      ]
+    },
+    {
+      "id": "sql",
+      "aliases": [
+        "sql",
+        "postgresql",
+        "postgres",
+        "mysql",
+        "joins",
+        "transactions",
+        "query optimization",
+        "database"
+      ],
+      "category": "data",
+      "resources": [
+        {
+          "title": "PostgreSQL Tutorial",
+          "url": "https://www.postgresql.org/docs/current/tutorial.html",
+          "type": "official_docs",
+          "link_status": 200
+        },
+        {
+          "title": "PostgreSQL Indexes",
+          "url": "https://www.postgresql.org/docs/current/indexes.html",
+          "type": "official_docs",
+          "link_status": 200
+        }
+      ],
+      "practice": [
+        "Use EXPLAIN ANALYZE to fix a slow query with the right index",
+        "Explain isolation levels with a concurrent-update example"
+      ]
+    },
+    {
+      "id": "nosql",
+      "aliases": [
+        "mongodb",
+        "nosql",
+        "redis",
+        "caching"
+      ],
+      "category": "data",
+      "resources": [
+        {
+          "title": "MongoDB Manual",
+          "url": "https://www.mongodb.com/docs/manual/",
+          "type": "official_docs",
+          "link_status": 200
+        },
+        {
+          "title": "Redis Docs",
+          "url": "https://redis.io/docs/latest/",
+          "type": "official_docs",
+          "link_status": 200
+        }
+      ],
+      "practice": [
+        "Add a read-through cache with a clear invalidation rule"
+      ]
+    },
+    {
+      "id": "dsa",
+      "aliases": [
+        "algorithms",
+        "data structures",
+        "hash maps",
+        "stacks",
+        "sorting",
+        "sliding window",
+        "recursion",
+        "complexity",
+        "big o",
+        "dynamic programming"
+      ],
+      "category": "fundamentals",
+      "resources": [
+        {
+          "title": "CP-Algorithms",
+          "url": "https://cp-algorithms.com/",
+          "type": "official_docs",
+          "link_status": 200
+        },
+        {
+          "title": "Python collections module",
+          "url": "https://docs.python.org/3/library/collections.html",
+          "type": "official_docs",
+          "link_status": 200
+        }
+      ],
+      "practice": [
+        "Solve 2 sliding-window and 2 hash-map problems, stating time/space complexity before coding"
+      ]
+    },
+    {
+      "id": "system_design",
+      "aliases": [
+        "system design",
+        "scalability",
+        "microservices",
+        "load balancing",
+        "distributed systems",
+        "architecture"
+      ],
+      "category": "design",
+      "resources": [
+        {
+          "title": "System Design Primer",
+          "url": "https://github.com/donnemartin/system-design-primer",
+          "type": "official_docs",
+          "link_status": 504
+        }
+      ],
+      "practice": [
+        "Design a URL shortener and justify storage, caching and scaling choices"
+      ]
+    },
+    {
+      "id": "security",
+      "aliases": [
+        "security",
+        "authentication",
+        "authorization",
+        "jwt",
+        "oauth",
+        "csrf",
+        "xss",
+        "sql injection",
+        "owasp"
+      ],
+      "category": "security",
+      "resources": [
+        {
+          "title": "OWASP Top 10",
+          "url": "https://owasp.org/www-project-top-ten/",
+          "type": "official_docs",
+          "link_status": 200
+        },
+        {
+          "title": "OWASP Cheat Sheet Series",
+          "url": "https://cheatsheetseries.owasp.org/",
+          "type": "official_docs",
+          "link_status": 200
+        }
+      ],
+      "practice": [
+        "Threat-model one of your projects against the OWASP Top 10"
+      ]
+    },
+    {
+      "id": "testing",
+      "aliases": [
+        "testing",
+        "unit tests",
+        "pytest",
+        "tdd",
+        "integration tests"
+      ],
+      "category": "engineering",
+      "resources": [
+        {
+          "title": "pytest Getting Started",
+          "url": "https://docs.pytest.org/en/stable/getting-started.html",
+          "type": "official_docs",
+          "link_status": 200
+        }
+      ],
+      "practice": [
+        "Add unit and integration tests for one service, including a failure path"
+      ]
+    },
+    {
+      "id": "git",
+      "aliases": [
+        "git",
+        "version control"
+      ],
+      "category": "engineering",
+      "resources": [
+        {
+          "title": "Pro Git book",
+          "url": "https://git-scm.com/book/en/v2",
+          "type": "official_docs",
+          "link_status": 200
+        }
+      ],
+      "practice": [
+        "Practise an interactive history clean-up on a feature branch"
+      ]
+    },
+    {
+      "id": "docker",
+      "aliases": [
+        "docker",
+        "containers",
+        "dockerfile",
+        "container"
+      ],
+      "category": "devops",
+      "resources": [
+        {
+          "title": "Docker Get Started",
+          "url": "https://docs.docker.com/get-started/",
+          "type": "official_docs",
+          "link_status": 200
+        }
+      ],
+      "practice": [
+        "Write a multi-stage Dockerfile and explain the image layers"
+      ]
+    },
+    {
+      "id": "kubernetes",
+      "aliases": [
+        "kubernetes",
+        "k8s",
+        "helm",
+        "orchestration"
+      ],
+      "category": "devops",
+      "resources": [
+        {
+          "title": "Kubernetes Tutorials",
+          "url": "https://kubernetes.io/docs/tutorials/",
+          "type": "official_docs",
+          "link_status": 200
+        }
+      ],
+      "practice": [
+        "Deploy an app with a readiness probe and perform a rolling update and rollback"
+      ]
+    },
+    {
+      "id": "cicd",
+      "aliases": [
+        "ci/cd",
+        "ci",
+        "cd",
+        "github actions",
+        "pipelines",
+        "jenkins"
+      ],
+      "category": "devops",
+      "resources": [
+        {
+          "title": "GitHub Actions Docs",
+          "url": "https://docs.github.com/en/actions",
+          "type": "official_docs",
+          "link_status": 200
+        }
+      ],
+      "practice": [
+        "Create a pipeline that runs tests and blocks merges on failure"
+      ]
+    },
+    {
+      "id": "cloud",
+      "aliases": [
+        "aws",
+        "azure",
+        "gcp",
+        "cloud",
+        "terraform",
+        "infrastructure as code"
+      ],
+      "category": "devops",
+      "resources": [
+        {
+          "title": "AWS Documentation",
+          "url": "https://docs.aws.amazon.com/",
+          "type": "official_docs",
+          "link_status": 200
+        },
+        {
+          "title": "Terraform Tutorials",
+          "url": "https://developer.hashicorp.com/terraform/tutorials",
+          "type": "official_docs",
+          "link_status": 200
+        }
+      ],
+      "practice": [
+        "Provision a small environment with Terraform and destroy it cleanly"
+      ]
+    },
+    {
+      "id": "linux",
+      "aliases": [
+        "linux",
+        "bash",
+        "shell",
+        "networking",
+        "logs"
+      ],
+      "category": "devops",
+      "resources": [
+        {
+          "title": "GNU Bash Manual",
+          "url": "https://www.gnu.org/software/bash/manual/",
+          "type": "official_docs",
+          "link_status": 200
+        }
+      ],
+      "practice": [
+        "Write a log-parsing shell script and explain each pipeline stage"
+      ]
+    },
+    {
+      "id": "data_analysis",
+      "aliases": [
+        "pandas",
+        "numpy",
+        "data analysis",
+        "data cleaning",
+        "excel",
+        "visualization",
+        "power bi",
+        "tableau"
+      ],
+      "category": "data",
+      "resources": [
+        {
+          "title": "pandas Getting Started",
+          "url": "https://pandas.pydata.org/docs/getting_started/index.html",
+          "type": "official_docs",
+          "link_status": 200
+        },
+        {
+          "title": "NumPy for Beginners",
+          "url": "https://numpy.org/doc/stable/user/absolute_beginners.html",
+          "type": "official_docs",
+          "link_status": 200
+        }
+      ],
+      "practice": [
+        "Clean a messy CSV, document each step and summarise findings in a chart"
+      ]
+    },
+    {
+      "id": "statistics",
+      "aliases": [
+        "statistics",
+        "probability",
+        "hypothesis testing",
+        "a/b testing",
+        "regression"
+      ],
+      "category": "data",
+      "resources": [
+        {
+          "title": "Khan Academy Statistics",
+          "url": "https://www.khanacademy.org/math/statistics-probability",
+          "type": "official_docs",
+          "link_status": 200
+        }
+      ],
+      "practice": [
+        "Explain a confidence interval and run a two-sample test on real data"
+      ]
+    },
+    {
+      "id": "machine_learning",
+      "aliases": [
+        "machine learning",
+        "ml",
+        "scikit-learn",
+        "model evaluation",
+        "overfitting",
+        "feature engineering",
+        "precision",
+        "recall"
+      ],
+      "category": "ml",
+      "resources": [
+        {
+          "title": "scikit-learn Getting Started",
+          "url": "https://scikit-learn.org/stable/getting_started.html",
+          "type": "official_docs",
+          "link_status": 200
+        }
+      ],
+      "practice": [
+        "Train a baseline model with cross-validation and justify the evaluation metric"
+      ]
+    },
+    {
+      "id": "deep_learning",
+      "aliases": [
+        "deep learning",
+        "pytorch",
+        "tensorflow",
+        "neural networks",
+        "transformers"
+      ],
+      "category": "ml",
+      "resources": [
+        {
+          "title": "PyTorch Tutorials",
+          "url": "https://docs.pytorch.org/tutorials/",
+          "type": "official_docs",
+          "link_status": 200
+        }
+      ],
+      "practice": [
+        "Train a small network and diagnose under/overfitting from learning curves"
+      ]
+    },
+    {
+      "id": "llm_rag",
+      "aliases": [
+        "llm",
+        "rag",
+        "embeddings",
+        "prompt engineering",
+        "langchain",
+        "vector database",
+        "generative ai",
+        "genai"
+      ],
+      "category": "ai",
+      "resources": [
+        {
+          "title": "Hugging Face Learn",
+          "url": "https://huggingface.co/learn",
+          "type": "official_docs",
+          "link_status": 200
+        },
+        {
+          "title": "Ollama Docs",
+          "url": "https://docs.ollama.com/",
+          "type": "official_docs",
+          "link_status": 200
+        }
+      ],
+      "practice": [
+        "Build a small RAG pipeline and measure retrieval quality on 20 labelled queries"
+      ]
+    },
+    {
+      "id": "communication",
+      "aliases": [
+        "communication",
+        "clarity",
+        "structure",
+        "confidence",
+        "filler words",
+        "conciseness"
+      ],
+      "category": "soft_skills",
+      "resources": [],
+      "practice": [
+        "Answer 5 technical questions aloud using a definition -> mechanism -> example -> trade-off structure",
+        "Record a 2-minute project walkthrough and remove filler words"
+      ]
+    }
+  ]
+}

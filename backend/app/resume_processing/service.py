@@ -7,6 +7,7 @@ deterministic scoring, feedback generation, and Module 2 context construction.
 from __future__ import annotations
 
 import logging
+import os
 from typing import Any, Dict, List, Optional, Union
 
 from app.resume_processing.config import get_role_by_identifier, list_roles
@@ -81,14 +82,28 @@ class ResumeProcessingService:
         # as a separate, validated block. It is never merged into the deterministic fields.
         ai_data = None
         analysis_source = "deterministic"
+        # RESUME_AI_MODE:
+        #   "off" (default): deterministic analysis only. On a 4 GB GPU the ~6k-token AI analysis
+        #         occupies the model for ~5 min and makes interview evaluations queue and fall back.
+        #   "background": deterministic result immediately, AI analysis cached when ready (8 GB+ GPU).
+        #   "sync": wait for the AI analysis (fast GPU only).
+        mode = os.getenv("RESUME_AI_MODE", "off").strip().lower()
+        ai_status = "disabled"
         try:
-            ai_data = self.ai_analyzer.analyze(competency_matrix, profile, match_result.role_profile)
+            if mode == "sync":
+                ai_data = self.ai_analyzer.analyze(competency_matrix, profile, match_result.role_profile)
+                ai_status = "ready" if ai_data else "failed"
+            elif mode != "off":
+                ai_data, ai_status = self.ai_analyzer.analyze_in_background(
+                    competency_matrix, profile, match_result.role_profile
+                )
             if ai_data:
                 analysis_source = "hybrid"
             else:
                 ai_data = None
         except Exception as e:
             ai_data = None
+            ai_status = "failed"
             logger.error(f"AI analysis failed, returning deterministic analysis only: {e}")
 
         # Step 8: Assemble validated Module 1 output payload
@@ -105,6 +120,7 @@ class ResumeProcessingService:
             competency_matrix=competency_matrix,
             ai_analysis=ai_data,
             analysis_source=analysis_source,
+            ai_analysis_status=ai_status,
         )
 
         logger.info(

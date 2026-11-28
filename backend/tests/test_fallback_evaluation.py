@@ -101,7 +101,7 @@ async def test_anti_gaming_property(provider):
     assert result_b["score"] - result_a["score"] <= 1.0
 
 @pytest.mark.asyncio
-async def test_gemini_malformed_json_fallback(provider):
+async def test_llm_malformed_json_fallback(provider):
     # Simulate eval_service throwing ValueError
     provider.eval_service.evaluate.side_effect = ValueError("Malformed JSON")
     
@@ -114,7 +114,7 @@ async def test_gemini_malformed_json_fallback(provider):
     assert result["score"] >= 2.0
 
 @pytest.mark.asyncio
-async def test_gemini_valid_evaluation(provider):
+async def test_llm_valid_evaluation(provider):
     # Simulate a successful LLM evaluation
     provider.eval_service.evaluate.return_value = {
         "score": 9.0,

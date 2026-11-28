@@ -304,6 +304,7 @@ class InterviewService:
             missing_points=technical["missing_points"],
             strengths=technical["strengths"],
             weaknesses=technical["weaknesses"],
+            misconceptions=technical.get("misconceptions") or [],
         )
 
         # The legacy graph response is merely a compatibility hint. Persisted
@@ -594,11 +595,16 @@ class InterviewService:
             )
         role_config = getattr(interview, "role_snapshot", None) or resolve_role(interview.role)
         prior = await self.repository.list_code_submissions(interview_id)
-        problem = select_coding_problem(
-            role_config["id"],
-            asked_problem_ids=[submission.problem_id for submission in prior],
-            difficulty=difficulty,
-        )
+        # Default the coding difficulty to where the adaptive interview ended.
+        target_difficulty = difficulty or self._state(interview).get("current_difficulty") or getattr(interview, "difficulty", None)
+        try:
+            problem = select_coding_problem(
+                role_config["id"],
+                asked_problem_ids=[submission.problem_id for submission in prior],
+                difficulty=target_difficulty,
+            )
+        except LookupError as exc:
+            raise CodingAssessmentException(str(exc)) from exc
         if language and language.lower() != problem.get("language", "").lower():
             raise CodingAssessmentException(
                 f"{language} is not available for this role-specific problem. "
@@ -1097,6 +1103,12 @@ class InterviewService:
             "communication_strengths": communication.get("strengths"),
             "communication_improvements": communication.get("improvements"),
             "topic": getattr(message, "topic", None),
+            "question": getattr(message, "question", None),
+            "difficulty": getattr(message, "question_difficulty", None),
+            "misconceptions": technical.get("misconceptions"),
+            "missing_points": technical.get("missing_points"),
+            "evaluation_source": technical.get("evaluation_source"),
+            "reasoning": technical.get("reasoning"),
         }
 
     @staticmethod

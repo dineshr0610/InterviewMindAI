@@ -1,0 +1,1676 @@
+{
+  "dataset": "InterviewMind coding problems",
+  "version": "1.0.0",
+  "language": "python",
+  "generated_by": "scripts/build_coding_dataset.py",
+  "notes": "Statements, examples and hidden tests were written for this project. Expected outputs are hand-computed and verified against reference solutions by tests/test_coding_dataset.py.",
+  "problems": [
+    {
+      "id": "two_sum",
+      "title": "Two Sum",
+      "roles": [
+        "frontend_developer",
+        "backend_developer",
+        "full_stack_developer",
+        "python_developer",
+        "java_developer"
+      ],
+      "coding_topic": "hash maps",
+      "problem_type": "algorithms",
+      "difficulty": "Easy",
+      "language": "python",
+      "function_name": "two_sum",
+      "starter": "def two_sum(nums, target):\n    pass\n",
+      "statement": "Given a list of integers nums and an integer target, return the indices [i, j] (i < j) of the two numbers that add up to target. Exactly one solution exists; an element may not be used twice.",
+      "input": "nums: list[int], target: int",
+      "output": "list[int] of two indices",
+      "constraints": "2 <= len(nums) <= 10^4",
+      "reference_time_complexity": "O(n)",
+      "reference_space_complexity": "O(n)",
+      "reference_solution": "solutions/two_sum.py",
+      "examples": [
+        {
+          "args": [
+            [
+              2,
+              7,
+              11,
+              15
+            ],
+            9
+          ],
+          "expected": [
+            0,
+            1
+          ]
+        },
+        {
+          "args": [
+            [
+              3,
+              2,
+              4
+            ],
+            6
+          ],
+          "expected": [
+            1,
+            2
+          ]
+        }
+      ],
+      "hidden_tests": [
+        {
+          "args": [
+            [
+              3,
+              3
+            ],
+            6
+          ],
+          "expected": [
+            0,
+            1
+          ]
+        },
+        {
+          "args": [
+            [
+              -1,
+              -2,
+              -3,
+              -4,
+              -5
+            ],
+            -8
+          ],
+          "expected": [
+            2,
+            4
+          ]
+        },
+        {
+          "args": [
+            [
+              0,
+              4,
+              3,
+              0
+            ],
+            0
+          ],
+          "expected": [
+            0,
+            3
+          ]
+        },
+        {
+          "args": [
+            [
+              1,
+              5,
+              9,
+              13
+            ],
+            22
+          ],
+          "expected": [
+            2,
+            3
+          ]
+        }
+      ],
+      "provenance": "InterviewMind curated: classic interview pattern; statement and tests written for this project",
+      "license": "project-internal"
+    },
+    {
+      "id": "valid_parentheses",
+      "title": "Valid Parentheses",
+      "roles": [
+        "frontend_developer",
+        "backend_developer",
+        "full_stack_developer",
+        "java_developer"
+      ],
+      "coding_topic": "stacks",
+      "problem_type": "algorithms",
+      "difficulty": "Easy",
+      "language": "python",
+      "function_name": "is_valid",
+      "starter": "def is_valid(s):\n    pass\n",
+      "statement": "Return True if every bracket in s ('()', '[]', '{}') is closed by the same type in the correct order, otherwise False.",
+      "input": "s: str",
+      "output": "bool",
+      "constraints": "0 <= len(s) <= 10^4",
+      "reference_time_complexity": "O(n)",
+      "reference_space_complexity": "O(n)",
+      "reference_solution": "solutions/valid_parentheses.py",
+      "examples": [
+        {
+          "args": [
+            "()"
+          ],
+          "expected": true
+        },
+        {
+          "args": [
+            "()[]{}"
+          ],
+          "expected": true
+        }
+      ],
+      "hidden_tests": [
+        {
+          "args": [
+            "(]"
+          ],
+          "expected": false
+        },
+        {
+          "args": [
+            "([)]"
+          ],
+          "expected": false
+        },
+        {
+          "args": [
+            "{[]}"
+          ],
+          "expected": true
+        },
+        {
+          "args": [
+            ""
+          ],
+          "expected": true
+        },
+        {
+          "args": [
+            "(("
+          ],
+          "expected": false
+        },
+        {
+          "args": [
+            "]"
+          ],
+          "expected": false
+        }
+      ],
+      "provenance": "InterviewMind curated: classic interview pattern; statement and tests written for this project",
+      "license": "project-internal"
+    },
+    {
+      "id": "longest_unique",
+      "title": "Longest Substring Without Repeats",
+      "roles": [
+        "frontend_developer",
+        "full_stack_developer",
+        "python_developer",
+        "java_developer"
+      ],
+      "coding_topic": "sliding window",
+      "problem_type": "algorithms",
+      "difficulty": "Medium",
+      "language": "python",
+      "function_name": "length_of_longest_substring",
+      "starter": "def length_of_longest_substring(s):\n    pass\n",
+      "statement": "Return the length of the longest substring of s that contains no repeated characters.",
+      "input": "s: str",
+      "output": "int",
+      "constraints": "0 <= len(s) <= 5*10^4",
+      "reference_time_complexity": "O(n)",
+      "reference_space_complexity": "O(min(n, alphabet))",
+      "reference_solution": "solutions/longest_unique.py",
+      "examples": [
+        {
+          "args": [
+            "abcabcbb"
+          ],
+          "expected": 3
+        },
+        {
+          "args": [
+            "bbbbb"
+          ],
+          "expected": 1
+        }
+      ],
+      "hidden_tests": [
+        {
+          "args": [
+            "pwwkew"
+          ],
+          "expected": 3
+        },
+        {
+          "args": [
+            ""
+          ],
+          "expected": 0
+        },
+        {
+          "args": [
+            " "
+          ],
+          "expected": 1
+        },
+        {
+          "args": [
+            "dvdf"
+          ],
+          "expected": 3
+        },
+        {
+          "args": [
+            "abba"
+          ],
+          "expected": 2
+        }
+      ],
+      "provenance": "InterviewMind curated: classic interview pattern; statement and tests written for this project",
+      "license": "project-internal"
+    },
+    {
+      "id": "group_by_key",
+      "title": "Group Counts",
+      "roles": [
+        "data_analyst",
+        "machine_learning_engineer",
+        "ai_engineer",
+        "database_developer"
+      ],
+      "coding_topic": "aggregation",
+      "problem_type": "algorithms",
+      "difficulty": "Easy",
+      "language": "python",
+      "function_name": "group_counts",
+      "starter": "def group_counts(rows):\n    pass\n",
+      "statement": "Each row is [key, value]. Return a dict mapping each key to the number of rows with that key.",
+      "input": "rows: list[list]",
+      "output": "dict[str, int]",
+      "constraints": "0 <= len(rows) <= 10^5",
+      "reference_time_complexity": "O(n)",
+      "reference_space_complexity": "O(k) distinct keys",
+      "reference_solution": "solutions/group_by_key.py",
+      "examples": [
+        {
+          "args": [
+            [
+              [
+                "a",
+                1
+              ],
+              [
+                "b",
+                2
+              ],
+              [
+                "a",
+                3
+              ]
+            ]
+          ],
+          "expected": {
+            "a": 2,
+            "b": 1
+          }
+        }
+      ],
+      "hidden_tests": [
+        {
+          "args": [
+            []
+          ],
+          "expected": {}
+        },
+        {
+          "args": [
+            [
+              [
+                "x",
+                1
+              ],
+              [
+                "x",
+                2
+              ],
+              [
+                "x",
+                3
+              ],
+              [
+                "y",
+                0
+              ]
+            ]
+          ],
+          "expected": {
+            "x": 3,
+            "y": 1
+          }
+        }
+      ],
+      "provenance": "InterviewMind curated: classic interview pattern; statement and tests written for this project",
+      "license": "project-internal"
+    },
+    {
+      "id": "normalize_path",
+      "title": "Simplify a Unix Path",
+      "roles": [
+        "devops_cloud_engineer",
+        "backend_developer"
+      ],
+      "coding_topic": "stacks",
+      "problem_type": "algorithms",
+      "difficulty": "Medium",
+      "language": "python",
+      "function_name": "simplify_path",
+      "starter": "def simplify_path(path):\n    pass\n",
+      "statement": "Given an absolute Unix path, return its canonical form: single slashes, no trailing slash, '.' removed and '..' moving up one directory (never above root).",
+      "input": "path: str",
+      "output": "str",
+      "constraints": "1 <= len(path) <= 3000",
+      "reference_time_complexity": "O(n)",
+      "reference_space_complexity": "O(n)",
+      "reference_solution": "solutions/normalize_path.py",
+      "examples": [
+        {
+          "args": [
+            "/home/"
+          ],
+          "expected": "/home"
+        },
+        {
+          "args": [
+            "/../"
+          ],
+          "expected": "/"
+        }
+      ],
+      "hidden_tests": [
+        {
+          "args": [
+            "/home//foo/"
+          ],
+          "expected": "/home/foo"
+        },
+        {
+          "args": [
+            "/a/./b/../../c/"
+          ],
+          "expected": "/c"
+        },
+        {
+          "args": [
+            "/a/../../b/../c//.//"
+          ],
+          "expected": "/c"
+        },
+        {
+          "args": [
+            "/..."
+          ],
+          "expected": "/..."
+        }
+      ],
+      "provenance": "InterviewMind curated: classic interview pattern; statement and tests written for this project",
+      "license": "project-internal"
+    },
+    {
+      "id": "merge_intervals",
+      "title": "Merge Intervals",
+      "roles": [
+        "backend_developer",
+        "full_stack_developer",
+        "java_developer",
+        "database_developer"
+      ],
+      "coding_topic": "sorting",
+      "problem_type": "algorithms",
+      "difficulty": "Medium",
+      "language": "python",
+      "function_name": "merge_intervals",
+      "starter": "def merge_intervals(intervals):\n    pass\n",
+      "statement": "Merge all overlapping (or touching) intervals [start, end] and return them sorted by start.",
+      "input": "intervals: list[list[int]]",
+      "output": "list[list[int]]",
+      "constraints": "0 <= len(intervals) <= 10^4",
+      "reference_time_complexity": "O(n log n)",
+      "reference_space_complexity": "O(n)",
+      "reference_solution": "solutions/merge_intervals.py",
+      "examples": [
+        {
+          "args": [
+            [
+              [
+                1,
+                3
+              ],
+              [
+                2,
+                6
+              ],
+              [
+                8,
+                10
+              ],
+              [
+                15,
+                18
+              ]
+            ]
+          ],
+          "expected": [
+            [
+              1,
+              6
+            ],
+            [
+              8,
+              10
+            ],
+            [
+              15,
+              18
+            ]
+          ]
+        },
+        {
+          "args": [
+            [
+              [
+                1,
+                4
+              ],
+              [
+                4,
+                5
+              ]
+            ]
+          ],
+          "expected": [
+            [
+              1,
+              5
+            ]
+          ]
+        }
+      ],
+      "hidden_tests": [
+        {
+          "args": [
+            [
+              [
+                1,
+                4
+              ],
+              [
+                0,
+                4
+              ]
+            ]
+          ],
+          "expected": [
+            [
+              0,
+              4
+            ]
+          ]
+        },
+        {
+          "args": [
+            [
+              [
+                1,
+                4
+              ],
+              [
+                2,
+                3
+              ]
+            ]
+          ],
+          "expected": [
+            [
+              1,
+              4
+            ]
+          ]
+        },
+        {
+          "args": [
+            []
+          ],
+          "expected": []
+        },
+        {
+          "args": [
+            [
+              [
+                5,
+                6
+              ],
+              [
+                1,
+                2
+              ],
+              [
+                2,
+                3
+              ]
+            ]
+          ],
+          "expected": [
+            [
+              1,
+              3
+            ],
+            [
+              5,
+              6
+            ]
+          ]
+        }
+      ],
+      "provenance": "InterviewMind curated: classic interview pattern; statement and tests written for this project",
+      "license": "project-internal"
+    },
+    {
+      "id": "top_k_frequent",
+      "title": "Top K Frequent Words",
+      "roles": [
+        "python_developer",
+        "data_analyst",
+        "ai_engineer"
+      ],
+      "coding_topic": "hash maps / sorting",
+      "problem_type": "algorithms",
+      "difficulty": "Medium",
+      "language": "python",
+      "function_name": "top_k_frequent",
+      "starter": "def top_k_frequent(words, k):\n    pass\n",
+      "statement": "Return the k most frequent words, ordered by frequency (highest first); ties are broken alphabetically.",
+      "input": "words: list[str], k: int",
+      "output": "list[str]",
+      "constraints": "1 <= k <= number of distinct words",
+      "reference_time_complexity": "O(n log n)",
+      "reference_space_complexity": "O(n)",
+      "reference_solution": "solutions/top_k_frequent.py",
+      "examples": [
+        {
+          "args": [
+            [
+              "i",
+              "love",
+              "leetcode",
+              "i",
+              "love",
+              "coding"
+            ],
+            2
+          ],
+          "expected": [
+            "i",
+            "love"
+          ]
+        },
+        {
+          "args": [
+            [
+              "the",
+              "day",
+              "is",
+              "sunny",
+              "the",
+              "the",
+              "the",
+              "sunny",
+              "is",
+              "is"
+            ],
+            4
+          ],
+          "expected": [
+            "the",
+            "is",
+            "sunny",
+            "day"
+          ]
+        }
+      ],
+      "hidden_tests": [
+        {
+          "args": [
+            [
+              "b",
+              "a",
+              "c"
+            ],
+            2
+          ],
+          "expected": [
+            "a",
+            "b"
+          ]
+        },
+        {
+          "args": [
+            [
+              "x"
+            ],
+            1
+          ],
+          "expected": [
+            "x"
+          ]
+        },
+        {
+          "args": [
+            [
+              "a",
+              "b",
+              "b",
+              "a",
+              "c"
+            ],
+            3
+          ],
+          "expected": [
+            "a",
+            "b",
+            "c"
+          ]
+        }
+      ],
+      "provenance": "InterviewMind curated: classic interview pattern; statement and tests written for this project",
+      "license": "project-internal"
+    },
+    {
+      "id": "rate_limiter",
+      "title": "Sliding-Window Rate Limiter",
+      "roles": [
+        "backend_developer",
+        "devops_cloud_engineer"
+      ],
+      "coding_topic": "queues",
+      "problem_type": "algorithms",
+      "difficulty": "Medium",
+      "language": "python",
+      "function_name": "allowed_requests",
+      "starter": "def allowed_requests(timestamps, limit, window):\n    pass\n",
+      "statement": "Requests arrive at non-decreasing integer timestamps. A request at time t is allowed if fewer than `limit` previously ALLOWED requests have timestamps in (t - window, t]. Return one boolean per request.",
+      "input": "timestamps: list[int], limit: int, window: int",
+      "output": "list[bool]",
+      "constraints": "0 <= len(timestamps) <= 10^5",
+      "reference_time_complexity": "O(n)",
+      "reference_space_complexity": "O(limit)",
+      "reference_solution": "solutions/rate_limiter.py",
+      "examples": [
+        {
+          "args": [
+            [
+              1,
+              2,
+              3,
+              11,
+              12
+            ],
+            2,
+            10
+          ],
+          "expected": [
+            true,
+            true,
+            false,
+            true,
+            true
+          ]
+        },
+        {
+          "args": [
+            [
+              0,
+              0,
+              0
+            ],
+            1,
+            5
+          ],
+          "expected": [
+            true,
+            false,
+            false
+          ]
+        }
+      ],
+      "hidden_tests": [
+        {
+          "args": [
+            [],
+            3,
+            5
+          ],
+          "expected": []
+        },
+        {
+          "args": [
+            [
+              1,
+              2,
+              3,
+              4
+            ],
+            2,
+            2
+          ],
+          "expected": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "args": [
+            [
+              5,
+              5,
+              6,
+              7,
+              15
+            ],
+            2,
+            10
+          ],
+          "expected": [
+            true,
+            true,
+            false,
+            false,
+            true
+          ]
+        }
+      ],
+      "provenance": "InterviewMind curated: classic interview pattern; statement and tests written for this project",
+      "license": "project-internal"
+    },
+    {
+      "id": "log_levels",
+      "title": "Count Log Levels",
+      "roles": [
+        "devops_cloud_engineer"
+      ],
+      "coding_topic": "string parsing",
+      "problem_type": "algorithms",
+      "difficulty": "Easy",
+      "language": "python",
+      "function_name": "count_log_levels",
+      "starter": "def count_log_levels(lines):\n    pass\n",
+      "statement": "Each line starts with a log level followed by a message. Count lines per level for DEBUG, INFO, WARN and ERROR (case-insensitive; report levels in upper case). Ignore other levels and blank lines.",
+      "input": "lines: list[str]",
+      "output": "dict[str, int]",
+      "constraints": "0 <= len(lines) <= 10^5",
+      "reference_time_complexity": "O(n)",
+      "reference_space_complexity": "O(1)",
+      "reference_solution": "solutions/log_levels.py",
+      "examples": [
+        {
+          "args": [
+            [
+              "INFO started",
+              "ERROR failed to connect",
+              "INFO ready"
+            ]
+          ],
+          "expected": {
+            "INFO": 2,
+            "ERROR": 1
+          }
+        }
+      ],
+      "hidden_tests": [
+        {
+          "args": [
+            []
+          ],
+          "expected": {}
+        },
+        {
+          "args": [
+            [
+              "warn disk low",
+              "DEBUG x",
+              "TRACE y",
+              "",
+              "ERROR a",
+              "error b"
+            ]
+          ],
+          "expected": {
+            "WARN": 1,
+            "DEBUG": 1,
+            "ERROR": 2
+          }
+        }
+      ],
+      "provenance": "InterviewMind curated: classic interview pattern; statement and tests written for this project",
+      "license": "project-internal"
+    },
+    {
+      "id": "moving_average",
+      "title": "Moving Average",
+      "roles": [
+        "data_analyst",
+        "machine_learning_engineer"
+      ],
+      "coding_topic": "sliding window",
+      "problem_type": "algorithms",
+      "difficulty": "Easy",
+      "language": "python",
+      "function_name": "moving_average",
+      "starter": "def moving_average(values, k):\n    pass\n",
+      "statement": "Return the average of every contiguous window of size k, each rounded to 2 decimals. Return [] if k <= 0 or k > len(values).",
+      "input": "values: list[float], k: int",
+      "output": "list[float]",
+      "constraints": "0 <= len(values) <= 10^5",
+      "reference_time_complexity": "O(n)",
+      "reference_space_complexity": "O(n) output",
+      "reference_solution": "solutions/moving_average.py",
+      "examples": [
+        {
+          "args": [
+            [
+              1,
+              2,
+              3,
+              4,
+              5
+            ],
+            2
+          ],
+          "expected": [
+            1.5,
+            2.5,
+            3.5,
+            4.5
+          ]
+        },
+        {
+          "args": [
+            [
+              10,
+              20,
+              30
+            ],
+            3
+          ],
+          "expected": [
+            20.0
+          ]
+        }
+      ],
+      "hidden_tests": [
+        {
+          "args": [
+            [
+              1,
+              2
+            ],
+            3
+          ],
+          "expected": []
+        },
+        {
+          "args": [
+            [
+              5
+            ],
+            1
+          ],
+          "expected": [
+            5.0
+          ]
+        },
+        {
+          "args": [
+            [
+              1,
+              1,
+              1,
+              1
+            ],
+            0
+          ],
+          "expected": []
+        },
+        {
+          "args": [
+            [
+              1,
+              2,
+              4
+            ],
+            2
+          ],
+          "expected": [
+            1.5,
+            3.0
+          ]
+        }
+      ],
+      "provenance": "InterviewMind curated: classic interview pattern; statement and tests written for this project",
+      "license": "project-internal"
+    },
+    {
+      "id": "most_similar",
+      "title": "Most Similar Vector",
+      "roles": [
+        "ai_engineer",
+        "machine_learning_engineer"
+      ],
+      "coding_topic": "vectors / cosine similarity",
+      "problem_type": "algorithms",
+      "difficulty": "Medium",
+      "language": "python",
+      "function_name": "most_similar",
+      "starter": "def most_similar(query, documents):\n    pass\n",
+      "statement": "Return the index of the document vector with the highest cosine similarity to query (first index wins ties). Skip zero vectors. Return -1 if no document can be compared.",
+      "input": "query: list[float], documents: list[list[float]]",
+      "output": "int",
+      "constraints": "dimensions match; 0 <= len(documents) <= 10^4",
+      "reference_time_complexity": "O(n*d)",
+      "reference_space_complexity": "O(1)",
+      "reference_solution": "solutions/most_similar.py",
+      "examples": [
+        {
+          "args": [
+            [
+              1,
+              0
+            ],
+            [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ],
+              [
+                2,
+                0
+              ]
+            ]
+          ],
+          "expected": 2
+        },
+        {
+          "args": [
+            [
+              1,
+              1
+            ],
+            [
+              [
+                1,
+                0
+              ],
+              [
+                0,
+                1
+              ],
+              [
+                3,
+                3
+              ]
+            ]
+          ],
+          "expected": 2
+        }
+      ],
+      "hidden_tests": [
+        {
+          "args": [
+            [
+              0,
+              1
+            ],
+            [
+              [
+                1,
+                0
+              ],
+              [
+                0,
+                5
+              ]
+            ]
+          ],
+          "expected": 1
+        },
+        {
+          "args": [
+            [
+              1,
+              2,
+              3
+            ],
+            [
+              [
+                1,
+                2,
+                3
+              ],
+              [
+                3,
+                2,
+                1
+              ]
+            ]
+          ],
+          "expected": 0
+        },
+        {
+          "args": [
+            [
+              1,
+              0
+            ],
+            [
+              [
+                0,
+                0
+              ],
+              [
+                -1,
+                0
+              ]
+            ]
+          ],
+          "expected": 1
+        },
+        {
+          "args": [
+            [
+              1,
+              0
+            ],
+            []
+          ],
+          "expected": -1
+        }
+      ],
+      "provenance": "InterviewMind curated: classic interview pattern; statement and tests written for this project",
+      "license": "project-internal"
+    },
+    {
+      "id": "precision_recall",
+      "title": "Precision and Recall",
+      "roles": [
+        "machine_learning_engineer",
+        "ai_engineer"
+      ],
+      "coding_topic": "evaluation metrics",
+      "problem_type": "algorithms",
+      "difficulty": "Easy",
+      "language": "python",
+      "function_name": "precision_recall",
+      "starter": "def precision_recall(y_true, y_pred):\n    pass\n",
+      "statement": "Given binary labels, return [precision, recall] for the positive class, each rounded to 3 decimals. Use 0.0 when a denominator is zero.",
+      "input": "y_true: list[int], y_pred: list[int]",
+      "output": "list[float]",
+      "constraints": "equal lengths",
+      "reference_time_complexity": "O(n)",
+      "reference_space_complexity": "O(1)",
+      "reference_solution": "solutions/precision_recall.py",
+      "examples": [
+        {
+          "args": [
+            [
+              1,
+              0,
+              1,
+              1
+            ],
+            [
+              1,
+              1,
+              0,
+              1
+            ]
+          ],
+          "expected": [
+            0.667,
+            0.667
+          ]
+        },
+        {
+          "args": [
+            [
+              1,
+              1,
+              0
+            ],
+            [
+              1,
+              1,
+              0
+            ]
+          ],
+          "expected": [
+            1.0,
+            1.0
+          ]
+        }
+      ],
+      "hidden_tests": [
+        {
+          "args": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              0
+            ]
+          ],
+          "expected": [
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "args": [
+            [
+              1,
+              1,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1,
+              1
+            ]
+          ],
+          "expected": [
+            0.5,
+            0.333
+          ]
+        }
+      ],
+      "provenance": "InterviewMind curated: classic interview pattern; statement and tests written for this project",
+      "license": "project-internal"
+    },
+    {
+      "id": "latest_per_key",
+      "title": "Latest Record per Key",
+      "roles": [
+        "database_developer",
+        "backend_developer"
+      ],
+      "coding_topic": "deduplication",
+      "problem_type": "algorithms",
+      "difficulty": "Easy",
+      "language": "python",
+      "function_name": "latest_per_key",
+      "starter": "def latest_per_key(rows):\n    pass\n",
+      "statement": "Each row is [key, timestamp, value]. Keep the value with the greatest timestamp for each key (on equal timestamps keep the first one seen). Return [[key, value], ...] sorted by key.",
+      "input": "rows: list[list]",
+      "output": "list[list]",
+      "constraints": "0 <= len(rows) <= 10^5",
+      "reference_time_complexity": "O(n + k log k)",
+      "reference_space_complexity": "O(k)",
+      "reference_solution": "solutions/latest_per_key.py",
+      "examples": [
+        {
+          "args": [
+            [
+              [
+                1,
+                10,
+                "a"
+              ],
+              [
+                1,
+                12,
+                "b"
+              ],
+              [
+                2,
+                5,
+                "c"
+              ]
+            ]
+          ],
+          "expected": [
+            [
+              1,
+              "b"
+            ],
+            [
+              2,
+              "c"
+            ]
+          ]
+        }
+      ],
+      "hidden_tests": [
+        {
+          "args": [
+            []
+          ],
+          "expected": []
+        },
+        {
+          "args": [
+            [
+              [
+                3,
+                1,
+                "x"
+              ],
+              [
+                3,
+                1,
+                "y"
+              ],
+              [
+                2,
+                9,
+                "z"
+              ]
+            ]
+          ],
+          "expected": [
+            [
+              2,
+              "z"
+            ],
+            [
+              3,
+              "x"
+            ]
+          ]
+        },
+        {
+          "args": [
+            [
+              [
+                5,
+                3,
+                "old"
+              ],
+              [
+                5,
+                7,
+                "new"
+              ],
+              [
+                5,
+                6,
+                "mid"
+              ]
+            ]
+          ],
+          "expected": [
+            [
+              5,
+              "new"
+            ]
+          ]
+        }
+      ],
+      "provenance": "InterviewMind curated: classic interview pattern; statement and tests written for this project",
+      "license": "project-internal"
+    },
+    {
+      "id": "debounce",
+      "title": "Debounced Event Times",
+      "roles": [
+        "frontend_developer",
+        "full_stack_developer"
+      ],
+      "coding_topic": "event timing",
+      "problem_type": "algorithms",
+      "difficulty": "Medium",
+      "language": "python",
+      "function_name": "debounce_fire_times",
+      "starter": "def debounce_fire_times(events, delay):\n    pass\n",
+      "statement": "Events arrive at sorted times. A debounced handler fires `delay` ms after an event only if no further event arrives within `delay` ms of it. Return the times at which the handler fires.",
+      "input": "events: list[int], delay: int",
+      "output": "list[int]",
+      "constraints": "0 <= len(events) <= 10^5",
+      "reference_time_complexity": "O(n)",
+      "reference_space_complexity": "O(n) output",
+      "reference_solution": "solutions/debounce.py",
+      "examples": [
+        {
+          "args": [
+            [
+              0,
+              100,
+              200,
+              800
+            ],
+            300
+          ],
+          "expected": [
+            500,
+            1100
+          ]
+        },
+        {
+          "args": [
+            [
+              0
+            ],
+            50
+          ],
+          "expected": [
+            50
+          ]
+        }
+      ],
+      "hidden_tests": [
+        {
+          "args": [
+            [],
+            100
+          ],
+          "expected": []
+        },
+        {
+          "args": [
+            [
+              0,
+              300,
+              600
+            ],
+            300
+          ],
+          "expected": [
+            300,
+            600,
+            900
+          ]
+        },
+        {
+          "args": [
+            [
+              10,
+              20,
+              30
+            ],
+            5
+          ],
+          "expected": [
+            15,
+            25,
+            35
+          ]
+        }
+      ],
+      "provenance": "InterviewMind curated: classic interview pattern; statement and tests written for this project",
+      "license": "project-internal"
+    },
+    {
+      "id": "flatten_nested",
+      "title": "Flatten Nested Lists",
+      "roles": [
+        "frontend_developer",
+        "python_developer"
+      ],
+      "coding_topic": "recursion / stacks",
+      "problem_type": "algorithms",
+      "difficulty": "Easy",
+      "language": "python",
+      "function_name": "flatten",
+      "starter": "def flatten(items):\n    pass\n",
+      "statement": "Return all non-list elements of an arbitrarily nested list, in order.",
+      "input": "items: list",
+      "output": "list",
+      "constraints": "nesting depth may be large",
+      "reference_time_complexity": "O(n)",
+      "reference_space_complexity": "O(depth)",
+      "reference_solution": "solutions/flatten_nested.py",
+      "examples": [
+        {
+          "args": [
+            [
+              1,
+              [
+                2,
+                [
+                  3,
+                  4
+                ]
+              ],
+              5
+            ]
+          ],
+          "expected": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ]
+        },
+        {
+          "args": [
+            [
+              [],
+              [
+                []
+              ]
+            ]
+          ],
+          "expected": []
+        }
+      ],
+      "hidden_tests": [
+        {
+          "args": [
+            []
+          ],
+          "expected": []
+        },
+        {
+          "args": [
+            [
+              [
+                1
+              ],
+              [
+                2,
+                [
+                  3,
+                  [
+                    4,
+                    [
+                      5
+                    ]
+                  ]
+                ]
+              ]
+            ]
+          ],
+          "expected": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ]
+        },
+        {
+          "args": [
+            [
+              "a",
+              [
+                "b"
+              ],
+              "c"
+            ]
+          ],
+          "expected": [
+            "a",
+            "b",
+            "c"
+          ]
+        }
+      ],
+      "provenance": "InterviewMind curated: classic interview pattern; statement and tests written for this project",
+      "license": "project-internal"
+    },
+    {
+      "id": "lru_cache",
+      "title": "LRU Cache Simulation",
+      "roles": [
+        "backend_developer",
+        "python_developer",
+        "java_developer"
+      ],
+      "coding_topic": "hash map + linked order",
+      "problem_type": "algorithms",
+      "difficulty": "Hard",
+      "language": "python",
+      "function_name": "run_lru",
+      "starter": "def run_lru(capacity, operations):\n    pass\n",
+      "statement": "Simulate an LRU cache. Operations are ['put', key, value] or ['get', key]. Return one output per operation: None for put, the value or -1 for get. get and put mark the key as most recently used; exceeding capacity evicts the least recently used key.",
+      "input": "capacity: int, operations: list[list]",
+      "output": "list",
+      "constraints": "1 <= capacity <= 1000",
+      "reference_time_complexity": "O(1) per operation",
+      "reference_space_complexity": "O(capacity)",
+      "reference_solution": "solutions/lru_cache.py",
+      "examples": [
+        {
+          "args": [
+            2,
+            [
+              [
+                "put",
+                1,
+                1
+              ],
+              [
+                "put",
+                2,
+                2
+              ],
+              [
+                "get",
+                1
+              ],
+              [
+                "put",
+                3,
+                3
+              ],
+              [
+                "get",
+                2
+              ],
+              [
+                "get",
+                3
+              ]
+            ]
+          ],
+          "expected": [
+            null,
+            null,
+            1,
+            null,
+            -1,
+            3
+          ]
+        }
+      ],
+      "hidden_tests": [
+        {
+          "args": [
+            1,
+            [
+              [
+                "put",
+                1,
+                1
+              ],
+              [
+                "put",
+                2,
+                2
+              ],
+              [
+                "get",
+                1
+              ],
+              [
+                "get",
+                2
+              ]
+            ]
+          ],
+          "expected": [
+            null,
+            null,
+            -1,
+            2
+          ]
+        },
+        {
+          "args": [
+            2,
+            [
+              [
+                "put",
+                1,
+                1
+              ],
+              [
+                "put",
+                1,
+                10
+              ],
+              [
+                "put",
+                2,
+                2
+              ],
+              [
+                "put",
+                3,
+                3
+              ],
+              [
+                "get",
+                1
+              ],
+              [
+                "get",
+                2
+              ]
+            ]
+          ],
+          "expected": [
+            null,
+            null,
+            null,
+            null,
+            -1,
+            2
+          ]
+        }
+      ],
+      "provenance": "InterviewMind curated: classic interview pattern; statement and tests written for this project",
+      "license": "project-internal"
+    }
+  ]
+}

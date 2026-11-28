@@ -75,7 +75,7 @@ SUPABASE_URL=https://[YOUR_PROJECT_REF].supabase.co
 SUPABASE_PUBLISHABLE_KEY=your_supabase_publishable_key
 SUPABASE_SECRET_KEY=your_supabase_secret_key
 
-GEMINI_API_KEY=your_gemini_api_key
+OLLAMA_BASE_URL=http://localhost:11434
 
 HOST=0.0.0.0
 PORT=8000

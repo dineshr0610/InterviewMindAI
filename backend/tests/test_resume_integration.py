@@ -10,7 +10,7 @@ Covers:
 7. Missing skill detection
 8. Resume topic extraction
 9. Actionable feedback generation
-10. Gemini question generation using structured resume topics and evidence
+10. LLM question generation using structured resume topics and evidence
 11. Question bank selection (Supabase RAG) for role phase
 12. Duplicate question prevention (exact & near duplicates)
 13. Adaptive difficulty progression & phase transition (Resume Phase -> Role Phase)
@@ -201,7 +201,7 @@ class TestResumeProfileAndRoleMatching:
 class TestQuestionGenerationIntegration:
 
     @pytest.mark.asyncio
-    async def test_gemini_receives_structured_resume_context_in_resume_phase(self) -> None:
+    async def test_llm_receives_structured_resume_context_in_resume_phase(self) -> None:
         ai_service = AIInterviewService()
         resume_match = {
             "role": "Frontend Developer",
@@ -258,7 +258,7 @@ class TestQuestionGenerationIntegration:
             assert "performance" in result["answer"].lower() or "browser" in result["answer"].lower()
             mock_rag.assert_called_once()
 
-    def test_resume_phase_fallback_when_gemini_fails(self) -> None:
+    def test_resume_phase_fallback_when_llm_fails(self) -> None:
         ai_service = AIInterviewService()
         resume_match = {
             "matched_skills": ["React"],
@@ -513,7 +513,7 @@ class TestQuestionPoolAndSelectionSystem:
             assert "PostgreSQL" in res["answer"] or "index" in res["answer"].lower()
             mock_rag.assert_called_once()
 
-    def test_scenario6_gemini_resume_grounding_with_evidence(self) -> None:
+    def test_scenario6_llm_resume_grounding_with_evidence(self) -> None:
         ai_service = AIInterviewService()
         profile = extract_candidate_profile("Alex Morgan", self.SAMPLE_FULLSTACK_RESUME)
         role = resolve_role("Full Stack Developer")
@@ -563,7 +563,7 @@ class TestQuestionPoolAndSelectionSystem:
         assert state["interview_phase"] == "role_phase"
         assert state["current_topic"] in role["important_topics"]
 
-    def test_scenario11_gemini_unavailable_fallback_safely_operates(self) -> None:
+    def test_scenario11_llm_unavailable_fallback_safely_operates(self) -> None:
         ai_service = AIInterviewService()
         with patch("ai_engine.models.llm.llm", None):
             res = ai_service.generate_question(
@@ -646,12 +646,12 @@ class TestSecondPassQualityAndIntelligence:
     def test_test_b_question_falsely_claims_redis_rejected(self) -> None:
         """TEST B: Question says 'you implemented Redis' but Redis is not in the resume -> rejected as unsupported claim."""
         evaluator = QuestionQualityEvaluator()
-        from ai_engine.services.interview_service import QuestionCandidate, SOURCE_GEMINI_RESUME
+        from ai_engine.services.interview_service import QuestionCandidate, SOURCE_LLM_RESUME
         from ai_engine.services.question_controller import CAT_PERFORMANCE, INTENT_IMPLEMENT
         
         cand = QuestionCandidate(
             text="In your e-commerce project, you implemented Redis caching to optimize database queries. How did you configure it?",
-            source=SOURCE_GEMINI_RESUME,
+            source=SOURCE_LLM_RESUME,
             category=CAT_PERFORMANCE,
             topic="Redis",
             intent=INTENT_IMPLEMENT,
@@ -850,9 +850,12 @@ class TestSecondPassQualityAndIntelligence:
             strengths=[],
             weaknesses=["Could not explain vacuum"],
         )
-        # Due to adaptive intelligence, a misconception overrides depth limit to diagnose it
-        assert state["next_strategy"] == "misconception_diagnostic"
-        assert state["current_topic"] == "PostgreSQL"
+        # The follow-up depth cap is authoritative: at max depth the controller must
+        # move on, otherwise a weak candidate is probed on one topic forever.
+        # (A missing point is an omission, not a misconception.)
+        assert state["next_strategy"] == "topic_transition"
+        assert state["current_topic"] != "PostgreSQL"
+        assert state["follow_up_depth"] == 0
 
     def test_test_l_unsupported_resume_claim_in_generated_question_rejected(self) -> None:
         """TEST L: Generated question contains unsupported resume claims -> rejected."""
@@ -868,12 +871,12 @@ class TestSecondPassQualityAndIntelligence:
     def test_test_m_technically_vague_question_rejected(self) -> None:
         """TEST M: Generated question is technically vague -> rejected."""
         evaluator = QuestionQualityEvaluator()
-        from ai_engine.services.interview_service import QuestionCandidate, SOURCE_GEMINI_RESUME
+        from ai_engine.services.interview_service import QuestionCandidate, SOURCE_LLM_RESUME
         from ai_engine.services.question_controller import CAT_IMPLEMENTATION, INTENT_EXPLAIN
         
         cand = QuestionCandidate(
             text="Tell me about it?",
-            source=SOURCE_GEMINI_RESUME,
+            source=SOURCE_LLM_RESUME,
             category=CAT_IMPLEMENTATION,
             topic="Tech",
             intent=INTENT_EXPLAIN,
@@ -896,12 +899,12 @@ class TestSecondPassQualityAndIntelligence:
     def test_test_n_technically_invalid_question_rejected(self) -> None:
         """TEST N: Generated question is technically invalid (no question mark / syntax) -> rejected."""
         evaluator = QuestionQualityEvaluator()
-        from ai_engine.services.interview_service import QuestionCandidate, SOURCE_GEMINI_RESUME
+        from ai_engine.services.interview_service import QuestionCandidate, SOURCE_LLM_RESUME
         from ai_engine.services.question_controller import CAT_IMPLEMENTATION, INTENT_EXPLAIN
         
         cand = QuestionCandidate(
             text="This is a simple declarative statement without any question punctuation",
-            source=SOURCE_GEMINI_RESUME,
+            source=SOURCE_LLM_RESUME,
             category=CAT_IMPLEMENTATION,
             topic="Tech",
             intent=INTENT_EXPLAIN,

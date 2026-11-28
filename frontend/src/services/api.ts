@@ -8,7 +8,8 @@ export const api = axios.create({
   headers: {
     'Content-Type': 'application/json',
   },
-  timeout: 120000,
+  // Local LLM turns (evaluation + next question) can take minutes on a 4 GB GPU.
+  timeout: 360000,
 })
 
 // Debug request

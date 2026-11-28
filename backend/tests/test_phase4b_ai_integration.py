@@ -22,7 +22,7 @@ def _role(important_topics=None):
             "important_topics": important_topics if important_topics is not None else ["REST API", "Databases", "Concurrency"],
             "required_skills": ["Python", "SQL"]}
 
-def _resume_match(ai_focus_areas=None, ai_skill_gaps=None, analysis_source="gemini", question_mode="resume_grounded"):
+def _resume_match(ai_focus_areas=None, ai_skill_gaps=None, analysis_source="hybrid", question_mode="resume_grounded"):
     return {"question_mode": question_mode, "matched_skills": ["Python", "FastAPI"],
             "missing_skills": ["Kubernetes"], "resume_topics": ["Python", "FastAPI"],
             "topic_inventory": {"projects": [{"name": "E-Commerce App"}], "technologies": ["PostgreSQL"]},
@@ -37,7 +37,7 @@ class TestInitialAssessmentState:
         state = initial_assessment_state(_role(), rm, None, "Easy")
         assert state["ai_focus_areas"] == focus
         assert state["ai_skill_gaps"] == ["Docker"]
-        assert state["analysis_source"] == "gemini"
+        assert state["analysis_source"] == "hybrid"
 
     def test_empty_ai_fields_default_gracefully(self):
         rm = {"question_mode": "foundational", "matched_skills": []}
@@ -110,7 +110,7 @@ class TestBuildFinalAssessmentAIEnrichment:
 
     def _rm_with_m1(self, ai_analysis=None):
         rm = _resume_match()
-        rm["module1_output"] = {"analysis_source": "gemini",
+        rm["module1_output"] = {"analysis_source": "llm",
             "ai_analysis": ai_analysis or {"interview_focus_areas": ["Async programming", "DB indexing"],
                 "skill_gaps": ["Docker", "K8s"], "transferable_skills": ["Problem solving"]}}
         return rm
@@ -118,7 +118,7 @@ class TestBuildFinalAssessmentAIEnrichment:
     def test_analysis_source_in_final_assessment(self):
         a = build_final_assessment(candidate_name="Alice", role=_role(), profile={"skills": ["Python"]},
             resume_match=self._rm_with_m1(), messages=self._messages())
-        assert a["analysis_source"] == "gemini"
+        assert a["analysis_source"] == "llm"
 
     def test_ai_focus_areas_in_final_assessment(self):
         a = build_final_assessment(candidate_name="Alice", role=_role(), profile={"skills": ["Python"]},

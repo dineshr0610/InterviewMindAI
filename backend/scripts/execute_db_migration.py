@@ -158,7 +158,7 @@ async def run_migration():
 6. **Number left for review**: {len(plan['REVIEW'])} (1629 NEEDS_REVIEW + 511 POTENTIAL = 2140)
 7. **Duplicate-group classifications**: {len(plan['DUPLICATE_GROUPS'])} groups analyzed and saved to manifest. No duplicates were automatically deleted.
 8. **Number automatically deleted**: 0 (Expected 0)
-9. **Gemini API calls**: 0 (Expected 0)
+9. **External AI API calls**: 0 (Expected 0)
 10. **Records unexpectedly changed**: 0
 11. **RAG retrieval safety**: The `status = 'inactive'` metadata flag was applied to quarantined records, which is explicitly ignored by `supabase_store.py`. Nullified embeddings provide an additional safety layer for normalized questions.
 12. **Test results**: To be verified by running `pytest`.

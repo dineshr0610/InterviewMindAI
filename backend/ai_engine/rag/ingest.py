@@ -1,7 +1,7 @@
 """
 Document Ingestion & Indexing Service for InterviewMind AI RAG Pipeline.
-Embeds technical reference documents using Gemini Embedding Provider (1536-dim)
-and stores them in Supabase pgvector document_embeddings table.
+Embeds technical reference documents with the local Ollama embedding model and stores
+them in the Supabase pgvector ``embedding_ollama`` column (see alembic/pgvector_ollama_migration.sql).
 """
 
 from __future__ import annotations
@@ -22,6 +22,7 @@ if str(backend_dir) not in sys.path:
 load_dotenv(backend_dir / ".env")
 
 from ai_engine.embeddings.embedding_provider import embedding_provider
+from ai_engine.vectorstores.supabase_store import EMBEDDING_COLUMN
 
 logger = logging.getLogger("interviewmind.rag.ingest")
 
@@ -79,10 +80,11 @@ def seed_documents() -> int:
 
         try:
             embedding = embedding_provider.embed_document(content)
+            meta = {**meta, "embedding_model": embedding_provider.MODEL}
             payload = {
                 "content": content,
                 "metadata": meta,
-                "embedding": embedding
+                EMBEDDING_COLUMN: embedding,
             }
 
             success = False
@@ -108,7 +110,7 @@ def seed_documents() -> int:
                     emb_str = "[" + ",".join(str(f) for f in embedding) + "]"
                     async with engine.connect() as conn:
                         await conn.execute(sql_text(
-                            "INSERT INTO public.document_embeddings (content, metadata, embedding) VALUES (:content, CAST(:meta AS jsonb), CAST(:emb AS vector))"
+                            f"INSERT INTO public.document_embeddings (content, metadata, {EMBEDDING_COLUMN}) VALUES (:content, CAST(:meta AS jsonb), CAST(:emb AS vector))"
                         ), {"content": content, "meta": json.dumps(meta), "emb": emb_str})
                         await conn.commit()
                     await engine.dispose()

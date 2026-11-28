@@ -58,7 +58,7 @@ MOCK_AI_DATA = {
 }
 
 
-def test_test1_gemini_succeeds_ai_analysis_populated():
+def test_test1_llm_succeeds_ai_analysis_populated():
     service = get_resume_processing_service()
     with patch.object(AIResumeAnalyzer, "analyze", return_value=MOCK_AI_DATA):
         output: Module1Output = service.process(
@@ -67,13 +67,13 @@ def test_test1_gemini_succeeds_ai_analysis_populated():
             candidate_name="Dinesh"
         )
         assert output.ai_analysis is not None
-        assert output.analysis_source in ("gemini", "hybrid")
+        assert output.analysis_source == "hybrid"
         assert output.ai_analysis["summary"] == MOCK_AI_DATA["summary"]
         assert len(output.ai_analysis["core_requirements"]) == 1
         assert len(output.ai_analysis["relevant_projects"]) == 1
 
 
-def test_test2_gemini_fails_ai_analysis_null():
+def test_test2_llm_fails_ai_analysis_null():
     service = get_resume_processing_service()
     with patch.object(AIResumeAnalyzer, "analyze", return_value=None):
         output: Module1Output = service.process(
@@ -85,7 +85,7 @@ def test_test2_gemini_fails_ai_analysis_null():
         assert output.analysis_source == "deterministic"
 
 
-def test_test3_gemini_fails_no_fabricated_fit_claim():
+def test_test3_llm_fails_no_fabricated_fit_claim():
     service = get_resume_processing_service()
     with patch.object(AIResumeAnalyzer, "analyze", return_value=None):
         output: Module1Output = service.process(
@@ -99,7 +99,7 @@ def test_test3_gemini_fails_no_fabricated_fit_claim():
         assert output.ai_analysis is None
 
 
-def test_test4_test5_gemini_fails_no_ai_recommendations_or_interviewer_focus():
+def test_test4_test5_llm_fails_no_ai_recommendations_or_interviewer_focus():
     service = get_resume_processing_service()
     with patch.object(AIResumeAnalyzer, "analyze", return_value=None):
         output: Module1Output = service.process(
@@ -112,7 +112,7 @@ def test_test4_test5_gemini_fails_no_ai_recommendations_or_interviewer_focus():
         assert output.analysis_source == "deterministic"
 
 
-def test_test6_gemini_fails_explicit_resume_facts_preserved():
+def test_test6_llm_fails_explicit_resume_facts_preserved():
     service = get_resume_processing_service()
     with patch.object(AIResumeAnalyzer, "analyze", return_value=None):
         output: Module1Output = service.process(
@@ -128,7 +128,7 @@ def test_test6_gemini_fails_explicit_resume_facts_preserved():
         assert python_match.evidence is not None
 
 
-def test_test7_gemini_succeeds_evidence_comes_from_ai_analysis():
+def test_test7_llm_succeeds_evidence_comes_from_ai_analysis():
     service = get_resume_processing_service()
     with patch.object(AIResumeAnalyzer, "analyze", return_value=MOCK_AI_DATA):
         output: Module1Output = service.process(
@@ -143,7 +143,7 @@ def test_test7_gemini_succeeds_evidence_comes_from_ai_analysis():
         assert "PostgreSQL" in proj["evidence"][0]
 
 
-def test_test8_gemini_succeeds_frontend_contract_fidelity():
+def test_test8_llm_succeeds_frontend_contract_fidelity():
     service = get_resume_processing_service()
     with patch.object(AIResumeAnalyzer, "analyze", return_value=MOCK_AI_DATA):
         output: Module1Output = service.process(

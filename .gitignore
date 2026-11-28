@@ -52,3 +52,6 @@ backend/*.db-journal
 scratch/
 backend/scratch/
 
+
+# Launcher state (PIDs of processes started by run.bat)
+.launcher/

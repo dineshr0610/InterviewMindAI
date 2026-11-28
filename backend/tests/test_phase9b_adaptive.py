@@ -106,7 +106,7 @@ def test_d_resume_only_evidence_not_invented():
     
     candidate = QuestionCandidate(
         text="Tell me about your experience with testing in your previous project?",
-        source="gemini_resume",
+        source="llm_resume",
         category="implementation",
         topic="Testing",
         intent="experience"
@@ -183,7 +183,7 @@ def test_h_generated_not_verbatim():
     
     candidate = QuestionCandidate(
         text="What is X and how does it work under the hood exactly?",
-        source="gemini_resume",
+        source="llm_resume",
         category="implementation",
         topic="X",
         intent="fundamentals"
@@ -244,7 +244,7 @@ def test_k_existing_duplicate_detection():
     assert "duplicate" in candidate.rejection_reason.lower()
 
 
-def test_l_gemini_failure_fallback():
+def test_l_llm_failure_fallback():
     from ai_engine.services.interview_service import InterviewService
     
     svc = InterviewService()

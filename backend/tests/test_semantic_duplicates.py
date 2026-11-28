@@ -32,7 +32,7 @@ def test_semantic_duplicate_detected(mock_doc, mock_docs):
     
     cand = QuestionCandidate(
         text="How would you handle race conditions when updating React state?",
-        source="gemini",
+        source="llm",
         category="implementation",
         topic="React",
         intent="implementation" # Same intent
@@ -67,7 +67,7 @@ def test_different_intent_not_rejected(mock_doc, mock_docs):
     
     cand = QuestionCandidate(
         text="Why can React reconciliation become expensive for large component trees?", # Semantic dup but...
-        source="gemini",
+        source="llm",
         category="performance",
         topic="React",
         intent="performance" # Different intent
@@ -104,7 +104,7 @@ def test_embedding_failure_handled_safely(mock_docs):
     
     cand = QuestionCandidate(
         text="Can you explain how React hooks work and their use cases?",
-        source="gemini",
+        source="llm",
         category="implementation",
         topic="React",
         intent="implementation"

@@ -27,7 +27,11 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+import asyncpg
+from sqlalchemy.exc import DBAPIError, InterfaceError, OperationalError
+
 from app.api.routes import health_router, interview_router
+from app.core import database as db_module
 from app.core.config import settings
 from app.core.database import close_db, init_db
 from app.core.exceptions import BaseInterviewException
@@ -52,16 +56,51 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     logger.info("Starting %s v%s", settings.APP_NAME, settings.APP_VERSION)
     try:
         await init_db()
-        logger.info("Database initialized successfully.")
+        if db_module.using_fallback_db:
+            logger.warning(
+                "Running on LOCAL SQLite fallback database (%s). "
+                "Restore your Supabase project / DATABASE_URL to use Postgres.",
+                settings.SQLITE_FALLBACK_URL,
+            )
+        else:
+            logger.info("Database initialized successfully.")
     except Exception as exc:
         logger.warning("Database initialization skipped: %s", exc)
         logger.info("Will connect on first database access.")
+
+    _start_local_ai()
 
     yield
 
     logger.info("Shutting down %s...", settings.APP_NAME)
     await close_db()
     logger.info("Shutdown complete.")
+
+
+def _start_local_ai() -> None:
+    """Warm up Ollama models and build the offline semantic index without blocking startup."""
+    import threading
+
+    def worker() -> None:
+        try:
+            from ai_engine.providers.ollama_client import get_ollama_client
+
+            client = get_ollama_client()
+            health = client.health()
+            logger.info("Ollama status: %s (%s)", health.get("status"), health.get("models"))
+            if health.get("status") == "unavailable":
+                logger.warning("Ollama is not reachable; AI features will use labelled fallbacks until it is started.")
+                return
+            if settings.AI_WARMUP_ON_STARTUP:
+                client.warm_up()
+            if settings.LOCAL_SEMANTIC_INDEX:
+                from ai_engine.services.question_bank_service import get_question_bank_service
+
+                get_question_bank_service().start_semantic_index(background=False)
+        except Exception as exc:  # never block or crash startup
+            logger.warning("Local AI startup tasks failed: %s", exc)
+
+    threading.Thread(target=worker, daemon=True, name="local-ai-startup").start()
 
 
 def create_app() -> FastAPI:
@@ -153,6 +192,22 @@ def _register_exception_handlers(app: FastAPI) -> None:
                 "success": False,
                 "message": exc.detail,
                 "error_code": "HTTP_ERROR",
+            },
+        )
+
+    @app.exception_handler(OperationalError)
+    @app.exception_handler(InterfaceError)
+    @app.exception_handler(DBAPIError)
+    @app.exception_handler(asyncpg.PostgresError)
+    @app.exception_handler(asyncpg.InterfaceError)
+    async def database_error_handler(request: Request, exc: Exception) -> JSONResponse:
+        logger.error("Database error on %s %s: %s", request.method, request.url.path, exc)
+        return JSONResponse(
+            status_code=503,
+            content={
+                "success": False,
+                "message": "Database is unavailable. Please check the server database configuration and try again.",
+                "error_code": "DATABASE_UNAVAILABLE",
             },
         )
 

@@ -4,7 +4,6 @@ import asyncio
 from unittest.mock import patch, AsyncMock
 from app.services.interview_service import InterviewService
 from ai_engine.services.interview_service import QuestionCandidate, QuestionQualityEvaluator
-from ai_engine.key_pool import gemini_key_pool
 
 # Mock repository for InterviewService testing
 class MockInterviewRepo:
@@ -67,7 +66,7 @@ async def test_test_a_b_c_d_e_f_g_h_i():
             assert result["source"] == "fallback"
             assert "♂laptop-code" not in result["answer"]
     
-    # TEST E & G: Gemini fallback does not always produce the same question due to rotation offset
+    # TEST E & G: LLM fallback does not always produce the same question due to rotation offset
     with patch("ai_engine.models.llm.llm") as mock_llm, patch.object(ai_service.rag, "ask") as mock_rag:
         mock_llm.invoke.return_value = "invalid short"
         mock_rag.return_value = "invalid short"
@@ -106,7 +105,7 @@ async def test_test_a_b_c_d_e_f_g_h_i():
     # TEST H: Rejected candidate cannot be selected
     c = QuestionCandidate(
         text="What is a class?",
-        source="gemini_resume",
+        source="llm_resume",
         category="implementation",
         topic="Java",
         intent="explain"
@@ -126,9 +125,7 @@ async def test_test_a_b_c_d_e_f_g_h_i():
     )
     assert not eval_c.is_valid
     
-    # TEST F: Gemini config works
-    from ai_engine.key_pool import gemini_key_pool
-    # Instead of modifying the global, test isolated instances in test_gemini_key_pool.py
-    # We just ensure it's importable.
-    assert gemini_key_pool is not None
+    # TEST F: the local AI provider is configured from the environment.
+    from ai_engine.providers.ollama_client import get_ollama_client
+    assert get_ollama_client().config.chat_model
 

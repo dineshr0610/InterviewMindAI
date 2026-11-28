@@ -146,7 +146,7 @@ class CodeSubmissionRequest(BaseModel):
     """A candidate submission for the currently selected coding problem."""
 
     problem_id: str = Field(..., min_length=2, max_length=100)
-    source_code: str = Field(..., min_length=1, max_length=50_000)
+    source_code: str = Field(..., min_length=1, max_length=20_000)
     language: Optional[str] = Field(default=None, max_length=50)
     idempotency_key: Optional[str] = Field(default=None, min_length=8, max_length=128)
 

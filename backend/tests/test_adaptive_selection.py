@@ -100,7 +100,7 @@ def test_same_technology_different_intent_allowed():
 def test_hallucination_penalty():
     cand = QuestionCandidate(
         text="In your Kubernetes project, how did you handle pods?",
-        source="gemini_resume",
+        source="llm_resume",
         category="architecture",
         topic="Kubernetes",
         intent="architecture",
@@ -120,7 +120,7 @@ def test_hallucination_penalty():
         projects_covered=[],
         technologies_covered=[],
         last_answer="",
-        strategy="gemini_resume",
+        strategy="llm_resume",
         target_difficulty="Medium",
     )
     
@@ -159,7 +159,7 @@ def test_hypothetical_missing_skill_allowed():
 def test_score_components():
     cand = QuestionCandidate(
         text="Can you explain your database indexing strategy?",
-        source="gemini_resume",
+        source="llm_resume",
         category="database",
         topic="PostgreSQL",
         intent="design",

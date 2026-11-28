@@ -6,7 +6,7 @@ Verifies:
 2. Coverage value scaling: uncovered topics score higher as interview progresses
 3. Supabase eligibility: Supabase generates candidates in resume_phase on turns 2,5,8,...
 4. Follow-up prompt includes coverage context
-5. Gemini resume prompt includes remaining topics
+5. LLM resume prompt includes remaining topics
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ from ai_engine.services.interview_service import (
     QuestionCandidate,
     QuestionQualityEvaluator,
     SOURCE_FOLLOW_UP,
-    SOURCE_GEMINI_RESUME,
+    SOURCE_LLM_RESUME,
     SOURCE_SUPABASE_BANK,
     CAT_FOLLOW_UP,
     CAT_IMPLEMENTATION,
@@ -102,7 +102,7 @@ class TestCoverageValueScaling:
     def _make_candidate(self, project: str, technology: str) -> QuestionCandidate:
         return QuestionCandidate(
             text=f"In your {project}, how did you architect the {technology} integration for handling concurrent requests?",
-            source=SOURCE_GEMINI_RESUME,
+            source=SOURCE_LLM_RESUME,
             category=CAT_ARCHITECTURE,
             topic=technology,
             intent="architecture",
@@ -154,15 +154,15 @@ class TestCoverageValueScaling:
 
 
 # ============================================================
-# Test 3: Follow-up vs. Gemini scoring differentiation
+# Test 3: Follow-up vs. LLM scoring differentiation
 # ============================================================
 
-class TestFollowUpVsGeminiScoring:
+class TestFollowUpVsLLMScoring:
     """At high follow-up depth with many uncovered topics,
-    Gemini resume question should potentially beat follow-up."""
+    LLM resume question should potentially beat follow-up."""
 
-    def test_deep_followup_loses_to_gemini_with_uncovered_topics(self):
-        """At depth 4+ with many uncovered topics, a Gemini resume question
+    def test_deep_followup_loses_to_llm_question_with_uncovered_topics(self):
+        """At depth 4+ with many uncovered topics, a LLM resume question
         covering a new project should score competitively against follow-up."""
         
         # Follow-up at depth 4
@@ -198,10 +198,10 @@ class TestFollowUpVsGeminiScoring:
             total_technologies=5,
         )
         
-        # Gemini resume question covering a NEW project
-        gemini = QuestionCandidate(
+        # LLM resume question covering a NEW project
+        llm = QuestionCandidate(
             text="In your HealthPulse Telehealth Portal, how did you implement WebRTC peer connection management for one-to-one video consultations?",
-            source=SOURCE_GEMINI_RESUME,
+            source=SOURCE_LLM_RESUME,
             category=CAT_ARCHITECTURE,
             topic="WebRTC",
             intent="architecture",
@@ -210,8 +210,8 @@ class TestFollowUpVsGeminiScoring:
             difficulty="Medium",
             selection_reason="New project coverage",
         )
-        gemini_eval = QuestionQualityEvaluator.evaluate(
-            gemini,
+        llm_eval = QuestionQualityEvaluator.evaluate(
+            llm,
             role_name="Full Stack Developer",
             verified_technologies=["React", "Node.js", "PostgreSQL", "Redis", "WebSockets"],
             verified_projects=["Collaborative Canvas", "Order Engine", "HealthPulse"],
@@ -231,12 +231,12 @@ class TestFollowUpVsGeminiScoring:
             total_technologies=5,
         )
         
-        # The Gemini question covering new project+technology should have closed
+        # The LLM question covering new project+technology should have closed
         # the gap significantly due to depth decay + coverage bonus
-        score_gap = follow_up_eval.score - gemini_eval.score
+        score_gap = follow_up_eval.score - llm_eval.score
         assert score_gap < 5.0, (
             f"Score gap ({score_gap:.1f}) between deep follow-up ({follow_up_eval.score:.1f}) "
-            f"and new-project Gemini ({gemini_eval.score:.1f}) should be < 5.0 "
+            f"and new-project LLM question ({llm_eval.score:.1f}) should be < 5.0 "
             f"(coverage bonus + depth decay should narrow it)"
         )
 

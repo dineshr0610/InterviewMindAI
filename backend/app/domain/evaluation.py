@@ -25,35 +25,66 @@ def normalize_technical_evaluation(
     heuristic = heuristic_technical_evaluation(question, answer, topic)
 
     score = _coerce_score(data.get("technical_score", data.get("score")))
+    source = str(data.get("evaluation_source") or "").strip()
     if score is None:
+        # No usable evaluation at all: the heuristic result is the whole answer.
         score = heuristic["technical_score"]
+        source = "heuristic_fallback"
+        data = {}
+    elif not source:
+        source = "legacy"
 
-    correct = _as_list(data.get("correct_points")) or heuristic["correct_points"]
-    missing = _as_list(data.get("missing_points")) or heuristic["missing_points"]
-    incorrect = _as_list(data.get("incorrect_points")) or heuristic["incorrect_points"]
+    is_llm = source == "llm"
+
+    def pick(key: str, fallback_key: Optional[str] = None) -> List[str]:
+        value = _as_list(data.get(key))
+        if value or is_llm:
+            # A structured LLM result may legitimately have empty lists;
+            # never pad it with heuristic content.
+            return value
+        return heuristic[fallback_key or key]
+
+    correct = pick("correct_points")
+    missing = pick("missing_points")
+    misconceptions = _as_list(data.get("misconceptions"))
+    incorrect = _as_list(data.get("incorrect_points")) or misconceptions
+    if not incorrect and not is_llm:
+        incorrect = heuristic["incorrect_points"]
     strengths = _as_list(data.get("strengths")) or correct[:3]
     weaknesses = _as_list(data.get("weaknesses")) or missing[:3]
     explanation = str(data.get("explanation") or data.get("feedback") or "").strip()
     if not explanation or explanation.lower().strip() in GENERIC_FEEDBACK:
         explanation = heuristic["explanation"]
+    if source == "heuristic_fallback" and "unavailable" not in explanation.lower():
+        explanation = (
+            "AI evaluator unavailable; scored with a keyword-coverage heuristic that cannot "
+            "verify correctness. " + explanation
+        )
 
     example = str(data.get("example_answer") or data.get("stronger_example_answer") or "").strip()
     if not example:
         example = heuristic["example_answer"]
+
+    def sub_score(key: str, default: int) -> int:
+        value = _coerce_score(data.get(key))
+        return default if value is None else value
 
     return {
         "technical_score": score,
         "correct_points": correct[:6],
         "missing_points": missing[:6],
         "incorrect_points": incorrect[:6],
+        "misconceptions": misconceptions[:6],
         "strengths": strengths[:5],
         "weaknesses": weaknesses[:5],
         "explanation": explanation,
         "example_answer": example,
-        "conceptual_understanding": _coerce_score(data.get("conceptual_understanding")) or score,
-        "technical_depth": _coerce_score(data.get("technical_depth")) or max(0, score - 1),
-        "completeness": _coerce_score(data.get("completeness")) or max(0, score - (2 if missing else 0)),
-        "reasoning": _coerce_score(data.get("reasoning")) or score,
+        "conceptual_understanding": sub_score("conceptual_understanding", score),
+        "technical_depth": sub_score("technical_depth", sub_score("technical_correctness", max(0, score - 1))),
+        "completeness": sub_score("completeness", max(0, score - (2 if missing else 0))),
+        "reasoning": sub_score("reasoning", sub_score("explanation_quality", score)),
+        "relevance": sub_score("relevance", score),
+        "evaluation_source": source,
     }
 
 
