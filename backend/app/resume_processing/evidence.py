@@ -44,7 +44,8 @@ EQUIVALENT_MAX = 0.85
 IMPLIED_MAX = 0.65
 
 # Short or common-word skill names need case-sensitive, context-checked matching.
-_GO_NEGATIVE = re.compile(r"^\s+(?:to|live|ahead|through|back|over|beyond|out|on|into|forward|for)\b")
+# "go live", "go ahead", "Go-to person" ... are English, not the Go language.
+_GO_NEGATIVE = re.compile(r"^(?:-|\s+(?:to|live|ahead|through|back|over|beyond|out|on|into|forward|for)\b)")
 
 
 def ambiguous_match_ok(canonical: str, text: str, start: int, end: int) -> bool:

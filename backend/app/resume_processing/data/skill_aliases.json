@@ -92,5 +92,15 @@
     "oop",
     "object-oriented programming",
     "object oriented programming"
+  ],
+  "Go": [
+    "go lang",
+    "golang"
+  ],
+  "A/B Testing": [
+    "a/b test",
+    "a/b tests",
+    "ab testing",
+    "split testing"
   ]
 }

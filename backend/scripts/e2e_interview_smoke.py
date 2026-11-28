@@ -2,7 +2,7 @@
 
 Usage (backend must be running, e.g. ``uvicorn main:app --port 8000``)::
 
-    python scripts/e2e_interview_smoke.py --base http://localhost:8000 --resume "../RESUME/3.Backend Developer Resume - Anitha Rajendran.pdf"
+    python scripts/e2e_interview_smoke.py --base http://localhost:8000 --resume path	o\synthetic_resume.pdf
 
 Prints each step with timings; exits non-zero if any step fails.
 """

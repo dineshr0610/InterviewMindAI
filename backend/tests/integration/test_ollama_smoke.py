@@ -120,9 +120,13 @@ def test_extended_resume_analysis(client):
     from app.resume_processing.ai_analyzer import _ANALYSIS_CACHE
     from app.resume_processing.service import get_resume_processing_service
 
-    pdf = REPO / "RESUME" / "3.Backend Developer Resume - Anitha Rajendran.pdf"
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "fixtures"))
+    from resume_cases import CASES
+
+    text = next(c for c in CASES if c["id"] == "strong_backend")["text"]
     _ANALYSIS_CACHE.clear()
     t = time.perf_counter()
-    output = get_resume_processing_service().process(resume_data=pdf.read_bytes(), role="backend_developer", filename=pdf.name)
+    output = get_resume_processing_service().process(resume_data=text, role="backend_developer")
     record("resume_analysis", total_s=round(time.perf_counter() - t, 1), source=output.analysis_source)
     assert output.analysis_source == "hybrid"
