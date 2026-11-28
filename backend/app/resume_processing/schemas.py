@@ -21,6 +21,12 @@ class MatchedArea(BaseModel):
     section: str = Field(..., description="Section of resume: Projects, Experience, Skills, Certifications, etc.")
     source: str = Field(..., description="Specific project name, company, or section context")
     evidence: str = Field(..., description="Concrete sentence or phrase extracted from resume proving usage")
+    evidence_type: str = Field(
+        default="explicit",
+        description="explicit (skill named) | equivalent (specific instance named) | implied (related work only)",
+    )
+    matched_phrase: Optional[str] = Field(default=None, description="Exact resume phrase that matched")
+    reason: Optional[str] = Field(default=None, description="Why this evidence supports (or only suggests) the skill")
 
 
 class InterviewContextItem(BaseModel):

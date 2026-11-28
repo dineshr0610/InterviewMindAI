@@ -105,9 +105,11 @@ class SkillNormalizer:
             suffix = r"(?![a-zA-Z0-9])" if alias[-1].isalnum() else r""
             pattern = rf"{prefix}{escaped}{suffix}"
 
-            match = re.search(pattern, text, re.IGNORECASE)
-            if match:
-                return canonical, match.group(0)
+            for match in re.finditer(pattern, text, re.IGNORECASE):
+                from app.resume_processing.evidence import ambiguous_match_ok
+
+                if ambiguous_match_ok(canonical, text, match.start(), match.end()):
+                    return canonical, match.group(0)
 
         return None
 

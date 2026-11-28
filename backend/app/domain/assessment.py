@@ -295,11 +295,16 @@ def _candidate_summary(
 ) -> str:
     skills = ", ".join((profile.get("skills") or [])[:6]) or "no extracted skills"
     tech = f"{technical}/10" if technical is not None else "n/a"
+    strength = resume_match.get("resume_strength")
+    role_match = resume_match.get("role_match_score", resume_match.get("match_score"))
+    resume_part = (
+        f"Role match {role_match}/100, resume evidence strength {strength}/100. "
+        if strength is not None and role_match is not None
+        else "No resume was provided, so Stage 1 was not measured. "
+    )
     return (
         f"{name} assessed for {role.get('selected_name') or role.get('name')}. "
-        f"Resume strength {resume_match.get('resume_strength', 0)}/100 "
-        f"({resume_match.get('role_relevance', 'unknown')} role overlap). "
-        f"Extracted skills: {skills}. Technical performance: {tech}."
+        f"{resume_part}Extracted skills: {skills}. Technical performance: {tech}."
     )
 
 

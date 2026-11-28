@@ -109,7 +109,11 @@ def extract_text_from_pdf_bytes(content: bytes) -> str:
     """Extract all text pages from PDF bytes."""
     from pypdf import PdfReader
 
-    reader = PdfReader(io.BytesIO(content))
+    try:
+        reader = PdfReader(io.BytesIO(content))
+    except Exception as exc:  # corrupt / encrypted / not a PDF: report "no text", never crash
+        logger.warning("Unreadable PDF: %s", type(exc).__name__)
+        return ""
     pages_text: List[str] = []
     for page in reader.pages:
         try:
@@ -279,6 +283,24 @@ def _extract_sections(text: str) -> Dict[str, ResumeSection]:
     return sections
 
 
+def _is_continuation(previous: str, line: str) -> bool:
+    """True when ``line`` is the wrapped remainder of ``previous`` rather than a new heading."""
+    if not line:
+        return False
+    if previous.rstrip().endswith((".", "!", "?", ":")):
+        return False
+    first = line[0]
+    if first.islower() or first in "(&,%/+;)":
+        return True
+    # Title-like lines (most words capitalised, or containing separators/dates) start a new item.
+    words = [w for w in re.findall(r"[A-Za-z][\w.+#-]*", line)]
+    if not words:
+        return True
+    capitalised = sum(1 for w in words if w[0].isupper()) / len(words)
+    looks_like_title = capitalised >= 0.6 or re.search(r"\||\u2013|\u2014|\b(19|20)\d{2}\b", line)
+    return not looks_like_title
+
+
 def _parse_section_items(section_name: str, lines: List[str]) -> List[ResumeItem]:
     """Parse section lines into individual project, experience, or skill blocks."""
     items: List[ResumeItem] = []
@@ -310,6 +332,13 @@ def _parse_section_items(section_name: str, lines: List[str]) -> List[ResumeItem
             stripped = line.strip()
             is_bullet = stripped.startswith("•") or stripped.startswith("-") or stripped.startswith("*")
             cleaned_bullet = re.sub(r"^[\-\*\u2022\d\.\)]\s*", "", stripped).strip()
+
+            # PDF text extraction wraps long bullets across lines. A non-bullet line that continues
+            # an unfinished bullet belongs to that bullet, not to a new project/role.
+            if not is_bullet and current_bullets and _is_continuation(current_bullets[-1], stripped):
+                current_bullets[-1] = f"{current_bullets[-1]} {stripped}".strip()
+                current_text_lines.append(stripped)
+                continue
 
             # Check if this line looks like a project/role title (short, capitalized, no bullet)
             if not is_bullet and len(stripped) < 75 and not stripped.endswith(".") and ":" not in stripped:

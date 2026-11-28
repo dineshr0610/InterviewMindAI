@@ -84,6 +84,21 @@ class InterviewService:
                 resume_match["score_breakdown"] = m1_output.score_breakdown.model_dump()
                 resume_match["feedback"] = m1_output.feedback.model_dump()
                 resume_match["analysis_source"] = m1_output.analysis_source
+                # Module 1 is the single source of truth for Stage 1 results; the legacy
+                # keyword matcher's scores/skill lists are replaced so Stage 2 and Stage 4
+                # never see two different answers for the same resume.
+                breakdown = m1_output.score_breakdown
+                resume_match["role_match_score"] = m1_output.role_match_score
+                resume_match["match_score"] = m1_output.role_match_score
+                resume_match["resume_strength"] = round(
+                    (breakdown.project_experience + breakdown.relevant_experience) / 2, 1
+                )
+                matched_topics = [m.topic for m in m1_output.matched_areas]
+                resume_match["matching_skills"] = matched_topics
+                resume_match["matched_skills"] = matched_topics
+                resume_match["partial_skills"] = [m.topic for m in (m1_output.partial_matches or [])]
+                resume_match["missing_skills"] = list(m1_output.missing_areas)
+                resume_match["stage1_source"] = "module1"
                 # Extract AI-identified focus areas and skill gaps to enrich the adaptive state
                 if m1_output.ai_analysis:
                     ai_analysis = m1_output.ai_analysis
@@ -98,6 +113,12 @@ class InterviewService:
                     )
             except Exception as exc:
                 logger.warning("Module 1 resume processing integration fallback: %s", exc)
+
+        if not (resume_text or "").strip():
+            # No resume: Stage 1 was not measured. Never report it as a measured 0.
+            resume_match["resume_strength"] = None
+            resume_match["match_score"] = None
+            resume_match["stage1_source"] = "not_provided"
 
         state = initial_assessment_state(role_config, resume_match, topic, difficulty)
         current_topic = state["current_topic"]
