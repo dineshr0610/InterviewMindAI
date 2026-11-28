@@ -6,17 +6,40 @@ Re-run those scripts after any data change; this document must not be edited by 
 
 ## 1. What the running application reads
 
-| Stage | Dataset | File | Records | Used for |
+Since the data-repair phase the application reads **only the database** (Supabase, or the labelled local
+development database). The files below are the versioned *import sources* in `backend/data/sources/`, loaded by
+`scripts/import_datasets.py`. See `DATASET_ARCHITECTURE.md` for the schema and `SUPABASE_MIGRATION_PLAN.md` for the migration.
+
+| Stage | Dataset | Import source | DB table(s) | Records |
 |---|---|---|---|---|
-| 1 | Technical role definitions | `backend/app/resume_processing/data/technical_roles.json` | 10 roles | Resume-to-role matching |
-| 1 | Skill aliases / scoring config | `backend/app/resume_processing/data/skill_aliases.json`, `scoring_config.json` | small config | Skill normalisation, deterministic score weights |
-| 1/2 | Role catalogue | `backend/app/domain/roles.py` | 10 roles | Role ids used across stages |
-| 2 | Role skill priorities (ESCO 1.2.1) | `role_requirements.json` | **2 roles** (frontend, backend) | Ranks resume technologies by role importance |
-| 2 | **Question bank V3 (canonical)** | `backend/data/question_bank_v3/canonical_questions.jsonl` | **3,146** | Local retrieval, offline semantic index, pgvector seed |
-| 2 | Reference answers (sidecar, new) | `backend/data/question_bank_v3/reference_answers.jsonl` | 1,209 | Unverified hints for the evaluator, only when a bank question is asked verbatim |
-| 3 | Coding problems (new) | `backend/data/coding/coding_problems.json` + `solutions/*.py` | 16 problems, 28 examples, 54 hidden tests | Stage 3 |
-| 4 | Learning resources (new) | `backend/data/training/learning_resources.json` | 29 topics, 36 links | Training plan |
-| tests | Answer evaluation cases (new) | `backend/data/evaluation/answer_evaluation_cases.jsonl` | 10 | Labelled evaluator calibration cases |
+| 1-4 | Role catalogue | `sources/roles/role_catalog.json` | `job_roles` | 10 roles |
+| 1 | Role skills and aliases | `sources/roles/technical_roles.json`, `skill_aliases.json`, `role_requirement_overrides.json` | `skills`, `role_skills` | 173 skills, 258 role-skill links (all 10 roles) |
+| 2 | ESCO 1.2.1 skill references | `sources/roles/role_requirements_esco.json` | `job_roles.profile` | 2 roles (frontend, backend); the other 8 rank by catalogue role skills |
+| 2 | **Question bank V3 (canonical)** | `sources/questions/canonical_questions.jsonl` | `technical_questions`, `question_skills` | **3,146** questions, 3,796 question-skill links |
+| 2 | Reference answers | `sources/questions/reference_answers.jsonl` | `question_reference_answers` | 1,209 (none verified) |
+| 2 | Quarantine and near-duplicate flags | `sources/questions/quarantine_questions.jsonl` + import-time checks | `dataset_review_queue` | 1,854 quarantined + 754 near-duplicate flags |
+| 3 | Coding problems | `sources/coding/coding_problems.json` + `solutions/*.py` | `coding_problems`, `coding_problem_roles`, `coding_test_cases` | 16 problems, 44 role links, 82 test cases |
+| 4 | Learning resources | `sources/training/learning_resources.json` | `training_topics`, `training_resources` | 29 topics, 36 links |
+| tests | Answer evaluation cases | `sources/evaluation/answer_evaluation_cases.jsonl` | `evaluation_cases` | 10 |
+| 1 | Scoring weights (static config) | `backend/app/resume_processing/data/scoring_config.json` | (not data) | small config |
+
+### Per-role coverage (measured by the import's coverage report)
+
+| Role | Required skills | Preferred | Option groups | Questions (easy/medium/hard) | Skill-linked Qs | Ref. answers | Coding problems |
+|---|---|---|---|---|---|---|---|
+| frontend_developer | 15 | 15 | 2 | 252 (35/123/94) | 206 | 111 | 5 |
+| backend_developer | 20 | 12 | 3 | 280 (42/134/104) | 154 | 138 | 7 |
+| full_stack_developer | 17 | 12 | 3 | 408 (79/195/134) | 210 | 142 | 5 |
+| python_developer | 16 | 8 | 3 | 370 (69/175/126) | 348 | 124 | 5 |
+| java_developer | 13 | 10 | 3 | 377 (85/167/125) | 332 | 169 | 5 |
+| data_analyst | 14 | 11 | 3 | 225 (61/93/71) | 214 | 60 | 3 |
+| machine_learning_engineer | 15 | 8 | 3 | 354 (69/165/120) | 190 | 136 | 4 |
+| ai_engineer | 13 | 9 | 3 | 303 (51/143/109) | 163 | 112 | 4 |
+| database_developer | 16 | 9 | 2 | 283 (55/126/102) | 180 | 94 | 3 |
+| devops_cloud_engineer | 16 | 9 | 1 | 294 (42/146/106) | 211 | 123 | 3 |
+
+Every role has required skills, questions at all three difficulties, reference answers, coding problems and training topics.
+Verification status: questions 2,151 `unverified` + 995 `ai_generated_draft`; reference answers 995 `ai_generated_draft` + 214 `unverified`. **Nothing is marked verified.**
 
 ## 2. Per-dataset results
 
@@ -27,7 +50,7 @@ Re-run those scripts after any data change; this document must not be edited by 
 - Difficulty: medium 1,467, hard 1,091, easy 588. Easy questions are under-represented.
 - Provenance: `fallback` 1,103, `Antigravity_Internal_Knowledge` 995 (LLM-generated by earlier tooling), `knowledge_base` 823, `unknown` 202, smaller public sources. **No licence field.**
 - Quality warnings:
-  - **122 semantic near-duplicate pairs** (cosine ≥ 0.95, 120 within the same role). Listed in `question_bank_v3/validation_report.json` for manual curation. At runtime the semantic duplicate detector prevents asking both questions of a pair.
+  - **122 semantic near-duplicate pairs** (cosine ≥ 0.95, 120 within the same role). Listed in `sources/questions/validation_report.json` for manual curation. At runtime the semantic duplicate detector prevents asking both questions of a pair.
   - 1,074 records have topic `General`, which weakens topic filtering.
   - The manifest's `canonical_sha256` does not match the file, even after normalising line endings. The file changed after the manifest was written; the original pipeline is not in the repository.
   - **No expected answers or rubrics in V3.** 1,209 of them (38%) were linked back to V1/V2 answers by exact normalised text (sidecar). The rest have no reference answer.
@@ -66,13 +89,13 @@ Each also exists as `.json` and `.sql` copies (~9–10 MB each). Do not ingest t
 - `split: test` only. These are calibration cases, not training data.
 
 ### Sample resumes
-- 9 PDF resumes in `RESUME/` (one per role except Python). `meadia/Dinesh_Resume.pdf` looks like a real person's CV and **should not be used as test data**.
+- 9 PDF resumes in `RESUME/` and `meadia/Dinesh_Resume.pdf` may be real people's CVs. **No test or script uses them any more.** Stage 1 is tested with 14 fictional labelled resumes in `backend/tests/fixtures/resume_cases.py` (see `RESUME_ANALYSIS_AUDIT.md`).
 
 ## 3. Coverage against the six required dataset types
 
 | Type | Status |
 |---|---|
-| A. Resume and job-role data | Role definitions for all 10 roles; 9 sample resumes. **Gap:** `role_requirements.json` (ESCO) covers only 2 of 10 roles; no job-description corpus |
+| A. Resume and job-role data | Required/preferred skills, option groups and must-haves for all 10 roles; 14 synthetic labelled resumes. **Gap:** ESCO references cover only 2 of 10 roles; no job-description corpus |
 | B. Technical questions with expected answers | 3,146 questions; reference answers for 38%, mostly LLM-generated and unverified |
 | C. Adaptive follow-ups and misconceptions | No dedicated dataset. V3 has 333 `diagnose`-intent questions; follow-ups are generated live and misconceptions come from the evaluator |
 | D. Coding problems, solutions and tests | Complete for 16 problems (verified) |
@@ -80,8 +103,8 @@ Each also exists as `.json` and `.sql` copies (~9–10 MB each). Do not ingest t
 | F. Skill gaps and training resources | 29 topics with link-checked official resources |
 
 ## 4. Recommended next steps (ordered)
-1. Extend `role_requirements.json` to the other 8 roles from the same ESCO 1.2.1 source used for the existing two. That's a data task with a clear source.
-2. Curate the 122 near-duplicate pairs: keep one of each, and record the decision in the manifest.
+1. Extend `sources/roles/role_requirements_esco.json` to the other 8 roles from the same ESCO 1.2.1 source. Rankings already work for all 10 roles from the catalogue's role skills; ESCO would add an external reference.
+2. Curate the near-duplicates (122 semantic pairs, 754 lexical flags in `dataset_review_queue`): keep one of each and mark the other `inactive` in the source, then re-import.
 3. Have a human reviewer verify a sample of the 1,209 reference answers, starting with the most frequently asked roles, then set `verified: true`.
 4. Add more Easy questions (currently 19% of the bank) and replace the `General` topic labels.
 5. Add licence fields to every record. Confirm the licences of the sudheerj and system-design-primer sources before redistributing derived text.

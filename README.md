@@ -92,15 +92,16 @@ flowchart TD
 ```
 project/
 ├── backend/
-│   ├── ai_engine/               # AI Engine (Graphs, Chains, Prompts, Models)
-│   │   ├── chains/              # LangChain output parser & evaluation chains
+│   ├── ai_engine/               # AI Engine (graphs, models, providers, services)
+│   │   ├── embeddings/          # Ollama embedding client
 │   │   ├── graphs/              # LangGraph state machine & nodes
 │   │   ├── models/              # LangChain Runnable over the Ollama client
 │   │   ├── providers/           # Centralized Ollama client (timeouts, retries, structured output, health)
-│   │   ├── prompts/             # System prompt templates
 │   │   ├── services/            # Interview & Evaluation AI Services
 │   │   ├── utils/               # AI Helper utilities
 │   │   └── vectorstores/        # Supabase pgvector retriever
+│   ├── data/sources/            # Versioned dataset import sources (roles, questions, coding, training, evaluation)
+│   ├── scripts/                 # import_datasets.py, supabase_check.py, validators, builders
 │   ├── alembic/                 # Alembic database migrations
 │   │   └── versions/            # Schema version migrations
 │   ├── app/                     # FastAPI Application Layer
@@ -125,7 +126,8 @@ project/
 │   └── .env.example             # Frontend Environment Template
 │
 ├── README.md                    # Project Overview & Architecture
-├── RUN_PROJECT.md               # Local Setup & Developer Guide
+├── DATASET_ARCHITECTURE.md      # Canonical dataset schema, import pipeline, how to add data
+├── archive/                     # Moved-out legacy code, data and docs (not used at runtime)
 ├── DEPLOYMENT.md                # Vercel, Render & Supabase Deployment Guide
 └── .gitignore                   # Git Ignore Configuration
 ```
@@ -156,6 +158,31 @@ Open **http://localhost:3000**. API docs: http://127.0.0.1:8000/docs.
 
 The launchers never create or overwrite `.env` files and never delete databases, datasets or `node_modules`.
 `run.bat --no-pause` skips the final "press any key" prompt.
+
+---
+
+## 6a. Loading the dataset (required once)
+
+The backend serves questions, roles, coding problems and training resources **from the database only**.
+Without an imported dataset the API answers `503 DATASET_UNAVAILABLE` (and `run.bat` prints the command to fix it).
+
+```powershell
+cd backend
+python scripts\import_datasets.py                          # dry run: validates sources, writes a report
+python scripts\import_datasets.py --apply --target local   # local development database (SQLite)
+```
+
+For Supabase (the production source of truth), set `DATABASE_URL`/`DIRECT_URL` in `backend/.env`, then:
+
+```powershell
+cd backend
+python scripts\supabase_check.py            # connectivity check, never prints secrets
+python -m alembic upgrade head
+python scripts\import_datasets.py --apply   # import + verification; re-running is idempotent
+```
+
+`/api/health` shows which source is active (`database`, `local_sqlite` or `unavailable`) and the dataset version.
+Details: `DATASET_ARCHITECTURE.md`, `SUPABASE_MIGRATION_PLAN.md`.
 
 ---
 
@@ -254,9 +281,9 @@ Interactive docs: **Swagger UI** `http://127.0.0.1:8000/docs`, **ReDoc** `http:/
 - **Speed:** local inference is slow on a 4 GB GPU (see Testing). A GPU with 8 GB or more can use `OLLAMA_CHAT_MODEL=qwen3:8b`.
 - **Coding sandbox:** layered process isolation, not a VM. Windows has no network namespace (sockets are blocked by an audit hook). Python only. For untrusted multi-user hosting, use a container or judge service and set `CODE_EXECUTION_ENABLED=false`.
 - **Estimates:** complexity and code quality come from static analysis and are labelled as estimates.
-- **Datasets:** see `DATASET_AUDIT.md`. Reference answers are unverified, `role_requirements.json` covers 2 of 10 roles, and there are 122 near-duplicate question pairs.
+- **Datasets:** see `DATASET_AUDIT.md`. Reference answers are unverified (995 are AI-generated drafts), ESCO references cover 2 of 10 roles, and 754 near-duplicate flags await review.
 - **No authentication:** the app is designed for local single-user use.
-- **Supabase:** the configured project in this repository's `.env` was unreachable during development, so pgvector paths are tested with mocks only.
+- **Supabase:** the configured project in this repository's `.env` was unreachable (DNS failure, pooler `TENANT_NOT_FOUND`), so the Supabase import has not been run and the real-PostgreSQL path is untested. See `SUPABASE_MIGRATION_PLAN.md`.
 
 ---
 
