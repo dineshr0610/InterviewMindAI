@@ -96,9 +96,20 @@ SECTION_PATTERNS = {
         r"profile",
         r"about\s+me",
     ],
+    "activities": [
+        # Volunteering/leadership entries are real evidence, but not project or employment evidence.
+        r"volunteer(?:ing)?(?:\s+(?:work|experience))?",
+        r"leadership(?:\s+(?:experience|roles?))?",
+        r"extra[\s-]?curricular(?:\s+activities)?",
+        r"(?:co-?curricular\s+)?activities",
+        r"positions?\s+of\s+responsibility",
+        r"community\s+(?:service|involvement)",
+    ],
     "achievements": [
         r"achievements?",
         r"awards?\s*(?:&|and)?\s*honors?",
+        r"awards?",
+        r"hono(?:u)?rs?",
         r"publications?",
         r"hackathons?",
     ],
@@ -223,18 +234,58 @@ def parse_resume_text(raw_text: str, filename: Optional[str] = None) -> ParsedRe
     )
 
 
+def _collapse_letter_spacing(line: str) -> str:
+    """'P R O J E C T S' -> 'PROJECTS' (letter-spaced headings in designed resumes)."""
+    if re.fullmatch(r"(?:[A-Za-z&] ){3,}[A-Za-z]", line):
+        return re.sub(r"(?<=\S) (?=\S)", "", line)
+    return line
+
+
+def _single_header(text: str) -> Optional[str]:
+    for canonical_name, patterns in SECTION_PATTERNS.items():
+        for pat in patterns:
+            if re.fullmatch(rf"(?i){pat}", text):
+                return canonical_name
+    return None
+
+
 def _match_section_header(line: str) -> Optional[str]:
     """Identify if a line is a section heading and return canonical section name."""
-    clean_line = line.strip().strip(":#-_=*[]()").strip()
+    clean_line = _collapse_letter_spacing(line.strip()).strip(":#-_=*[]()").strip()
     if not clean_line or len(clean_line) > 50:
         return None
 
-    for canonical_name, patterns in SECTION_PATTERNS.items():
-        for pat in patterns:
-            if re.fullmatch(rf"(?i){pat}", clean_line):
-                return canonical_name
-
+    found = _single_header(clean_line)
+    if found:
+        return found
+    # Combined headings: "Volunteering & Leadership", "Awards and Certifications", "Skills / Tools".
+    parts = [p.strip() for p in re.split(r"\s*(?:&|\band\b|/|,|\|)\s*", clean_line, flags=re.I) if p.strip()]
+    if len(parts) > 1:
+        kinds = [_single_header(p) for p in parts]
+        if all(kinds):
+            return kinds[0]
     return None
+
+
+_ICON_PREFIX = re.compile(r"^[^\w\s•\-*(\[\"']+\s*")
+_URL_LINE = re.compile(
+    r"(?i)(?:https?://\S+|www\.\S+|[\w-]+(?:\.[\w-]+)*\.(?:com|io|dev|app|tech|org|net|in|me|co|ai|site|xyz|page)(?:/\S*)?)"
+)
+
+def _is_url_line(line: str) -> bool:
+    s = line.strip().strip("()<>")
+    return " " not in s and bool(_URL_LINE.fullmatch(s))
+
+
+def _looks_like_item_title(line: str) -> bool:
+    """Project/role headings: unpunctuated, short, or mostly capitalised (long titles exist)."""
+    if line.endswith((".", ";", ",")) or ":" in line or len(line) > 120:
+        return False
+    if len(line) < 75:
+        return True
+    words = re.findall(r"[A-Za-z][\w.+#-]*", line)
+    capitalised = sum(1 for w in words if w[0].isupper()) / max(1, len(words))
+    return capitalised >= 0.6
 
 
 def _extract_sections(text: str) -> Dict[str, ResumeSection]:
@@ -289,6 +340,10 @@ def _is_continuation(previous: str, line: str) -> bool:
         return False
     if previous.rstrip().endswith((".", "!", "?", ":")):
         return False
+    # A heading with a separator ("Name — Subtitle", "Role | Company", a year) starts a new item,
+    # even when the PDF puts a stray icon glyph ("/", "♂") in front of it.
+    if re.search(r"\||–|—|\b(19|20)\d{2}\b", line):
+        return False
     first = line[0]
     if first.islower() or first in "(&,%/+;)":
         return True
@@ -329,9 +384,16 @@ def _parse_section_items(section_name: str, lines: List[str]) -> List[ResumeItem
             current_text_lines = []
 
         for line in lines:
-            stripped = line.strip()
+            # Icon fonts decode to stray symbols ("♂", "¶", "/") in front of titles and links.
+            stripped = _ICON_PREFIX.sub("", line.strip()).strip() or line.strip()
             is_bullet = stripped.startswith("•") or stripped.startswith("-") or stripped.startswith("*")
             cleaned_bullet = re.sub(r"^[\-\*\u2022\d\.\)]\s*", "", stripped).strip()
+
+            # A link (live demo / repository) belongs to the item above it, never starts a new one and is
+            # never glued onto a bullet (a repository URL is not evidence of a skill).
+            if not is_bullet and _is_url_line(stripped):
+                current_text_lines.append(stripped)
+                continue
 
             # PDF text extraction wraps long bullets across lines. A non-bullet line that continues
             # an unfinished bullet belongs to that bullet, not to a new project/role.
@@ -340,8 +402,15 @@ def _parse_section_items(section_name: str, lines: List[str]) -> List[ResumeItem
                 current_text_lines.append(stripped)
                 continue
 
-            # Check if this line looks like a project/role title (short, capitalized, no bullet)
-            if not is_bullet and len(stripped) < 75 and not stripped.endswith(".") and ":" not in stripped:
+            # A long description line directly under a title (no bullets yet) belongs to that item.
+            if not is_bullet and current_title and not current_bullets and len(stripped) >= 75 \
+                    and not _looks_like_item_title(stripped):
+                current_bullets.append(cleaned_bullet)
+                current_text_lines.append(stripped)
+                continue
+
+            # Check if this line looks like a project/role title (no bullet, heading-like)
+            if not is_bullet and _looks_like_item_title(stripped):
                 flush_item()
                 current_title = stripped
                 current_text_lines.append(stripped)

@@ -159,3 +159,6 @@ def test_synthetic_set_metrics_regression_guard(monkeypatch):
     assert summary["recall"] >= 0.95
     assert summary["false_positives_confirmed"] == 0
     assert summary["implied_reported_as_confirmed"] == 0
+    assert summary["cases"] >= 18
+    passed, total = (int(x) for x in summary["role_checks_passed"].split("/"))
+    assert passed >= total - 1, summary["role_checks_passed"]  # 18/19 at scoring v2 (was 12/15)

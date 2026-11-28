@@ -99,6 +99,13 @@ class InterviewService:
                 resume_match["partial_skills"] = [m.topic for m in (m1_output.partial_matches or [])]
                 resume_match["missing_skills"] = list(m1_output.missing_areas)
                 resume_match["stage1_source"] = "module1"
+                # Question steering follows the same canonical analysis (not the legacy keyword overlap).
+                if not m1_output.matched_areas and not m1_output.partial_matches:
+                    resume_match["role_relevance"], resume_match["question_mode"] = "zero_match", "foundational"
+                elif (m1_output.required_coverage or 0) >= 50 or (m1_output.practical_evidence or 0) >= 30:
+                    resume_match["role_relevance"], resume_match["question_mode"] = "strong", "resume_grounded"
+                else:
+                    resume_match["role_relevance"], resume_match["question_mode"] = "moderate", "mixed"
                 # Extract AI-identified focus areas and skill gaps to enrich the adaptive state
                 if m1_output.ai_analysis:
                     ai_analysis = m1_output.ai_analysis

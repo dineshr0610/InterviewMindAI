@@ -53,13 +53,16 @@ class Catalog:
         for rid, role in self.roles.items():
             entry: Dict[str, Any] = {"role_id": rid, "role_name": role["name"]}
             groups: Dict[str, Dict[str, Any]] = {}
+            requirements: Dict[str, str] = {}
             for rs in self.role_skills.get(rid, []):
                 name = self.skills[rs["skill_id"]]["name"]
                 entry.setdefault(rs["category"], []).append(name)
+                requirements[name] = "option" if rs.get("alternative_group") else rs.get("requirement", "required")
                 if rs.get("alternative_group"):
                     g = groups.setdefault(rs["alternative_group"], {"min": rs.get("group_min") or 1, "members": []})
                     g["members"].append(name)
             entry["_alternative_groups"] = groups
+            entry["_requirements"] = requirements
             out.append(entry)
         return {"roles": out}
 

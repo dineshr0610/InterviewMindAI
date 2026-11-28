@@ -92,6 +92,15 @@ class Module1Output(BaseModel):
             "role_match_score and score_breakdown are ALWAYS deterministic."
         ),
     )
+    required_coverage: Optional[float] = Field(default=None, description="Required-skill coverage 0-100 (scoring v2)")
+    preferred_coverage: Optional[float] = Field(default=None, description="Preferred-skill coverage 0-100; null if the role has none")
+    practical_evidence: Optional[float] = Field(default=None, description="Required skills shown in project/work use, 0-100")
+    resume_completeness: Optional[float] = Field(default=None, description="Share of standard resume sections present, 0-100")
+    missing_sections: List[str] = Field(default_factory=list, description="Standard sections not found in the resume")
+    missing_preferred: List[str] = Field(default_factory=list, description="Entries of missing_areas that are nice-to-have (preferred), not required")
+    has_work_experience: Optional[bool] = Field(default=None, description="Whether a work-experience section was found")
+    score_explanation: List[str] = Field(default_factory=list, description="Plain-language explanation of every score")
+    scoring_version: Optional[str] = Field(default=None, description="Version of the documented scoring rules")
     ai_analysis_status: Optional[str] = Field(
         default=None,
         description="ready | pending (local model still working; deterministic results shown) | failed | disabled",

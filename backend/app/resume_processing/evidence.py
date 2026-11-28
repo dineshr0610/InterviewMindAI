@@ -28,6 +28,7 @@ SECTION_CONFIDENCE: Dict[str, float] = {
     "experience": 0.95,
     "achievements": 0.85,
     "summary": 0.82,
+    "activities": 0.80,   # volunteering / leadership: real, but not project or employment evidence
     "certifications": 0.80,
     "skills": 0.75,       # listed but not demonstrated
     "education": 0.70,
@@ -35,6 +36,7 @@ SECTION_CONFIDENCE: Dict[str, float] = {
 }
 SECTION_LABEL = {
     "projects": "Projects", "experience": "Work Experience", "achievements": "Achievements",
+    "activities": "Activities & Leadership",
     "summary": "Summary", "certifications": "Certifications", "skills": "Skills",
     "education": "Education", "general": "General Resume",
 }
@@ -68,6 +70,9 @@ def ambiguous_match_ok(canonical: str, text: str, start: int, end: int) -> bool:
         return token == "C" and after[:1] not in ("+", "#", "&", "-", "'")
     if key in ("ts", "typescript") and token.lower() == "ts":
         return token == "TS"
+    if key == "react" and token.lower() == "react":
+        # "react quickly to incidents" is a verb; the library is written with a capital R.
+        return token != "react"
     return True
 
 
@@ -96,9 +101,38 @@ def section_key(name: str) -> str:
     return "general"
 
 
+# A phrase starting with a letter/digit must not continue another token. A preceding "." also
+# counts: "js" inside "Vue.js"/"Node.js" is part of a library name, not a JavaScript mention.
+WORD_PREFIX = r"(?<![A-Za-z0-9.])"
+
+
+def skill_variants(name: str) -> set:
+    """Spelling variants of a canonical skill name that mean the same thing.
+
+    "Next.js" <-> "nextjs" <-> "next js"; "Scikit-Learn" <-> "scikit learn"; "Vue" -> "vue.js", "vuejs".
+    Only mechanical spelling variants -- never a different technology.
+    """
+    base = (name or "").strip().lower()
+    if not base:
+        return set()
+    out = {base}
+    if base.endswith(".js"):
+        stem = base[:-3]
+        out |= {stem + "js", stem + " js"}
+    elif re.fullmatch(r"[a-z][a-z0-9]{2,}", base) and base in _JS_FRAMEWORKS:
+        out |= {base + ".js", base + "js", base + " js"}
+    if "-" in base:
+        out |= {base.replace("-", " "), base.replace("-", "")}
+    return out
+
+
+# Single-word framework names that are commonly written with a ".js" suffix.
+_JS_FRAMEWORKS = {"vue", "react", "angular", "ember", "svelte", "nuxt", "nest", "backbone", "three", "d3", "express", "next", "node"}
+
+
 def phrase_pattern(phrase: str) -> re.Pattern:
     """Whole-word pattern; allows plural endings; trailing partial words (e.g. 'load balanc') may extend."""
-    prefix = r"(?<![A-Za-z0-9])" if phrase[:1].isalnum() else ""
+    prefix = WORD_PREFIX if phrase[:1].isalnum() else ""
     if phrase.endswith("balanc"):
         suffix = ""
     elif phrase[-1:].isalnum():
@@ -253,7 +287,6 @@ LEGACY_ASSOCIATIONS: Dict[str, List[Tuple[str, float]]] = {
         ("responsive", 0.95),
         ("mobile-first", 0.92),
         ("media queries", 0.90),
-        ("tailwind", 0.85),
         ("flexbox", 0.88),
         ("grid layout", 0.88),
     ],
@@ -499,6 +532,38 @@ EVIDENCE_RULES: Dict[str, Dict[str, List[Tuple[str, float]]]] = {
         "equivalent": [("aws", 0.88), ("amazon web services", 0.88), ("azure", 0.85), ("gcp", 0.88), ("google cloud", 0.88)],
         "implied": [],
     },
+    # --- Frontend -------------------------------------------------------------
+    "javascript": {
+        # Building with a JavaScript framework/runtime requires writing JavaScript.
+        "equivalent": [("react", 0.85), ("react.js", 0.85), ("vue.js", 0.85), ("vue", 0.85), ("angular", 0.85),
+                       ("node.js", 0.85), ("next.js", 0.85), ("express.js", 0.82), ("typescript", 0.85),
+                       ("jquery", 0.82)],
+        "implied": [],
+    },
+    "state management": {
+        "equivalent": [("state management", 0.9), ("redux", 0.85), ("vuex", 0.85), ("pinia", 0.85), ("zustand", 0.85),
+                       ("mobx", 0.85), ("context api", 0.82), ("ngrx", 0.85)],
+        "implied": [("usestate", 0.6), ("react hooks", 0.6)],
+    },
+    "component architecture": {
+        "equivalent": [("reusable component", 0.85), ("component-based", 0.85), ("component library", 0.85),
+                       ("ui component", 0.82), ("components", 0.78)],
+        "implied": [("react", 0.6), ("vue", 0.6), ("angular", 0.6), ("single page application", 0.55)],
+    },
+    "dom": {
+        "equivalent": [("document object model", 0.9), ("dom manipulation", 0.88), ("virtual dom", 0.82)],
+        "implied": [("react", 0.5), ("vue", 0.5), ("angular", 0.5), ("jquery", 0.6), ("event handling", 0.55)],
+    },
+    "responsive web design": {
+        "equivalent": [("mobile-first", 0.85), ("media queries", 0.85), ("responsive", 0.85)],
+        # A CSS framework suggests, but does not prove, responsive-layout work.
+        "implied": [("tailwind", 0.6), ("bootstrap", 0.6), ("flexbox", 0.55), ("css grid", 0.55)],
+    },
+    "git": {
+        # A GitHub/GitLab account suggests, but does not prove, working knowledge of Git.
+        "equivalent": [],
+        "implied": [("github", 0.6), ("gitlab", 0.6), ("bitbucket", 0.58)],
+    },
     "authentication": {
         "equivalent": [("jwt", 0.85), ("oauth", 0.85), ("openid connect", 0.85), ("single sign-on", 0.82), ("sso", 0.78)],
         "implied": [("login", 0.5)],
@@ -529,7 +594,7 @@ def best_indirect_hit(candidate, concept: str) -> Optional[EvidenceHit]:
     compiled = [(phrase_pattern(p), p, c, kind) for p, c, kind in rules]
     for sec, source, text in iter_resume_units(candidate):
         for pattern, phrase, conf, kind in compiled:
-            m = pattern.search(text)
+            m = next((mm for mm in pattern.finditer(text) if ambiguous_match_ok(phrase, text, mm.start(), mm.end())), None)
             if not m:
                 continue
             cap = EQUIVALENT_MAX if kind == "equivalent" else IMPLIED_MAX
@@ -538,7 +603,7 @@ def best_indirect_hit(candidate, concept: str) -> Optional[EvidenceHit]:
             confidence = round(min(conf, cap) * section_factor, 2)
             if best is None or confidence > best.confidence:
                 reason = (
-                    f"'{m.group(0)}' is a specific instance of {concept}"
+                    f"'{m.group(0)}' is direct evidence of {concept} (equivalent technology, not the exact name)"
                     if kind == "equivalent"
                     else f"'{m.group(0)}' suggests related work but does not prove {concept}"
                 )

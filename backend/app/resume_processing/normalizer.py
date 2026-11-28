@@ -10,6 +10,7 @@ import re
 from typing import Dict, List, Optional, Set, Tuple
 
 from app.resume_processing.config import load_skill_aliases
+from app.resume_processing.evidence import WORD_PREFIX, skill_variants
 
 
 class SkillNormalizer:
@@ -33,7 +34,7 @@ class SkillNormalizer:
             aliases_set.add(canonical_clean.lower())
             self._alias_to_canonical[canonical_clean.lower()] = canonical_clean
 
-            for alias in aliases:
+            for alias in list(aliases) + sorted(skill_variants(canonical_clean)):
                 alias_clean = alias.strip().lower()
                 if alias_clean:
                     aliases_set.add(alias_clean)
@@ -101,7 +102,7 @@ class SkillNormalizer:
             # For words containing symbols like ++, #, ., -, handle boundaries carefully
             escaped = re.escape(alias)
             # If starts/ends with alphanumeric, require word boundary
-            prefix = r"(?<![a-zA-Z0-9])" if alias[0].isalnum() else r""
+            prefix = WORD_PREFIX if alias[0].isalnum() else r""
             suffix = r"(?![a-zA-Z0-9])" if alias[-1].isalnum() else r""
             pattern = rf"{prefix}{escaped}{suffix}"
 

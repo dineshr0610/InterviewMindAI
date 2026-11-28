@@ -14,7 +14,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 from app.resume_processing.config import get_role_by_identifier, load_scoring_config
 from app.resume_processing.extractor import ExtractedCandidateProfile, ExtractedEvidence
 from app.resume_processing.normalizer import get_normalizer
-from app.resume_processing.evidence import best_explicit_hit, best_indirect_hit, phrase_pattern
+from app.resume_processing.evidence import best_explicit_hit, best_indirect_hit, phrase_pattern, skill_variants
 from app.resume_processing.schemas import MatchedArea
 
 logger = logging.getLogger("interviewmind.resume_processing.matcher")
@@ -211,10 +211,16 @@ class RoleMatcher:
         normalized_role_skills = {
             self.normalizer.normalize(s).lower() for s in all_role_skills_map.keys()
         }
+        evidenced_names = [m.topic for m in matched_areas + partial_matches]
         for cand_skill in candidate.all_skills:
             norm_cand = self.normalizer.normalize(cand_skill).lower()
-            if norm_cand not in normalized_role_skills:
-                unrelated_skills.append(cand_skill)
+            if norm_cand in normalized_role_skills:
+                continue
+            # Umbrella terms already covered by a more specific role skill ("API" -> "REST API").
+            terms = self.normalizer._canonical_to_aliases.get(self.normalizer.normalize(cand_skill), {norm_cand})
+            if any(_phrase_in(term, name) for term in terms for name in evidenced_names):
+                continue
+            unrelated_skills.append(cand_skill)
 
         return MatchResult(
             selected_role=role_profile.role_name,
@@ -241,10 +247,15 @@ class RoleMatcher:
         and is capped below explicit confidence (implied evidence stays a partial match).
         """
         canonical = self.normalizer.normalize(role_skill)
-        aliases = set(self.normalizer._canonical_to_aliases.get(canonical, set())) | {role_skill.lower(), canonical.lower()}
-        hit = best_explicit_hit(candidate, role_skill, aliases)
-        if hit is None:
-            hit = best_indirect_hit(candidate, role_skill)
+        aliases = (set(self.normalizer._canonical_to_aliases.get(canonical, set()))
+                   | skill_variants(role_skill) | skill_variants(canonical))
+        explicit = best_explicit_hit(candidate, role_skill, aliases)
+        indirect = best_indirect_hit(candidate, role_skill)
+        # The strongest evidence wins: "Vue.js" used in a project (equivalent, 0.85) says more about
+        # JavaScript than "JavaScript" in a skills list (explicit, 0.75). Ties go to the explicit mention.
+        hit = explicit
+        if indirect is not None and (explicit is None or indirect.confidence > explicit.confidence):
+            hit = indirect
         if hit is None or hit.confidence < partial_threshold:
             return None
         return MatchedArea(

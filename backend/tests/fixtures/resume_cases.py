@@ -318,6 +318,106 @@ Kotlin, Android, Jetpack Compose, Retrofit, JUnit, Git
         "must_not_detect": ["Java", "Go"],
         "implied_only": [],
     },
+    # ---- Added 2026-11-28 (real-world debugging): shapes seen in real student resumes ----------
+    {
+        "id": "fresher_mern_projects_only",
+        "text": """Arun Fictional
+Computer Science Student — Final Year
+
+Summary
+Aspiring full stack developer who enjoys building web apps with the MERN stack and Vue.js.
+
+Education
+B.E. Computer Science, Fictional Institute of Technology (2021 - 2025)
+
+Technical Skills
+JavaScript, HTML, CSS, Python, SQL, MongoDB, Git
+
+Projects
+TaskPilot — Full Stack Task Manager with Realtime Notifications and Role Based Access
+Built a full stack task manager where teams create boards, assign tasks and get live updates
+through websockets. Deployed for a student club.
+• React frontend with Redux Toolkit for state management
+• Node.js and Express REST API with JWT authentication
+• MongoDB database with Mongoose models
+taskpilot.example.app
+Recipe Finder — Responsive Vue.js Web App
+• Built with Vue.js and Tailwind using reusable components
+• Fetched recipes from a public REST API with async/await
+github.com/fictional/recipe-finder
+
+Volunteering & Leadership
+Coding Club Lead — Fictional Institute
+• Organised weekly Python workshops for 40 juniors
+""",
+        "relevant_roles": ["Full Stack Developer", "Frontend Developer"],
+        "unrelated_roles": ["Data Analyst", "DevOps / Cloud Engineer", "Java Developer"],
+        "must_detect": ["JavaScript", "HTML", "CSS", "React", "Redux", "Node.js", "Express.js", "MongoDB",
+                        "REST API", "Authentication", "Vue", "Tailwind CSS", "State Management",
+                        "Responsive Web Design", "Git"],
+        "must_not_detect": ["TypeScript", "Angular", "Java", "Docker", "Kubernetes", "Go"],
+        "implied_only": [],
+    },
+    {
+        "id": "ambiguous_terms",
+        "text": """Sam Fictional
+Operations Analyst
+
+EXPERIENCE
+Operations Analyst, Fictional Logistics (2019 - 2024)
+- The go-to person for vendor escalations; helped the team go live with a new courier
+- Worked with the R&D team on a C-level dashboard proposal
+- Coordinated a Spring sale campaign and trained pickers to react quickly to stock-outs
+
+SKILLS
+Excel, PowerPoint, stakeholder communication
+""",
+        "relevant_roles": [],
+        "unrelated_roles": ["Backend Developer", "Data Analyst", "Java Developer", "Frontend Developer"],
+        "must_detect": ["Excel"],
+        "must_not_detect": ["Go", "R", "C++", "Java", "Spring Boot", "React"],
+        "implied_only": [],
+    },
+    {
+        "id": "equivalent_names",
+        "text": """Mei Fictional
+Platform Engineer
+
+EXPERIENCE
+Platform Engineer, Fictional Cloud (2020 - 2024)
+- Wrote services in Golang backed by Postgres and deployed them on k8s with Helm
+- Automated infrastructure with Terraform on AWS and pipelines in GitHub Actions
+- Built Grafana dashboards on Prometheus metrics for on-call
+
+SKILLS
+Golang, Postgres, k8s, Terraform, AWS, Docker, Linux, Bash
+""",
+        "relevant_roles": ["DevOps / Cloud Engineer"],
+        "unrelated_roles": ["Data Analyst", "Frontend Developer"],
+        "must_detect": ["Go", "Kubernetes", "Terraform", "Docker", "Bash", "GitHub Actions", "Prometheus", "Grafana"],
+        "must_not_detect": ["Python", "Java", "React"],
+        "implied_only": [],
+    },
+    {
+        "id": "python_developer",
+        "text": """Ravi Fictional
+Python Developer
+
+EXPERIENCE
+Python Developer, Fictional Analytics (2020 - 2024)
+- Built Django and FastAPI services with pytest test suites and type hints checked by mypy
+- Wrote asyncio workers for batch imports and packaged internal libraries with Poetry
+- Optimised SQL queries in PostgreSQL and cached hot paths in Redis
+
+SKILLS
+Python, Django, FastAPI, Flask, pytest, PostgreSQL, Redis, Docker, Git
+""",
+        "relevant_roles": ["Python Developer"],
+        "unrelated_roles": ["Frontend Developer", "Data Analyst"],
+        "must_detect": ["Python", "Django", "FastAPI", "Flask", "pytest", "PostgreSQL", "Redis", "Docker", "Git"],
+        "must_not_detect": ["Java", "React", "Go", "Angular"],
+        "implied_only": [],
+    },
 ]
 
 ALL_ROLES = [

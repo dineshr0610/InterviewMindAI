@@ -159,6 +159,8 @@ def build_bundle(root: Path = SOURCES, near_duplicate_threshold: float = 0.8) ->
         stage1_roles_seen.add(rid)
         override = overrides.get(rid, {})
         must_have = {n.lower() for n in override.get("required", [])}
+        # Optional extras: never part of an alternative group, never required (e.g. TypeScript for frontend).
+        nice_to_have = {n.lower() for n in override.get("preferred", [])}
         group_min = {**ALTERNATIVE_GROUPS, **override.get("group_min", {})}
         seen_in_role = set()
         position = 0
@@ -172,14 +174,15 @@ def build_bundle(root: Path = SOURCES, near_duplicate_threshold: float = 0.8) ->
                     continue
                 seen_in_role.add(sid)
                 is_must = str(item).lower() in must_have
-                group = category if (category in group_min and not is_must) else None
+                is_nice = str(item).lower() in nice_to_have and not is_must
+                group = category if (category in group_min and not is_must and not is_nice) else None
                 role_skills.append({
                     "role_id": rid, "skill_id": sid,
-                    "requirement": "required" if (is_must or category in REQUIRED_CATEGORIES) else "preferred",
+                    "requirement": "required" if (is_must or (category in REQUIRED_CATEGORIES and not is_nice)) else "preferred",
                     "category": category, "alternative_group": group,
                     "group_min": group_min.get(category) if group else None,
                     "position": position,
-                    "source": "roles/technical_roles.json" + (" + role_requirement_overrides.json" if is_must or category in override.get("group_min", {}) else ""),
+                    "source": "roles/technical_roles.json" + (" + role_requirement_overrides.json" if is_must or is_nice or category in override.get("group_min", {}) else ""),
                 })
                 position += 1
     for canonical, alias_list in aliases_src.items():

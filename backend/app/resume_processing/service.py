@@ -67,7 +67,7 @@ class ResumeProcessingService:
         match_result = self.matcher.match(profile, selected_role_identifier=role)
 
         # Step 4: Deterministic score calculation (authoritative; AI never touches it)
-        role_match_score, score_breakdown = self.scorer.compute_score(match_result)
+        role_match_score, score_breakdown, score_details = self.scorer.compute(match_result)
 
         # Step 5: Actionable feedback generation (deterministic)
         feedback = self.feedback_generator.generate(match_result, role_match_score, score_breakdown)
@@ -121,6 +121,18 @@ class ResumeProcessingService:
             ai_analysis=ai_data,
             analysis_source=analysis_source,
             ai_analysis_status=ai_status,
+            required_coverage=score_details.required_coverage,
+            preferred_coverage=score_details.preferred_coverage,
+            practical_evidence=score_details.practical_evidence,
+            resume_completeness=score_details.resume_completeness,
+            missing_sections=score_details.missing_sections,
+            missing_preferred=[
+                s for s in match_result.missing_areas
+                if ((match_result.role_profile.raw_role_data or {}).get("_requirements") or {}).get(s) == "preferred"
+            ],
+            has_work_experience=score_details.has_work_experience,
+            score_explanation=score_details.explanation,
+            scoring_version=score_details.scoring_version,
         )
 
         logger.info(

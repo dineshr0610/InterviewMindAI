@@ -8,8 +8,8 @@
     "js"
   ],
   "TypeScript": [
-    "typescript",
-    "ts"
+    "ts",
+    "typescript"
   ],
   "Scikit-learn": [
     "sklearn",
@@ -17,9 +17,9 @@
     "scikit-learn"
   ],
   "React": [
+    "react js",
     "react.js",
-    "reactjs",
-    "react js"
+    "reactjs"
   ],
   "Node.js": [
     "node",
@@ -32,15 +32,16 @@
   ],
   "PostgreSQL": [
     "postgres",
-    "postgresql"
+    "postgresql",
+    "psql"
   ],
   "MongoDB": [
     "mongo",
     "mongodb"
   ],
   "MySQL": [
-    "mysql",
-    "my sql"
+    "my sql",
+    "mysql"
   ],
   "SQL": [
     "structured query language"
@@ -54,9 +55,11 @@
     "c sharp"
   ],
   "Power BI": [
+    "power-bi",
     "powerbi"
   ],
   "GitHub Actions": [
+    "gh actions",
     "github action"
   ],
   "Kubernetes": [
@@ -76,8 +79,8 @@
     "dl"
   ],
   "Natural Language Processing": [
-    "nlp",
-    "natural language processing"
+    "natural language processing",
+    "nlp"
   ],
   "Application Programming Interface": [
     "api",
@@ -89,9 +92,10 @@
     "rest api"
   ],
   "Object Oriented Programming": [
-    "oop",
+    "object oriented",
+    "object oriented programming",
     "object-oriented programming",
-    "object oriented programming"
+    "oop"
   ],
   "Go": [
     "go lang",
@@ -102,5 +106,130 @@
     "a/b tests",
     "ab testing",
     "split testing"
+  ],
+  "Tailwind CSS": [
+    "tailwind",
+    "tailwindcss"
+  ],
+  "Vue": [
+    "vue 3",
+    "vue js",
+    "vue.js",
+    "vue3",
+    "vuejs"
+  ],
+  "Next.js": [
+    "next js",
+    "nextjs"
+  ],
+  "Angular": [
+    "angular 2+",
+    "angular.js",
+    "angularjs"
+  ],
+  "Spring Boot": [
+    "spring-boot",
+    "springboot"
+  ],
+  "Chrome DevTools": [
+    "browser devtools",
+    "chrome dev tools",
+    "devtools"
+  ],
+  "React Router": [
+    "react router dom",
+    "react-router",
+    "react-router-dom"
+  ],
+  "React Testing Library": [
+    "@testing-library/react",
+    "testing library"
+  ],
+  "Redux": [
+    "redux toolkit",
+    "rtk"
+  ],
+  "Webpack": [],
+  "Jest": [],
+  "Web Accessibility": [
+    "a11y",
+    "accessibility",
+    "wcag"
+  ],
+  "Responsive Web Design": [
+    "responsive design",
+    "responsive layout",
+    "responsive ui"
+  ],
+  "Asynchronous JavaScript": [
+    "async await",
+    "async/await"
+  ],
+  "Promises": [],
+  "SQL Server": [
+    "microsoft sql server",
+    "ms sql",
+    "mssql"
+  ],
+  "Scikit-Learn": [
+    "scikit",
+    "scikit learn",
+    "sklearn"
+  ],
+  "PyTorch": [
+    "torch"
+  ],
+  "Hugging Face": [
+    "hugging face transformers",
+    "huggingface"
+  ],
+  "CI/CD": [
+    "ci cd",
+    "ci/cd pipeline",
+    "continuous delivery",
+    "continuous integration"
+  ],
+  "Infrastructure as Code": [
+    "iac"
+  ],
+  "Data Structures": [
+    "data structures and algorithms",
+    "dsa"
+  ],
+  "Exploratory Data Analysis": [
+    "eda"
+  ],
+  "LLMs": [
+    "gpt",
+    "large language model",
+    "large language models",
+    "llm",
+    "openai api"
+  ],
+  "RAG": [
+    "retrieval augmented generation",
+    "retrieval-augmented generation"
+  ],
+  ".NET": [
+    ".net core",
+    "asp.net",
+    "asp.net core",
+    "dotnet"
+  ],
+  "Multithreading": [
+    "multi-threading",
+    "multithreaded"
+  ],
+  "Microservices": [
+    "micro-services",
+    "microservice"
+  ],
+  "Message Queues": [
+    "message broker",
+    "message queue"
+  ],
+  "Load Balancing": [
+    "load balancer",
+    "load balancers"
   ]
 }

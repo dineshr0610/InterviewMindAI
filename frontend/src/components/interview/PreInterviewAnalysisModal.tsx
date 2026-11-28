@@ -67,6 +67,17 @@ export interface Module1AnalysisResult {
   analysis_source?: 'hybrid' | 'deterministic'
   /** ready | pending (local model still working) | failed | disabled */
   ai_analysis_status?: string
+  /** Scoring rules v2 (backend app/resume_processing/scorer.py) */
+  required_coverage?: number | null
+  preferred_coverage?: number | null
+  practical_evidence?: number | null
+  resume_completeness?: number | null
+  missing_sections?: string[]
+  /** Subset of missing_areas that are nice-to-have, not required */
+  missing_preferred?: string[]
+  has_work_experience?: boolean | null
+  score_explanation?: string[]
+  scoring_version?: string | null
   ai_analysis?: {
     summary?: string;
     ai_match_score?: number;
@@ -156,6 +167,14 @@ export const PreInterviewAnalysisModal: React.FC<PreInterviewAnalysisModalProps>
 
   const hasMatchedAreas = Boolean(analysis.matched_areas && analysis.matched_areas.length > 0)
   const isAiAvailable = analysis.analysis_source !== 'deterministic' && !!analysis.ai_analysis
+  const aiDisabled = !isAiAvailable && (analysis.ai_analysis_status ?? 'disabled') === 'disabled'
+  const fmt = (v?: number | null) => (v === null || v === undefined ? 'n/a' : `${v}%`)
+  const scoreParts = [
+    { label: 'Required skills', value: analysis.required_coverage, hint: '60% of the role match' },
+    { label: 'Preferred skills', value: analysis.preferred_coverage, hint: '15% of the role match' },
+    { label: 'Practical evidence', value: analysis.practical_evidence, hint: '25%: shown in projects or work' },
+    { label: 'Resume completeness', value: analysis.resume_completeness, hint: 'Not part of the role match' },
+  ]
 
   return (
     <AnimatePresence>
@@ -181,8 +200,12 @@ export const PreInterviewAnalysisModal: React.FC<PreInterviewAnalysisModalProps>
                 </p>
                 <p className="text-[10px] text-text-secondary mt-1">
                   Analysis Source:{' '}
-                  <span className={`font-semibold ${isAiAvailable ? 'text-emerald-400' : 'text-amber-400'}`}>
-                    {isAiAvailable ? 'AI + Baseline matching' : 'Baseline matching only (AI unavailable)'}
+                  <span className={`font-semibold ${isAiAvailable || aiDisabled ? 'text-emerald-400' : 'text-amber-400'}`}>
+                    {isAiAvailable
+                      ? 'Evidence-based matching + AI notes'
+                      : aiDisabled
+                        ? 'Evidence-based matching (AI notes turned off)'
+                        : 'Evidence-based matching (AI notes unavailable)'}
                   </span>
                 </p>
               </div>
@@ -203,7 +226,7 @@ export const PreInterviewAnalysisModal: React.FC<PreInterviewAnalysisModalProps>
             <div className={`grid grid-cols-1 ${isAiAvailable && analysis.ai_analysis?.ai_match_score ? 'sm:grid-cols-4' : 'sm:grid-cols-3'} gap-4 p-5 rounded-xl bg-gradient-to-br from-surface-light/80 to-surface-light/30 border border-surface-light`}>
               <div className="flex flex-col items-center justify-center sm:border-r border-surface-light/50 sm:pr-4">
                 <span className="text-xs font-semibold text-text-secondary uppercase tracking-wider text-center">
-                  BASELINE MATCH
+                  ROLE MATCH
                 </span>
                 <div className="flex items-baseline gap-1 mt-1">
                   <span className={`text-4xl font-extrabold ${getScoreColor(analysis.role_match_score)}`}>
@@ -212,7 +235,7 @@ export const PreInterviewAnalysisModal: React.FC<PreInterviewAnalysisModalProps>
                   <span className="text-sm text-text-secondary">/ 100</span>
                 </div>
                 <p className="text-[9px] text-text-secondary/70 mt-2 text-center px-2">
-                  Rule-based resume/role overlap.
+                  Required skills, preferred skills and practical evidence for this role.
                 </p>
               </div>
 
@@ -241,7 +264,7 @@ export const PreInterviewAnalysisModal: React.FC<PreInterviewAnalysisModalProps>
 
               <div className={`sm:col-span-2 space-y-2.5 pl-0 ${isAiAvailable && analysis.ai_analysis?.ai_match_score ? 'sm:px-2' : 'sm:pl-2'}`}>
                 <span className="text-xs font-semibold text-text-secondary uppercase tracking-wider block">
-                  Baseline Score Breakdown
+                  Score by category
                 </span>
                 <div className="space-y-2">
                   {breakdownItems.map((item) => (
@@ -267,8 +290,38 @@ export const PreInterviewAnalysisModal: React.FC<PreInterviewAnalysisModalProps>
               </div>
             </div>
 
+            {/* How the score was calculated (scoring rules v2) */}
+            {analysis.required_coverage !== undefined && analysis.required_coverage !== null && (
+              <div className="space-y-3 p-4 rounded-xl bg-surface-light/20 border border-surface-light/60" data-testid="score-explanation">
+                <h4 className="text-xs font-bold text-text uppercase tracking-wider">How this score was calculated</h4>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  {scoreParts.map((part) => (
+                    <div key={part.label} className="rounded-lg bg-surface/60 border border-surface-light p-2.5">
+                      <p className="text-[10px] text-text-secondary uppercase tracking-wider">{part.label}</p>
+                      <p className={`text-lg font-bold ${getScoreColor(part.value ?? 0)}`}>{fmt(part.value)}</p>
+                      <p className="text-[10px] text-text-secondary/80">{part.hint}</p>
+                    </div>
+                  ))}
+                </div>
+                {analysis.score_explanation && analysis.score_explanation.length > 0 && (
+                  <ul className="list-disc pl-5 space-y-1 text-xs text-text-secondary leading-relaxed">
+                    {analysis.score_explanation.map((line, idx) => (
+                      <li key={idx}>{line}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+
             {/* AI Resume Analysis Section */}
-            {!isAiAvailable ? (
+            {!isAiAvailable && aiDisabled ? (
+              <div className="p-3 rounded-xl bg-surface-light/20 border border-surface-light/60">
+                <p className="text-xs text-text-secondary leading-relaxed">
+                  <span className="font-semibold text-text">AI notes are turned off</span> (RESUME_AI_MODE=off, the default on
+                  small GPUs). Everything on this page is the complete evidence-based analysis; nothing is missing or estimated.
+                </p>
+              </div>
+            ) : !isAiAvailable ? (
               <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30">
                 <p className="text-sm font-semibold text-amber-400 mb-1">
                   {analysis.ai_analysis_status === 'pending' ? 'AI assessment in progress' : 'AI assessment unavailable'}
@@ -438,9 +491,9 @@ export const PreInterviewAnalysisModal: React.FC<PreInterviewAnalysisModalProps>
             )}
 
             {/* Collapsible Baseline Details */}
-            <details className="group space-y-4 border border-surface-light rounded-xl p-4 bg-surface/50">
+            <details open={!isAiAvailable} className="group space-y-4 border border-surface-light rounded-xl p-4 bg-surface/50">
               <summary className="text-xs font-bold text-text uppercase tracking-wider cursor-pointer list-none flex items-center justify-between">
-                <span>Technical Baseline Details (Deterministic)</span>
+                <span>Skill evidence: matched, partial and missing</span>
                 <span className="text-text-secondary group-open:rotate-180 transition-transform">▼</span>
               </summary>
               <div className="pt-4 space-y-6">
@@ -530,18 +583,37 @@ export const PreInterviewAnalysisModal: React.FC<PreInterviewAnalysisModalProps>
                       {analysis.missing_areas && analysis.missing_areas.length > 0 ? (
                         analysis.missing_areas.map((m, idx) => {
                           const skillName = typeof m === 'string' ? m : m?.topic || String(m)
+                          const isPreferred = (analysis.missing_preferred ?? []).includes(skillName)
                           return (
                             <span
                               key={idx}
-                              className="text-xs px-2.5 py-1 rounded-md bg-amber-500/15 text-amber-300 font-medium border border-amber-500/30"
+                              title={isPreferred ? 'Nice-to-have for this role' : 'Required for this role'}
+                              className={`text-xs px-2.5 py-1 rounded-md font-medium border ${isPreferred
+                                ? 'bg-surface-light/60 text-text-secondary border-surface-light'
+                                : 'bg-amber-500/15 text-amber-300 border-amber-500/30'}`}
                             >
-                              {skillName}
+                              {skillName}{isPreferred ? ' (preferred)' : ''}
                             </span>
                           )
                         })
                       ) : (
-                        <span className="text-xs text-text-secondary">All primary core keywords found.</span>
+                        <span className="text-xs text-text-secondary">Every role skill has some evidence.</span>
                       )}
+                    </div>
+                  </div>
+
+                  {/* Other skills on the resume that this role does not ask for */}
+                  <div className="p-4 rounded-xl bg-surface-light/20 border border-surface-light space-y-2">
+                    <h4 className="text-xs font-bold text-text uppercase tracking-wider">
+                      Other skills found ({analysis.unrelated_skills?.length ?? 0})
+                    </h4>
+                    <p className="text-[10px] text-text-secondary">Not required for this role; they do not change the score.</p>
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {(analysis.unrelated_skills ?? []).map((s, idx) => (
+                        <span key={idx} className="text-xs px-2.5 py-1 rounded-md bg-surface-light/60 text-text-secondary border border-surface-light">
+                          {s}
+                        </span>
+                      ))}
                     </div>
                   </div>
                 </div>

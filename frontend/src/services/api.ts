@@ -46,6 +46,9 @@ api.interceptors.response.use(
       (data && (data.message || (typeof data.detail === 'string' ? data.detail : undefined))) || undefined
     if (serverMessage) {
       error.message = data?.error_code ? `${serverMessage} (${data.error_code})` : serverMessage
+    } else if (!error.response) {
+      // No HTTP response at all: the backend is not running or not reachable.
+      error.message = `Cannot reach the backend at ${API_BASE_URL}. Check that it is running (run.bat starts it).`
     }
     console.error('[API] Response error:', error.response?.status, error.message)
     return Promise.reject(error)

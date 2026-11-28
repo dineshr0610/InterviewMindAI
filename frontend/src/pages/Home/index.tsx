@@ -32,6 +32,8 @@ export default function HomePage() {
   const [analysisResult, setAnalysisResult] = useState<Module1AnalysisResult | null>(null)
   const [showAnalysisModal, setShowAnalysisModal] = useState(false)
   const [isAnalyzing, setIsAnalyzing] = useState(false)
+  const [analysisError, setAnalysisError] = useState<string | null>(null)
+  const analysisRequestRef = useRef(0)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const {
@@ -61,17 +63,26 @@ export default function HomePage() {
 
   const fetchResumeAnalysis = async (text: string, targetRole: string, candidateName: string) => {
     if (!text || !targetRole) return null
+    // Only the latest request may update the screen: a slow response for a previously selected
+    // role must never overwrite the analysis for the role that is selected now.
+    const requestId = ++analysisRequestRef.current
     try {
       setIsAnalyzing(true)
+      setAnalysisError(null)
       const res = await interviewService.analyzeResume(text, targetRole, candidateName)
       const data = res.data || res
+      if (requestId !== analysisRequestRef.current) return null
       setAnalysisResult(data)
       return data
     } catch (err) {
-      console.warn('[Home] Resume analysis error:', err)
+      if (requestId === analysisRequestRef.current) {
+        const message = err instanceof Error ? err.message : 'Resume analysis failed.'
+        setAnalysisResult(null)
+        setAnalysisError(`Resume analysis failed: ${message}`)
+      }
       return null
     } finally {
-      setIsAnalyzing(false)
+      if (requestId === analysisRequestRef.current) setIsAnalyzing(false)
     }
   }
 
@@ -96,7 +107,11 @@ export default function HomePage() {
 
           await fetchResumeAnalysis(resumeContext, selectedRole.trim(), getValues('name') || 'Candidate')
         } catch (err) {
-          console.warn('[Home] Validation or analysis error:', err)
+          if (!active) return
+          // Never leave the previous role's analysis on screen when the new role could not be analysed.
+          setAnalysisResult(null)
+          const message = err instanceof Error ? err.message : 'Resume analysis failed.'
+          setAnalysisError(`Resume analysis failed: ${message}`)
         }
       }
     }
@@ -163,6 +178,7 @@ export default function HomePage() {
     setResumeContext(null)
     setResumeError(null)
     setAnalysisResult(null)
+    setAnalysisError(null)
     setShowAnalysisModal(false)
     if (fileInputRef.current) {
       fileInputRef.current.value = ''
@@ -193,7 +209,8 @@ export default function HomePage() {
         setShowAnalysisModal(true)
       }
     } catch (err) {
-      console.warn('[Home] Preview analysis error:', err)
+      const message = err instanceof Error ? err.message : 'Resume analysis failed.'
+      setAnalysisError(`Resume analysis failed: ${message}`)
     }
   }
 
@@ -239,6 +256,8 @@ export default function HomePage() {
           setShowAnalysisModal(true)
           return
         }
+        // The analysis failed and its error is shown; do not silently start without it.
+        return
       }
 
       await proceedWithInterview()
@@ -415,6 +434,9 @@ export default function HomePage() {
                       className="hidden"
                     />
 
+                    {analysisError && (
+                      <p className="text-sm text-error" role="alert" data-testid="analysis-error">{analysisError}</p>
+                    )}
                     {resumeError && (
                       <p className="text-sm text-error" role="alert">{resumeError}</p>
                     )}

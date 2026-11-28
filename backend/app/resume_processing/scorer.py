@@ -1,21 +1,126 @@
-"""Deterministic scoring engine for Module 1.
+"""Deterministic, explainable scoring for Stage 1 (scoring rules v2).
 
-Calculates overall role match score and detailed category breakdowns strictly
-using the formulas, weights, and thresholds defined in scoring_config.json,
-without artificial caps or double-counting.
+Every number is computed from the evidence the matcher found; nothing is estimated or inflated.
+
+Units
+-----
+A role's skills come from the canonical catalogue (``role_skills``):
+
+* **required** skills each count as one unit;
+* **alternative groups** ("any 1 of React / Angular / Vue") count as ``min`` units, credited with the
+  candidate's best ``min`` options -- knowing one framework is not penalised for missing the others;
+* **preferred** skills are nice-to-have and are scored separately.
+
+Each unit earns the confidence of its best evidence (0 if missing). Confidence already encodes evidence
+strength and section: project/work use 0.95, summary 0.82, skills list 0.75, equivalent technology <= 0.85,
+implied <= 0.65. Repeated mentions add nothing (only the strongest piece of evidence counts).
+
+Scores (0-100)
+--------------
+* ``required_coverage``  -- share of required units evidenced, weighted by confidence.
+* ``preferred_coverage`` -- the same for preferred skills.
+* ``practical_evidence`` -- required units whose best evidence is *use* in Projects or Work Experience
+  (a skill that is only listed earns nothing here).
+* ``project_experience`` / ``relevant_experience`` (breakdown) -- practical evidence split by section.
+  A resume without a work-experience section scores 0 there and is flagged; this is reported, not hidden.
+* ``role_match_score`` = 0.60 required + 0.15 preferred + 0.25 practical
+  (0.70 / 0.30 when a role has no preferred skills).
+* ``resume_completeness`` -- which standard sections the resume has. Not part of the role match.
+
+Category breakdown (core skills / technical concepts / frameworks & tools) uses the same units restricted to
+the category, with preferred skills at half weight.
 """
 
 from __future__ import annotations
 
 import logging
-from app.resume_processing.matcher import alternative_groups
-from typing import Dict, List, Optional, Set
+from dataclasses import dataclass, field
+from typing import Dict, List, Optional, Tuple
 
 from app.resume_processing.config import load_scoring_config
-from app.resume_processing.matcher import MatchResult
+from app.resume_processing.matcher import MatchResult, alternative_groups
 from app.resume_processing.schemas import ScoreBreakdown
 
 logger = logging.getLogger("interviewmind.resume_processing.scorer")
+
+SCORING_VERSION = "2.0"
+WEIGHTS = {"required": 0.60, "preferred": 0.15, "practical": 0.25}
+PRACTICAL_SECTIONS = {"Projects", "Work Experience"}
+COMPLETENESS_SECTIONS = {
+    "skills": "Skills",
+    "projects": "Projects",
+    "experience": "Work experience",
+    "education": "Education",
+    "summary": "Summary / profile",
+}
+
+
+@dataclass
+class ScoreDetails:
+    """Explainable sub-scores attached to the Stage 1 output."""
+    required_coverage: float
+    preferred_coverage: Optional[float]
+    practical_evidence: float
+    resume_completeness: float
+    missing_sections: List[str] = field(default_factory=list)
+    has_work_experience: bool = False
+    required_units: float = 0.0
+    preferred_units: int = 0
+    explanation: List[str] = field(default_factory=list)
+    scoring_version: str = SCORING_VERSION
+
+
+def _requirements(match: MatchResult) -> Dict[str, str]:
+    raw = match.role_profile.raw_role_data or {}
+    req = raw.get("_requirements")
+    if isinstance(req, dict) and req:
+        return {k.lower(): v for k, v in req.items()}
+    # Legacy role definitions (no requirement data): everything not in a group is required.
+    grouped = {i.lower() for items, _ in alternative_groups(match.role_profile) for i in items}
+    out = {}
+    for name in _all_role_skills(match):
+        out[name.lower()] = "option" if name.lower() in grouped else "required"
+    return out
+
+
+def _all_role_skills(match: MatchResult) -> List[str]:
+    rp = match.role_profile
+    seen, out = set(), []
+    for s in rp.core_skills + rp.programming_languages + rp.technical_concepts + rp.frameworks_tools:
+        if s.lower() not in seen:
+            seen.add(s.lower())
+            out.append(s)
+    return out
+
+
+def _best_evidence(match: MatchResult) -> Dict[str, Tuple[float, str]]:
+    """skill (lower) -> (confidence, section label) of its strongest evidence."""
+    best: Dict[str, Tuple[float, str]] = {}
+    for m in list(match.matched_areas) + list(match.partial_matches):
+        key = m.topic.lower()
+        if key not in best or m.confidence > best[key][0]:
+            best[key] = (m.confidence, m.section)
+    return best
+
+
+def _units_credit(names: List[str], requirements: Dict[str, str], groups, credit_of) -> Tuple[float, float]:
+    """(credit, units) over required singles plus alternative-group units among ``names``."""
+    names_l = {n.lower() for n in names}
+    units = credit = 0.0
+    grouped = set()
+    for items, needed in groups:
+        members = [i.lower() for i in items if i.lower() in names_l]
+        if not members:
+            continue
+        grouped.update(members)
+        need = min(needed, len(members))
+        units += need
+        credit += sum(sorted((credit_of(i) for i in members), reverse=True)[:need])
+    for n in names_l - grouped:
+        if requirements.get(n, "required") == "required":
+            units += 1
+            credit += credit_of(n)
+    return credit, units
 
 
 class DeterministicScorer:
@@ -25,180 +130,99 @@ class DeterministicScorer:
         self.config = load_scoring_config()
 
     def compute_score(self, match_result: MatchResult) -> tuple[float, ScoreBreakdown]:
-        weights = {
-            "core_skills": 0.25,
-            "technical_concepts": 0.20,
-            "project_experience": 0.20,
-            "frameworks_tools": 0.15,
-            "relevant_experience": 0.20,
-        }
+        score, breakdown, _ = self.compute(match_result)
+        return score, breakdown
 
-        min_score = 0.0
-        max_score = 100.0
+    def compute(self, match: MatchResult) -> Tuple[float, ScoreBreakdown, ScoreDetails]:
+        requirements = _requirements(match)
+        groups = alternative_groups(match.role_profile)
+        best = _best_evidence(match)
+        all_skills = _all_role_skills(match)
 
-        core_score, core_valid = self._calculate_core_skills_score(match_result)
-        concepts_score, concepts_valid = self._calculate_technical_concepts_score(match_result)
-        tools_score, tools_valid = self._calculate_frameworks_tools_score(match_result)
-        
-        # Determine project-assessable and experience-assessable universes
-        # For technical roles, usually all core/concepts/tools can be demonstrated in projects/experience.
-        # Ensure we unique-ify the universe to prevent duplicates across categories affecting the denominator.
-        project_assessable = list(set(
-            match_result.role_profile.core_skills + 
-            match_result.role_profile.programming_languages + 
-            match_result.role_profile.technical_concepts + 
-            match_result.role_profile.frameworks_tools
-        ))
-        exp_assessable = project_assessable  # Work experience can evaluate the same full technical universe
-        
-        project_score, project_valid = self._calculate_project_experience_score(match_result, project_assessable)
-        experience_score, exp_valid = self._calculate_relevant_experience_score(match_result, exp_assessable)
+        def conf(name: str) -> float:
+            return best.get(name.lower(), (0.0, ""))[0]
 
-        # Renormalize weights
-        total_weight = 0.0
-        if core_valid: total_weight += weights["core_skills"]
-        if concepts_valid: total_weight += weights["technical_concepts"]
-        if tools_valid: total_weight += weights["frameworks_tools"]
-        if project_valid: total_weight += weights["project_experience"]
-        if exp_valid: total_weight += weights["relevant_experience"]
+        def conf_in(sections):
+            def f(name: str) -> float:
+                c, sec = best.get(name.lower(), (0.0, ""))
+                return c if sec in sections else 0.0
+            return f
 
-        if total_weight > 0:
-            overall = 0.0
-            if core_valid: overall += core_score * (weights["core_skills"] / total_weight)
-            if concepts_valid: overall += concepts_score * (weights["technical_concepts"] / total_weight)
-            if tools_valid: overall += tools_score * (weights["frameworks_tools"] / total_weight)
-            if project_valid: overall += project_score * (weights["project_experience"] / total_weight)
-            if exp_valid: overall += experience_score * (weights["relevant_experience"] / total_weight)
+        req_credit, req_units = _units_credit(all_skills, requirements, groups, conf)
+        required_cov = req_credit / req_units if req_units else 0.0
+        preferred = [s for s in all_skills if requirements.get(s.lower()) == "preferred"]
+        preferred_cov = (sum(conf(s) for s in preferred) / len(preferred)) if preferred else None
+        prac_credit, _ = _units_credit(all_skills, requirements, groups, conf_in(PRACTICAL_SECTIONS))
+        proj_credit, _ = _units_credit(all_skills, requirements, groups, conf_in({"Projects"}))
+        work_credit, _ = _units_credit(all_skills, requirements, groups, conf_in({"Work Experience"}))
+        practical = prac_credit / req_units if req_units else 0.0
+
+        if preferred_cov is None:
+            overall = 0.70 * required_cov + 0.30 * practical
         else:
-            overall = 0.0
+            overall = WEIGHTS["required"] * required_cov + WEIGHTS["preferred"] * preferred_cov + WEIGHTS["practical"] * practical
+        overall = round(max(0.0, min(100.0, overall * 100.0)), 1)
 
-        overall_clamped = round(min(max_score, max(min_score, overall)), 1)
-
+        rp = match.role_profile
         breakdown = ScoreBreakdown(
-            core_skills=round(core_score, 1) if core_valid else 0.0,
-            technical_concepts=round(concepts_score, 1) if concepts_valid else 0.0,
-            project_experience=round(project_score, 1) if project_valid else 0.0,
-            frameworks_tools=round(tools_score, 1) if tools_valid else 0.0,
-            relevant_experience=round(experience_score, 1) if exp_valid else 0.0,
+            core_skills=self._category(rp.core_skills + rp.programming_languages, requirements, groups, conf),
+            technical_concepts=self._category(rp.technical_concepts, requirements, groups, conf),
+            frameworks_tools=self._category(rp.frameworks_tools, requirements, groups, conf),
+            project_experience=round(100.0 * proj_credit / req_units, 1) if req_units else 0.0,
+            relevant_experience=round(100.0 * work_credit / req_units, 1) if req_units else 0.0,
+        )
+        details = self._details(match, required_cov, preferred_cov, practical, req_units, len(preferred))
+        return overall, breakdown, details
+
+    @staticmethod
+    def _category(names: List[str], requirements, groups, conf) -> float:
+        if not names:
+            return 0.0
+        credit, units = _units_credit(names, requirements, groups, conf)
+        pref = [n for n in names if requirements.get(n.lower()) == "preferred"]
+        credit += 0.5 * sum(conf(n) for n in pref)
+        units += 0.5 * len(pref)
+        return round(100.0 * credit / units, 1) if units else 0.0
+
+    @staticmethod
+    def _details(match: MatchResult, required_cov, preferred_cov, practical, req_units, n_pref) -> ScoreDetails:
+        parsed = getattr(match.candidate_profile, "parsed_resume", None)
+        sections = set(parsed.sections) if parsed else set()
+        present = [k for k in COMPLETENESS_SECTIONS if k in sections]
+        missing = [COMPLETENESS_SECTIONS[k] for k in COMPLETENESS_SECTIONS if k not in sections]
+        completeness = round(100.0 * len(present) / len(COMPLETENESS_SECTIONS), 1)
+        has_work = "experience" in sections
+        explanation = [
+            f"Required skills: {required_cov * 100:.0f}% of {req_units:g} required units are evidenced "
+            "(alternatives such as 'one framework' count once; each skill earns the confidence of its best evidence).",
+            (f"Preferred skills: {preferred_cov * 100:.0f}% of {n_pref} nice-to-have skills are evidenced."
+             if preferred_cov is not None else "This role lists no preferred skills."),
+            f"Practical evidence: {practical * 100:.0f}% of the required units are shown in use in projects or work "
+            "experience; skills that are only listed earn nothing here.",
+            ("Work experience: no work-experience section was found, so experience evidence is 0. "
+             "Projects still count as practical evidence." if not has_work else
+             "Work experience: a work-experience section was found and used as evidence."),
+            f"Resume completeness: {completeness:.0f}% of standard sections present"
+            + (f" (missing: {', '.join(missing)})." if missing else "."),
+            "Role match = 60% required + 15% preferred + 25% practical evidence. "
+            "Scores are not curved: 100 would mean every required skill is shown in project or work use.",
+        ]
+        return ScoreDetails(
+            required_coverage=round(required_cov * 100, 1),
+            preferred_coverage=round(preferred_cov * 100, 1) if preferred_cov is not None else None,
+            practical_evidence=round(practical * 100, 1),
+            resume_completeness=completeness,
+            missing_sections=missing,
+            has_work_experience=has_work,
+            required_units=req_units,
+            preferred_units=n_pref,
+            explanation=explanation,
         )
 
-        return overall_clamped, breakdown
-
-    def _calculate_category_score(self, required_items: List[str], matched_items, groups=None) -> tuple[float, bool]:
-        """Average match confidence over required items.
-
-        ``groups`` lists alternative-option groups ``[(items, needed)]``: only the best ``needed``
-        matches inside a group count, and the group contributes ``needed`` units (not one per option).
-        """
-        req_set = set(required_items)
-        if not req_set:
-            return 0.0, False
-        if groups:
-            best: Dict[str, float] = {}
-            for m in matched_items:
-                best[m.topic.lower()] = max(best.get(m.topic.lower(), 0.0), m.confidence)
-            grouped = set()
-            units = 0
-            credit = 0.0
-            for items, needed in groups:
-                members = [i for i in items if i in req_set]
-                if not members:
-                    continue
-                grouped.update(i.lower() for i in members)
-                needed = min(needed, len(members))
-                units += needed
-                credit += sum(sorted((best.get(i.lower(), 0.0) for i in members), reverse=True)[:needed])
-            singles = [r for r in req_set if r.lower() not in grouped]
-            units += len(singles)
-            credit += sum(best.get(r.lower(), 0.0) for r in singles)
-            return (min(100.0, max(0.0, credit / units * 100.0)), True) if units else (0.0, False)
-            
-        best_matches = {}
-        for m in matched_items:
-            topic = m.topic.lower()
-            if topic not in best_matches or m.confidence > best_matches[topic].confidence:
-                best_matches[topic] = m
-                
-        sum_conf = sum(m.confidence for topic, m in best_matches.items() if topic in {r.lower() for r in req_set})
-        ratio = sum_conf / len(req_set)
-        return min(100.0, max(0.0, ratio * 100.0)), True
-
-    def _calculate_core_skills_score(self, match: MatchResult) -> tuple[float, bool]:
-        total_core = match.role_profile.core_skills + match.role_profile.programming_languages
-        matched_core = match.category_matches.get("core_skills", []) + match.category_matches.get("programming_languages", [])
-        return self._calculate_category_score(total_core, matched_core, alternative_groups(match.role_profile))
-
-    def _calculate_technical_concepts_score(self, match: MatchResult) -> tuple[float, bool]:
-        total_concepts = match.role_profile.technical_concepts
-        matched_concepts = match.category_matches.get("technical_concepts", [])
-        return self._calculate_category_score(total_concepts, matched_concepts, alternative_groups(match.role_profile))
-
-    def _calculate_frameworks_tools_score(self, match: MatchResult) -> tuple[float, bool]:
-        total_tools = match.role_profile.frameworks_tools
-        matched_tools = match.category_matches.get("frameworks_tools", [])
-        return self._calculate_category_score(total_tools, matched_tools, alternative_groups(match.role_profile))
-
-    def _calculate_project_experience_score(self, match: MatchResult, assessable_universe: List[str]) -> tuple[float, bool]:
-        if not assessable_universe:
-            return 0.0, False
-            
-        candidate = match.candidate_profile
-        if not candidate or not candidate.projects:
-            return 0.0, True
-
-        # Valid targets to score against
-        req_set = {r.lower() for r in assessable_universe}
-        
-        best_matches = {}
-        for proj in candidate.projects:
-            proj_techs = {t.lower() for t in proj.get("technologies", [])}
-            proj_title = (proj.get("title") or "").lower()
-            proj_desc = (proj.get("description") or "").lower()
-            
-            for m in match.matched_areas:
-                topic = m.topic.lower()
-                if topic not in req_set:
-                    continue
-                    
-                # Check if this topic is evidenced in THIS project context
-                if topic in proj_techs or (m.source and m.source.lower() == proj_title) or topic in proj_desc:
-                    if topic not in best_matches or m.confidence > best_matches[topic]:
-                        best_matches[topic] = m.confidence
-                        
-        sum_conf = sum(best_matches.values())
-        ratio = sum_conf / len(assessable_universe)
-        return min(100.0, max(0.0, ratio * 100.0)), True
-
-    def _calculate_relevant_experience_score(self, match: MatchResult, assessable_universe: List[str]) -> tuple[float, bool]:
-        if not assessable_universe:
-            return 0.0, False
-            
-        candidate = match.candidate_profile
-        if not candidate or not candidate.experience:
-            return 0.0, True
-            
-        req_set = {r.lower() for r in assessable_universe}
-        best_matches = {}
-        for exp in candidate.experience:
-            exp_techs = {t.lower() for t in exp.get("technologies", [])}
-            exp_text = (exp.get("raw_text") or "").lower()
-            
-            for m in match.matched_areas:
-                topic = m.topic.lower()
-                if topic not in req_set:
-                    continue
-                    
-                # Check if this topic is evidenced in THIS experience context
-                if m.section == "Work Experience" or topic in exp_techs or topic in exp_text:
-                    if topic not in best_matches or m.confidence > best_matches[topic]:
-                        best_matches[topic] = m.confidence
-
-        sum_conf = sum(best_matches.values())
-        ratio = sum_conf / len(assessable_universe)
-        return min(100.0, max(0.0, ratio * 100.0)), True
 
 # Global scorer instance
 _scorer_instance: Optional[DeterministicScorer] = None
+
 
 def get_scorer() -> DeterministicScorer:
     global _scorer_instance
