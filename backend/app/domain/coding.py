@@ -1,7 +1,7 @@
 """Stage 3 coding assessment: problem selection, sandboxed execution and scoring.
 
-Problems come from the curated dataset ``data/coding/coding_problems.json``
-(built by ``scripts/build_coding_dataset.py``). Each problem has public
+Problems come from the canonical catalogue (source: ``data/sources/coding/``, imported by
+``scripts/import_datasets.py``). Each problem has public
 examples (shown to the candidate) and hidden tests (never sent to the client).
 
 Execution happens in :mod:`app.domain.code_sandbox`; judging (comparison with
@@ -19,28 +19,25 @@ from __future__ import annotations
 import ast
 import json
 import re
-from functools import lru_cache
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from app.domain.code_sandbox import EXECUTION_ENABLED, run_python_function, values_equal
 
-DATASET_PATH = Path(__file__).resolve().parents[2] / "data" / "coding" / "coding_problems.json"
 DIFFICULTY_ORDER = ["Easy", "Medium", "Hard"]
 
 
-@lru_cache(maxsize=1)
-def _load_problems() -> List[Dict[str, Any]]:
-    data = json.loads(DATASET_PATH.read_text(encoding="utf-8"))
-    return data["problems"]
-
-
 def _problems() -> List[Dict[str, Any]]:
-    return [dict(p) for p in _load_problems()]
+    """Coding problems from the canonical catalogue (tables coding_problems / coding_test_cases)."""
+    from app.data.catalog import get_catalog
+
+    return [dict(p) for p in get_catalog().coding_problems]
 
 
-# Backwards-compatible module attribute (read-only snapshot of the dataset).
-CODING_PROBLEMS: List[Dict[str, Any]] = _problems()
+def __getattr__(name: str):  # backwards-compatible CODING_PROBLEMS, always current
+    if name == "CODING_PROBLEMS":
+        return _problems()
+    raise AttributeError(name)
 
 
 def select_coding_problem(

@@ -1,0 +1,532 @@
+{
+  "dataset": "InterviewMind role catalogue",
+  "version": "1.0.0",
+  "provenance": "Project-curated; exported from app/domain/roles.py (ROLE_CATALOG) during the Supabase consolidation",
+  "license": "project-internal",
+  "roles": [
+    {
+      "id": "frontend_developer",
+      "name": "Frontend Developer",
+      "aliases": [
+        "frontend",
+        "front-end",
+        "front end",
+        "ui developer",
+        "react developer",
+        "web developer"
+      ],
+      "required_skills": [
+        "HTML",
+        "CSS",
+        "JavaScript",
+        "TypeScript",
+        "React",
+        "DOM",
+        "APIs",
+        "Browser concepts"
+      ],
+      "important_topics": [
+        "HTML",
+        "CSS",
+        "JavaScript",
+        "DOM",
+        "React",
+        "APIs",
+        "Browser concepts",
+        "Responsive design",
+        "Web performance"
+      ],
+      "question_areas": [
+        "HTML & CSS layout",
+        "DOM manipulation",
+        "React state & hooks",
+        "API integration",
+        "Browser rendering & storage"
+      ],
+      "difficulty_levels": [
+        "Easy",
+        "Medium",
+        "Hard"
+      ],
+      "coding_topics": [
+        "JavaScript problems",
+        "DOM manipulation",
+        "React tasks",
+        "Array transformation",
+        "UI state logic"
+      ],
+      "languages": [
+        "JavaScript",
+        "TypeScript"
+      ]
+    },
+    {
+      "id": "backend_developer",
+      "name": "Backend Developer",
+      "aliases": [
+        "backend",
+        "back-end",
+        "back end",
+        "api developer",
+        "server engineer",
+        "backend engineer"
+      ],
+      "required_skills": [
+        "REST APIs",
+        "Databases",
+        "Authentication",
+        "Server architecture",
+        "HTTP",
+        "SQL",
+        "Caching"
+      ],
+      "important_topics": [
+        "REST APIs",
+        "Databases",
+        "Authentication",
+        "Server architecture",
+        "HTTP",
+        "Query optimization",
+        "Concurrency"
+      ],
+      "question_areas": [
+        "API design",
+        "Database transactions",
+        "JWT & OAuth",
+        "Microservices vs monolith",
+        "HTTP status codes & caching"
+      ],
+      "difficulty_levels": [
+        "Easy",
+        "Medium",
+        "Hard"
+      ],
+      "coding_topics": [
+        "API logic",
+        "CRUD operations",
+        "Algorithms",
+        "Database queries",
+        "Hash maps",
+        "Validation"
+      ],
+      "languages": [
+        "Python",
+        "Java",
+        "JavaScript",
+        "TypeScript"
+      ]
+    },
+    {
+      "id": "full_stack_developer",
+      "name": "Full Stack Developer",
+      "aliases": [
+        "full stack",
+        "full-stack",
+        "fullstack",
+        "fullstack developer"
+      ],
+      "required_skills": [
+        "Frontend",
+        "Backend",
+        "Databases",
+        "APIs",
+        "React",
+        "Node.js",
+        "SQL",
+        "Authentication"
+      ],
+      "important_topics": [
+        "Frontend architecture",
+        "Backend architecture",
+        "Databases",
+        "REST APIs",
+        "End-to-end data flow",
+        "Security"
+      ],
+      "question_areas": [
+        "Client-server interaction",
+        "API design",
+        "Database schema modeling",
+        "State management",
+        "Deployment"
+      ],
+      "difficulty_levels": [
+        "Easy",
+        "Medium",
+        "Hard"
+      ],
+      "coding_topics": [
+        "Full-stack logic",
+        "REST APIs",
+        "SQL",
+        "JavaScript problems",
+        "Data flow synchronization"
+      ],
+      "languages": [
+        "JavaScript",
+        "TypeScript",
+        "Python",
+        "Java",
+        "SQL"
+      ]
+    },
+    {
+      "id": "python_developer",
+      "name": "Python Developer",
+      "aliases": [
+        "python",
+        "python engineer",
+        "django developer",
+        "fastapi developer",
+        "python programmer"
+      ],
+      "required_skills": [
+        "Python",
+        "OOP",
+        "Data structures",
+        "Modules",
+        "Exceptions",
+        "APIs",
+        "Generators",
+        "Decorators"
+      ],
+      "important_topics": [
+        "Python internals",
+        "Object-Oriented Programming (OOP)",
+        "Built-in data structures",
+        "Modules & packages",
+        "Exception handling",
+        "FastAPI & Django APIs"
+      ],
+      "question_areas": [
+        "Memory management & GIL",
+        "Dunder methods",
+        "Context managers",
+        "Iterators & generators",
+        "Type hinting"
+      ],
+      "difficulty_levels": [
+        "Easy",
+        "Medium",
+        "Hard"
+      ],
+      "coding_topics": [
+        "Algorithms",
+        "Strings",
+        "Arrays",
+        "Files",
+        "OOP implementation",
+        "Problem solving"
+      ],
+      "languages": [
+        "Python"
+      ]
+    },
+    {
+      "id": "java_developer",
+      "name": "Java Developer",
+      "aliases": [
+        "java",
+        "java engineer",
+        "spring boot developer",
+        "core java developer"
+      ],
+      "required_skills": [
+        "Java",
+        "OOP",
+        "Collections",
+        "Exceptions",
+        "Multithreading",
+        "JDBC",
+        "Spring Boot",
+        "JVM"
+      ],
+      "important_topics": [
+        "Java language fundamentals",
+        "Object-Oriented Programming (OOP)",
+        "Java Collections Framework",
+        "Exception handling",
+        "Multithreading & Concurrency",
+        "JDBC & JPA/Hibernate"
+      ],
+      "question_areas": [
+        "JVM architecture & Garbage Collection",
+        "Generics",
+        "Lambda expressions & Streams",
+        "Synchronization",
+        "Spring framework"
+      ],
+      "difficulty_levels": [
+        "Easy",
+        "Medium",
+        "Hard"
+      ],
+      "coding_topics": [
+        "DSA",
+        "OOP design",
+        "Collections manipulation",
+        "Problem solving",
+        "Recursion & Trees"
+      ],
+      "languages": [
+        "Java"
+      ]
+    },
+    {
+      "id": "data_analyst",
+      "name": "Data Analyst",
+      "aliases": [
+        "data analyst",
+        "bi analyst",
+        "business intelligence",
+        "analytics engineer"
+      ],
+      "required_skills": [
+        "Statistics",
+        "SQL",
+        "Data cleaning",
+        "Excel concepts",
+        "Visualization",
+        "Pandas",
+        "Power BI",
+        "Tableau"
+      ],
+      "important_topics": [
+        "Descriptive & inferential statistics",
+        "Advanced SQL",
+        "Data cleaning & preprocessing",
+        "Excel concepts & pivot tables",
+        "Data visualization & storytelling"
+      ],
+      "question_areas": [
+        "Window functions & CTEs",
+        "A/B testing interpretation",
+        "Metrics definition",
+        "Missing value imputation",
+        "Dashboard design"
+      ],
+      "difficulty_levels": [
+        "Easy",
+        "Medium",
+        "Hard"
+      ],
+      "coding_topics": [
+        "SQL queries",
+        "Data manipulation",
+        "Python/Pandas",
+        "Aggregations",
+        "Data transformation"
+      ],
+      "languages": [
+        "SQL",
+        "Python"
+      ]
+    },
+    {
+      "id": "machine_learning_engineer",
+      "name": "Machine Learning Engineer",
+      "aliases": [
+        "machine learning",
+        "ml engineer",
+        "mle",
+        "applied ml engineer"
+      ],
+      "required_skills": [
+        "ML algorithms",
+        "Preprocessing",
+        "Evaluation",
+        "Regression",
+        "Classification",
+        "Feature engineering",
+        "Scikit-Learn",
+        "Model deployment"
+      ],
+      "important_topics": [
+        "Machine learning algorithms",
+        "Data preprocessing & feature scaling",
+        "Model evaluation metrics",
+        "Regression techniques",
+        "Classification models",
+        "Overfitting & regularization"
+      ],
+      "question_areas": [
+        "Supervised & unsupervised learning",
+        "Hyperparameter tuning",
+        "Cross-validation",
+        "Bias-variance tradeoff",
+        "MLOps & model serving"
+      ],
+      "difficulty_levels": [
+        "Easy",
+        "Medium",
+        "Hard"
+      ],
+      "coding_topics": [
+        "Python ML problems",
+        "Data-processing pipelines",
+        "Feature engineering scripts",
+        "Matrix & vector math",
+        "Evaluation metrics calculation"
+      ],
+      "languages": [
+        "Python"
+      ]
+    },
+    {
+      "id": "ai_engineer",
+      "name": "AI Engineer",
+      "aliases": [
+        "ai engineer",
+        "artificial intelligence",
+        "genai",
+        "llm engineer",
+        "deep learning engineer"
+      ],
+      "required_skills": [
+        "AI fundamentals",
+        "ML",
+        "NLP",
+        "Neural networks",
+        "Model evaluation",
+        "LLMs",
+        "RAG",
+        "Prompt engineering"
+      ],
+      "important_topics": [
+        "Artificial intelligence fundamentals",
+        "Deep learning & neural networks",
+        "Natural Language Processing (NLP)",
+        "Large Language Models (LLMs)",
+        "Retrieval-Augmented Generation (RAG)",
+        "Model evaluation & benchmarking"
+      ],
+      "question_areas": [
+        "Transformers architecture",
+        "Embeddings & vector stores",
+        "Fine-tuning vs prompting",
+        "Attention mechanism",
+        "Agent workflows"
+      ],
+      "difficulty_levels": [
+        "Easy",
+        "Medium",
+        "Hard"
+      ],
+      "coding_topics": [
+        "Python algorithms",
+        "ML/NLP implementation",
+        "Tokenization & embeddings",
+        "LangChain/LangGraph pipelines",
+        "Prompt optimization"
+      ],
+      "languages": [
+        "Python"
+      ]
+    },
+    {
+      "id": "database_developer",
+      "name": "Database Developer",
+      "aliases": [
+        "database developer",
+        "database engineer",
+        "sql developer",
+        "dba",
+        "database administrator"
+      ],
+      "required_skills": [
+        "SQL",
+        "DBMS",
+        "Normalization",
+        "Indexing",
+        "Transactions",
+        "Joins",
+        "PostgreSQL",
+        "Query optimization"
+      ],
+      "important_topics": [
+        "SQL syntax & standards",
+        "DBMS architecture",
+        "Database normalization (1NF-BCNF)",
+        "Indexing strategies (B-Tree, Hash, GIN)",
+        "ACID transactions & isolation levels",
+        "Complex joins & aggregations"
+      ],
+      "question_areas": [
+        "Stored procedures & triggers",
+        "Deadlock resolution",
+        "Query execution plans & EXPLAIN",
+        "Partitioning & sharding",
+        "Schema migration"
+      ],
+      "difficulty_levels": [
+        "Easy",
+        "Medium",
+        "Hard"
+      ],
+      "coding_topics": [
+        "SQL query problems",
+        "Database logic",
+        "Complex JOINs & subqueries",
+        "Window functions",
+        "Trigger & function implementation"
+      ],
+      "languages": [
+        "SQL"
+      ]
+    },
+    {
+      "id": "devops_cloud_engineer",
+      "name": "DevOps / Cloud Engineer",
+      "aliases": [
+        "devops",
+        "cloud engineer",
+        "devops engineer",
+        "sre",
+        "platform engineer",
+        "cloud architect"
+      ],
+      "required_skills": [
+        "Linux",
+        "Git",
+        "CI/CD",
+        "Docker",
+        "Cloud",
+        "Networking",
+        "Kubernetes",
+        "Terraform",
+        "AWS"
+      ],
+      "important_topics": [
+        "Linux system administration",
+        "Git version control & workflows",
+        "CI/CD pipelines (GitHub Actions, GitLab, Jenkins)",
+        "Docker containerization",
+        "Cloud computing (AWS/Azure/GCP)",
+        "Computer networking (TCP/IP, DNS, VPC)"
+      ],
+      "question_areas": [
+        "Container orchestration (Kubernetes)",
+        "Infrastructure as Code (Terraform)",
+        "Monitoring & observability (Prometheus/Grafana)",
+        "Load balancers & reverse proxies",
+        "Security & IAM"
+      ],
+      "difficulty_levels": [
+        "Easy",
+        "Medium",
+        "Hard"
+      ],
+      "coding_topics": [
+        "Shell scripting",
+        "Python automation",
+        "Configuration tasks",
+        "Dockerfile creation",
+        "CI/CD pipeline scripts"
+      ],
+      "languages": [
+        "Bash",
+        "Python"
+      ]
+    }
+  ]
+}

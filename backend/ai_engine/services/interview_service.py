@@ -123,65 +123,35 @@ def parse_llm_question_json(raw_text: str) -> Optional[str]:
         return None
 
 
-@lru_cache(maxsize=1)
-def load_role_requirements() -> dict:
-    try:
-        # Resolve path to the workspace root e:\interview\role_requirements.json
-        # interview_service.py is in backend/ai_engine/services/
-        path = os.path.join(os.path.dirname(__file__), "..", "..", "..", "role_requirements.json")
-        path = os.path.abspath(path)
-        with open(path, "r", encoding="utf-8") as f:
-            return json.load(f)
-    except Exception as e:
-        logger.warning("Could not load role requirements: %s", e)
-        return {}
-
-@lru_cache(maxsize=32)
 def get_role_skill_rankings(role_name: str) -> Tuple[Set[str], Set[str], Set[str]]:
-    """Returns (core_skills, supporting_skills, optional_skills) for the given role."""
+    """(required, preferred, alternative-option) skill names + aliases for a role, lower-cased.
+
+    Comes from the canonical catalogue's role_skills table, which covers all 10 roles
+    (the former role_requirements.json covered only frontend and backend).
+    """
     if not role_name:
         return set(), set(), set()
-        
-    data = load_role_requirements()
-    roles_data = data.get("roles", {})
-    
-    role_lower = role_name.lower().replace(" ", "_").replace("-", "_")
-    
-    matched_roles = []
-    if "full_stack" in role_lower or "fullstack" in role_lower:
-        if "frontend_developer" in roles_data:
-            matched_roles.append(roles_data["frontend_developer"])
-        if "backend_developer" in roles_data:
-            matched_roles.append(roles_data["backend_developer"])
-    else:
-        for rk, rdata in roles_data.items():
-            if rk.replace("_developer", "") in role_lower:
-                matched_roles.append(rdata)
-                
-    if not matched_roles:
-        return set(), set(), set()
+    from app.data.catalog import CatalogUnavailable, get_catalog
+    from app.domain.roles import resolve_role
 
-    core_skills = set()
-    supporting_skills = set()
-    optional_skills = set()
-    
-    for rdata in matched_roles:
-        for skill in rdata.get("core_skills", []):
-            core_skills.add(skill["label"].lower())
-            for alt in skill.get("alt_labels", []):
-                core_skills.add(alt.lower())
-                
-        for skill in rdata.get("supporting_skills", []):
-            supporting_skills.add(skill["label"].lower())
-            for alt in skill.get("alt_labels", []):
-                supporting_skills.add(alt.lower())
-                
-        for skill in rdata.get("optional_skills", []):
-            optional_skills.add(skill["label"].lower())
-            for alt in skill.get("alt_labels", []):
-                optional_skills.add(alt.lower())
-                
-    return core_skills, supporting_skills, optional_skills
+    try:
+        catalog = get_catalog()
+    except CatalogUnavailable:
+        return set(), set(), set()
+    role_lower = role_name.lower()
+    if "full stack" in role_lower or "fullstack" in role_lower or "full_stack" in role_lower:
+        role_ids = ["full_stack_developer"]
+    else:
+        role_ids = [resolve_role(role_name).get("id")]
+    by_name = {s["name"]: s for s in catalog.skills.values()}
+    out = (set(), set(), set())
+    for rid in role_ids:
+        reqs = catalog.role_requirements(rid) if rid in catalog.roles else {"required": [], "preferred": [], "options": []}
+        for bucket, names in zip(out, (reqs["required"], reqs["preferred"], reqs["options"])):
+            for name in names:
+                bucket.add(name.lower())
+                bucket.update(a.lower() for a in by_name.get(name, {}).get("aliases", []))
+    return out
 
 
 @dataclass

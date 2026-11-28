@@ -118,8 +118,17 @@ class SkillNormalizer:
 _normalizer_instance: Optional[SkillNormalizer] = None
 
 
+_normalizer_catalog_stamp: Optional[str] = None
+
+
 def get_normalizer() -> SkillNormalizer:
-    global _normalizer_instance
-    if _normalizer_instance is None:
+    """Shared normalizer, rebuilt when a different catalogue is loaded."""
+    global _normalizer_instance, _normalizer_catalog_stamp
+    from app.data.catalog import get_catalog
+
+    catalog = get_catalog()
+    stamp = f"{id(catalog)}:{catalog.loaded_at}"
+    if _normalizer_instance is None or stamp != _normalizer_catalog_stamp:
         _normalizer_instance = SkillNormalizer()
+        _normalizer_catalog_stamp = stamp
     return _normalizer_instance

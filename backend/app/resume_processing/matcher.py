@@ -65,6 +65,10 @@ ALTERNATIVE_GROUPS = {
 def alternative_groups(role_profile) -> list:
     """[(items, needed)] for the alternative groups present in this role definition."""
     raw = role_profile.raw_role_data or {}
+    if isinstance(raw.get("_alternative_groups"), dict):
+        # Canonical catalogue definition (includes per-role must-have overrides).
+        return [(list(g["members"]), min(int(g["min"]), len(g["members"])))
+                for g in raw["_alternative_groups"].values() if g.get("members")]
     groups = []
     for key, needed in ALTERNATIVE_GROUPS.items():
         items = raw.get(key)

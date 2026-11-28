@@ -68,6 +68,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         logger.warning("Database initialization skipped: %s", exc)
         logger.info("Will connect on first database access.")
 
+    await _load_dataset_catalog()
     _start_local_ai()
 
     yield
@@ -75,6 +76,20 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     logger.info("Shutting down %s...", settings.APP_NAME)
     await close_db()
     logger.info("Shutdown complete.")
+
+
+async def _load_dataset_catalog() -> None:
+    """Load the canonical dataset from the active database. No fallback to repository files."""
+    from app.data.catalog import CatalogUnavailable, load_catalog, set_catalog
+
+    source = "local_sqlite" if (db_module.using_fallback_db or str(db_module.db_url).startswith("sqlite")) else "database"
+    try:
+        catalog = await load_catalog(db_module.engine, source)
+        set_catalog(catalog)
+        logger.info("Dataset catalogue loaded from %s (version %s): %s", source, catalog.dataset_version, catalog.counts)
+    except CatalogUnavailable as exc:
+        set_catalog(None, str(exc))
+        logger.error("DATASET UNAVAILABLE: %s", exc)
 
 
 def _start_local_ai() -> None:
@@ -193,6 +208,16 @@ def _register_exception_handlers(app: FastAPI) -> None:
                 "message": exc.detail,
                 "error_code": "HTTP_ERROR",
             },
+        )
+
+    from app.data.catalog import CatalogUnavailable
+
+    @app.exception_handler(CatalogUnavailable)
+    async def dataset_unavailable_handler(request: Request, exc: CatalogUnavailable) -> JSONResponse:
+        logger.error("Dataset unavailable on %s %s: %s", request.method, request.url.path, exc)
+        return JSONResponse(
+            status_code=503,
+            content={"success": False, "message": str(exc), "error_code": "DATASET_UNAVAILABLE"},
         )
 
     @app.exception_handler(OperationalError)

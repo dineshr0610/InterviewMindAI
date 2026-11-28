@@ -18,6 +18,32 @@ from httpx import AsyncClient, ASGITransport
 
 from main import app
 
+_SOURCE_CATALOG = None
+
+
+def pytest_configure(config):
+    """Load the canonical catalogue for tests from the versioned source files.
+
+    Production reads it from the database (Supabase). Tests use the same normalisation
+    pipeline in memory (``source='source_bundle'``) so they need no database.
+    """
+    global _SOURCE_CATALOG
+    from app.data.bundle import build_bundle
+    from app.data.catalog import catalog_from_bundle, set_catalog
+
+    _SOURCE_CATALOG = catalog_from_bundle(build_bundle())
+    set_catalog(_SOURCE_CATALOG)
+
+
+@pytest.fixture(autouse=True)
+def canonical_catalog():
+    """Each test starts with the source catalogue (tests may replace it)."""
+    from app.data.catalog import set_catalog
+
+    set_catalog(_SOURCE_CATALOG)
+    yield
+    set_catalog(_SOURCE_CATALOG)
+
 
 @pytest.fixture(scope="session")
 def event_loop() -> Generator[asyncio.AbstractEventLoop, None, None]:

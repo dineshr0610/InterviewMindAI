@@ -129,7 +129,7 @@ async def test_complete_four_stage_journey(client):
 
     internal = get_coding_problem(problem["id"])
     assert "backend_developer" in internal["roles"]
-    solution = (REFERENCE.parent / internal["reference_solution"]).read_text(encoding="utf-8")
+    solution = internal["reference_solution_code"]
     submitted = data(await client.post(f"/api/interview/{interview_id}/coding/submit",
                                        json={"problem_id": problem["id"], "source_code": solution}))
     result = submitted["result"]

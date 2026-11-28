@@ -35,8 +35,8 @@ sys.path.insert(0, str(BACKEND))
 from ai_engine.services.question_bank_service import CANONICAL_ROLES, normalize_role  # noqa: E402
 from ai_engine.services.question_controller import ALL_QUESTION_INTENTS  # noqa: E402
 
-DATASET = BACKEND / "data" / "question_bank_v3" / "canonical_questions.jsonl"
-MANIFEST = BACKEND / "data" / "question_bank_v3" / "manifest.json"
+DATASET = BACKEND / "data" / "sources" / "questions" / "canonical_questions.jsonl"
+MANIFEST = BACKEND / "data" / "sources" / "questions" / "manifest.json"
 REQUIRED = ("id", "question", "role", "difficulty", "intent", "topic")
 DIFFICULTIES = {"easy", "medium", "hard"}
 # Dataset intents that the controller does not use directly but are curated labels.

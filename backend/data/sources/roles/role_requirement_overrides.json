@@ -1,0 +1,42 @@
+{
+  "dataset": "InterviewMind role requirement overrides",
+  "version": "1.0.0",
+  "provenance": "Project-curated (data-repair phase, 2026-11-28). Encodes which listed technologies are must-haves for a role and how many interchangeable options are expected; everything not listed here follows the defaults in app/data/bundle.py (languages/frameworks/databases: any 2; cloud platforms: any 1).",
+  "license": "project-internal",
+  "roles": {
+    "frontend_developer": {
+      "required": ["HTML", "CSS", "JavaScript"],
+      "group_min": {"programming_languages": 1},
+      "note": "HTML, CSS and JavaScript are all expected; TypeScript is an optional extra."
+    },
+    "full_stack_developer": {
+      "required": ["HTML", "CSS", "JavaScript", "SQL"],
+      "group_min": {"programming_languages": 1},
+      "note": "Web basics and SQL are expected; one backend language (TypeScript/Python/Java) is enough."
+    },
+    "backend_developer": {
+      "required": ["SQL"],
+      "group_min": {"programming_languages": 1},
+      "note": "One server-side language is expected, plus SQL."
+    },
+    "python_developer": {"required": ["Python"], "group_min": {"programming_languages": 1}},
+    "java_developer": {"required": ["Java"], "group_min": {"programming_languages": 1}},
+    "data_analyst": {
+      "required": ["SQL"],
+      "group_min": {"programming_languages": 1},
+      "note": "SQL is expected; Python or R."
+    },
+    "database_developer": {
+      "required": ["SQL"],
+      "group_min": {"programming_languages": 1},
+      "note": "SQL is expected; a procedural dialect (PL/SQL or T-SQL) or Python."
+    },
+    "machine_learning_engineer": {"required": ["Python"], "group_min": {"programming_languages": 1}},
+    "ai_engineer": {"required": ["Python"], "group_min": {"programming_languages": 1}},
+    "devops_cloud_engineer": {
+      "required": [],
+      "group_min": {"programming_languages": 1},
+      "note": "Any one scripting language (Python, Bash or Go)."
+    }
+  }
+}

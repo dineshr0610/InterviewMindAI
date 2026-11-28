@@ -253,21 +253,22 @@ class TestTopicImportancePrioritization:
         core, supporting, optional = get_role_skill_rankings("Frontend Developer")
         assert len(core) > 0
         assert len(supporting) > 0
-        assert "web programming" in core or "css" in core or "javascript" in core or "html" in core
+        # Rankings come from the canonical role_skills table (role vocabulary, all 10 roles),
+        # not the former ESCO-only file that covered just frontend/backend.
+        assert {"html", "css", "javascript"} <= core
 
     def test_get_role_skill_rankings_backend(self):
         core, supporting, optional = get_role_skill_rankings("Backend Developer")
         assert len(core) > 0
         assert len(supporting) > 0
-        core_str = " ".join(core)
-        assert "computer programming" in core_str or "web services" in core_str
+        assert {"rest api", "backend development", "sql"} <= core
 
     def test_technologies_inventory_sorting(self):
         """Simulate the sorting logic used in InterviewService.generate_question"""
         core, supporting, optional = get_role_skill_rankings("Backend Developer")
         
         # A mix of core backend skills and supporting/peripheral skills
-        techs = ["Jira", "Slack", "Git", "Web Services"]
+        techs = ["Jira", "Slack", "Git", "REST API"]
         
         def get_tech_importance(tech: str) -> int:
             t_lower = str(tech).lower().strip()
@@ -284,9 +285,9 @@ class TestTopicImportancePrioritization:
             
         techs.sort(key=get_tech_importance, reverse=True)
         
-        # Git and Web Services are core/supporting, Jira and Slack are not or lower
+        # Git and REST API are role skills; Jira and Slack are not
         idx_git = techs.index("Git")
-        idx_web_services = techs.index("Web Services")
+        idx_web_services = techs.index("REST API")
         idx_jira = techs.index("Jira")
         idx_slack = techs.index("Slack")
         

@@ -1,0 +1,220 @@
+"""Runtime access to the canonical dataset catalogue.
+
+The catalogue is loaded once from the application database (Supabase PostgreSQL in
+production) at startup and kept in memory; all four stages read it through
+:func:`get_catalog`. There is **no** silent fallback to repository files: if the
+catalogue is not loaded, :class:`CatalogUnavailable` is raised and the API answers
+503 with instructions.
+
+``Catalog.source`` says where the data came from:
+  * ``database``           the configured DATABASE_URL (Supabase in production)
+  * ``local_sqlite``       the explicitly-labelled local development database
+  * ``source_bundle``      built in-memory from ``data/sources`` (tests and offline dev tools only)
+"""
+
+from __future__ import annotations
+
+import threading
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from typing import Any, Dict, List, Optional
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncEngine
+
+
+class CatalogUnavailable(RuntimeError):
+    """The canonical dataset is not loaded (database unreachable or not imported)."""
+
+
+@dataclass
+class Catalog:
+    source: str
+    dataset_version: Optional[str]
+    loaded_at: str
+    roles: Dict[str, Dict[str, Any]]
+    skills: Dict[str, Dict[str, Any]]
+    role_skills: Dict[str, List[Dict[str, Any]]]
+    questions: List[Dict[str, Any]]
+    reference_answers: Dict[str, Dict[str, Any]]
+    coding_problems: List[Dict[str, Any]]
+    training_topics: List[Dict[str, Any]]
+    evaluation_cases: List[Dict[str, Any]]
+    counts: Dict[str, int] = field(default_factory=dict)
+
+    # -- views in the shapes existing services consume -----------------------
+    def role_list(self) -> List[Dict[str, Any]]:
+        return [{"id": r["id"], "name": r["name"], "aliases": r.get("aliases", []), **r.get("profile", {})}
+                for r in self.roles.values()]
+
+    def technical_roles_view(self) -> Dict[str, Any]:
+        """Stage 1 role definitions (technical_roles.json shape), rebuilt from role_skills."""
+        out = []
+        for rid, role in self.roles.items():
+            entry: Dict[str, Any] = {"role_id": rid, "role_name": role["name"]}
+            groups: Dict[str, Dict[str, Any]] = {}
+            for rs in self.role_skills.get(rid, []):
+                name = self.skills[rs["skill_id"]]["name"]
+                entry.setdefault(rs["category"], []).append(name)
+                if rs.get("alternative_group"):
+                    g = groups.setdefault(rs["alternative_group"], {"min": rs.get("group_min") or 1, "members": []})
+                    g["members"].append(name)
+            entry["_alternative_groups"] = groups
+            out.append(entry)
+        return {"roles": out}
+
+    def skill_aliases_view(self) -> Dict[str, List[str]]:
+        return {s["name"]: list(s.get("aliases") or []) for s in self.skills.values() if s.get("aliases")}
+
+    def role_requirements(self, role_id: str) -> Dict[str, List[str]]:
+        """Required / preferred / alternative-option skill names for one role."""
+        out = {"required": [], "preferred": [], "options": []}
+        for rs in self.role_skills.get(role_id, []):
+            name = self.skills[rs["skill_id"]]["name"]
+            if rs.get("alternative_group"):
+                out["options"].append(name)
+            elif rs["requirement"] == "required":
+                out["required"].append(name)
+            else:
+                out["preferred"].append(name)
+        return out
+
+
+_lock = threading.Lock()
+_current: Optional[Catalog] = None
+_last_error: Optional[str] = None
+
+
+def set_catalog(catalog: Optional[Catalog], error: Optional[str] = None) -> None:
+    global _current, _last_error
+    with _lock:
+        _current = catalog
+        _last_error = error
+
+
+def get_catalog() -> Catalog:
+    with _lock:
+        if _current is None:
+            raise CatalogUnavailable(
+                _last_error or "The canonical dataset is not loaded. Import it with "
+                "`python scripts/import_datasets.py --apply` and restart the backend."
+            )
+        return _current
+
+
+def catalog_status() -> Dict[str, Any]:
+    with _lock:
+        if _current is None:
+            return {"loaded": False, "error": _last_error}
+        return {"loaded": True, "source": _current.source, "dataset_version": _current.dataset_version,
+                "loaded_at": _current.loaded_at, "counts": _current.counts}
+
+
+# ----------------------------------------------------------------------------- builders
+
+def _assemble(source: str, version: Optional[str], t: Dict[str, List[Dict[str, Any]]]) -> Catalog:
+    roles = {r["id"]: dict(r) for r in t["job_roles"] if r.get("status", "active") == "active"}
+    skills = {s["id"]: dict(s) for s in t["skills"]}
+    role_skills: Dict[str, List[Dict[str, Any]]] = {}
+    for rs in sorted(t["role_skills"], key=lambda r: (r["role_id"], r.get("position", 0))):
+        role_skills.setdefault(rs["role_id"], []).append(dict(rs))
+    q_skills: Dict[str, List[str]] = {}
+    for qs in t["question_skills"]:
+        q_skills.setdefault(qs["question_id"], []).append(skills[qs["skill_id"]]["name"])
+    questions = []
+    for q in t["technical_questions"]:
+        if q.get("status", "active") != "active" or q["role_id"] not in roles:
+            continue
+        questions.append({
+            "id": q["id"], "question": q["question"], "role": roles[q["role_id"]]["name"], "role_id": q["role_id"],
+            "difficulty": q["difficulty"], "intent": q["intent"], "topic": q["topic"], "provenance": q["provenance"],
+            "verification_status": q.get("verification_status"), "skills": sorted(q_skills.get(q["id"], [])),
+            "technology": (q_skills.get(q["id"]) or [None])[0],
+        })
+    answers = {a["question_id"]: dict(a) for a in t["question_reference_answers"]}
+    tests: Dict[str, List[Dict[str, Any]]] = {}
+    for tc in sorted(t["coding_test_cases"], key=lambda r: (r["problem_id"], r["ordinal"])):
+        tests.setdefault(tc["problem_id"], []).append(tc)
+    p_roles: Dict[str, List[str]] = {}
+    for pr in t["coding_problem_roles"]:
+        p_roles.setdefault(pr["problem_id"], []).append(pr["role_id"])
+    problems = []
+    for p in t["coding_problems"]:
+        if p.get("status", "active") != "active":
+            continue
+        cases = tests.get(p["id"], [])
+        problems.append({
+            "id": p["id"], "title": p["title"], "roles": sorted(p_roles.get(p["id"], [])),
+            "coding_topic": p["coding_topic"], "problem_type": "algorithms", "difficulty": p["difficulty"].capitalize(),
+            "language": p["language"], "function_name": p["function_name"], "starter": p["starter_code"],
+            "statement": p["statement"], "input": p["input_spec"], "output": p["output_spec"],
+            "constraints": p["constraints"], "reference_time_complexity": p["reference_time_complexity"],
+            "reference_space_complexity": p["reference_space_complexity"],
+            "reference_solution_code": p["reference_solution"], "provenance": p["provenance"],
+            "license": p.get("license"), "verification_status": p.get("verification_status"),
+            "examples": [{"args": c["args"], "expected": c["expected"]} for c in cases if c["visibility"] == "example"],
+            "hidden_tests": [{"args": c["args"], "expected": c["expected"]} for c in cases if c["visibility"] == "hidden"],
+        })
+    resources: Dict[str, List[Dict[str, Any]]] = {}
+    for r in t["training_resources"]:
+        resources.setdefault(r["topic_id"], []).append(
+            {"title": r["title"], "url": r["url"], "type": r["resource_type"], "link_status": r.get("link_status")})
+    topics = [{"id": tp["id"], "category": tp["category"], "aliases": tp["aliases"], "practice": tp["practice"],
+               "resources": resources.get(tp["id"], [])} for tp in t["training_topics"]]
+    catalog = Catalog(
+        source=source, dataset_version=version, loaded_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        roles=roles, skills=skills, role_skills=role_skills, questions=questions, reference_answers=answers,
+        coding_problems=problems, training_topics=topics, evaluation_cases=[dict(e) for e in t["evaluation_cases"]],
+    )
+    catalog.counts = {"roles": len(roles), "skills": len(skills), "questions": len(questions),
+                      "reference_answers": len(answers), "coding_problems": len(problems),
+                      "training_topics": len(topics), "evaluation_cases": len(catalog.evaluation_cases)}
+    return catalog
+
+
+def catalog_from_bundle(bundle) -> Catalog:
+    """In-memory catalogue from source files. For tests and offline dev tools only."""
+    return _assemble("source_bundle", bundle.version, bundle.tables)
+
+
+async def load_catalog(engine: AsyncEngine, source: str) -> Catalog:
+    """Read every catalogue table from the database. Raises CatalogUnavailable if empty/missing."""
+    from app.models import catalog as m
+
+    tables = {
+        "job_roles": m.JobRole, "skills": m.Skill, "role_skills": m.RoleSkill,
+        "technical_questions": m.TechnicalQuestion, "question_skills": m.QuestionSkill,
+        "question_reference_answers": m.QuestionReferenceAnswer, "coding_problems": m.CodingProblem,
+        "coding_problem_roles": m.CodingProblemRole, "coding_test_cases": m.CodingTestCase,
+        "training_topics": m.TrainingTopic, "training_resources": m.TrainingResource,
+        "evaluation_cases": m.EvaluationCase,
+    }
+    data: Dict[str, List[Dict[str, Any]]] = {}
+    try:
+        async with engine.connect() as conn:
+            for name, model in tables.items():
+                rows = (await conn.execute(select(model.__table__))).mappings().all()
+                data[name] = [dict(r) for r in rows]
+            version_row = (await conn.execute(
+                select(m.DatasetVersion.__table__.c.version).order_by(m.DatasetVersion.__table__.c.id.desc()).limit(1)
+            )).first()
+    except Exception as exc:  # missing tables, unreachable DB, permissions ...
+        raise CatalogUnavailable(
+            f"Could not read the dataset catalogue from the {source} database ({type(exc).__name__}). "
+            "Run `alembic upgrade head` (PostgreSQL) and `python scripts/import_datasets.py --apply`."
+        ) from exc
+    if not data["job_roles"] or not data["technical_questions"]:
+        raise CatalogUnavailable(
+            f"The {source} database has no imported dataset. Run `python scripts/import_datasets.py --apply`."
+        )
+    return _assemble(source, version_row[0] if version_row else None, data)
+
+
+def use_source_bundle_for_tools() -> Catalog:
+    """Offline dev tools (evaluation, audits) only: load the catalogue from the versioned
+    source files and label it ``source_bundle``. The running application never calls this."""
+    from app.data.bundle import build_bundle
+
+    catalog = catalog_from_bundle(build_bundle())
+    set_catalog(catalog)
+    return catalog

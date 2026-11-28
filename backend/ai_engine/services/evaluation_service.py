@@ -11,8 +11,6 @@ from __future__ import annotations
 import json
 import logging
 import re
-from functools import lru_cache
-from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, Field, field_validator
@@ -117,24 +115,34 @@ Rules:
 - Return only JSON matching the schema."""
 
 
-_REFERENCE_PATH = Path(__file__).resolve().parents[2] / "data" / "question_bank_v3" / "reference_answers.jsonl"
-
-
 def _norm(text: str) -> str:
     return " ".join(re.sub(r"[^a-z0-9 ]+", " ", (text or "").lower()).split())
 
 
-@lru_cache(maxsize=1)
+_REF_CACHE: Dict[str, Any] = {"stamp": None, "index": {}}
+
+
 def _reference_index() -> Dict[str, Dict[str, Any]]:
-    index: Dict[str, Dict[str, Any]] = {}
+    """normalised question text -> reference answer, from the canonical catalogue."""
+    from app.data.catalog import CatalogUnavailable, get_catalog
+
     try:
-        for line in _REFERENCE_PATH.read_text(encoding="utf-8").splitlines():
-            if line.strip():
-                rec = json.loads(line)
-                index[_norm(rec["question"])] = rec
-    except (OSError, ValueError, KeyError) as exc:
-        logger.warning("Reference answers unavailable: %s", exc)
-    return index
+        catalog = get_catalog()
+    except CatalogUnavailable:
+        return {}
+    stamp = f"{id(catalog)}:{catalog.loaded_at}"
+    if _REF_CACHE["stamp"] != stamp:
+        index = {}
+        for q in catalog.questions:
+            ans = catalog.reference_answers.get(q["id"])
+            if ans:
+                index[_norm(q["question"])] = {
+                    "id": q["id"], "question": q["question"], "expected_answer": ans["answer"],
+                    "evaluation_rubric": ans.get("rubric"), "verification_status": ans.get("verification_status"),
+                    "source": ans.get("source"),
+                }
+        _REF_CACHE.update(stamp=stamp, index=index)
+    return _REF_CACHE["index"]
 
 
 def find_reference_answer(question: str) -> Optional[Dict[str, Any]]:

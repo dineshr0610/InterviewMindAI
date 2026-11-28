@@ -6,6 +6,7 @@ frozen 3,146-question dataset (data/question_bank_v3/canonical_questions.jsonl).
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import os
@@ -86,16 +87,26 @@ class QuestionBankService:
     _init_lock = threading.Lock()
 
     def __init__(self, data_path: Optional[str] = None, jsonl_path: Optional[str] = None) -> None:
+        """Questions come from the canonical catalogue (Supabase). ``data_path`` is only for tests/dev
+        tools that deliberately load a specific JSONL file; there is no implicit file fallback."""
         self.lock = threading.Lock()
         self._loaded = False
-        self._data_path = self._resolve_data_path(data_path or jsonl_path)
+        explicit = data_path or jsonl_path
+        self._data_path: Optional[Path] = Path(explicit) if explicit else None
+        self._catalog_stamp: Optional[str] = None
         self._all_records: List[Dict[str, Any]] = []
         self._by_role: Dict[str, List[Dict[str, Any]]] = {r: [] for r in CANONICAL_ROLES}
         from ai_engine.services.local_vector_index import LocalVectorIndex
 
         self.vector_index = LocalVectorIndex()
-        if data_path or jsonl_path:
+        if explicit:
             self.load()
+
+    def _fingerprint(self) -> str:
+        if self._data_path is not None:
+            return str(self._data_path)
+        ids = "\n".join(str(r.get("id")) for r in self._all_records)
+        return "catalog:" + hashlib.sha256(ids.encode("utf-8")).hexdigest()
 
     def start_semantic_index(self, background: bool = True) -> bool:
         """Build (or load from cache) local embeddings for every loaded question."""
@@ -103,10 +114,11 @@ class QuestionBankService:
             self.load()
         if not self._all_records:
             return False
+        source = self._data_path if self._data_path is not None else self._fingerprint()
         if background:
-            self.vector_index.build_async(self._all_records, self._data_path)
+            self.vector_index.build_async(self._all_records, source)
             return True
-        return self.vector_index.build(self._all_records, self._data_path)
+        return self.vector_index.build(self._all_records, source)
 
     def count(self) -> int:
         return self.total_records
@@ -116,38 +128,49 @@ class QuestionBankService:
         if cls._instance is None:
             with cls._init_lock:
                 if cls._instance is None:
-                    instance = cls(data_path=data_path)
-                    instance.load()
-                    cls._instance = instance
+                    cls._instance = cls(data_path=data_path)
+        cls._instance._refresh_if_catalog_changed()
         return cls._instance
 
-    def _resolve_data_path(self, custom_path: Optional[str] = None) -> Path:
-        if custom_path:
-            p = Path(custom_path)
-            if p.exists():
-                return p
+    def _refresh_if_catalog_changed(self) -> None:
+        if self._data_path is not None:
+            if not self._loaded:
+                self.load()
+            return
+        from app.data.catalog import get_catalog
 
-        # Look in known backend locations
-        base_dir = Path(__file__).resolve().parent.parent.parent
-        candidates = [
-            base_dir / "data" / "question_bank_v3" / "canonical_questions.jsonl",
-            base_dir / "data" / "interview_question_bank_v2_generated.jsonl",
-            Path("data/question_bank_v3/canonical_questions.jsonl").resolve(),
-            Path("data/interview_question_bank_v2_generated.jsonl").resolve(),
-        ]
+        catalog = get_catalog()
+        stamp = f"{id(catalog)}:{catalog.loaded_at}"
+        if stamp != self._catalog_stamp:
+            self._load_from_catalog(catalog, stamp)
 
-        for cand in candidates:
-            if cand.exists():
-                return cand
-
-        # Fallback to default expected path even if not yet checked
-        return base_dir / "data" / "question_bank_v3" / "canonical_questions.jsonl"
+    def _load_from_catalog(self, catalog, stamp: str) -> int:
+        with self.lock:
+            by_role: Dict[str, List[Dict[str, Any]]] = {r: [] for r in CANONICAL_ROLES}
+            records = []
+            for q in catalog.questions:
+                obj = dict(q)
+                obj["_canonical_role"] = normalize_role(obj.get("role"))
+                records.append(obj)
+                by_role.setdefault(obj["_canonical_role"], []).append(obj)
+            self._all_records, self._by_role = records, by_role
+            self._catalog_stamp, self._loaded = stamp, True
+            logger.info("QuestionBankService loaded %d questions from the %s catalogue.", len(records), catalog.source)
+            return len(records)
 
     def load(self, force_reload: bool = False) -> int:
         """
         Safely loads records from the frozen JSONL dataset into memory.
         Validates records, skips malformed rows, and groups by canonical role.
         """
+        if self._data_path is None:
+            from app.data.catalog import get_catalog
+
+            catalog = get_catalog()
+            if self._loaded and not force_reload and self._catalog_stamp == f"{id(catalog)}:{catalog.loaded_at}":
+                return len(self._all_records)
+            return self._load_from_catalog(catalog, f"{id(catalog)}:{catalog.loaded_at}")
+
         with self.lock:
             if self._loaded and not force_reload:
                 return len(self._all_records)
@@ -221,7 +244,7 @@ class QuestionBankService:
 
     @property
     def total_records(self) -> int:
-        if not self._loaded:
+        if not self._loaded or self._data_path is None:
             self.load()
         return len(self._all_records)
 

@@ -1,0 +1,206 @@
+"""Idempotent import of a dataset bundle into the canonical database (Supabase in production).
+
+Rules
+-----
+* Upsert by primary key / natural key. A row whose ``record_hash`` is unchanged is left alone,
+  so re-running the same import changes nothing.
+* A changed record never overwrites an existing record with a *better* verification status
+  (verified > reviewed > ai_generated_draft > unverified); it is counted as ``skipped``.
+* Link tables only gain rows; stale links are reported, never deleted (``prune`` is not implemented
+  on purpose: removal needs a reviewed migration).
+* Every run records a ``dataset_versions`` row (reused when the sources are identical) and one
+  ``dataset_import_logs`` row per entity; review/quarantine items go to ``dataset_review_queue``.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from typing import Any, Dict, List, Sequence
+
+from sqlalchemy import Table, and_, insert, select, update
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
+
+from app.data.bundle import Bundle
+from app.models import catalog as m
+
+VERIFICATION_RANK = {"unverified": 0, "ai_generated_draft": 0, "reviewed": 1, "verified": 2}
+
+# (table, key columns, has record/content hash column)
+ENTITY_ORDER = [
+    ("job_roles", m.JobRole.__table__, ["id"], "content_hash"),
+    ("skills", m.Skill.__table__, ["id"], "content_hash"),
+    ("role_skills", m.RoleSkill.__table__, ["role_id", "skill_id"], None),
+    ("technical_questions", m.TechnicalQuestion.__table__, ["id"], "record_hash"),
+    ("question_skills", m.QuestionSkill.__table__, ["question_id", "skill_id"], None),
+    ("question_reference_answers", m.QuestionReferenceAnswer.__table__, ["question_id"], "record_hash"),
+    ("coding_problems", m.CodingProblem.__table__, ["id"], "record_hash"),
+    ("coding_problem_roles", m.CodingProblemRole.__table__, ["problem_id", "role_id"], None),
+    ("coding_test_cases", m.CodingTestCase.__table__, ["problem_id", "ordinal"], None),
+    ("training_topics", m.TrainingTopic.__table__, ["id"], "record_hash"),
+    ("training_resources", m.TrainingResource.__table__, ["topic_id", "url"], None),
+    ("evaluation_cases", m.EvaluationCase.__table__, ["id"], "record_hash"),
+]
+VERSIONED = {"technical_questions", "coding_problems"}
+
+
+async def ensure_tables(conn: AsyncConnection, create: bool) -> List[str]:
+    """Return missing catalog tables; create them only when ``create`` (local SQLite dev DB)."""
+    def _missing(sync_conn) -> List[str]:
+        from sqlalchemy import inspect
+
+        existing = set(inspect(sync_conn).get_table_names())
+        return [t.__tablename__ for t in m.CATALOG_TABLES if t.__tablename__ not in existing]
+
+    missing = await conn.run_sync(_missing)
+    if missing and create:
+        await conn.run_sync(lambda c: m.DatasetVersion.metadata.create_all(c, tables=[t.__table__ for t in m.CATALOG_TABLES]))
+        return []
+    return missing
+
+
+async def _version_id(conn: AsyncConnection, bundle: Bundle) -> int:
+    t = m.DatasetVersion.__table__
+    row = (await conn.execute(select(t.c.id).where(and_(
+        t.c.dataset == "interviewmind_catalog", t.c.version == bundle.version, t.c.source_sha256 == bundle.source_sha256,
+    )))).first()
+    if row:
+        return row[0]
+    result = await conn.execute(insert(t).values(
+        dataset="interviewmind_catalog", version=bundle.version, source_sha256=bundle.source_sha256,
+        source_files=bundle.source_files, notes="Imported by scripts/import_datasets.py",
+    ))
+    return result.inserted_primary_key[0]
+
+
+def _key(row: Dict[str, Any], keys: Sequence[str]) -> tuple:
+    return tuple(row[k] for k in keys)
+
+
+async def _upsert(conn: AsyncConnection, table: Table, keys: List[str], hash_col: str | None,
+                  rows: List[Dict[str, Any]], extra: Dict[str, Any]) -> Dict[str, Any]:
+    stats = {"inserted": 0, "updated": 0, "unchanged": 0, "skipped": 0, "stale_existing": 0, "skipped_keys": []}
+    cols = [table.c[k] for k in keys]
+    select_cols = list(cols)
+    if hash_col:
+        select_cols.append(table.c[hash_col])
+    has_verification = "verification_status" in table.c
+    if has_verification:
+        select_cols.append(table.c.verification_status)
+    existing = {}
+    for r in (await conn.execute(select(*select_cols))).all():
+        existing[tuple(r[:len(keys)])] = r[len(keys):]
+    incoming_keys = set()
+    to_insert = []
+    for row in rows:
+        row = {**row, **{k: v for k, v in extra.items() if k in table.c}}
+        k = _key(row, keys)
+        incoming_keys.add(k)
+        if k not in existing:
+            to_insert.append(row)
+            continue
+        if not hash_col:
+            stats["unchanged"] += 1
+            continue
+        old = existing[k]
+        if old[0] == row[hash_col]:
+            stats["unchanged"] += 1
+            continue
+        if has_verification and VERIFICATION_RANK.get(old[1], 0) > VERIFICATION_RANK.get(row.get("verification_status"), 0):
+            stats["skipped"] += 1
+            stats["skipped_keys"].append(list(k))
+            continue
+        await conn.execute(update(table).where(and_(*[c == v for c, v in zip(cols, k)])).values(
+            **{c: v for c, v in row.items() if c in table.c and c not in keys}))
+        stats["updated"] += 1
+    for start in range(0, len(to_insert), 500):
+        chunk = to_insert[start:start + 500]
+        await conn.execute(insert(table), [{c: v for c, v in r.items() if c in table.c} for r in chunk])
+    stats["inserted"] = len(to_insert)
+    stats["stale_existing"] = len(set(existing) - incoming_keys)
+    stats["skipped_keys"] = stats["skipped_keys"][:20]
+    return stats
+
+
+async def import_bundle(engine: AsyncEngine, bundle: Bundle, *, create_tables: bool = False) -> Dict[str, Any]:
+    """Apply the bundle in one transaction. Returns per-entity statistics."""
+    results: Dict[str, Any] = {}
+    async with engine.begin() as conn:
+        missing = await ensure_tables(conn, create_tables)
+        if missing:
+            raise RuntimeError(
+                "Catalog tables are missing: " + ", ".join(missing)
+                + ". Run `alembic upgrade head` against this database first."
+            )
+        version_id = await _version_id(conn, bundle)
+        for name, table, keys, hash_col in ENTITY_ORDER:
+            started = datetime.now(timezone.utc)
+            extra = {"dataset_version_id": version_id} if name in VERSIONED else {}
+            stats = await _upsert(conn, table, keys, hash_col, bundle.tables.get(name, []), extra)
+            results[name] = stats
+            await conn.execute(insert(m.DatasetImportLog.__table__).values(
+                dataset_version_id=version_id, entity=name, inserted=stats["inserted"], updated=stats["updated"],
+                unchanged=stats["unchanged"], skipped=stats["skipped"], rejected=0, status="ok",
+                details={"stale_existing": stats["stale_existing"], "skipped_keys": stats["skipped_keys"]},
+                started_at=started, finished_at=datetime.now(timezone.utc),
+            ))
+        # review queue (idempotent on entity+record_key+reason)
+        rq = m.DatasetReviewItem.__table__
+        have = {(r[0], r[1], r[2]) for r in (await conn.execute(select(rq.c.entity, rq.c.record_key, rq.c.reason))).all()}
+        new_items = [
+            {**item, "dataset_version_id": version_id, "review_status": "pending"}
+            for item in bundle.review if (item["entity"], item["record_key"], item["reason"]) not in have
+        ]
+        for start in range(0, len(new_items), 500):
+            await conn.execute(insert(rq), new_items[start:start + 500])
+        results["dataset_review_queue"] = {"inserted": len(new_items), "unchanged": len(bundle.review) - len(new_items)}
+        rejected = len(bundle.review)
+        await conn.execute(insert(m.DatasetImportLog.__table__).values(
+            dataset_version_id=version_id, entity="dataset_review_queue", inserted=len(new_items), updated=0,
+            unchanged=len(bundle.review) - len(new_items), skipped=0, rejected=rejected, status="ok",
+            details={"by_reason": bundle.report.get("review_by_reason")},
+            started_at=datetime.now(timezone.utc), finished_at=datetime.now(timezone.utc),
+        ))
+        results["dataset_version_id"] = version_id
+    return results
+
+
+async def verify_import(engine: AsyncEngine, bundle: Bundle) -> Dict[str, Any]:
+    """Post-import checks: counts, foreign keys, per-role coverage, duplicates."""
+    from sqlalchemy import func
+
+    checks: Dict[str, Any] = {"counts": {}, "problems": []}
+    async with engine.connect() as conn:
+        for name, table, _keys, _h in ENTITY_ORDER:
+            n = (await conn.execute(select(func.count()).select_from(table))).scalar_one()
+            checks["counts"][name] = n
+            if n < len(bundle.tables.get(name, [])):
+                checks["problems"].append(f"{name}: {n} rows < {len(bundle.tables[name])} in bundle")
+        q = m.TechnicalQuestion.__table__
+        dup = (await conn.execute(
+            select(q.c.role_id, q.c.content_hash, func.count()).group_by(q.c.role_id, q.c.content_hash).having(func.count() > 1)
+        )).all()
+        checks["duplicate_question_groups"] = len(dup)
+        orphans = (await conn.execute(
+            select(func.count()).select_from(q).outerjoin(m.JobRole.__table__, q.c.role_id == m.JobRole.__table__.c.id)
+            .where(m.JobRole.__table__.c.id.is_(None))
+        )).scalar_one()
+        checks["orphan_questions"] = orphans
+        roles = [r[0] for r in (await conn.execute(select(m.JobRole.__table__.c.id))).all()]
+        coverage = {}
+        for rid in roles:
+            coverage[rid] = {
+                "questions": (await conn.execute(select(func.count()).select_from(q).where(q.c.role_id == rid))).scalar_one(),
+                "coding_problems": (await conn.execute(select(func.count()).select_from(m.CodingProblemRole.__table__)
+                                                        .where(m.CodingProblemRole.__table__.c.role_id == rid))).scalar_one(),
+                "skills": (await conn.execute(select(func.count()).select_from(m.RoleSkill.__table__)
+                                               .where(m.RoleSkill.__table__.c.role_id == rid))).scalar_one(),
+            }
+            if not all(coverage[rid].values()):
+                checks["problems"].append(f"role {rid} has incomplete coverage: {coverage[rid]}")
+        checks["role_coverage"] = coverage
+        if dup:
+            checks["problems"].append(f"{len(dup)} duplicate question groups")
+        if orphans:
+            checks["problems"].append(f"{orphans} questions reference unknown roles")
+    checks["ok"] = not checks["problems"]
+    return checks

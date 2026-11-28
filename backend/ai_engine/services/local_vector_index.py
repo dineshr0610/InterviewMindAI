@@ -73,7 +73,11 @@ class LocalVectorIndex:
                 return self.ready
             self._building = True
         try:
-            dataset_sha = _file_sha256(dataset_path)
+            # A file path (dev tools) or a catalogue fingerprint string keys the cache.
+            dataset_sha = (
+                _file_sha256(dataset_path) if isinstance(dataset_path, Path)
+                else hashlib.sha256(str(dataset_path).encode("utf-8")).hexdigest()
+            )
             path = self._cache_path(dataset_sha)
             ids = [str(r.get("id")) for r in records]
             if path.exists():

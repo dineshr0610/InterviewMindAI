@@ -30,7 +30,17 @@ from resume_cases import ALL_ROLES, CASES  # noqa: E402
 from app.resume_processing.service import get_resume_processing_service  # noqa: E402
 
 
+def _ensure_catalog() -> None:
+    from app.data.catalog import CatalogUnavailable, get_catalog, use_source_bundle_for_tools
+
+    try:
+        get_catalog()
+    except CatalogUnavailable:
+        use_source_bundle_for_tools()  # offline tool: role definitions from data/sources
+
+
 def evaluate():
+    _ensure_catalog()
     service = get_resume_processing_service()
     results = []
     totals = {"must": 0, "found": 0, "strong_tp": 0, "strong_fp": 0, "partial_fp": 0, "implied_violations": 0,

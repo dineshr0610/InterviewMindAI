@@ -212,9 +212,9 @@ def test_coding_result_flows_into_stage_scores():
 
 def test_reference_answer_is_attached_only_for_exact_bank_questions():
     import json
-    from ai_engine.services.evaluation_service import _REFERENCE_PATH, find_reference_answer
+    from ai_engine.services.evaluation_service import _reference_index, find_reference_answer
 
-    first = json.loads(_REFERENCE_PATH.read_text(encoding="utf-8").splitlines()[0])
+    first = next(iter(_reference_index().values()))
     assert find_reference_answer(first["question"].upper())["id"] == first["id"]
     assert find_reference_answer("A question that is not in the bank at all?") is None
 
