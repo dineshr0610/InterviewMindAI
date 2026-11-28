@@ -31,7 +31,7 @@ There was no single cause. These defects stacked up, each confirmed with runtime
 | 10 | Integration | The legacy keyword matcher still decided Stage 2's `question_mode`/`role_relevance` | Two analysers still steered behaviour |
 | 11 | Ambiguity | Lowercase "react" (the verb: "react quickly to…") matched React; indirect rules skipped the ambiguity check | False positive on non-technical resumes |
 
-Data-pipeline defect found while verifying (**not fixed here; reported to the dataset session**):
+Data-pipeline defect found while verifying (**reported to the dataset session, which fixed it**, with regression test `test_link_table_changes_are_updated_not_reported_unchanged`):
 `app/data/importer.py` never updates existing rows of link tables that have no hash column (`role_skills`,
 `coding_test_cases`, …). A re-import reports them `unchanged`, so **requirement/group changes never reach the
 database**. Verified: an import into a scratch copy reported `role_skills unchanged=258` after the requirement
@@ -115,7 +115,8 @@ I left that label unchanged rather than tuning to it.
 | Browser UI (Vite dev server → verification backend): upload, select role, result, modal | **PASS**: UI showed 48.8 for Frontend, exactly the API value (score, five sub-scores, 13 matches); explanations, evidence type, section, confidence and reason shown per skill |
 | Browser: backend unreachable during a role change | **PASS** after fix: before, the old score stayed with no error; now "Resume analysis failed: Cannot reach the backend…" and no stale score |
 | Browser upload of *your* PDF | **NOT TESTED**: the browser test used the synthetic resume; your PDF was verified through the same API endpoints |
-| Your local DB (`interviewmind_local.db`) / Supabase updated with the new role requirements | **BLOCKED** by the importer link-update defect above (reported; owned by the dataset/Supabase session). Until it's fixed and re-imported, a running backend still serves the old requirement rows: TypeScript required for Frontend, 2 frameworks |
+| Your local DB (`interviewmind_local.db`) updated with the new role requirements | **PASS**: after the importer fix the dataset session backed it up (`backups/20261128T100330`) and re-imported. I checked the rows myself: frontend TypeScript is preferred with no group, frameworks need 1, and full-stack TS/Python/Java are preferred. Your resume scored against the real local DB gives the same results as section 3 (Frontend 38.9, Full Stack 54.7) |
+| Supabase holds the new role requirements | Reported by the dataset session (its import ran after these source edits; a `--plan` run shows 0 changes). **NOT TESTED** by this session |
 
 The scratch database and the in-memory DOCX are temporary verification artefacts. The verification servers (ports 8011 and 5173) are stopped.
 Your own servers on ports 8000 and 3000 were not touched.
@@ -138,7 +139,7 @@ Your own servers on ports 8000 and 3000 were not touched.
 
 ## 6. Remaining limitations
 
-- **The importer link-update defect** (above) blocks propagating the new role requirements to the local DB and Supabase.
+- A backend that was already running keeps its old catalogue and code until it is restarted (`stop.bat`, then `run.bat`).
 - Image-only PDFs (no OCR) yield no text; the API says so.
 - pypdf splits some letter-spaced words (a title came out with stray spaces). A repair was tried and **reverted** because it corrupted "A/B tests". This is cosmetic only.
 - Knowledge concepts that resumes rarely state (Event Loop, Promises, DOM) are reported as missing for frontend unless written. That is honest, but it keeps frontend scores modest for project-only resumes.
