@@ -204,6 +204,10 @@ class EvaluationService:
         """
         if result.technical_correctness > 3 or len(answer.strip()) < 20:
             return False
+        if result.relevance < 4:
+            # Off-topic answers are irrelevant, not wrong: true statements about another topic
+            # must not be labelled misconceptions.
+            return False
         stop = {"what", "how", "does", "the", "and", "with", "for", "that", "this", "when", "why", "into", "your", "from"}
         q_terms = {w for w in re.findall(r"[a-z][a-z0-9+#-]{2,}", question.lower()) if w not in stop}
         a_terms = set(re.findall(r"[a-z][a-z0-9+#-]{2,}", answer.lower()))

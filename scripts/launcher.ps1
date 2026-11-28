@@ -174,6 +174,20 @@ function Invoke-Checks([switch]$InstallMissing) {
     }
 }
 
+function Show-DatasetStatus($h) {
+    if ($h.dataset -and $h.dataset.loaded) {
+        Ok "Dataset: $($h.dataset.source) (version $($h.dataset.dataset_version); $($h.dataset.counts.questions) questions, $($h.dataset.counts.roles) roles)"
+        if ($h.dataset.source -ne 'database') { Info "Using the local development database, not Supabase. See SUPABASE_MIGRATION_PLAN.md." }
+    } else {
+        Fail "Dataset not loaded: $($h.dataset.error)"
+        if ($h.checks.database -eq 'sqlite_fallback') {
+            Info "Import it into the local development DB, then restart:  cd backend; python scripts\import_datasets.py --apply --target local"
+        } else {
+            Info "Import it into Supabase, then restart:  cd backend; python -m alembic upgrade head; python scripts\import_datasets.py --apply"
+        }
+    }
+}
+
 # ---------------------------------------------------------------- run / stop
 function Save-Pids($entries) {
     New-Item -ItemType Directory -Force -Path $StateDir | Out-Null
@@ -221,6 +235,7 @@ function Start-Servers {
     if ($healthy) {
         $h = Invoke-RestMethod "http://127.0.0.1:$BackendPort/api/health" -TimeoutSec 10
         Ok "Backend healthy: status=$($h.status) database=$($h.checks.database) ai=$($h.checks.ai_provider)"
+        Show-DatasetStatus $h
     } else { Warn "Backend did not answer /api/health within 60 s. Check the 'InterviewMind Backend' window for errors." }
 
     Write-Host ""
@@ -252,7 +267,10 @@ switch ($Action) {
     'check' {
         Invoke-Checks
         Section "Running services"
-        if (Test-Http "http://127.0.0.1:$BackendPort/api/health") { Ok "Backend responding on $BackendPort" } else { Info "Backend not running" }
+        if (Test-Http "http://127.0.0.1:$BackendPort/api/health") {
+            Ok "Backend responding on $BackendPort"
+            Show-DatasetStatus (Invoke-RestMethod "http://127.0.0.1:$BackendPort/api/health" -TimeoutSec 10)
+        } else { Info "Backend not running (dataset status is reported once it runs)" }
         if (Test-Http "http://localhost:$FrontendPort") { Ok "Frontend responding on $FrontendPort" } else { Info "Frontend not running" }
         Write-Host ""
         Write-Host "Summary: $script:Failures failure(s), $script:Warnings warning(s)." -ForegroundColor $(if ($script:Failures) { 'Red' } elseif ($script:Warnings) { 'Yellow' } else { 'Green' })

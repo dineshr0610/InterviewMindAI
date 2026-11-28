@@ -241,7 +241,7 @@ class TwoPassClient(FakeClient):
 
 
 def test_second_pass_fills_misconceptions_only_for_clearly_wrong_on_topic_answers():
-    wrong = TwoPassClient(evaluation(1, technical_correctness=1))
+    wrong = TwoPassClient(evaluation(1, technical_correctness=1, relevance=7))
     r = EvaluationService(client=wrong).evaluate(QUESTION, "A B-tree index hashes keys so range queries are O(1).", "DB")
     assert r["misconceptions"] == ["Claims B-trees hash keys"] and r["misconception_source"] == "second_pass"
 
@@ -249,6 +249,14 @@ def test_second_pass_fills_misconceptions_only_for_clearly_wrong_on_topic_answer
     r = EvaluationService(client=correct).evaluate(QUESTION, "A B-tree keeps keys sorted so range scans walk leaf pages.", "DB")
     assert correct.chat_calls == 0 and r["misconceptions"] == []
 
-    offtopic = TwoPassClient(evaluation(0, technical_correctness=0))
+    offtopic = TwoPassClient(evaluation(0, technical_correctness=0, relevance=1))
     r = EvaluationService(client=offtopic).evaluate(QUESTION, "I enjoy agile teams and clear stakeholder communication.", "DB")
     assert offtopic.chat_calls == 0 and r["misconceptions"] == []
+
+    # Regression (live run): a correct statement about a *different* topic shares words with the
+    # question but is irrelevant, not false; it must not become a misconception.
+    true_but_offtopic = TwoPassClient(evaluation(0, technical_correctness=0, relevance=0))
+    r = EvaluationService(client=true_but_offtopic).evaluate(
+        "How would you design idempotency for a POST /transactions endpoint?",
+        "I would add a composite B-tree index on (user_id, created_at) and check EXPLAIN ANALYZE.", "API")
+    assert true_but_offtopic.chat_calls == 0 and r["misconceptions"] == []

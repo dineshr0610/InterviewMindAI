@@ -55,3 +55,7 @@ backend/scratch/
 
 # Launcher state (PIDs of processes started by run.bat)
 .launcher/
+
+# Local backups made before data migrations (never committed)
+backups/
+backend/data/import_reports/

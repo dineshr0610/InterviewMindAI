@@ -47,7 +47,7 @@ async def health_check():
     )
     response["ai"] = ai
     response["checks"]["dataset"] = data.get("source") if data.get("loaded") else "unavailable"
-    response["data"] = data
+    response["dataset"] = data  # not "data": that key is the API response envelope
     return response
 
 
