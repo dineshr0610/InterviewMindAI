@@ -41,6 +41,16 @@ class Catalog:
     training_topics: List[Dict[str, Any]]
     evaluation_cases: List[Dict[str, Any]]
     counts: Dict[str, int] = field(default_factory=dict)
+    missing_optional_tables: List[str] = field(default_factory=list)
+
+    def topics_for_skill(self, name: str) -> List[Dict[str, Any]]:
+        """Training topics linked to a canonical skill (by name or alias) through training_topic_skills."""
+        key = (name or "").strip().lower()
+        if not key:
+            return []
+        sid = next((s["id"] for s in self.skills.values()
+                    if s["name"].lower() == key or key in {a.lower() for a in (s.get("aliases") or [])}), None)
+        return [tp for tp in self.training_topics if sid and sid in tp.get("skill_ids", ())]
 
     # -- views in the shapes existing services consume -----------------------
     def role_list(self) -> List[Dict[str, Any]]:
@@ -110,7 +120,8 @@ def catalog_status() -> Dict[str, Any]:
         if _current is None:
             return {"loaded": False, "error": _last_error}
         return {"loaded": True, "source": _current.source, "dataset_version": _current.dataset_version,
-                "loaded_at": _current.loaded_at, "counts": _current.counts}
+                "loaded_at": _current.loaded_at, "counts": _current.counts,
+                "missing_optional_tables": _current.missing_optional_tables}
 
 
 # ----------------------------------------------------------------------------- builders
@@ -162,8 +173,19 @@ def _assemble(source: str, version: Optional[str], t: Dict[str, List[Dict[str, A
     for r in t["training_resources"]:
         resources.setdefault(r["topic_id"], []).append(
             {"title": r["title"], "url": r["url"], "type": r["resource_type"], "link_status": r.get("link_status")})
+    topic_skill_ids: Dict[str, List[str]] = {}
+    for ts in t.get("training_topic_skills", []):
+        topic_skill_ids.setdefault(ts["topic_id"], []).append(ts["skill_id"])
+    problem_skills: Dict[str, List[str]] = {}
+    for ps in t.get("coding_problem_skills", []):
+        if ps["skill_id"] in skills:
+            problem_skills.setdefault(ps["problem_id"], []).append(skills[ps["skill_id"]]["name"])
+    for p in problems:
+        p["skills"] = sorted(problem_skills.get(p["id"], []))
     topics = [{"id": tp["id"], "category": tp["category"], "aliases": tp["aliases"], "practice": tp["practice"],
-               "resources": resources.get(tp["id"], [])} for tp in t["training_topics"]]
+               "resources": resources.get(tp["id"], []), "skill_ids": sorted(topic_skill_ids.get(tp["id"], [])),
+               "skills": sorted(skills[s]["name"] for s in topic_skill_ids.get(tp["id"], []) if s in skills)}
+              for tp in t["training_topics"]]
     catalog = Catalog(
         source=source, dataset_version=version, loaded_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
         roles=roles, skills=skills, role_skills=role_skills, questions=questions, reference_answers=answers,
@@ -192,12 +214,26 @@ async def load_catalog(engine: AsyncEngine, source: str) -> Catalog:
         "training_topics": m.TrainingTopic, "training_resources": m.TrainingResource,
         "evaluation_cases": m.EvaluationCase,
     }
+    # Relationship tables added by migration 006. A database migrated only to 005 still loads, and the
+    # gap is reported in /api/health (``missing_optional_tables``) instead of being hidden.
+    optional = {"coding_problem_skills": m.CodingProblemSkill, "training_topic_skills": m.TrainingTopicSkill}
     data: Dict[str, List[Dict[str, Any]]] = {}
+    missing_optional: List[str] = []
     try:
         async with engine.connect() as conn:
             for name, model in tables.items():
                 rows = (await conn.execute(select(model.__table__))).mappings().all()
                 data[name] = [dict(r) for r in rows]
+            from sqlalchemy import inspect as sa_inspect
+
+            present = set(await conn.run_sync(lambda c: sa_inspect(c).get_table_names()))
+            for name, model in optional.items():
+                if name in present:
+                    rows = (await conn.execute(select(model.__table__))).mappings().all()
+                    data[name] = [dict(r) for r in rows]
+                else:
+                    data[name] = []
+                    missing_optional.append(name)
             version_row = (await conn.execute(
                 select(m.DatasetVersion.__table__.c.version).order_by(m.DatasetVersion.__table__.c.id.desc()).limit(1)
             )).first()
@@ -210,7 +246,9 @@ async def load_catalog(engine: AsyncEngine, source: str) -> Catalog:
         raise CatalogUnavailable(
             f"The {source} database has no imported dataset. Run `python scripts/import_datasets.py --apply`."
         )
-    return _assemble(source, version_row[0] if version_row else None, data)
+    catalog = _assemble(source, version_row[0] if version_row else None, data)
+    catalog.missing_optional_tables = missing_optional
+    return catalog
 
 
 def use_source_bundle_for_tools() -> Catalog:

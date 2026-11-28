@@ -23,6 +23,9 @@ from app.core.database import Base
 
 DIFFICULTIES = ("easy", "medium", "hard")
 VERIFICATION = ("unverified", "ai_generated_draft", "reviewed", "verified")
+# Display meaning: verified = human verified; reviewed = human reviewed, not fully verified;
+# ai_generated_draft = written by an LLM, never verified; unverified = pending review (public/curated source).
+VERIFICATION_CHECK = "verification_status in ('unverified','ai_generated_draft','reviewed','verified')"
 STATUSES = ("active", "inactive", "review")
 
 
@@ -125,6 +128,7 @@ class TechnicalQuestion(_Timestamps, Base):
     __table_args__ = (
         UniqueConstraint("role_id", "content_hash", name="uq_question_role_content"),
         CheckConstraint("difficulty in ('easy','medium','hard')", name="ck_question_difficulty"),
+        CheckConstraint(VERIFICATION_CHECK, name="ck_question_verification"),
         Index("ix_questions_role_difficulty", "role_id", "difficulty"),
         Index("ix_questions_topic", "topic"),
     )
@@ -154,6 +158,7 @@ class QuestionSkill(Base):
 
 class QuestionReferenceAnswer(_Timestamps, Base):
     __tablename__ = "question_reference_answers"
+    __table_args__ = (CheckConstraint(VERIFICATION_CHECK, name="ck_answer_verification"),)
 
     question_id: Mapped[str] = mapped_column(ForeignKey("technical_questions.id", ondelete="CASCADE"), primary_key=True)
     answer: Mapped[str] = mapped_column(Text, nullable=False)
@@ -165,7 +170,10 @@ class QuestionReferenceAnswer(_Timestamps, Base):
 
 class CodingProblem(_Timestamps, Base):
     __tablename__ = "coding_problems"
-    __table_args__ = (CheckConstraint("difficulty in ('easy','medium','hard')", name="ck_coding_difficulty"),)
+    __table_args__ = (
+        CheckConstraint("difficulty in ('easy','medium','hard')", name="ck_coding_difficulty"),
+        CheckConstraint(VERIFICATION_CHECK, name="ck_coding_verification"),
+    )
 
     id: Mapped[str] = mapped_column(String(80), primary_key=True)
     title: Mapped[str] = mapped_column(String(200), nullable=False)
@@ -250,8 +258,45 @@ class EvaluationCase(_Timestamps, Base):
     record_hash: Mapped[str] = mapped_column(String(64), nullable=False)
 
 
+class CodingProblemSkill(Base):
+    """Skills a coding problem exercises (curated topic -> skill mapping, see sources/coding/topic_skills.json)."""
+    __tablename__ = "coding_problem_skills"
+    __table_args__ = (Index("ix_coding_problem_skills_skill", "skill_id"),)
+
+    problem_id: Mapped[str] = mapped_column(ForeignKey("coding_problems.id", ondelete="CASCADE"), primary_key=True)
+    skill_id: Mapped[str] = mapped_column(ForeignKey("skills.id", ondelete="CASCADE"), primary_key=True)
+    source: Mapped[str] = mapped_column(String(200), nullable=False)
+
+
+class TrainingTopicSkill(Base):
+    """Which canonical skills a training topic (and its resources) addresses."""
+    __tablename__ = "training_topic_skills"
+    __table_args__ = (Index("ix_training_topic_skills_skill", "skill_id"),)
+
+    topic_id: Mapped[str] = mapped_column(ForeignKey("training_topics.id", ondelete="CASCADE"), primary_key=True)
+    skill_id: Mapped[str] = mapped_column(ForeignKey("skills.id", ondelete="CASCADE"), primary_key=True)
+    source: Mapped[str] = mapped_column(String(200), nullable=False)
+
+
+class DatasetSource(_Timestamps, Base):
+    """Registry of every provenance value found in the imported records, with a trust classification."""
+    __tablename__ = "dataset_sources"
+    __table_args__ = (
+        CheckConstraint("trust_level in ('ai_generated','public_derived','project_curated','unknown')",
+                        name="ck_dataset_source_trust"),
+    )
+
+    id: Mapped[str] = mapped_column(String(120), primary_key=True)  # slug of the provenance value
+    provenance: Mapped[str] = mapped_column(String(300), nullable=False, unique=True)
+    trust_level: Mapped[str] = mapped_column(String(30), nullable=False)
+    record_counts: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)  # entity -> count
+    license: Mapped[str | None] = mapped_column(String(120))
+    notes: Mapped[str | None] = mapped_column(Text)
+    record_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+
+
 CATALOG_TABLES = [
     DatasetVersion, DatasetImportLog, DatasetReviewItem, JobRole, Skill, RoleSkill, TechnicalQuestion,
     QuestionSkill, QuestionReferenceAnswer, CodingProblem, CodingProblemRole, CodingTestCase, TrainingTopic,
-    TrainingResource, EvaluationCase,
+    TrainingResource, EvaluationCase, CodingProblemSkill, TrainingTopicSkill, DatasetSource,
 ]

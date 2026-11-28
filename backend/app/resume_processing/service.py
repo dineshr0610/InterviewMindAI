@@ -25,7 +25,28 @@ from app.resume_processing.schemas import (
     CompetencyEvidence,
 )
 from app.resume_processing.scorer import DeterministicScorer, get_scorer
-from app.resume_processing.ai_analyzer import get_ai_analyzer
+from app.resume_processing.ai_insights import ai_mode, build_input, get_insights_service
+
+
+def _dataset_version() -> str:
+    try:
+        from app.data.catalog import get_catalog
+
+        return get_catalog().dataset_version or ""
+    except Exception:
+        return ""
+
+
+def _known_technologies() -> Dict[str, str]:
+    """Technology vocabulary (alias -> canonical) from the catalogue, used by the AI grounding check."""
+    try:
+        from app.data.catalog import get_catalog
+        from app.resume_processing.ai_insights import technology_vocabulary
+
+        return technology_vocabulary(get_catalog().skills.values())
+    except Exception:
+        return {}
+
 
 logger = logging.getLogger("interviewmind.resume_processing.service")
 
@@ -38,7 +59,6 @@ class ResumeProcessingService:
         self.matcher: RoleMatcher = get_matcher()
         self.scorer: DeterministicScorer = get_scorer()
         self.feedback_generator: FeedbackGenerator = get_feedback_generator()
-        self.ai_analyzer = get_ai_analyzer()
 
     def process(
         self,
@@ -78,33 +98,30 @@ class ResumeProcessingService:
         # Step 6.5: Build Competency Matrix (shared truth for deterministic and AI)
         competency_matrix = self._build_competency_matrix(match_result)
 
-        # Step 7: Optional AI qualitative analysis. Computed AFTER everything above and attached
-        # as a separate, validated block. It is never merged into the deterministic fields.
-        ai_data = None
-        analysis_source = "deterministic"
-        # RESUME_AI_MODE:
-        #   "off" (default): deterministic analysis only. On a 4 GB GPU the ~6k-token AI analysis
-        #         occupies the model for ~5 min and makes interview evaluations queue and fall back.
-        #   "background": deterministic result immediately, AI analysis cached when ready (8 GB+ GPU).
-        #   "sync": wait for the AI analysis (fast GPU only).
-        mode = os.getenv("RESUME_AI_MODE", "off").strip().lower()
-        ai_status = "disabled"
-        try:
-            if mode == "sync":
-                ai_data = self.ai_analyzer.analyze(competency_matrix, profile, match_result.role_profile)
-                ai_status = "ready" if ai_data else "failed"
-            elif mode != "off":
-                ai_data, ai_status = self.ai_analyzer.analyze_in_background(
-                    competency_matrix, profile, match_result.role_profile
+        # Step 7: AI insights (local Ollama). Interprets the deterministic result above; never changes it.
+        # RESUME_AI_MODE: "on" (default; background job, polled by the UI), "sync" (wait), "off" (disabled).
+        ai_insights, ai_status, ai_job_id, ai_model, ai_error = None, "disabled", None, None, None
+        mode = ai_mode()
+        if mode != "off":
+            try:
+                inp = build_input(
+                    match_result, profile,
+                    {"role_match_score": role_match_score, "required_coverage": score_details.required_coverage,
+                     "practical_evidence": score_details.practical_evidence,
+                     "has_work_experience": score_details.has_work_experience},
+                    dataset_version=_dataset_version(), known_technologies=_known_technologies(),
                 )
-            if ai_data:
-                analysis_source = "hybrid"
-            else:
-                ai_data = None
-        except Exception as e:
-            ai_data = None
-            ai_status = "failed"
-            logger.error(f"AI analysis failed, returning deterministic analysis only: {e}")
+                service = get_insights_service()
+                job = service.run_sync(inp) if mode == "sync" else service.submit(inp)
+                info = service.get(job.id) or {}
+                ai_job_id, ai_status, ai_model, ai_error = job.id, info.get("status"), info.get("model"), info.get("error")
+                if ai_status in ("pending", "running"):
+                    ai_status = "pending"
+                ai_insights = info.get("insights")
+            except Exception as e:  # never let AI problems break the evidence-based analysis
+                ai_status, ai_error = "failed", "AI insights could not be started."
+                logger.error("AI insights could not be started: %s", type(e).__name__)
+        analysis_source = "hybrid" if ai_insights else "deterministic"
 
         # Step 8: Assemble validated Module 1 output payload
         output = Module1Output(
@@ -118,7 +135,12 @@ class ResumeProcessingService:
             feedback=feedback,
             interview_context=interview_context,
             competency_matrix=competency_matrix,
-            ai_analysis=ai_data,
+            ai_analysis=None,
+            ai_insights=ai_insights,
+            ai_job_id=ai_job_id,
+            ai_model=ai_model,
+            ai_error=ai_error,
+            ai_mode=mode,
             analysis_source=analysis_source,
             ai_analysis_status=ai_status,
             required_coverage=score_details.required_coverage,

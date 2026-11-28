@@ -1,0 +1,22 @@
+{
+  "dataset": "InterviewMind coding topic -> skill mapping",
+  "version": "1.0.0",
+  "provenance": "Project-curated (2026-11-28): which canonical skills each coding_topic exercises. Every problem additionally maps to its implementation language.",
+  "license": "project-internal",
+  "topics": {
+    "aggregation": ["Data Structures", "Data Analysis"],
+    "deduplication": ["Data Structures", "Algorithms"],
+    "evaluation metrics": ["Model Evaluation", "Algorithms"],
+    "event timing": ["Algorithms"],
+    "hash map + linked order": ["Data Structures", "Caching"],
+    "hash maps": ["Data Structures", "Algorithms"],
+    "hash maps / sorting": ["Data Structures", "Algorithms"],
+    "queues": ["Data Structures"],
+    "recursion / stacks": ["Data Structures", "Algorithms"],
+    "sliding window": ["Algorithms"],
+    "sorting": ["Algorithms"],
+    "stacks": ["Data Structures"],
+    "string parsing": ["Algorithms"],
+    "vectors / cosine similarity": ["Embeddings", "Algorithms"]
+  }
+}

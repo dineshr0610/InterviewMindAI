@@ -38,7 +38,9 @@ router = APIRouter(prefix="/api/interview", tags=["Interview"])
 
 
 async def get_interview_service(
-    db: AsyncSession = Depends(get_db_session),
+    # scope="function": commit (or roll back) BEFORE the response is sent, so a client never receives a success
+    # response for data that then fails to commit (FastAPI otherwise runs this cleanup after the response).
+    db: AsyncSession = Depends(get_db_session, scope="function"),
 ) -> InterviewService:
     """Dependency that creates an InterviewService instance with an active DB session."""
     return InterviewService(session=db)
@@ -193,11 +195,41 @@ async def analyze_resume(
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     except Exception as exc:
-        logger.error("Resume analysis failed: %s", exc, exc_info=True)
+        logger.error("Resume analysis failed: %s", type(exc).__name__, exc_info=True)
         raise HTTPException(
             status_code=500,
-            detail=f"An error occurred during resume analysis: {str(exc)}",
+            detail="Resume analysis failed on the server. Please try again; the error has been logged.",
         )
+
+
+@router.get(
+    "/resume/ai-insights/{job_id}",
+    response_model=dict,
+    summary="Status and result of the AI resume insights job (local Ollama)",
+)
+async def get_resume_ai_insights(job_id: str) -> dict:
+    from app.resume_processing.ai_insights import get_insights_service
+
+    info = get_insights_service().get(job_id)
+    if info is None:
+        raise HTTPException(status_code=404, detail="Unknown or expired AI insights job. Run the analysis again.")
+    return success_response(info)
+
+
+@router.post(
+    "/resume/ai-insights/{job_id}/retry",
+    response_model=dict,
+    summary="Retry a failed AI resume insights job (no-op for running or finished jobs)",
+)
+async def retry_resume_ai_insights(job_id: str) -> dict:
+    from app.resume_processing.ai_insights import ai_mode, get_insights_service
+
+    if ai_mode() == "off":
+        raise HTTPException(status_code=409, detail="AI insights are turned off (RESUME_AI_MODE=off).")
+    service = get_insights_service()
+    if service.retry(job_id) is None:
+        raise HTTPException(status_code=404, detail="Unknown or expired AI insights job. Run the analysis again.")
+    return success_response(service.get(job_id))
 
 
 @router.post(

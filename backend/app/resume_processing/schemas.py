@@ -101,6 +101,15 @@ class Module1Output(BaseModel):
     has_work_experience: Optional[bool] = Field(default=None, description="Whether a work-experience section was found")
     score_explanation: List[str] = Field(default_factory=list, description="Plain-language explanation of every score")
     scoring_version: Optional[str] = Field(default=None, description="Version of the documented scoring rules")
+    ai_insights: Optional[Dict[str, Any]] = Field(
+        default=None,
+        description="AI-generated (local Ollama) interpretation: assessment, role fit, projects, improvements, "
+                    "interview prep. Grounded against the resume; never evidence, never changes scores.",
+    )
+    ai_job_id: Optional[str] = Field(default=None, description="Poll GET /api/interview/resume/ai-insights/{ai_job_id}")
+    ai_model: Optional[str] = Field(default=None, description="Ollama model that produced ai_insights")
+    ai_error: Optional[str] = Field(default=None, description="Why AI insights failed (no resume content)")
+    ai_mode: Optional[str] = Field(default=None, description="RESUME_AI_MODE in effect: on | sync | off")
     ai_analysis_status: Optional[str] = Field(
         default=None,
         description="ready | pending (local model still working; deterministic results shown) | failed | disabled",

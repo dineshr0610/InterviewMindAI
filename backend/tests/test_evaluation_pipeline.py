@@ -260,3 +260,12 @@ def test_second_pass_fills_misconceptions_only_for_clearly_wrong_on_topic_answer
         "How would you design idempotency for a POST /transactions endpoint?",
         "I would add a composite B-tree index on (user_id, created_at) and check EXPLAIN ANALYZE.", "API")
     assert true_but_offtopic.chat_calls == 0 and r["misconceptions"] == []
+
+    # Regression (real qwen3:4b): the small model rates a confidently WRONG on-topic answer as irrelevant
+    # (relevance 1). Two shared question terms ("b-tree", "range") prove it is on topic, so the false
+    # claim must still be reported.
+    wrong_low_relevance = TwoPassClient(evaluation(0, technical_correctness=0, relevance=1))
+    r = EvaluationService(client=wrong_low_relevance).evaluate(
+        "How does a B-tree index speed up a range query in PostgreSQL?",
+        "A B-tree hashes every key into a bucket, so range queries take constant time.", "DB")
+    assert wrong_low_relevance.chat_calls == 1 and r["misconceptions"] == ["Claims B-trees hash keys"]

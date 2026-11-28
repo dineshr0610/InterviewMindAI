@@ -30,7 +30,9 @@ class Settings(BaseSettings):
     DIRECT_URL: str = "postgresql+asyncpg://postgres:postgres@localhost:5432/interviewmind"
     DATABASE_ECHO: bool = False
     # Use a local SQLite DB if the primary DB is unreachable at startup.
-    DB_FALLBACK_TO_SQLITE: bool = True
+    # Supabase is the primary database. Switching to the local SQLite file is an explicit opt-in
+    # (DB_FALLBACK_TO_SQLITE=true); it is labelled 'local_sqlite' everywhere when used.
+    DB_FALLBACK_TO_SQLITE: bool = False
     SQLITE_FALLBACK_URL: str = "sqlite+aiosqlite:///./interviewmind_local.db"
 
     # Supabase Credentials

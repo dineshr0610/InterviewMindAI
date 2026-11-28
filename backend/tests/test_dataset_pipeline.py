@@ -126,3 +126,167 @@ def test_migration_005_renders_valid_postgres_ddl_without_alters():
     assert "ALTER TABLE" not in sql and "DROP" not in sql
     for constraint in ("uq_question_role_content", "ck_question_difficulty", "ck_test_visibility", "uq_review_item"):
         assert constraint in sql
+
+
+async def test_plan_mode_reports_changes_without_writing(engine, bundle):
+    planned = await import_bundle(engine, bundle, create_tables=True, commit=False)
+    assert planned["rolled_back"] is True and planned["technical_questions"]["inserted"] == len(bundle.tables["technical_questions"])
+    async with engine.connect() as conn:
+        from sqlalchemy import func, select
+        assert (await conn.execute(select(func.count()).select_from(m.TechnicalQuestion.__table__))).scalar_one() == 0
+    await import_bundle(engine, bundle, create_tables=True)
+    again = await import_bundle(engine, bundle, commit=False)
+    assert all(not (v.get("inserted") or v.get("updated")) for v in again.values() if isinstance(v, dict))
+
+
+async def test_skill_links_for_coding_training_and_provenance(engine, bundle):
+    t = bundle.tables
+    assert {p["id"] for p in t["coding_problems"]} == {l["problem_id"] for l in t["coding_problem_skills"]}
+    assert all(s["trust_level"] in {"ai_generated", "public_derived", "project_curated", "unknown"} for s in t["dataset_sources"])
+    ai = next(s for s in t["dataset_sources"] if s["provenance"] == "Antigravity_Internal_Knowledge")
+    assert ai["trust_level"] == "ai_generated"
+    await import_bundle(engine, bundle, create_tables=True)
+    catalog = await load_catalog(engine, "local_sqlite")
+    assert catalog.missing_optional_tables == []
+    set_catalog(catalog)
+    from app.domain.training_plan import match_topic
+
+    assert match_topic("Kubernetes")["id"] == "kubernetes"          # via training_topic_skills
+    assert match_topic("Containerization")["id"] == "docker"        # curated link, no alias match
+    assert all(p["skills"] for p in catalog.coding_problems)
+
+
+def test_migrations_006_007_render_rls_and_lockdown():
+    root = Path(__file__).resolve().parents[1]
+    out = subprocess.run(
+        [sys.executable, "-m", "alembic", "-x", "url=postgresql+asyncpg://u:p@localhost/x", "upgrade",
+         "005_canonical_dataset_catalog:head", "--sql"],
+        cwd=root, capture_output=True, text=True, check=True,
+    ).stdout
+    assert out.count("CREATE TABLE") == 3 and "DROP TABLE" not in out
+    assert "ENABLE ROW LEVEL SECURITY" in out and "REVOKE ALL ON ALL TABLES IN SCHEMA public FROM anon" in out
+
+
+async def test_link_table_changes_are_updated_not_reported_unchanged(engine, bundle):
+    import copy
+
+    from sqlalchemy import select
+
+    await import_bundle(engine, bundle, create_tables=True)
+    changed = copy.deepcopy(bundle)
+    rs = next(r for r in changed.tables["role_skills"] if r["alternative_group"])
+    rs["requirement"], rs["alternative_group"], rs["group_min"] = "preferred", None, None
+    tc = changed.tables["coding_test_cases"][0]
+    tc["expected"] = ["changed"]
+    res = await import_bundle(engine, changed)
+    assert res["role_skills"]["updated"] == 1 and res["coding_test_cases"]["updated"] == 1
+    t = m.RoleSkill.__table__
+    async with engine.connect() as conn:
+        row = (await conn.execute(select(t.c.requirement, t.c.alternative_group).where(
+            (t.c.role_id == rs["role_id"]) & (t.c.skill_id == rs["skill_id"])))).one()
+    assert tuple(row) == ("preferred", None)
+    again = await import_bundle(engine, changed, commit=False)
+    assert again["role_skills"]["updated"] == 0 and again["coding_test_cases"]["updated"] == 0
+
+
+async def test_failed_startup_load_is_retried_until_it_succeeds(monkeypatch):
+    import main
+
+    results = iter([False, False, True])
+    calls = []
+
+    async def fake_load():
+        calls.append(1)
+        return next(results)
+
+    monkeypatch.setattr(main, "DATASET_RETRY_INITIAL_SECONDS", 0.001)
+    monkeypatch.setattr(main, "_load_dataset_catalog", fake_load)
+    monkeypatch.setattr(main, "_start_local_ai", lambda: calls.append("ai"))
+    await main._retry_dataset_catalog()
+    assert calls == [1, 1, 1, "ai"]
+    assert main.catalog_retry_state["attempts"] == 3 and main.catalog_retry_state["active"] is False
+
+
+def test_backoff_is_exponential_and_bounded():
+    import itertools
+
+    import main
+
+    delays = list(itertools.islice(main._backoff_delays(), 9))
+    nominal = [5, 10, 20, 40, 80, 160, 300, 300, 300]
+    assert all(0.9 * n <= d <= 1.1 * n for d, n in zip(delays, nominal))
+
+
+async def test_only_one_retry_task_runs(monkeypatch):
+    import asyncio
+
+    import main
+
+    started = []
+
+    async def slow_retry():
+        started.append(1)
+        await asyncio.sleep(10)
+
+    monkeypatch.setattr(main, "_retry_dataset_catalog", slow_retry)
+    main._ensure_catalog_retry()
+    main._ensure_catalog_retry()
+    main._ensure_catalog_retry()
+    await asyncio.sleep(0.01)
+    assert started == [1]
+    await main._stop_catalog_retry()
+    assert main._catalog_retry_task is None
+
+
+async def test_failed_load_never_publishes_a_partial_catalogue(tmp_path, bundle):
+    """A database that breaks mid-load must leave the previous state (no catalogue), never a half one."""
+    from app.data.catalog import catalog_status
+
+    eng = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'partial.db'}")
+    await import_bundle(eng, bundle, create_tables=True)
+    async with eng.begin() as conn:
+        from sqlalchemy import text
+
+        await conn.execute(text("DROP TABLE training_resources"))   # a table needed late in the load
+    set_catalog(None, "previous failure")
+    with pytest.raises(CatalogUnavailable):
+        await load_catalog(eng, "database")
+    assert catalog_status()["loaded"] is False
+    await eng.dispose()
+
+
+async def test_health_reports_separate_checks_when_ollama_is_down(async_client, monkeypatch):
+    """Real shape of OllamaClient.health() when the server is unreachable: model names are plain strings."""
+    from ai_engine.providers import ollama_client
+
+    class Down:
+        config = ollama_client.OllamaConfig()
+
+        def health(self):
+            return {"status": "unavailable", "error": "connection refused",
+                    "models": {"chat_model": "qwen3:4b", "fallback_chat_model": "qwen3:1.7b"}}
+
+    ollama_client.set_ollama_client(Down())
+    res = await async_client.get("/api/health")
+    assert res.status_code == 200
+    body = res.json()
+    assert set(body["checks"]) >= {"database", "ai_provider", "dataset", "resume_ai"}
+    assert body["database"]["status"] in ("ok", "unreachable") and "kind" in body["database"]
+    assert body["checks"]["ai_provider"] != "ok" and body["status"] == "degraded"
+    assert body["checks"]["resume_ai"] in ("unavailable", "off") and body["resume_ai"]["model"] == "qwen3:4b"
+
+
+async def test_connection_level_db_errors_return_503_database_unavailable(async_client, monkeypatch):
+    """asyncpg raises ConnectionRefusedError / gaierror before SQLAlchemy wraps them; clients still get a clear 503."""
+    import socket
+
+    from app.services import interview_service as svc
+
+    for exc in (ConnectionRefusedError("refused"), socket.gaierror(11001, "getaddrinfo failed")):
+        async def boom(*args, _exc=exc, **kwargs):
+            raise _exc
+
+        monkeypatch.setattr(svc.InterviewService, "start_interview", boom)
+        res = await async_client.post("/api/interview/start", json={
+            "candidate_name": "Test Candidate", "role": "Backend Developer", "topic": "Backend Development", "difficulty": "Medium"})
+        assert res.status_code == 503 and res.json()["error_code"] == "DATABASE_UNAVAILABLE"

@@ -39,6 +39,9 @@ ENTITY_ORDER = [
     ("training_topics", m.TrainingTopic.__table__, ["id"], "record_hash"),
     ("training_resources", m.TrainingResource.__table__, ["topic_id", "url"], None),
     ("evaluation_cases", m.EvaluationCase.__table__, ["id"], "record_hash"),
+    ("coding_problem_skills", m.CodingProblemSkill.__table__, ["problem_id", "skill_id"], None),
+    ("training_topic_skills", m.TrainingTopicSkill.__table__, ["topic_id", "skill_id"], None),
+    ("dataset_sources", m.DatasetSource.__table__, ["id"], "record_hash"),
 ]
 VERSIONED = {"technical_questions", "coding_problems"}
 
@@ -86,9 +89,14 @@ async def _upsert(conn: AsyncConnection, table: Table, keys: List[str], hash_col
     has_verification = "verification_status" in table.c
     if has_verification:
         select_cols.append(table.c.verification_status)
+    # Tables without a hash column (link tables, test cases) are compared column by column, so a changed
+    # requirement / alternative_group / expected value is updated instead of being reported "unchanged".
+    compare_cols = [] if hash_col else [c.name for c in table.c if c.name not in keys and c.name != "id"]
+    select_cols += [table.c[c] for c in compare_cols]
     existing = {}
     for r in (await conn.execute(select(*select_cols))).all():
         existing[tuple(r[:len(keys)])] = r[len(keys):]
+    n_meta = (1 if hash_col else 0) + (1 if has_verification else 0)
     incoming_keys = set()
     to_insert = []
     for row in rows:
@@ -98,10 +106,16 @@ async def _upsert(conn: AsyncConnection, table: Table, keys: List[str], hash_col
         if k not in existing:
             to_insert.append(row)
             continue
-        if not hash_col:
-            stats["unchanged"] += 1
-            continue
         old = existing[k]
+        if not hash_col:
+            current = dict(zip(compare_cols, old[n_meta:]))
+            changed = {c: row[c] for c in compare_cols if c in row and current.get(c) != row[c]}
+            if not changed:
+                stats["unchanged"] += 1
+                continue
+            await conn.execute(update(table).where(and_(*[c == v for c, v in zip(cols, k)])).values(**changed))
+            stats["updated"] += 1
+            continue
         if old[0] == row[hash_col]:
             stats["unchanged"] += 1
             continue
@@ -121,9 +135,27 @@ async def _upsert(conn: AsyncConnection, table: Table, keys: List[str], hash_col
     return stats
 
 
-async def import_bundle(engine: AsyncEngine, bundle: Bundle, *, create_tables: bool = False) -> Dict[str, Any]:
-    """Apply the bundle in one transaction. Returns per-entity statistics."""
+class _RollbackPlan(Exception):
+    """Raised inside the import transaction to discard it after computing the change plan."""
+
+
+async def import_bundle(engine: AsyncEngine, bundle: Bundle, *, create_tables: bool = False,
+                        commit: bool = True) -> Dict[str, Any]:
+    """Apply the bundle in one transaction. Returns per-entity statistics.
+
+    With ``commit=False`` the same upserts run against the real database inside a transaction that is
+    rolled back: the statistics show exactly what an apply *would* change (a database-aware dry run).
+    """
     results: Dict[str, Any] = {}
+    try:
+        await _import_tx(engine, bundle, create_tables, commit, results)
+    except _RollbackPlan:
+        results["rolled_back"] = True
+    return results
+
+
+async def _import_tx(engine: AsyncEngine, bundle: Bundle, create_tables: bool, commit: bool,
+                     results: Dict[str, Any]) -> None:
     async with engine.begin() as conn:
         missing = await ensure_tables(conn, create_tables)
         if missing:
@@ -161,7 +193,8 @@ async def import_bundle(engine: AsyncEngine, bundle: Bundle, *, create_tables: b
             started_at=datetime.now(timezone.utc), finished_at=datetime.now(timezone.utc),
         ))
         results["dataset_version_id"] = version_id
-    return results
+        if not commit:
+            raise _RollbackPlan()
 
 
 async def verify_import(engine: AsyncEngine, bundle: Bundle) -> Dict[str, Any]:

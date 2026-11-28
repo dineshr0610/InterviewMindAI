@@ -418,6 +418,53 @@ Python, Django, FastAPI, Flask, pytest, PostgreSQL, Redis, Docker, Git
         "must_not_detect": ["Java", "React", "Go", "Angular"],
         "implied_only": [],
     },
+    {
+        "id": "ai_engineer",
+        "text": """Noor Haddad
+AI Engineer
+
+EXPERIENCE
+AI Engineer, Fictional Labs (2021 - 2024)
+- Built a RAG assistant with LangChain and a Pinecone vector database over 40k support articles
+- Fine-tuned a Hugging Face transformer for intent classification with PyTorch
+- Designed prompt engineering templates and an evaluation harness measuring answer faithfulness
+
+PROJECTS
+Document QA Bot
+- Generated embeddings for PDFs and served LLM answers with citations
+
+SKILLS
+Python, PyTorch, LangChain, Hugging Face, Pinecone, NLP, Docker, Git
+""",
+        "relevant_roles": ["AI Engineer"],
+        "unrelated_roles": ["Frontend Developer", "Database Developer", "Java Developer"],
+        "must_detect": ["Python", "PyTorch", "LangChain", "Hugging Face", "Pinecone", "RAG", "Embeddings",
+                        "Prompt Engineering", "Fine-tuning", "Natural Language Processing", "Docker", "Git"],
+        "must_not_detect": ["TensorFlow", "Milvus", "C++", "Java"],
+        "implied_only": [],
+    },
+    {
+        "id": "database_developer",
+        "text": """Tomas Varga
+Database Developer
+
+EXPERIENCE
+Database Developer, Fictional Bank (2018 - 2024)
+- Wrote T-SQL stored procedures and triggers for the payments ledger in SQL Server
+- Designed normalized schemas (3NF) and indexing strategies; tuned slow queries with execution plans
+- Managed transactions and isolation levels; configured replication to a reporting replica
+- Built a nightly data warehouse load with SSIS
+
+SKILLS
+SQL, T-SQL, SQL Server, SSMS, PostgreSQL, Git
+""",
+        "relevant_roles": ["Database Developer"],
+        "unrelated_roles": ["Frontend Developer", "AI Engineer", "ML Engineer"],
+        "must_detect": ["SQL", "T-SQL", "SQL Server", "SSMS", "PostgreSQL", "Stored Procedures", "Triggers",
+                        "Indexing", "Transactions", "Replication", "Git"],
+        "must_not_detect": ["MongoDB", "Oracle", "PL/SQL", "MySQL"],
+        "implied_only": [],
+    },
 ]
 
 ALL_ROLES = [

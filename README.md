@@ -181,8 +181,21 @@ python -m alembic upgrade head
 python scripts\import_datasets.py --apply   # import + verification; re-running is idempotent
 ```
 
+`python scripts\import_datasets.py --plan` runs the import inside a transaction that is rolled back and reports how many
+rows *would* change (0 means the database already matches the sources).
+
+If the pooler in `DATABASE_URL` reports `TENANT_NOT_FOUND` but the direct host works (Supabase's direct host is IPv6-only),
+prefix any command with `python scripts\with_supabase_direct.py`. It targets `db.<project-ref>.supabase.co` using the
+same `.env` values, never edits `.env`, and disables the SQLite fallback:
+
+```powershell
+python scripts\with_supabase_direct.py python -m uvicorn main:app --host 127.0.0.1 --port 8000
+```
+
 `/api/health` shows which source is active (`database`, `local_sqlite` or `unavailable`) and the dataset version.
-Details: `DATASET_ARCHITECTURE.md`, `SUPABASE_MIGRATION_PLAN.md`.
+
+Supabase is the primary database. The backend no longer switches to the local SQLite file on its own: set `DB_FALLBACK_TO_SQLITE=true` in `backend/.env` only if you want that (it is labelled `local_sqlite`). If the database is unreachable at startup the API answers 503 and retries the catalogue load (5 s, 10 s, ... up to 5 min) until it recovers, without a restart. `/api/health` reports `database`, `dataset`, `ai_provider` and `resume_ai` separately.
+Details: `DATABASE_STRUCTURE_REPORT.md`, `SUPABASE_MIGRATION_REPORT.md`, `DATABASE_SECURITY_REPORT.md`.
 
 ---
 
@@ -223,7 +236,7 @@ OLLAMA_EMBEDDING_DIMENSIONS=1024
 OLLAMA_EMBEDDING_NUM_GPU=0          # embeddings on CPU so the chat model keeps the GPU
 OLLAMA_NUM_CTX=8192                 # keep fixed: changing it makes Ollama reload the model
 OLLAMA_THINK=false
-RESUME_AI_MODE=off                  # Stage 1 AI enrichment: off | background | sync (use background on 8 GB+ GPUs)
+RESUME_AI_MODE=on                   # Stage 1 AI resume insights (local Ollama): on (background job) | off | sync
 
 # Coding sandbox
 CODE_EXECUTION_ENABLED=true
@@ -257,7 +270,7 @@ cd ..\frontend; npx tsc -b; npm run build
 
 The `e2e_interview_smoke.py` command runs the live journey against a running app.
 
-**Performance on an RTX 2050 (4 GB):** `qwen3:4b` generates about 4-5 tokens/s (55% of the model fits on the GPU). Expect about 10-40 s per generated question and 30-90 s per answer evaluation. The optional AI resume analysis takes about 5 min on this GPU and blocks the model while it runs, so it is off by default (`RESUME_AI_MODE`); Stage 1's deterministic analysis is always complete. See `OVERNIGHT_PROGRESS.md` for measurements.
+**Performance on an RTX 2050 (4 GB):** `qwen3:4b` generates about 4-5 tokens/s (55% of the model fits on the GPU). Expect about 10-40 s per generated question and 30-90 s per answer evaluation. AI resume insights take about 1.5-3 min per resume on this GPU and run as a background job (the evidence-based result is shown immediately; the insights panel fills in when ready). While they run, a new interview's first question waits for the GPU. Set `RESUME_AI_MODE=off` to skip them. See `OVERNIGHT_PROGRESS.md` for measurements.
 
 ---
 
@@ -269,7 +282,8 @@ Interactive docs: **Swagger UI** `http://127.0.0.1:8000/docs`, **ReDoc** `http:/
 |---|---|
 | - | `GET /api/health`: database mode, Ollama status, installed models, semantic index state |
 | 1 | `POST /api/interview/resume/upload`: PDF/DOCX, at most 5 MB; returns extracted text |
-| 1 | `POST /api/interview/resume/analyze`: deterministic match plus optional AI analysis |
+| 1 | `POST /api/interview/resume/analyze`: evidence-based match (immediate) plus an AI insights job (`ai_job_id`) |
+| 1 | `GET /api/interview/resume/ai-insights/{job_id}`, `POST .../retry`: AI insights status/result from the local model |
 | 2 | `POST /api/interview/start`, `POST /api/interview/answer`, `GET /api/interview/{id}/history`, `POST /api/interview/{id}/end` |
 | 3 | `POST /api/interview/{id}/coding/problem`, `POST /api/interview/{id}/coding/submit` (interview must be completed) |
 | 4 | `GET /api/interview/{id}/assessment`: final report with `stage_scores` and `training_plan` |

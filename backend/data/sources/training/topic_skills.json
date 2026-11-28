@@ -1,0 +1,22 @@
+{
+  "dataset": "InterviewMind training topic -> skill supplement",
+  "version": "1.0.0",
+  "provenance": "Project-curated (2026-11-28). Topics are first linked automatically where a topic alias equals a skill name or alias; this file adds the links that wording differences prevent (for example 'llm' vs 'LLMs').",
+  "license": "project-internal",
+  "topics": {
+    "html_css": ["Responsive Web Design", "Web Accessibility"],
+    "react": ["Component Architecture"],
+    "javascript": ["Asynchronous JavaScript"],
+    "system_design": ["Server Architecture", "High Availability"],
+    "cloud": ["Cloud Platforms"],
+    "statistics": ["Statistical Analysis"],
+    "data_analysis": ["Data Visualization", "Exploratory Data Analysis"],
+    "machine_learning": ["Supervised Learning", "Unsupervised Learning", "Model Training"],
+    "deep_learning": ["Transformer"],
+    "llm_rag": ["LLMs", "Vector Databases"],
+    "sql": ["Indexing", "Schema Design"],
+    "testing": ["Jest", "JUnit"],
+    "docker": ["Containerization"],
+    "java": ["Multithreading"]
+  }
+}

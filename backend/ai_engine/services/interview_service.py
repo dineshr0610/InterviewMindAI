@@ -209,7 +209,9 @@ class ResumeEvidenceProfile:
     def from_match_data(cls, match_data: Dict[str, Any], role_name: str) -> "ResumeEvidenceProfile":
         m1_output = match_data.get("module1_output") or {}
         comp_matrix = m1_output.get("competency_matrix") or {}
-        ai_analysis = m1_output.get("ai_analysis") or {}
+        from app.resume_processing.ai_insights import interview_hints
+
+        ai_analysis = m1_output.get("ai_analysis") or interview_hints(m1_output.get("ai_insights"))
         
         def _get_topics(cat_key: str, statuses: tuple) -> List[str]:
             items = comp_matrix.get(cat_key) or []

@@ -204,14 +204,18 @@ class EvaluationService:
         """
         if result.technical_correctness > 3 or len(answer.strip()) < 20:
             return False
-        if result.relevance < 4:
-            # Off-topic answers are irrelevant, not wrong: true statements about another topic
-            # must not be labelled misconceptions.
-            return False
-        stop = {"what", "how", "does", "the", "and", "with", "for", "that", "this", "when", "why", "into", "your", "from"}
+        stop = {"what", "how", "does", "the", "and", "with", "for", "that", "this", "when", "why", "into", "your", "from",
+                "would", "you", "can", "are", "about", "explain", "describe", "which", "should", "use", "using"}
         q_terms = {w for w in re.findall(r"[a-z][a-z0-9+#-]{2,}", question.lower()) if w not in stop}
         a_terms = set(re.findall(r"[a-z][a-z0-9+#-]{2,}", answer.lower()))
-        return len(q_terms & a_terms) >= 1
+        overlap = len(q_terms & a_terms)
+        # Off-topic answers are irrelevant, not wrong: true statements about another topic must not be
+        # labelled misconceptions. The small model also rates a confidently WRONG on-topic answer as
+        # "irrelevant", so its relevance score alone cannot decide; an answer that reuses two or more of
+        # the question's own terms is on topic whatever the model's relevance says.
+        if result.relevance >= 4:
+            return overlap >= 1
+        return overlap >= 2
 
     def _detect_false_claims(self, question: str, answer: str) -> List[str]:
         schema = {"type": "object", "properties": {"false_claims": {"type": "array", "items": {"type": "string"}}},

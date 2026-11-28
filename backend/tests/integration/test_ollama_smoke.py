@@ -116,17 +116,23 @@ def test_extended_evaluation_orders_quality(client):
 
 
 @extended
-def test_extended_resume_analysis(client):
-    from app.resume_processing.ai_analyzer import _ANALYSIS_CACHE
+def test_extended_resume_analysis(client, monkeypatch):
+    """Real Ollama: AI resume insights are generated, validated and grounded."""
+    from app.resume_processing.ai_insights import get_insights_service
     from app.resume_processing.service import get_resume_processing_service
 
     import sys
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "fixtures"))
     from resume_cases import CASES
 
+    monkeypatch.setenv("RESUME_AI_MODE", "sync")
+    get_insights_service().clear()
     text = next(c for c in CASES if c["id"] == "strong_backend")["text"]
-    _ANALYSIS_CACHE.clear()
     t = time.perf_counter()
     output = get_resume_processing_service().process(resume_data=text, role="backend_developer")
-    record("resume_analysis", total_s=round(time.perf_counter() - t, 1), source=output.analysis_source)
-    assert output.analysis_source == "hybrid"
+    record("resume_insights", total_s=round(time.perf_counter() - t, 1), status=output.ai_analysis_status,
+           model=output.ai_model)
+    assert output.ai_analysis_status == "ready" and output.analysis_source == "hybrid"
+    insights = output.ai_insights
+    assert insights["overall_assessment"] and insights["interview_prep"]["likely_questions"]
+    assert all(p["project"] in ("Ledger Service",) for p in insights["project_insights"])

@@ -47,8 +47,19 @@ def _build_engine(url: str) -> AsyncEngine:
             "pool_size": 5,
             "max_overflow": 10,
             "pool_pre_ping": True,
-            # Fail fast instead of hanging when the remote DB is unreachable.
-            "connect_args": {"timeout": 10},
+            # Recycle before typical NAT/firewall idle limits on hosted Postgres (Supabase).
+            "pool_recycle": 240,
+            # Fail fast instead of hanging when the remote DB is unreachable. Server-side TCP keepalives keep
+            # idle pooled connections from being silently dropped by middleboxes between requests (observed
+            # on the Supabase direct IPv6 host: "connection was closed in the middle of operation").
+            "connect_args": {
+                "timeout": 10,
+                "server_settings": {
+                    "tcp_keepalives_idle": "30",
+                    "tcp_keepalives_interval": "10",
+                    "tcp_keepalives_count": "3",
+                },
+            },
         })
     return create_async_engine(url, **kwargs)
 

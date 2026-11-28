@@ -158,7 +158,8 @@ class SupabaseVectorRetriever(BaseRetriever):
         import asyncpg
 
         dsn = db_url.replace("postgresql+asyncpg://", "postgresql://")
-        conn = await asyncio.wait_for(asyncpg.connect(dsn, statement_cache_size=0), timeout=REMOTE_TIMEOUT_SECONDS)
+        # asyncpg's own timeout closes the socket on failure; wrapping connect() in wait_for leaked it.
+        conn = await asyncpg.connect(dsn, statement_cache_size=0, timeout=REMOTE_TIMEOUT_SECONDS)
         try:
             emb = "[" + ",".join(f"{v:.7g}" for v in embedding) + "]"
             records = await conn.fetch(

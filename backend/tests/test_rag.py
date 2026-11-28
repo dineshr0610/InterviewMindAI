@@ -105,8 +105,11 @@ def test_embedding_generation_failure_handled_safely() -> None:
         assert len(docs) == 0
 
 
-def test_malformed_document_handled_safely() -> None:
+def test_malformed_document_handled_safely(monkeypatch) -> None:
     """Test 6: Malformed response row missing fields handled safely."""
+    # The REST call is mocked; fake (never contacted) settings make the store attempt it.
+    monkeypatch.setenv("SUPABASE_URL", "https://example.invalid")
+    monkeypatch.setenv("SUPABASE_SECRET_KEY", "test-key-not-real")
     retriever = SupabaseVectorRetriever(k=2, similarity_threshold=0.0)
 
     mock_rows = [

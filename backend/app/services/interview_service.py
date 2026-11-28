@@ -107,8 +107,10 @@ class InterviewService:
                 else:
                     resume_match["role_relevance"], resume_match["question_mode"] = "moderate", "mixed"
                 # Extract AI-identified focus areas and skill gaps to enrich the adaptive state
-                if m1_output.ai_analysis:
-                    ai_analysis = m1_output.ai_analysis
+                if m1_output.ai_analysis or m1_output.ai_insights:
+                    from app.resume_processing.ai_insights import interview_hints
+
+                    ai_analysis = m1_output.ai_analysis or interview_hints(m1_output.ai_insights)
                     resume_match["ai_focus_areas"] = ai_analysis.get("interview_focus_areas") or []
                     resume_match["ai_skill_gaps"] = ai_analysis.get("skill_gaps") or []
                     resume_match["ai_transferable_skills"] = ai_analysis.get("transferable_skills") or []

@@ -56,15 +56,19 @@ async def run(args) -> int:
     print("Table counts:", json.dumps(bundle.report["table_counts"]))
     print("Review queue:", bundle.report["review_queue"], json.dumps(bundle.report["review_by_reason"]))
 
-    if args.apply or args.verify:
+    if args.apply or args.verify or args.plan:
         url, kind = target_url(args.target, args.database_url)
         print(f"Target: {kind} ({describe(url)})")
         kwargs = {} if url.startswith("sqlite") else {"connect_args": {"timeout": 15}}
         engine = create_async_engine(url, **kwargs)
         try:
-            if args.apply:
-                results = await import_bundle(engine, bundle, create_tables=url.startswith("sqlite"))
-                report["mode"] = "apply"
+            if args.apply or args.plan:
+                results = await import_bundle(engine, bundle, create_tables=url.startswith("sqlite") and args.apply,
+                                              commit=bool(args.apply))
+                report["mode"] = "apply" if args.apply else "plan (rolled back)"
+                if args.plan:
+                    changes = sum(s.get("inserted", 0) + s.get("updated", 0) for s in results.values() if isinstance(s, dict))
+                    print(f"PLAN (transaction rolled back, nothing written): {changes} row changes would be made")
                 report["import"] = results
                 for name, stats in results.items():
                     if isinstance(stats, dict):
@@ -75,7 +79,13 @@ async def run(args) -> int:
             print("Duplicate question groups:", checks["duplicate_question_groups"], "| orphan questions:", checks["orphan_questions"])
         except Exception as exc:
             message = str(exc)
-            for secret in (settings.DATABASE_URL, settings.DIRECT_URL, settings.SUPABASE_SECRET_KEY):
+            from urllib.parse import unquote, urlparse
+            secrets = [settings.DATABASE_URL, settings.DIRECT_URL, settings.SUPABASE_SECRET_KEY]
+            for u in (settings.DATABASE_URL, settings.DIRECT_URL):
+                pw = urlparse((u or "").replace("+asyncpg", "")).password
+                if pw:
+                    secrets += [pw, unquote(pw)]
+            for secret in secrets:
                 if secret:
                     message = message.replace(secret, "<redacted>")
             print(f"FAILED ({type(exc).__name__}): {message[:400]}")
@@ -93,6 +103,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--apply", action="store_true", help="write to the target database")
     parser.add_argument("--verify", action="store_true", help="only verify the target database")
+    parser.add_argument("--plan", action="store_true",
+                        help="database-aware dry run: run the upserts in a transaction, report changes, roll back")
     parser.add_argument("--target", choices=["configured", "local"], default="configured")
     parser.add_argument("--database-url", default=None, help="explicit async SQLAlchemy URL (e.g. for tests)")
     parser.add_argument("--report", default=None)
