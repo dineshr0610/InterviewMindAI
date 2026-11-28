@@ -1,4 +1,4 @@
-<#
+﻿<#
 InterviewMind AI launcher (used by run.bat, stop.bat and check.bat).
 
   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\launcher.ps1 -Action check|run|stop
@@ -151,7 +151,7 @@ function Invoke-Checks([switch]$InstallMissing) {
             if ($Action -eq 'run' -and $ollamaUrl -match 'localhost|127\.0\.0\.1') {
                 Info "Ollama server not responding; starting 'ollama serve'..."
                 $p = Start-Process -FilePath $ollama -ArgumentList 'serve' -WindowStyle Minimized -PassThru
-                $script:Started += @(@{ name = 'ollama'; pid = $p.Id })
+                $script:Started += @(@{ name = 'ollama'; pid = $p.Id; process = $p.ProcessName; started = $p.StartTime.ToString('o') })
                 for ($i = 0; $i -lt 20 -and -not (Test-Http "$ollamaUrl/api/version"); $i++) { Start-Sleep -Milliseconds 500 }
             }
         }
@@ -177,7 +177,7 @@ function Invoke-Checks([switch]$InstallMissing) {
 function Show-DatasetStatus($h) {
     if ($h.dataset -and $h.dataset.loaded) {
         Ok "Dataset: $($h.dataset.source) (version $($h.dataset.dataset_version); $($h.dataset.counts.questions) questions, $($h.dataset.counts.roles) roles)"
-        if ($h.dataset.source -ne 'database') { Info "Using the local development database, not Supabase. See SUPABASE_MIGRATION_PLAN.md." }
+        if ($h.dataset.source -ne 'database') { Info "Using the local development database, not Supabase. See docs\DATABASE.md." }
     } else {
         Fail "Dataset not loaded: $($h.dataset.error)"
         if ($h.checks.database -eq 'sqlite_fallback') {
@@ -213,7 +213,7 @@ function Start-Servers {
     } else {
         $cmd = "title InterviewMind Backend && cd /d `"$Backend`" && `"$py`" -m uvicorn main:app --host 127.0.0.1 --port $BackendPort"
         $p = Start-Process -FilePath 'cmd.exe' -ArgumentList '/k', $cmd -PassThru
-        $script:Started += @(@{ name = 'backend'; pid = $p.Id })
+        $script:Started += @(@{ name = 'backend'; pid = $p.Id; process = $p.ProcessName; started = $p.StartTime.ToString('o') })
         Ok "Backend starting in a new window (PID $($p.Id))"
     }
     if (Test-PortListening $FrontendPort) {
@@ -221,7 +221,7 @@ function Start-Servers {
     } else {
         $cmd = "title InterviewMind Frontend && cd /d `"$Frontend`" && npm.cmd run dev"
         $p = Start-Process -FilePath 'cmd.exe' -ArgumentList '/k', $cmd -PassThru
-        $script:Started += @(@{ name = 'frontend'; pid = $p.Id })
+        $script:Started += @(@{ name = 'frontend'; pid = $p.Id; process = $p.ProcessName; started = $p.StartTime.ToString('o') })
         Ok "Frontend starting in a new window (PID $($p.Id))"
     }
     if ($script:Started.Count) { Save-Pids $script:Started }
@@ -254,6 +254,16 @@ function Stop-Servers {
     foreach ($e in $entries) {
         $proc = Get-Process -Id $e.pid -ErrorAction SilentlyContinue
         if (-not $proc) { Info "$($e.name) (PID $($e.pid)) is not running"; continue }
+        # Windows reuses PIDs: only stop the process this launcher actually started.
+        $expected = if ($e.process) { $e.process } elseif ($e.name -eq 'ollama') { 'ollama' } else { 'cmd' }
+        $sameStart = $true
+        if ($e.started) {
+            try { $sameStart = [Math]::Abs(($proc.StartTime - [datetime]::Parse($e.started)).TotalSeconds) -lt 2 } catch { $sameStart = $false }
+        }
+        if ($proc.ProcessName -ne $expected -or -not $sameStart) {
+            Info "$($e.name): PID $($e.pid) now belongs to another process ($($proc.ProcessName)); not stopping it"
+            continue
+        }
         # /T stops the whole tree that this launcher created (cmd -> python/node children).
         & taskkill.exe /PID ([int]$e.pid) /T /F 2>&1 | Out-Null
         if ($LASTEXITCODE -eq 0) { Ok "Stopped $($e.name) (PID $($e.pid))" }

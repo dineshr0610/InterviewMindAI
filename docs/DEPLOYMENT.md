@@ -1,4 +1,4 @@
-# DEPLOYMENT.md — Production Deployment Guide
+# Deployment
 
 This document outlines the step-by-step procedure to deploy **InterviewMind AI** to production using:
 - **Database**: Supabase (PostgreSQL + pgvector)
@@ -35,12 +35,16 @@ flowchart LR
    - `DATABASE_URL`: `postgresql://postgres.[REF]:[ENCODED_PASS]@aws-1-ap-south-1.pooler.supabase.com:5432/postgres`
    - `DIRECT_URL`: `postgresql://postgres.[REF]:[ENCODED_PASS]@aws-1-ap-south-1.pooler.supabase.com:5432/postgres`
    > *Note*: If your password contains `@`, encode it as `%40`.
-4. Apply Alembic migrations from local terminal:
+4. Apply Alembic migrations (001–007; 006/007 enable Row Level Security on every table) and import the dataset
+   from a local terminal:
    ```bash
    cd backend
-   # Ensure .env contains your Supabase DATABASE_URL
-   alembic upgrade head
+   # .env contains your Supabase DATABASE_URL / DIRECT_URL
+   python scripts/supabase_check.py
+   python -m alembic upgrade head
+   python scripts/import_datasets.py --apply     # idempotent; --plan shows changes without writing
    ```
+   Without the imported dataset, the backend answers `503 DATASET_UNAVAILABLE`. See `docs/DATABASE.md` (backups, recovery).
 
 ---
 
@@ -51,7 +55,8 @@ Render web services have no GPU, so the models must run on a separate host:
 1. On a GPU machine (4 GB VRAM or more), install Ollama and run `ollama pull qwen3:4b`, `ollama pull qwen3:1.7b` and `ollama pull qwen3-embedding:0.6b`.
 2. Make it reachable from the backend **over a private network only** (VPN, Tailscale, private networking or a tunnel with authentication). The Ollama API has no authentication, so never expose port 11434 publicly.
 3. Set `OLLAMA_BASE_URL` on Render to that private address.
-4. Run `alembic/pgvector_ollama_migration.sql` in Supabase, then `python scripts/backfill_ollama_embeddings.py --apply`.
+4. Optional (not needed): Supabase pgvector retrieval. Run `alembic/pgvector_ollama_migration.sql`, then `python scripts/backfill_ollama_embeddings.py --seed-canonical --apply`. Without it, the backend uses its local semantic index (built once, cached in `backend/data/cache/embeddings/`).
+5. Recommended settings for a 4 GB GPU: `OLLAMA_NUM_CTX=4096`, `OLLAMA_THINK=false`, `OLLAMA_KEEP_ALIVE=30m` (see `docs/ARCHITECTURE.md`).
 
 Without a reachable Ollama host, the backend still runs. Questions come from the curated bank, and answers are scored by a heuristic that is labelled as such in the UI.
 

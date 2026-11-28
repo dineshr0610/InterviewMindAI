@@ -1,7 +1,7 @@
 """AI resume insights: unit tests with a FAKE Ollama client (no real model is called here).
 
 The real-model check is tests/integration/test_ollama_smoke.py::test_extended_resume_analysis
-(RUN_OLLAMA_EXTENDED=1) and the live verification in RESUME_AI_ANALYSIS_VERIFICATION.md.
+(RUN_OLLAMA_EXTENDED=1); the AI design is documented in docs/ARCHITECTURE.md.
 """
 
 from __future__ import annotations
