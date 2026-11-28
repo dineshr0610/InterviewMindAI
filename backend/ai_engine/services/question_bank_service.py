@@ -1,7 +1,8 @@
 """Local Question Bank Service for InterviewMind AI.
 
 Provides safe, in-memory, role-aware question retrieval from the canonical
-frozen 3,146-question dataset (data/question_bank_v3/canonical_questions.jsonl).
+canonical question catalogue (database table technical_questions; source:
+data/sources/questions/canonical_questions.jsonl, imported by scripts/import_datasets.py).
 """
 
 from __future__ import annotations

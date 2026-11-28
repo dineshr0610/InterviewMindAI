@@ -13,7 +13,7 @@ Checks
 Usage (from backend/)::
 
     python scripts/validate_question_bank.py
-    python scripts/validate_question_bank.py --report data/question_bank_v3/validation_report.json
+    python scripts/validate_question_bank.py --report data/sources/questions/validation_report.json
 
 Exit code is 1 when blocking errors (schema, duplicate ids, invalid role or
 difficulty, manifest mismatch) are found; warnings do not fail the run.

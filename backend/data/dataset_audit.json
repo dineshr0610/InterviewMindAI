@@ -13,8 +13,8 @@
   ],
   "datasets": [
     {
-      "name": "Question bank V3 (canonical)",
-      "path": "backend\\data\\question_bank_v3\\canonical_questions.jsonl",
+      "name": "Question bank V3 (canonical source)",
+      "path": "backend\\data\\sources\\questions\\canonical_questions.jsonl",
       "records": 3146,
       "malformed_lines": 0,
       "fields": {
@@ -58,11 +58,11 @@
         "hard": 1091,
         "easy": 588
       },
-      "used_by": "QuestionBankService local retrieval + local semantic index; pgvector seed"
+      "used_by": "import source -> technical_questions (runtime reads the DB)"
     },
     {
-      "name": "Question bank V3 (quarantine)",
-      "path": "backend\\data\\question_bank_v3\\quarantine_questions.jsonl",
+      "name": "Question bank V3 (quarantine source)",
+      "path": "backend\\data\\sources\\questions\\quarantine_questions.jsonl",
       "records": 1854,
       "malformed_lines": 0,
       "fields": {
@@ -107,11 +107,11 @@
         "hard": 545,
         "easy": 413
       },
-      "used_by": "not read by the running application"
+      "used_by": "import source -> dataset_review_queue (never active)"
     },
     {
-      "name": "Curated question bank V1",
-      "path": "backend\\data\\curated_question_bank_v1.jsonl",
+      "name": "ARCHIVED Curated question bank V1",
+      "path": "archive\\legacy_datasets\\curated_question_bank_v1.jsonl",
       "records": 1840,
       "malformed_lines": 0,
       "fields": {
@@ -159,11 +159,11 @@
         "medium": 210,
         "hard": 69
       },
-      "used_by": "not read by the running application"
+      "used_by": "archived; source of reference answers"
     },
     {
-      "name": "Interview question bank V2",
-      "path": "backend\\data\\interview_question_bank_v2.jsonl",
+      "name": "ARCHIVED Interview question bank V2",
+      "path": "archive\\legacy_datasets\\interview_question_bank_v2.jsonl",
       "records": 413,
       "malformed_lines": 0,
       "fields": {
@@ -209,11 +209,11 @@
         "hard": 44,
         "easy": 1
       },
-      "used_by": "not read by the running application"
+      "used_by": "archived; source of reference answers"
     },
     {
-      "name": "Interview question bank V2 (generated)",
-      "path": "backend\\data\\interview_question_bank_v2_generated.jsonl",
+      "name": "ARCHIVED Interview question bank V2 (generated)",
+      "path": "archive\\legacy_datasets\\interview_question_bank_v2_generated.jsonl",
       "records": 2142,
       "malformed_lines": 0,
       "fields": {
@@ -267,11 +267,11 @@
         "hard": 642,
         "easy": 426
       },
-      "used_by": "QuestionBankService fallback path only if V3 file is missing"
+      "used_by": "archived; source of reference answers"
     },
     {
-      "name": "Interview question bank V2 (pre role normalisation)",
-      "path": "backend\\data\\interview_question_bank_v2_generated.pre_role_normalization.jsonl",
+      "name": "ARCHIVED V2 (pre role normalisation)",
+      "path": "archive\\legacy_datasets\\interview_question_bank_v2_generated.pre_role_normalization.jsonl",
       "records": 2092,
       "malformed_lines": 0,
       "fields": {
@@ -326,11 +326,11 @@
         "hard": 628,
         "easy": 422
       },
-      "used_by": "not read by the running application"
+      "used_by": "archived; not used"
     },
     {
-      "name": "Knowledge base: real_technical_dataset",
-      "path": "backend\\data\\knowledge_base\\real_technical_dataset.jsonl",
+      "name": "ARCHIVED Knowledge base: real_technical_dataset",
+      "path": "archive\\legacy_datasets\\knowledge_base\\real_technical_dataset.jsonl",
       "records": 6127,
       "malformed_lines": 0,
       "fields": {
@@ -369,11 +369,11 @@
         "hard": 2600,
         "medium": 827
       },
-      "used_by": "ingest scripts (pgvector), not the runtime"
+      "used_by": "archived; not used"
     },
     {
-      "name": "Knowledge base: technical_knowledge_5000",
-      "path": "backend\\data\\knowledge_base\\technical_knowledge_5000.jsonl",
+      "name": "ARCHIVED Knowledge base: technical_knowledge_5000",
+      "path": "archive\\legacy_datasets\\knowledge_base\\technical_knowledge_5000.jsonl",
       "records": 5553,
       "malformed_lines": 0,
       "fields": {
@@ -413,11 +413,11 @@
         "medium": 1864,
         "hard": 1825
       },
-      "used_by": "ingest scripts (pgvector), not the runtime"
+      "used_by": "archived; not used"
     },
     {
       "name": "Coding problems",
-      "path": "backend\\data\\coding\\coding_problems.json",
+      "path": "backend\\data\\sources\\coding\\coding_problems.json",
       "records": 16,
       "malformed_lines": 0,
       "fields": {
@@ -475,7 +475,7 @@
     },
     {
       "name": "Learning resources (training plans)",
-      "path": "backend/data/training/learning_resources.json",
+      "path": "backend/data/sources/training/learning_resources.json",
       "records": 29,
       "resources": 36,
       "links_checked_on": "2026-11-27",
@@ -486,7 +486,7 @@
     },
     {
       "name": "Answer evaluation cases",
-      "path": "backend\\data\\evaluation\\answer_evaluation_cases.jsonl",
+      "path": "backend\\data\\sources\\evaluation\\answer_evaluation_cases.jsonl",
       "records": 10,
       "malformed_lines": 0,
       "fields": {
@@ -521,7 +521,7 @@
     }
   ],
   "role_data": {
-    "role_requirements.json": {
+    "role_requirements_esco.json (source)": {
       "roles": [
         "backend_developer",
         "frontend_developer"
@@ -537,7 +537,7 @@
           "skills_en.csv"
         ]
       },
-      "used_by": "skill-importance ranking in ai_engine/services/interview_service.py",
+      "used_by": "attached to job_roles.profile.esco (reference only); Stage 2 ranking now uses role_skills (all 10 roles)",
       "catalogue_roles_missing": [
         "ai_engineer",
         "data_analyst",
@@ -549,7 +549,7 @@
         "python_developer"
       ]
     },
-    "technical_roles.json": {
+    "technical_roles.json (source)": {
       "roles": [
         "python_developer",
         "frontend_developer",
@@ -562,7 +562,7 @@
         "ml_engineer",
         "full_stack_developer"
       ],
-      "used_by": "Stage 1 resume processing",
+      "used_by": "import source -> skills / role_skills",
       "catalogue_roles_missing": [
         "machine_learning_engineer"
       ]

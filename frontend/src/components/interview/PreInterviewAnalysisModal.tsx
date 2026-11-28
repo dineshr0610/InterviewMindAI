@@ -28,6 +28,17 @@ export interface MatchedArea {
   confidence: number
   evidence?: string
   source?: string
+  section?: string
+  /** explicit = skill named; equivalent = a specific instance named (Kafka -> Message Queues); implied = related work only */
+  evidence_type?: 'explicit' | 'equivalent' | 'implied' | string
+  matched_phrase?: string
+  reason?: string
+}
+
+const EVIDENCE_LABEL: Record<string, string> = {
+  explicit: 'Named',
+  equivalent: 'Equivalent',
+  implied: 'Implied only',
 }
 
 export interface MissingArea {
@@ -462,13 +473,20 @@ export const PreInterviewAnalysisModal: React.FC<PreInterviewAnalysisModalProps>
                               </span>
                             )}
                           </div>
+                          {match.evidence_type && (
+                            <p className="text-[10px] text-text-secondary mb-1">
+                              <span className="font-semibold text-text">{EVIDENCE_LABEL[match.evidence_type] ?? match.evidence_type}</span>
+                              {match.section ? ` · ${match.section}` : ''} · confidence {Math.round(match.confidence * 100)}%
+                            </p>
+                          )}
                           {match.evidence ? (
                             <p className="text-[11px] text-text-secondary line-clamp-2 italic">
                               &ldquo;{match.evidence}&rdquo;
                             </p>
                           ) : (
-                            <p className="text-[11px] text-text-secondary">Extracted from resume profile</p>
+                            <p className="text-[11px] text-text-secondary">No resume text recorded for this match.</p>
                           )}
+                          {match.reason && <p className="mt-1 text-[10px] text-text-secondary">{match.reason}</p>}
                         </div>
                       ))
                     ) : (
@@ -481,17 +499,36 @@ export const PreInterviewAnalysisModal: React.FC<PreInterviewAnalysisModalProps>
                   </div>
                 </div>
 
+                {/* Partial / implied evidence: shown separately so it is never mistaken for proof */}
+                {analysis.partial_matches && analysis.partial_matches.length > 0 && (
+                  <div className="p-4 rounded-xl bg-surface-light/20 border border-surface-light space-y-2">
+                    <h4 className="text-xs font-bold text-text uppercase tracking-wider">
+                      Partially evidenced ({analysis.partial_matches.length}): suggested, not proven
+                    </h4>
+                    <ul className="space-y-1.5">
+                      {analysis.partial_matches.map((m, i) => (
+                        <li key={i} className="text-[11px] text-text-secondary">
+                          <span className="font-semibold text-text">{m.topic}</span>
+                          {' · '}{m.reason || (m.evidence ? `“${m.evidence}”` : 'related evidence')}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
                 {/* Baseline Missing Areas (Always shown) */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {/* Missing Topics */}
                   <div className="p-4 rounded-xl bg-surface-light/20 border border-surface-light space-y-2">
                     <div className="flex items-center gap-2">
                       <AlertCircle className="h-4 w-4 text-amber-400" />
-                      <h4 className="text-xs font-bold text-text uppercase tracking-wider">Baseline Missing Keywords</h4>
+                      <h4 className="text-xs font-bold text-text uppercase tracking-wider">
+                        No evidence found ({analysis.missing_areas?.length ?? 0})
+                      </h4>
                     </div>
                     <div className="flex flex-wrap gap-1.5 pt-1">
                       {analysis.missing_areas && analysis.missing_areas.length > 0 ? (
-                        analysis.missing_areas.slice(0, 8).map((m, idx) => {
+                        analysis.missing_areas.map((m, idx) => {
                           const skillName = typeof m === 'string' ? m : m?.topic || String(m)
                           return (
                             <span

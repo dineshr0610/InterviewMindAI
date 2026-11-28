@@ -1,11 +1,12 @@
 """Source of truth for the curated coding-problem dataset (Stage 3).
 
-Run from backend/ to regenerate ``data/coding/coding_problems.json``::
+Run from backend/ to regenerate ``data/sources/coding/coding_problems.json`` (an import source;
+the application reads the imported database tables)::
 
     python scripts/build_coding_dataset.py
 
 Expected outputs below were computed by hand. ``tests/test_coding_dataset.py``
-checks every reference solution in ``data/coding/solutions/`` against every
+checks every reference solution in ``data/sources/coding/solutions/`` against every
 example and hidden test, so an incorrect expectation fails the test suite.
 """
 
@@ -14,7 +15,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-OUT = Path(__file__).resolve().parent.parent / "data" / "coding" / "coding_problems.json"
+OUT = Path(__file__).resolve().parent.parent / "data" / "sources" / "coding" / "coding_problems.json"
 
 FE, BE, FS, PY, JV = "frontend_developer", "backend_developer", "full_stack_developer", "python_developer", "java_developer"
 DA, ML, AI, DB, DO = "data_analyst", "machine_learning_engineer", "ai_engineer", "database_developer", "devops_cloud_engineer"

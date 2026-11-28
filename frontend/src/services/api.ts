@@ -39,11 +39,15 @@ api.interceptors.response.use(
     return response
   },
   (error) => {
-    console.error(
-      '[API] Response error:',
-      error.response?.status,
-      error.message
-    )
+    // Surface the server's own explanation (e.g. DATASET_UNAVAILABLE, validation errors)
+    // instead of axios's generic "Request failed with status code ...".
+    const data = error.response?.data
+    const serverMessage =
+      (data && (data.message || (typeof data.detail === 'string' ? data.detail : undefined))) || undefined
+    if (serverMessage) {
+      error.message = data?.error_code ? `${serverMessage} (${data.error_code})` : serverMessage
+    }
+    console.error('[API] Response error:', error.response?.status, error.message)
     return Promise.reject(error)
   }
 )

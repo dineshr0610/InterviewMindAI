@@ -1,6 +1,6 @@
 """Link canonical V3 questions to expected answers/rubrics already present in the V1/V2 banks.
 
-Writes ``data/question_bank_v3/reference_answers.jsonl`` (a sidecar; the canonical
+Writes ``data/sources/questions/reference_answers.jsonl`` (a sidecar; the canonical
 file is not modified). Matching is exact on normalised question text only, so no
 answer is attached to a different question. Each record keeps the source file and
 its original provenance. Most matched answers come from an earlier LLM-generated
@@ -16,12 +16,13 @@ import re
 from pathlib import Path
 
 DATA = Path(__file__).resolve().parent.parent / "data"
+LEGACY = Path(__file__).resolve().parents[2] / "archive" / "legacy_datasets"  # V1/V2 banks (archived sources)
 SOURCES = [
     "interview_question_bank_v2.jsonl",              # mostly public-repo derived
     "curated_question_bank_v1.jsonl",
     "interview_question_bank_v2_generated.jsonl",    # LLM-generated
 ]
-OUT = DATA / "question_bank_v3" / "reference_answers.jsonl"
+OUT = DATA / "sources" / "questions" / "reference_answers.jsonl"
 
 
 def norm(text: str) -> str:
@@ -31,7 +32,7 @@ def norm(text: str) -> str:
 def main() -> None:
     refs = {}
     for name in SOURCES:
-        for line in (DATA / name).read_text(encoding="utf-8").splitlines():
+        for line in (LEGACY / name).read_text(encoding="utf-8").splitlines():
             if not line.strip():
                 continue
             rec = json.loads(line)
@@ -40,7 +41,7 @@ def main() -> None:
             if key and len(answer) >= 40 and key not in refs:
                 refs[key] = (name, rec)
     out = []
-    for line in (DATA / "question_bank_v3" / "canonical_questions.jsonl").read_text(encoding="utf-8").splitlines():
+    for line in (DATA / "sources" / "questions" / "canonical_questions.jsonl").read_text(encoding="utf-8").splitlines():
         if not line.strip():
             continue
         q = json.loads(line)
