@@ -18,8 +18,7 @@ from app.core.database import Base
 from app.core.dependencies import get_db_session
 from main import app
 
-REPO = Path(__file__).resolve().parents[2]
-RESUME = REPO / "RESUME" / "3.Backend Developer Resume - Anitha Rajendran.pdf"
+from tests.test_resume_documents_and_metrics import BACKEND_CASE, make_pdf  # synthetic resume, no real CVs
 REFERENCE = Path(__file__).resolve().parents[1] / "data" / "coding" / "solutions"
 
 
@@ -82,11 +81,10 @@ def data(resp):
     return body.get("data", body)
 
 
-@pytest.mark.skipif(not RESUME.exists(), reason="sample resume not present")
 async def test_complete_four_stage_journey(client):
     # ---- Stage 1: upload + resume/role analysis --------------------------------
     up = data(await client.post("/api/interview/resume/upload",
-                                files={"file": (RESUME.name, RESUME.read_bytes(), "application/pdf")}))
+                                files={"file": ("synthetic_backend.pdf", make_pdf(BACKEND_CASE["text"].splitlines()), "application/pdf")}))
     resume_text = up["resume_text"]
     assert len(resume_text) > 300
 
@@ -131,7 +129,7 @@ async def test_complete_four_stage_journey(client):
 
     internal = get_coding_problem(problem["id"])
     assert "backend_developer" in internal["roles"]
-    solution = (REFERENCE.parent / internal["reference_solution"]).read_text(encoding="utf-8")
+    solution = internal["reference_solution_code"]
     submitted = data(await client.post(f"/api/interview/{interview_id}/coding/submit",
                                        json={"problem_id": problem["id"], "source_code": solution}))
     result = submitted["result"]

@@ -150,9 +150,9 @@ export function PerformanceAnalysis({
                 <span className="font-semibold">Interview Complete</span>
               </div>
 
-              <h1 className="text-2xl md:text-3xl font-bold text-text">
+              <h2 className="text-2xl md:text-3xl font-bold text-text">
                 Performance Analysis
-              </h1>
+              </h2>
 
               <p className="text-text-secondary mt-2">
                 {candidateName} · {role}

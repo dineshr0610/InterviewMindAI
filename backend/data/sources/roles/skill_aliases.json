@@ -1,0 +1,244 @@
+{
+  "Python": [
+    "python3",
+    "python 3"
+  ],
+  "JavaScript": [
+    "javascript",
+    "js"
+  ],
+  "TypeScript": [
+    "ts",
+    "typescript"
+  ],
+  "Scikit-learn": [
+    "sklearn",
+    "scikit learn",
+    "scikit-learn"
+  ],
+  "React": [
+    "react js",
+    "react.js",
+    "reactjs"
+  ],
+  "Node.js": [
+    "node",
+    "nodejs",
+    "node js"
+  ],
+  "Express.js": [
+    "express",
+    "expressjs"
+  ],
+  "PostgreSQL": [
+    "postgres",
+    "postgresql",
+    "psql"
+  ],
+  "MongoDB": [
+    "mongo",
+    "mongodb"
+  ],
+  "MySQL": [
+    "my sql",
+    "mysql"
+  ],
+  "SQL": [
+    "structured query language"
+  ],
+  "C++": [
+    "cpp",
+    "c plus plus"
+  ],
+  "C#": [
+    "csharp",
+    "c sharp"
+  ],
+  "Power BI": [
+    "power-bi",
+    "powerbi"
+  ],
+  "GitHub Actions": [
+    "gh actions",
+    "github action"
+  ],
+  "Kubernetes": [
+    "k8s",
+    "kubernetes"
+  ],
+  "Docker": [
+    "dockerized",
+    "docker container"
+  ],
+  "Machine Learning": [
+    "machine learning",
+    "ml"
+  ],
+  "Deep Learning": [
+    "deep learning",
+    "dl"
+  ],
+  "Natural Language Processing": [
+    "natural language processing",
+    "nlp"
+  ],
+  "Application Programming Interface": [
+    "api",
+    "apis"
+  ],
+  "REST API": [
+    "rest",
+    "restful api",
+    "rest api"
+  ],
+  "Object Oriented Programming": [
+    "object oriented",
+    "object oriented programming",
+    "object-oriented programming",
+    "oop"
+  ],
+  "Go": [
+    "go lang",
+    "golang"
+  ],
+  "A/B Testing": [
+    "a/b test",
+    "a/b tests",
+    "ab testing",
+    "split testing"
+  ],
+  "Tailwind CSS": [
+    "tailwind",
+    "tailwindcss"
+  ],
+  "Vue": [
+    "vue 3",
+    "vue js",
+    "vue.js",
+    "vue3",
+    "vuejs"
+  ],
+  "Next.js": [
+    "next js",
+    "nextjs"
+  ],
+  "Angular": [
+    "angular 2+",
+    "angular.js",
+    "angularjs"
+  ],
+  "Spring Boot": [
+    "spring-boot",
+    "springboot"
+  ],
+  "Chrome DevTools": [
+    "browser devtools",
+    "chrome dev tools",
+    "devtools"
+  ],
+  "React Router": [
+    "react router dom",
+    "react-router",
+    "react-router-dom"
+  ],
+  "React Testing Library": [
+    "@testing-library/react",
+    "testing library"
+  ],
+  "Redux": [
+    "redux toolkit",
+    "rtk"
+  ],
+  "Webpack": [],
+  "Jest": [],
+  "Web Accessibility": [
+    "a11y",
+    "accessibility",
+    "wcag"
+  ],
+  "Responsive Web Design": [
+    "responsive design",
+    "responsive layout",
+    "responsive ui"
+  ],
+  "Asynchronous JavaScript": [
+    "async await",
+    "async/await"
+  ],
+  "Promises": [],
+  "SQL Server": [
+    "microsoft sql server",
+    "ms sql",
+    "mssql"
+  ],
+  "Scikit-Learn": [
+    "scikit",
+    "scikit learn",
+    "sklearn"
+  ],
+  "PyTorch": [
+    "torch"
+  ],
+  "Hugging Face": [
+    "hugging face transformers",
+    "huggingface"
+  ],
+  "CI/CD": [
+    "ci cd",
+    "ci/cd pipeline",
+    "continuous delivery",
+    "continuous integration"
+  ],
+  "Infrastructure as Code": [
+    "iac"
+  ],
+  "Data Structures": [
+    "data structures and algorithms",
+    "dsa"
+  ],
+  "Exploratory Data Analysis": [
+    "eda"
+  ],
+  "LLMs": [
+    "gpt",
+    "large language model",
+    "large language models",
+    "llm",
+    "openai api"
+  ],
+  "RAG": [
+    "retrieval augmented generation",
+    "retrieval-augmented generation"
+  ],
+  ".NET": [
+    ".net core",
+    "asp.net",
+    "asp.net core",
+    "dotnet"
+  ],
+  "Multithreading": [
+    "multi-threading",
+    "multithreaded"
+  ],
+  "Microservices": [
+    "micro-services",
+    "microservice"
+  ],
+  "Message Queues": [
+    "message broker",
+    "message queue"
+  ],
+  "Load Balancing": [
+    "load balancer",
+    "load balancers"
+  ],
+  "Fine-tuning": [
+    "fine tune",
+    "fine tuned",
+    "fine tuning",
+    "fine-tune",
+    "fine-tuned",
+    "finetuned",
+    "finetuning"
+  ]
+}

@@ -36,6 +36,12 @@ export const JobRoleCombobox = React.forwardRef<
   const [isCustom, setIsCustom] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement | null>(null)
+  const listRef = useRef<HTMLUListElement>(null)
+  const baseId = React.useId()
+  const inputId = `${baseId}-input`
+  const listId = `${baseId}-listbox`
+  const errorId = `${baseId}-error`
+  const optionId = (i: number) => `${baseId}-opt-${i}`
 
   const options = useMemo(() => {
     const pool = suggested && suggested.length > 0
@@ -86,9 +92,16 @@ export const JobRoleCombobox = React.forwardRef<
   const renderOptions = [...options, CUSTOM_ROLE_OPTION]
   const customIndex = renderOptions.length - 1
 
+  // Keep the keyboard-highlighted option visible inside the scrolling list.
+  useEffect(() => {
+    if (!open) return
+    const el = listRef.current?.querySelector<HTMLElement>(`[data-index="${highlighted}"]`)
+    el?.scrollIntoView({ block: 'nearest' })
+  }, [highlighted, open])
+
   return (
     <div className="w-full space-y-2" ref={containerRef}>
-      {label && <label className="block text-sm font-medium text-text">{label}</label>}
+      {label && <label htmlFor={inputId} className="block text-sm font-medium text-text">{label}</label>}
       <div className="relative">
         <input
           ref={(el) => {
@@ -96,7 +109,14 @@ export const JobRoleCombobox = React.forwardRef<
             if (typeof ref === 'function') ref(el)
             else if (ref) ref.current = el
           }}
+          id={inputId}
           name={name}
+          role="combobox"
+          aria-autocomplete="list"
+          aria-controls={listId}
+          aria-activedescendant={open ? optionId(highlighted) : undefined}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? errorId : undefined}
           value={value}
           onChange={(e) => {
             onChange(e.target.value)
@@ -106,7 +126,13 @@ export const JobRoleCombobox = React.forwardRef<
             if (!isCustom) setOpen(true)
           }}
           onKeyDown={(e) => {
-            if (!open) return
+            if (!open) {
+              if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault()
+                setOpen(true)
+              }
+              return
+            }
             if (e.key === 'ArrowDown') {
               e.preventDefault()
               setHighlighted((i) => Math.min(i + 1, renderOptions.length - 1))
@@ -124,31 +150,51 @@ export const JobRoleCombobox = React.forwardRef<
                 }
               }
             } else if (e.key === 'Escape') {
+              e.preventDefault()
               setOpen(false)
+            } else if (e.key === 'Tab') {
+              setOpen(false)
+            } else if (e.key === 'Home') {
+              e.preventDefault()
+              setHighlighted(0)
+            } else if (e.key === 'End') {
+              e.preventDefault()
+              setHighlighted(renderOptions.length - 1)
             }
           }}
           placeholder={isCustom ? (placeholder || 'Type your own role') : placeholder}
           autoComplete="off"
           aria-expanded={open}
           className={cn(
-            'w-full px-4 py-2.5 rounded-lg bg-surface border-2 border-surface-light text-text placeholder-text-secondary transition-all duration-200 focus:outline-none focus:border-primary focus:bg-surface-light',
+            'w-full px-4 py-2.5 rounded-lg bg-surface border-2 border-border pr-10 text-text placeholder-text-secondary transition-all duration-200 focus:outline-none focus:border-primary focus:bg-surface-light',
             error && 'border-error focus:border-error'
           )}
         />
         <ChevronDown
+          aria-hidden
           className={cn(
             'h-5 w-5 absolute right-3 top-1/2 -translate-y-1/2 text-text-secondary pointer-events-none transition-transform',
             open && 'rotate-180'
           )}
         />
         {open && (
-          <ul className="absolute z-20 w-full mt-1 max-h-64 overflow-y-auto rounded-lg bg-surface border-2 border-surface-light shadow-lg">
+          <ul
+            ref={listRef}
+            id={listId}
+            role="listbox"
+            aria-label={label || 'Job roles'}
+            className="absolute z-20 w-full mt-1 max-h-64 overflow-y-auto rounded-lg bg-surface border-2 border-border shadow-lg"
+          >
             {options.length === 0 ? (
-              <li className="px-4 py-2.5 text-sm text-text-secondary">No matching role</li>
+              <li role="presentation" className="px-4 py-2.5 text-sm text-text-secondary">No matching role</li>
             ) : (
               options.map((role, i) => (
                 <li
                   key={role}
+                  id={optionId(i)}
+                  data-index={i}
+                  role="option"
+                  aria-selected={i === highlighted}
                   onMouseEnter={() => setHighlighted(i)}
                   onMouseDown={(e) => {
                     e.preventDefault()
@@ -167,27 +213,29 @@ export const JobRoleCombobox = React.forwardRef<
 
             {/* Final option: custom role entry */}
             <li
+              id={optionId(customIndex)}
+              data-index={customIndex}
               role="option"
-              aria-selected={isCustom}
+              aria-selected={highlighted === customIndex}
               onMouseEnter={() => setHighlighted(customIndex)}
               onMouseDown={(e) => {
                 e.preventDefault()
                 selectCustom()
               }}
               className={cn(
-                'mt-1 border-t border-surface-light px-4 py-2.5 text-sm cursor-pointer text-text transition-colors',
+                'mt-1 border-t border-border px-4 py-2.5 text-sm cursor-pointer text-text transition-colors',
                 highlighted === customIndex && 'bg-primary/15 text-primary'
               )}
             >
               <span className="flex items-center gap-2">
-                <PenLine className="h-4 w-4 text-primary" />
+                <PenLine className="h-4 w-4 text-primary" aria-hidden />
                 {CUSTOM_ROLE_OPTION}
               </span>
             </li>
           </ul>
         )}
       </div>
-      {error && <p className="text-sm text-error">{error}</p>}
+      {error && <p id={errorId} className="text-sm text-error" role="alert">{error}</p>}
     </div>
   )
 })

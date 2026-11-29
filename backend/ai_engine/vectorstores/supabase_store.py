@@ -47,18 +47,35 @@ EMBEDDING_COLUMN = _safe_identifier(os.getenv("PGVECTOR_EMBEDDING_COLUMN", "embe
 MATCH_FUNCTION = _safe_identifier(
     os.getenv("PGVECTOR_MATCH_FUNCTION", "match_document_embeddings_ollama"), "match_document_embeddings_ollama"
 )
+# pgvector retrieval is opt-in: the live project has no Ollama vector column or match function yet
+# (see alembic/pgvector_ollama_migration.sql). While disabled, no query embedding or network call is made.
+PGVECTOR_ENABLED = os.getenv("PGVECTOR_ENABLED", "false").strip().lower() in ("1", "true", "yes", "on")
 CIRCUIT_COOLDOWN_SECONDS = float(os.getenv("VECTOR_STORE_COOLDOWN_SECONDS", "300"))
 REMOTE_TIMEOUT_SECONDS = float(os.getenv("VECTOR_STORE_TIMEOUT_SECONDS", "5"))
+
+
+class SchemaMissing(RuntimeError):
+    """The match function or vector column does not exist; retrying cannot help."""
 
 
 class _CircuitBreaker:
     def __init__(self) -> None:
         self._open_until = 0.0
+        self._permanent: Optional[str] = None
         self._lock = threading.Lock()
 
     def is_open(self) -> bool:
         with self._lock:
-            return time.time() < self._open_until
+            return self._permanent is not None or time.time() < self._open_until
+
+    def disable(self, reason: str) -> None:
+        """Stop all remote vector calls for the life of the process (schema not installed)."""
+        with self._lock:
+            already = self._permanent is not None
+            self._permanent = reason
+        if not already:
+            logger.warning("Supabase vector retrieval disabled until restart: %s. Using the local question bank. "
+                           "See docs/DATABASE.md to enable pgvector.", reason)
 
     def trip(self, reason: str) -> None:
         with self._lock:
@@ -68,6 +85,7 @@ class _CircuitBreaker:
     def reset(self) -> None:
         with self._lock:
             self._open_until = 0.0
+            self._permanent = None
 
 
 circuit = _CircuitBreaker()
@@ -83,6 +101,8 @@ class SupabaseVectorRetriever(BaseRetriever):
         supabase_key = os.getenv("SUPABASE_SECRET_KEY", "").strip()
         db_url = os.getenv("DATABASE_URL", "").strip()
 
+        if not PGVECTOR_ENABLED:
+            return []
         if not (supabase_url and supabase_key) and "postgres" not in db_url.lower():
             return []
         if circuit.is_open():
@@ -107,6 +127,9 @@ class SupabaseVectorRetriever(BaseRetriever):
         if supabase_url and supabase_key:
             try:
                 rows = self._query_rest(supabase_url, supabase_key, query_embedding, model_filter)
+            except SchemaMissing as exc:
+                circuit.disable(str(exc))
+                return []
             except Exception as exc:
                 remote_failed = True
                 logger.warning("Supabase REST vector search failed: %s", exc)
@@ -116,6 +139,9 @@ class SupabaseVectorRetriever(BaseRetriever):
                 rows = _run_coro(self._query_direct(db_url, query_embedding, model_filter))
                 remote_failed = False
             except Exception as exc:
+                if type(exc).__name__ in ("UndefinedColumnError", "UndefinedFunctionError", "UndefinedTableError"):
+                    circuit.disable(f"column {EMBEDDING_COLUMN} is missing")
+                    return []
                 remote_failed = True
                 logger.warning("Direct pgvector search failed: %s", exc)
 
@@ -150,6 +176,8 @@ class SupabaseVectorRetriever(BaseRetriever):
             },
             timeout=REMOTE_TIMEOUT_SECONDS,
         )
+        if response.status_code == 404:
+            raise SchemaMissing(f"RPC {MATCH_FUNCTION} does not exist")
         if response.status_code != 200:
             raise RuntimeError(f"RPC {MATCH_FUNCTION} returned {response.status_code}: {response.text[:200]}")
         return response.json() or []
@@ -158,7 +186,8 @@ class SupabaseVectorRetriever(BaseRetriever):
         import asyncpg
 
         dsn = db_url.replace("postgresql+asyncpg://", "postgresql://")
-        conn = await asyncio.wait_for(asyncpg.connect(dsn, statement_cache_size=0), timeout=REMOTE_TIMEOUT_SECONDS)
+        # asyncpg's own timeout closes the socket on failure; wrapping connect() in wait_for leaked it.
+        conn = await asyncpg.connect(dsn, statement_cache_size=0, timeout=REMOTE_TIMEOUT_SECONDS)
         try:
             emb = "[" + ",".join(f"{v:.7g}" for v in embedding) + "]"
             records = await conn.fetch(

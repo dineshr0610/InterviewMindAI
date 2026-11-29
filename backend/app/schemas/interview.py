@@ -10,6 +10,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from app.utils.resume import MAX_RESUME_TEXT_CHARS
+
 
 class HealthCheckDetails(BaseModel):
     """Health check status of subcomponents."""
@@ -56,8 +58,11 @@ class StartInterviewRequest(BaseModel):
     )
     resume_text: Optional[str] = Field(
         default=None,
-        max_length=16000,
-        description="Cleaned resume text for personalized questions (optional)",
+        max_length=MAX_RESUME_TEXT_CHARS,
+        description=(
+            "Cleaned resume text for personalized questions (optional). The analysis uses the full text; "
+            "prompts receive a bounded excerpt."
+        ),
     )
 
     @model_validator(mode="before")

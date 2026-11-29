@@ -11,6 +11,11 @@ from typing import Optional
 
 
 MAX_RESUME_SIZE_BYTES = 5 * 1024 * 1024  # 5 MB
+# One limit for resume TEXT across upload, /resume/analyze and /start, so a resume accepted by one step is never
+# rejected by the next. It is a sanity bound only (a long real resume is ~10-40k characters).
+MAX_RESUME_TEXT_CHARS = 200_000
+# Bound on the resume text placed in LLM prompts; the deterministic analysis always uses the full text.
+RESUME_PROMPT_CONTEXT_CHARS = 16_000
 ALLOWED_MIME_TYPES = {
     "application/pdf",
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document",

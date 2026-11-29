@@ -166,8 +166,11 @@ export function ResponsePanel({
         onFormSubmit()
       }}
       className="space-y-4"
+      aria-label="Your answer"
     >
       <TextArea
+        label="Your answer"
+        aria-describedby="answer-help"
         value={displayAnswer}
         onChange={(e) => {
           editingRef.current = true
@@ -176,8 +179,11 @@ export function ResponsePanel({
         placeholder="Type your answer here..."
         rows={4}
         disabled={textDisabled}
-        className="resize-none"
+        className="resize-y"
       />
+      <p id="answer-help" className="-mt-2 text-xs text-text-secondary">
+        Type your answer{isSupported ? ' or use Speak Answer for voice input' : ''}, then press Submit Answer.
+      </p>
 
       {speechErrorVisible && speechError && (
         <p className="text-sm text-error" role="alert">
@@ -186,17 +192,17 @@ export function ResponsePanel({
       )}
 
       {isSupported && !isListening && isProcessing && (
-        <Button type="button" variant="outline" disabled className="w-full">
-          <Loader2 className="h-4 w-4 animate-spin" />
+        <Button type="button" variant="outline" disabled className="w-full" aria-live="polite">
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
           Processing speech...
         </Button>
       )}
 
       {isSupported && isListening && (
-        <div className="flex flex-col gap-2 rounded-lg border border-error/30 bg-error/5 p-3">
+        <div className="flex flex-col gap-2 rounded-lg border border-error/40 bg-error/5 p-3" role="status" aria-live="polite">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <span className="relative flex h-3 w-3">
+              <span className="relative flex h-3 w-3" aria-hidden>
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-error opacity-75" />
                 <span className="relative inline-flex rounded-full h-3 w-3 bg-error" />
               </span>
@@ -207,7 +213,7 @@ export function ResponsePanel({
             </div>
 
             {/* Mic level visualization driven by actual microphone input */}
-            <div className="flex items-end gap-[3px] h-5">
+            <div className="flex h-5 items-end gap-[3px]" aria-hidden>
               {Array.from({ length: 14 }).map((_, i) => {
                 const active = i < Math.max(1, Math.round(micLevel * 14))
                 return (
@@ -244,7 +250,7 @@ export function ResponsePanel({
           disabled={textDisabled}
           className="w-full"
         >
-          <Mic className="h-4 w-4" />
+          <Mic className="h-4 w-4" aria-hidden />
           Speak Answer
         </Button>
       )}
@@ -258,10 +264,11 @@ export function ResponsePanel({
       <Button
         type="submit"
         isLoading={isLoading}
+        loadingText="Submitting..."
         disabled={disabled || !canSubmit}
         className="w-full"
       >
-        <Send className="h-4 w-4" />
+        <Send className="h-4 w-4" aria-hidden />
         Submit Answer
       </Button>
     </form>

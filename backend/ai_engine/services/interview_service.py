@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 import json
 import logging
 import os
+import time
 import re
 from functools import lru_cache
 from typing import Any, Dict, List, Optional, Set, Tuple
@@ -123,65 +124,35 @@ def parse_llm_question_json(raw_text: str) -> Optional[str]:
         return None
 
 
-@lru_cache(maxsize=1)
-def load_role_requirements() -> dict:
-    try:
-        # Resolve path to the workspace root e:\interview\role_requirements.json
-        # interview_service.py is in backend/ai_engine/services/
-        path = os.path.join(os.path.dirname(__file__), "..", "..", "..", "role_requirements.json")
-        path = os.path.abspath(path)
-        with open(path, "r", encoding="utf-8") as f:
-            return json.load(f)
-    except Exception as e:
-        logger.warning("Could not load role requirements: %s", e)
-        return {}
-
-@lru_cache(maxsize=32)
 def get_role_skill_rankings(role_name: str) -> Tuple[Set[str], Set[str], Set[str]]:
-    """Returns (core_skills, supporting_skills, optional_skills) for the given role."""
+    """(required, preferred, alternative-option) skill names + aliases for a role, lower-cased.
+
+    Comes from the canonical catalogue's role_skills table, which covers all 10 roles
+    (the former role_requirements.json covered only frontend and backend).
+    """
     if not role_name:
         return set(), set(), set()
-        
-    data = load_role_requirements()
-    roles_data = data.get("roles", {})
-    
-    role_lower = role_name.lower().replace(" ", "_").replace("-", "_")
-    
-    matched_roles = []
-    if "full_stack" in role_lower or "fullstack" in role_lower:
-        if "frontend_developer" in roles_data:
-            matched_roles.append(roles_data["frontend_developer"])
-        if "backend_developer" in roles_data:
-            matched_roles.append(roles_data["backend_developer"])
-    else:
-        for rk, rdata in roles_data.items():
-            if rk.replace("_developer", "") in role_lower:
-                matched_roles.append(rdata)
-                
-    if not matched_roles:
-        return set(), set(), set()
+    from app.data.catalog import CatalogUnavailable, get_catalog
+    from app.domain.roles import resolve_role
 
-    core_skills = set()
-    supporting_skills = set()
-    optional_skills = set()
-    
-    for rdata in matched_roles:
-        for skill in rdata.get("core_skills", []):
-            core_skills.add(skill["label"].lower())
-            for alt in skill.get("alt_labels", []):
-                core_skills.add(alt.lower())
-                
-        for skill in rdata.get("supporting_skills", []):
-            supporting_skills.add(skill["label"].lower())
-            for alt in skill.get("alt_labels", []):
-                supporting_skills.add(alt.lower())
-                
-        for skill in rdata.get("optional_skills", []):
-            optional_skills.add(skill["label"].lower())
-            for alt in skill.get("alt_labels", []):
-                optional_skills.add(alt.lower())
-                
-    return core_skills, supporting_skills, optional_skills
+    try:
+        catalog = get_catalog()
+    except CatalogUnavailable:
+        return set(), set(), set()
+    role_lower = role_name.lower()
+    if "full stack" in role_lower or "fullstack" in role_lower or "full_stack" in role_lower:
+        role_ids = ["full_stack_developer"]
+    else:
+        role_ids = [resolve_role(role_name).get("id")]
+    by_name = {s["name"]: s for s in catalog.skills.values()}
+    out = (set(), set(), set())
+    for rid in role_ids:
+        reqs = catalog.role_requirements(rid) if rid in catalog.roles else {"required": [], "preferred": [], "options": []}
+        for bucket, names in zip(out, (reqs["required"], reqs["preferred"], reqs["options"])):
+            for name in names:
+                bucket.add(name.lower())
+                bucket.update(a.lower() for a in by_name.get(name, {}).get("aliases", []))
+    return out
 
 
 @dataclass
@@ -239,7 +210,9 @@ class ResumeEvidenceProfile:
     def from_match_data(cls, match_data: Dict[str, Any], role_name: str) -> "ResumeEvidenceProfile":
         m1_output = match_data.get("module1_output") or {}
         comp_matrix = m1_output.get("competency_matrix") or {}
-        ai_analysis = m1_output.get("ai_analysis") or {}
+        from app.resume_processing.ai_insights import interview_hints
+
+        ai_analysis = m1_output.get("ai_analysis") or interview_hints(m1_output.get("ai_insights"))
         
         def _get_topics(cat_key: str, statuses: tuple) -> List[str]:
             items = comp_matrix.get(cat_key) or []
@@ -629,6 +602,33 @@ class QuestionQualityEvaluator:
         return candidate
 
 
+QUESTION_BUDGET_SECONDS = float(os.getenv("AI_QUESTION_BUDGET_SECONDS", "25"))
+QUESTION_MIN_CALL_SECONDS = 4.0
+
+
+class QuestionBudgetExceeded(TimeoutError):
+    """The shared time budget for generating one question is spent."""
+
+
+def _background_generation_running() -> bool:
+    try:
+        from ai_engine.providers import ai_queue
+
+        return ai_queue.busy()
+    except Exception:
+        return False
+
+
+def _question_invoke(llm_obj: Any, prompt: str, deadline: float) -> Any:
+    """One question-generation call bounded by the remaining budget; no slower fallback model on timeout."""
+    from ai_engine.models.llm import QUESTION_JSON_SCHEMA
+
+    remaining = deadline - time.monotonic()
+    if remaining < QUESTION_MIN_CALL_SECONDS:
+        raise QuestionBudgetExceeded(f"question budget spent ({QUESTION_BUDGET_SECONDS:.0f}s)")
+    return llm_obj.invoke(prompt, format=QUESTION_JSON_SCHEMA, timeout=remaining, use_fallback_model=False)
+
+
 class InterviewService:
 
     def __init__(self):
@@ -769,6 +769,12 @@ class InterviewService:
         # Each LLM candidate costs one local generation (~10-30 s on a 4 GB GPU).
         # Spend the budget in priority order: follow-up > resume > bank > missing skill.
         llm_budget = max(0, int(os.getenv("AI_MAX_LLM_QUESTION_CANDIDATES", "1")))
+        # Every model call for this question shares one deadline. When it passes (or the GPU is held by a
+        # background generation) the question comes from the bank instead of waiting minutes for the model.
+        deadline = time.monotonic() + QUESTION_BUDGET_SECONDS
+        if llm_budget and _background_generation_running():
+            logger.info("Background AI generation is using the local model; choosing a question-bank question.")
+            llm_budget = 0
 
         # ------------------------------------------------------------------
         # 3. GENERATE CANDIDATE POOL (Multi-Source Generation)
@@ -836,7 +842,7 @@ Return ONLY valid JSON:
                 from ai_engine.models.llm import QUESTION_JSON_SCHEMA, llm
                 llm_budget -= 1
                 if llm:
-                    response = llm.invoke(follow_up_prompt, format=QUESTION_JSON_SCHEMA)
+                    response = _question_invoke(llm, follow_up_prompt, deadline)
                     raw_text = extract_llm_text(response)
                     q_text = parse_llm_question_json(raw_text)
                     if not q_text and raw_text:
@@ -999,7 +1005,7 @@ Return ONLY valid JSON:
                 from ai_engine.models.llm import QUESTION_JSON_SCHEMA, llm
                 llm_budget -= 1
                 if llm:
-                    response = llm.invoke(resume_prompt, format=QUESTION_JSON_SCHEMA)
+                    response = _question_invoke(llm, resume_prompt, deadline)
                     raw_text = extract_llm_text(response)
                     q_text = parse_llm_question_json(raw_text)
                     if not q_text and raw_text:
@@ -1020,7 +1026,7 @@ Return ONLY valid JSON:
                             logger.info("Generated question is near duplicate; retrying with alternate focus")
                             retry_prompt = resume_prompt + f"\nCRITICAL: The question '{q_text}' was too close to an earlier turn. Formulate a distinctly different question focusing on trade-offs or implementation challenges in {target_technology or topic}."
                             try:
-                                retry_resp = llm.invoke(retry_prompt, format=QUESTION_JSON_SCHEMA)
+                                retry_resp = _question_invoke(llm, retry_prompt, deadline)
                                 retry_q = parse_llm_question_json(extract_llm_text(retry_resp))
                                 if retry_q and len(retry_q) >= 15:
                                     q_text = retry_q
@@ -1080,7 +1086,7 @@ Return ONLY valid JSON:
                 from ai_engine.models.llm import QUESTION_JSON_SCHEMA, llm
                 llm_budget -= 1
                 if llm:
-                    response = llm.invoke(bank_only_prompt, format=QUESTION_JSON_SCHEMA)
+                    response = _question_invoke(llm, bank_only_prompt, deadline)
                     raw_text = extract_llm_text(response)
                     q_text = parse_llm_question_json(raw_text)
                     if q_text and len(q_text) >= 15:
@@ -1180,7 +1186,7 @@ Return ONLY valid JSON:
                 from ai_engine.models.llm import QUESTION_JSON_SCHEMA, llm
                 llm_budget -= 1
                 if llm:
-                    response = llm.invoke(missing_skill_prompt, format=QUESTION_JSON_SCHEMA)
+                    response = _question_invoke(llm, missing_skill_prompt, deadline)
                     raw_text = extract_llm_text(response)
                     q_text = parse_llm_question_json(raw_text)
                     if not q_text and raw_text:

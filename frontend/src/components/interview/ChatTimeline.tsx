@@ -8,12 +8,12 @@ interface ChatTimelineProps {
 
 export function ChatTimeline({ messages }: ChatTimelineProps) {
   return (
-    <div className="space-y-4">
+    <ol className="space-y-4" aria-label="Interview messages">
       {messages.length === 0 ? (
-        <p className="text-center text-text-secondary py-8">Interview questions will appear here...</p>
+        <li className="py-8 text-center text-text-secondary">Interview questions will appear here...</li>
       ) : (
         messages.map((message, index) => (
-          <motion.div
+          <motion.li
             key={message.id}
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
@@ -21,7 +21,7 @@ export function ChatTimeline({ messages }: ChatTimelineProps) {
             className="flex items-start gap-3"
           >
             {/* Icon */}
-            <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-surface-light">
+            <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-surface-light" aria-hidden>
               {message.type === 'question' ? (
                 <MessageCircle className="h-4 w-4 text-primary" />
               ) : message.type === 'answer' ? (
@@ -33,7 +33,7 @@ export function ChatTimeline({ messages }: ChatTimelineProps) {
 
             {/* Content */}
             <div className="flex-1 min-w-0">
-              <div className="text-xs text-text-secondary mb-1 capitalize">
+              <div className="mb-1 text-xs capitalize text-text-secondary">
                 {message.type === 'question' ? 'Interview Question' : message.type === 'answer' ? 'Your Answer' : 'Evaluation'}
               </div>
               <p className="text-sm text-text bg-surface-light rounded px-3 py-2 break-words">
@@ -41,9 +41,9 @@ export function ChatTimeline({ messages }: ChatTimelineProps) {
                 {message.content.length > 150 ? '...' : ''}
               </p>
             </div>
-          </motion.div>
+          </motion.li>
         ))
       )}
-    </div>
+    </ol>
   )
 }

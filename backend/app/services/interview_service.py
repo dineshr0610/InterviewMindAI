@@ -24,6 +24,7 @@ from app.core.exceptions import (
     InterviewNotActiveException,
     InterviewNotFoundException,
     InvalidAnswerException,
+    InvalidRoleException,
 )
 from app.domain.adaptive import adapt_after_answer, initial_assessment_state
 from app.domain.assessment import build_final_assessment
@@ -38,11 +39,12 @@ from app.domain.evaluation import compose_feedback, normalize_technical_evaluati
 from app.domain.questions import validate_question
 from app.domain.resume_match import match_resume_to_role
 from app.domain.resume_profile import extract_candidate_profile
-from app.domain.roles import list_roles, resolve_role
+from app.domain.roles import UnknownRoleError, analysis_role_name, list_roles, resolve_role
 from app.models.interview import InterviewStatus
 from app.providers.ai_provider import AIProvider
 from app.repositories.interview_repository import InterviewRepository
 from app.resume_processing import ResumeProcessingService, get_resume_processing_service
+from app.utils.resume import RESUME_PROMPT_CONTEXT_CHARS
 
 logger = logging.getLogger("interviewmind.services.interview")
 
@@ -66,6 +68,14 @@ class InterviewService:
     ) -> Dict[str, Any]:
         """Create a profile-aware assessment and persist its baseline question."""
         role_config = resolve_role(role)
+        analysis_role: Optional[str] = None
+        if (resume_text or "").strip():
+            # A resume is scored against catalogue requirements: validate the role exactly like /resume/analyze
+            # (custom roles remain available for interviews without a resume).
+            try:
+                analysis_role = analysis_role_name(role)
+            except UnknownRoleError as exc:
+                raise InvalidRoleException(str(exc)) from exc
         profile = extract_candidate_profile(candidate_name.strip(), resume_text)
         resume_match = match_resume_to_role(profile, role_config)
 
@@ -74,8 +84,9 @@ class InterviewService:
                 m1_service = get_resume_processing_service()
                 m1_output = m1_service.process(
                     resume_data=resume_text,
-                    role=role_config.get("selected_name") or role_config["name"],
+                    role=analysis_role or role_config.get("selected_name") or role_config["name"],
                     candidate_name=candidate_name.strip(),
+                    request_ai=False,
                 )
                 resume_match["module1_output"] = m1_output.model_dump()
                 resume_match["interview_context"] = [c.model_dump() for c in m1_output.interview_context]
@@ -84,9 +95,33 @@ class InterviewService:
                 resume_match["score_breakdown"] = m1_output.score_breakdown.model_dump()
                 resume_match["feedback"] = m1_output.feedback.model_dump()
                 resume_match["analysis_source"] = m1_output.analysis_source
+                # Module 1 is the single source of truth for Stage 1 results; the legacy
+                # keyword matcher's scores/skill lists are replaced so Stage 2 and Stage 4
+                # never see two different answers for the same resume.
+                breakdown = m1_output.score_breakdown
+                resume_match["role_match_score"] = m1_output.role_match_score
+                resume_match["match_score"] = m1_output.role_match_score
+                resume_match["resume_strength"] = round(
+                    (breakdown.project_experience + breakdown.relevant_experience) / 2, 1
+                )
+                matched_topics = [m.topic for m in m1_output.matched_areas]
+                resume_match["matching_skills"] = matched_topics
+                resume_match["matched_skills"] = matched_topics
+                resume_match["partial_skills"] = [m.topic for m in (m1_output.partial_matches or [])]
+                resume_match["missing_skills"] = list(m1_output.missing_areas)
+                resume_match["stage1_source"] = "module1"
+                # Question steering follows the same canonical analysis (not the legacy keyword overlap).
+                if not m1_output.matched_areas and not m1_output.partial_matches:
+                    resume_match["role_relevance"], resume_match["question_mode"] = "zero_match", "foundational"
+                elif (m1_output.required_coverage or 0) >= 50 or (m1_output.practical_evidence or 0) >= 30:
+                    resume_match["role_relevance"], resume_match["question_mode"] = "strong", "resume_grounded"
+                else:
+                    resume_match["role_relevance"], resume_match["question_mode"] = "moderate", "mixed"
                 # Extract AI-identified focus areas and skill gaps to enrich the adaptive state
-                if m1_output.ai_analysis:
-                    ai_analysis = m1_output.ai_analysis
+                if m1_output.ai_analysis or m1_output.ai_insights:
+                    from app.resume_processing.ai_insights import interview_hints
+
+                    ai_analysis = m1_output.ai_analysis or interview_hints(m1_output.ai_insights)
                     resume_match["ai_focus_areas"] = ai_analysis.get("interview_focus_areas") or []
                     resume_match["ai_skill_gaps"] = ai_analysis.get("skill_gaps") or []
                     resume_match["ai_transferable_skills"] = ai_analysis.get("transferable_skills") or []
@@ -98,6 +133,12 @@ class InterviewService:
                     )
             except Exception as exc:
                 logger.warning("Module 1 resume processing integration fallback: %s", exc)
+
+        if not (resume_text or "").strip():
+            # No resume: Stage 1 was not measured. Never report it as a measured 0.
+            resume_match["resume_strength"] = None
+            resume_match["match_score"] = None
+            resume_match["stage1_source"] = "not_provided"
 
         state = initial_assessment_state(role_config, resume_match, topic, difficulty)
         current_topic = state["current_topic"]
@@ -658,12 +699,15 @@ class InterviewService:
             source_code=source_code,
             result=coding_result,
         )
+        # The final assessment reports the BEST submission: a later, worse attempt (e.g. a half-finished edit)
+        # must not replace a passing solution. Every submission is still stored above.
+        best_result = self._best_coding_result(getattr(interview, "coding_result", None), coding_result)
         await self.repository.update_interview_fields(
             interview_id,
-            coding_result=coding_result,
+            coding_result=best_result,
             assessment_state={**self._state(interview), "phase": "coding_complete"},
         )
-        interview.coding_result = coding_result
+        interview.coding_result = best_result
         final_assessment = await self._build_and_store_final_assessment(interview)
         await self._commit_transaction()
         return {
@@ -780,9 +824,25 @@ class InterviewService:
         except Exception as exc:
             logger.warning("RAG question retrieval failed for topic %s: %s", topic, exc)
 
-        # Deterministic, topic-locked fallback. It is neither random nor a
-        # competing RAG system.
+        # 1) A real question from the role's bank (no model call), 2) a deterministic, topic-locked template.
+        from ai_engine.services.question_bank_service import bank_fallback_question
         from ai_engine.services.question_controller import AdaptiveQuestionController
+
+        role_name = ((role_config or {}).get("selected_name") or (role_config or {}).get("name")) if role_config else None
+
+        def accept(text: str) -> bool:
+            # The same validation as generated questions (topic alignment uses the real resume context, if any).
+            return validate_question(text, topic, previous_questions, resume_context=resume_text)[0]
+
+        # Retrieval is synchronous (catalogue scan, possibly a query embedding): keep it off the event loop.
+        bank = await asyncio.to_thread(bank_fallback_question, role_name, topic, difficulty, previous_questions, accept)
+        if bank:
+            return str(bank["question"]).strip(), {
+                "source": "question_bank_fallback",
+                "category": bank.get("category") or "concept",
+                "intent": bank.get("intent") or "explain",
+                "technology": bank.get("technology"),
+            }
 
         fallback_candidates = AdaptiveQuestionController(topic).fallback_candidates(difficulty)
         fallback = fallback_candidates[0] if fallback_candidates else "What is your experience with this topic?"
@@ -914,6 +974,16 @@ class InterviewService:
         return levels.get((value or "").strip().lower(), "Easy")
 
     @staticmethod
+    def _best_coding_result(previous: Any, current: Dict[str, Any]) -> Dict[str, Any]:
+        def score(result: Any) -> float:
+            try:
+                return float((result or {}).get("coding_score"))
+            except (TypeError, ValueError, AttributeError):
+                return -1.0
+
+        return previous if isinstance(previous, dict) and score(previous) > score(current) else current
+
+    @staticmethod
     def _resume_context(resume_text: Optional[str], resume_match: Dict[str, Any]) -> Optional[str]:
         if not resume_text:
             return None
@@ -926,7 +996,8 @@ class InterviewService:
         # Only if there is strictly 0 content matching do we withhold resume context for pure foundational mode
         if resume_match.get("question_mode") == "foundational" and not has_matching:
             return None
-        return resume_text
+        # The full text is stored and analysed; prompts get a bounded excerpt (resumes may exceed the context).
+        return resume_text[:RESUME_PROMPT_CONTEXT_CHARS]
 
     @staticmethod
     def _state(interview: Any) -> Dict[str, Any]:
@@ -1038,6 +1109,9 @@ class InterviewService:
             "feedback": feedback["feedback"],
             "strengths": technical["strengths"],
             "improvements": technical["weaknesses"],
+            "correct_points": technical.get("correct_points") or [],
+            "misconceptions": technical.get("misconceptions") or [],
+            "example_answer": technical.get("example_answer") or "",
             "next_question": next_question,
             "difficulty": difficulty,
             "status": status,
@@ -1119,6 +1193,7 @@ class InterviewService:
                 "id",
                 "name",
                 "selected_name",
+                "custom",
                 "required_skills",
                 "important_topics",
                 "question_areas",

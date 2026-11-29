@@ -13,6 +13,7 @@ import { Sparkles, ArrowRight, FileText, Upload, X, Loader2 } from 'lucide-react
 import { motion } from 'framer-motion'
 
 import { PreInterviewAnalysisModal, Module1AnalysisResult } from '../../components/interview/PreInterviewAnalysisModal'
+import { StageProgress } from '../../components/interview/StageProgress'
 
 interface FormData {
   name: string
@@ -32,6 +33,8 @@ export default function HomePage() {
   const [analysisResult, setAnalysisResult] = useState<Module1AnalysisResult | null>(null)
   const [showAnalysisModal, setShowAnalysisModal] = useState(false)
   const [isAnalyzing, setIsAnalyzing] = useState(false)
+  const [analysisError, setAnalysisError] = useState<string | null>(null)
+  const analysisRequestRef = useRef(0)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const {
@@ -61,17 +64,26 @@ export default function HomePage() {
 
   const fetchResumeAnalysis = async (text: string, targetRole: string, candidateName: string) => {
     if (!text || !targetRole) return null
+    // Only the latest request may update the screen: a slow response for a previously selected
+    // role must never overwrite the analysis for the role that is selected now.
+    const requestId = ++analysisRequestRef.current
     try {
       setIsAnalyzing(true)
+      setAnalysisError(null)
       const res = await interviewService.analyzeResume(text, targetRole, candidateName)
       const data = res.data || res
+      if (requestId !== analysisRequestRef.current) return null
       setAnalysisResult(data)
       return data
     } catch (err) {
-      console.warn('[Home] Resume analysis error:', err)
+      if (requestId === analysisRequestRef.current) {
+        const message = err instanceof Error ? err.message : 'Resume analysis failed.'
+        setAnalysisResult(null)
+        setAnalysisError(`Resume analysis failed: ${message}`)
+      }
       return null
     } finally {
-      setIsAnalyzing(false)
+      if (requestId === analysisRequestRef.current) setIsAnalyzing(false)
     }
   }
 
@@ -96,7 +108,11 @@ export default function HomePage() {
 
           await fetchResumeAnalysis(resumeContext, selectedRole.trim(), getValues('name') || 'Candidate')
         } catch (err) {
-          console.warn('[Home] Validation or analysis error:', err)
+          if (!active) return
+          // Never leave the previous role's analysis on screen when the new role could not be analysed.
+          setAnalysisResult(null)
+          const message = err instanceof Error ? err.message : 'Resume analysis failed.'
+          setAnalysisError(`Resume analysis failed: ${message}`)
         }
       }
     }
@@ -163,6 +179,7 @@ export default function HomePage() {
     setResumeContext(null)
     setResumeError(null)
     setAnalysisResult(null)
+    setAnalysisError(null)
     setShowAnalysisModal(false)
     if (fileInputRef.current) {
       fileInputRef.current.value = ''
@@ -193,7 +210,8 @@ export default function HomePage() {
         setShowAnalysisModal(true)
       }
     } catch (err) {
-      console.warn('[Home] Preview analysis error:', err)
+      const message = err instanceof Error ? err.message : 'Resume analysis failed.'
+      setAnalysisError(`Resume analysis failed: ${message}`)
     }
   }
 
@@ -239,6 +257,8 @@ export default function HomePage() {
           setShowAnalysisModal(true)
           return
         }
+        // The analysis failed and its error is shown; do not silently start without it.
+        return
       }
 
       await proceedWithInterview()
@@ -273,32 +293,46 @@ export default function HomePage() {
     <div className="flex flex-col min-h-screen">
       <Header showHome={false} />
 
-      <main className="flex-1 px-4 py-12 md:px-6 lg:px-8">
+      <main id="main-content" tabIndex={-1} className="flex-1 px-4 py-8 outline-none sm:py-12 md:px-6 lg:px-8">
         <motion.div
-          className="max-w-2xl mx-auto space-y-12"
+          className="mx-auto max-w-2xl space-y-8 sm:space-y-10"
           variants={containerVariants}
           initial="hidden"
           animate="visible"
         >
           {/* Hero Section */}
-          <motion.section variants={itemVariants} className="text-center space-y-4 py-8">
-            <h2 className="text-4xl md:text-5xl font-bold text-text">
+          <motion.section variants={itemVariants} className="space-y-4 py-2 text-center sm:py-6">
+            <h2 className="text-3xl font-bold text-text sm:text-4xl md:text-5xl">
               Prepare for your interview
             </h2>
-            <p className="text-lg text-text-secondary">
+            <p className="text-base text-text-secondary sm:text-lg">
               Practice with questions tailored to your target role and experience.
+            </p>
+          </motion.section>
+
+          <motion.section variants={itemVariants} aria-labelledby="workflow-heading" className="space-y-3">
+            <h2 id="workflow-heading" className="text-sm font-semibold uppercase tracking-wider text-text-secondary">
+              How it works: four stages
+            </h2>
+            <StageProgress
+              current="resume"
+              completed={analysisResult ? ['resume'] : []}
+            />
+            <p className="text-sm text-text-secondary">
+              Stage 1 analyses your resume against the role (optional). Then a technical interview, an optional coding
+              test and a final report with a training plan.
             </p>
           </motion.section>
 
           <div className="flex justify-center items-center">
             {/* Form Section */}
             <motion.section variants={itemVariants} className="w-full">
-              <Card variant="elevated" className="space-y-6 p-8">
+              <Card variant="elevated" className="space-y-6 p-5 sm:p-8">
                 <div>
-                  <h3 className="text-2xl font-bold text-text">Start Interview</h3>
+                  <h2 className="text-2xl font-bold text-text">Start Interview</h2>
                 </div>
 
-                <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+                <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate aria-label="Start interview">
                   <Input
                     {...register('name', {
                       required: 'Name is required',
@@ -326,8 +360,8 @@ export default function HomePage() {
                   {/* Resume Upload */}
                   <div className="w-full space-y-2">
                     <div>
-                      <label className="block text-sm font-medium text-text">Resume (Optional)</label>
-                      <p className="text-sm text-text-secondary mt-1">Add your resume for questions tailored to your experience.</p>
+                      <p id="resume-label" className="block text-sm font-medium text-text">Resume (Optional)</p>
+                      <p id="resume-hint" className="mt-1 text-sm text-text-secondary">Add your resume for questions tailored to your experience.</p>
                     </div>
 
                     {!resumeFile ? (
@@ -335,17 +369,20 @@ export default function HomePage() {
                         type="button"
                         onClick={() => fileInputRef.current?.click()}
                         disabled={resumeLoading}
-                        className="w-full flex flex-col items-center justify-center gap-2 p-6 rounded-lg border-2 border-dashed border-surface-light text-text-secondary hover:border-primary hover:bg-surface-light/50 transition-all duration-200"
+                        aria-labelledby="resume-label resume-upload-text"
+                        aria-describedby="resume-hint"
+                        aria-busy={resumeLoading || undefined}
+                        className="flex w-full flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-border p-6 text-text-secondary transition-colors duration-200 hover:border-primary hover:bg-surface-light/50 disabled:cursor-wait"
                       >
                         {resumeLoading ? (
                           <>
-                            <Loader2 className="h-8 w-8 text-primary animate-spin" />
-                            <span className="text-sm">Processing resume...</span>
+                            <Loader2 className="h-8 w-8 animate-spin text-primary" aria-hidden />
+                            <span id="resume-upload-text" className="text-sm" role="status">Processing resume...</span>
                           </>
                         ) : (
                           <>
-                            <Upload className="h-8 w-8 text-primary" />
-                            <span className="text-sm font-medium">Upload Resume</span>
+                            <Upload className="h-8 w-8 text-primary" aria-hidden />
+                            <span id="resume-upload-text" className="text-sm font-medium text-text">Upload Resume</span>
                             <span className="text-xs">Supported format: PDF, DOCX</span>
                           </>
                         )}
@@ -354,14 +391,14 @@ export default function HomePage() {
                       <motion.div
                         initial={{ opacity: 0, y: 5 }}
                         animate={{ opacity: 1, y: 0 }}
-                        className="p-3.5 rounded-lg bg-primary/10 border border-primary/30 space-y-2.5"
+                        className="space-y-2.5 rounded-lg border border-primary/30 bg-primary/10 p-3.5"
                       >
                         <div className="flex items-center justify-between gap-3">
-                          <div className="flex items-center gap-3 min-w-0">
-                            <FileText className="h-8 w-8 text-primary flex-shrink-0" />
+                          <div className="flex min-w-0 items-center gap-3">
+                            <FileText className="h-8 w-8 flex-shrink-0 text-primary" aria-hidden />
                             <div className="min-w-0">
-                              <p className="font-medium text-text truncate text-sm">{resumeFile.name}</p>
-                              <p className="text-xs text-text-secondary">
+                              <p className="truncate text-sm font-medium text-text" title={resumeFile.name}>{resumeFile.name}</p>
+                              <p className="text-xs text-text-secondary" role="status" aria-live="polite">
                                 {analysisResult ? (
                                   <span className="text-primary font-semibold">
                                     Match: {analysisResult.role_match_score}/100 • {analysisResult.matched_areas?.length || 0} skills aligned{' '}
@@ -370,9 +407,14 @@ export default function HomePage() {
                                       : ''}
                                   </span>
                                 ) : isAnalyzing ? (
-                                  'Analyzing role fit...'
+                                  <span className="inline-flex items-center gap-1.5">
+                                    <Loader2 className="h-3 w-3 animate-spin text-primary" aria-hidden />
+                                    Analyzing role fit (this can take a moment)...
+                                  </span>
+                                ) : analysisError ? (
+                                  'Resume uploaded · analysis not available'
                                 ) : (
-                                  'Resume uploaded'
+                                  'Resume uploaded · choose a target role to see the match'
                                 )}
                               </p>
                             </div>
@@ -380,26 +422,26 @@ export default function HomePage() {
                           <button
                             type="button"
                             onClick={handleRemoveResume}
-                            className="p-1.5 rounded-lg text-text-secondary hover:text-error hover:bg-error/10 transition-colors"
-                            aria-label="Remove resume"
+                            className="rounded-lg p-2 text-text-secondary transition-colors hover:bg-error/10 hover:text-error"
+                            aria-label={`Remove resume ${resumeFile.name}`}
                           >
-                            <X className="h-4 w-4" />
+                            <X className="h-4 w-4" aria-hidden />
                           </button>
                         </div>
 
                         {/* Preview Analysis Button */}
-                        <div className="pt-1 border-t border-primary/20 flex items-center justify-between">
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-primary/20 pt-2">
                           <button
                             type="button"
                             onClick={handlePreviewAnalysis}
                             disabled={isAnalyzing}
-                            className="text-xs font-semibold text-primary hover:text-primary-light flex items-center gap-1.5 transition-colors"
+                            className="-mx-1 flex min-h-9 items-center gap-1.5 rounded px-1 text-xs font-semibold text-primary transition-colors hover:underline disabled:cursor-wait disabled:opacity-60"
                           >
-                            <Sparkles className="h-3.5 w-3.5" />
+                            <Sparkles className="h-3.5 w-3.5" aria-hidden />
                             {analysisResult ? 'View Match Breakdown & Gaps' : 'Preview Match Analysis'}
                           </button>
                           {analysisResult && (
-                            <span className="text-[11px] text-text-secondary">
+                            <span className="min-w-0 break-words text-[11px] text-text-secondary">
                               Target: <strong className="text-text">{analysisResult.selected_role}</strong>
                             </span>
                           )}
@@ -413,21 +455,26 @@ export default function HomePage() {
                       accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
                       onChange={handleResumeUpload}
                       className="hidden"
+                      tabIndex={-1}
+                      aria-hidden
                     />
 
+                    {analysisError && (
+                      <p className="text-sm text-error" role="alert" data-testid="analysis-error">{analysisError}</p>
+                    )}
                     {resumeError && (
                       <p className="text-sm text-error" role="alert">{resumeError}</p>
                     )}
                   </div>
 
                   {submitError && (
-                    <div className="p-3 rounded-lg bg-error/10 border border-error/20 text-error text-sm">
+                    <div className="rounded-lg border border-error/40 bg-error/10 p-3 text-sm text-error" role="alert">
                       {submitError}
                     </div>
                   )}
 
                   {error && (
-                    <div className="p-3 rounded-lg bg-error/10 border border-error/20 text-error text-sm">
+                    <div className="rounded-lg border border-error/40 bg-error/10 p-3 text-sm text-error" role="alert">
                       {error}
                     </div>
                   )}
@@ -441,10 +488,11 @@ export default function HomePage() {
                       variant="primary"
                       size="lg"
                       isLoading={isSubmitting || isLoading || isAnalyzing}
-                      className="w-full group"
+                      loadingText={isAnalyzing ? 'Analyzing resume...' : 'Starting interview...'}
+                      className="group w-full"
                     >
                       Start Interview
-                      <ArrowRight className="h-5 w-5 group-hover:translate-x-1 transition-transform" />
+                      <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" aria-hidden />
                     </Button>
                   </div>
                 </form>

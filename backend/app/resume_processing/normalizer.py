@@ -10,6 +10,7 @@ import re
 from typing import Dict, List, Optional, Set, Tuple
 
 from app.resume_processing.config import load_skill_aliases
+from app.resume_processing.evidence import WORD_PREFIX, skill_variants
 
 
 class SkillNormalizer:
@@ -33,7 +34,7 @@ class SkillNormalizer:
             aliases_set.add(canonical_clean.lower())
             self._alias_to_canonical[canonical_clean.lower()] = canonical_clean
 
-            for alias in aliases:
+            for alias in list(aliases) + sorted(skill_variants(canonical_clean)):
                 alias_clean = alias.strip().lower()
                 if alias_clean:
                     aliases_set.add(alias_clean)
@@ -101,13 +102,15 @@ class SkillNormalizer:
             # For words containing symbols like ++, #, ., -, handle boundaries carefully
             escaped = re.escape(alias)
             # If starts/ends with alphanumeric, require word boundary
-            prefix = r"(?<![a-zA-Z0-9])" if alias[0].isalnum() else r""
+            prefix = WORD_PREFIX if alias[0].isalnum() else r""
             suffix = r"(?![a-zA-Z0-9])" if alias[-1].isalnum() else r""
             pattern = rf"{prefix}{escaped}{suffix}"
 
-            match = re.search(pattern, text, re.IGNORECASE)
-            if match:
-                return canonical, match.group(0)
+            for match in re.finditer(pattern, text, re.IGNORECASE):
+                from app.resume_processing.evidence import ambiguous_match_ok
+
+                if ambiguous_match_ok(canonical, text, match.start(), match.end()):
+                    return canonical, match.group(0)
 
         return None
 
@@ -116,8 +119,17 @@ class SkillNormalizer:
 _normalizer_instance: Optional[SkillNormalizer] = None
 
 
+_normalizer_catalog_stamp: Optional[str] = None
+
+
 def get_normalizer() -> SkillNormalizer:
-    global _normalizer_instance
-    if _normalizer_instance is None:
+    """Shared normalizer, rebuilt when a different catalogue is loaded."""
+    global _normalizer_instance, _normalizer_catalog_stamp
+    from app.data.catalog import get_catalog
+
+    catalog = get_catalog()
+    stamp = f"{id(catalog)}:{catalog.loaded_at}"
+    if _normalizer_instance is None or stamp != _normalizer_catalog_stamp:
         _normalizer_instance = SkillNormalizer()
+        _normalizer_catalog_stamp = stamp
     return _normalizer_instance

@@ -9,7 +9,6 @@ import pytest
 from app.resume_processing.matcher import _phrase_in
 from app.resume_processing.service import get_resume_processing_service
 
-RESUMES = Path(__file__).resolve().parents[2] / "RESUME"
 BACKEND_TEXT = (
     "Senior Backend Engineer (Node.js & Go). Experience: built microservices with NestJS and PostgreSQL, "
     "asynchronous message brokers with RabbitMQ and Apache Kafka, Redis caching and distributed locks. "
@@ -37,10 +36,13 @@ def test_implied_evidence_and_language_alternatives():
     assert not {"Java", "Python", "C#"} & set(out.missing_areas)
 
 
-@pytest.mark.skipif(not RESUMES.exists(), reason="sample resumes not present")
 def test_role_match_discriminates_between_roles():
     service = get_resume_processing_service()
-    backend_pdf = (RESUMES / "3.Backend Developer Resume - Anitha Rajendran.pdf").read_bytes()
-    own = service.process(resume_data=backend_pdf, role="Backend Developer", filename="a.pdf").role_match_score
-    other = service.process(resume_data=backend_pdf, role="Data Analyst", filename="a.pdf").role_match_score
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parent / "fixtures"))
+    from resume_cases import CASES
+
+    text = next(c for c in CASES if c["id"] == "strong_backend")["text"]
+    own = service.process(resume_data=text, role="Backend Developer").role_match_score
+    other = service.process(resume_data=text, role="Data Analyst").role_match_score
     assert own >= 35 and other <= 15 and own - other >= 25

@@ -116,13 +116,55 @@ def test_extended_evaluation_orders_quality(client):
 
 
 @extended
-def test_extended_resume_analysis(client):
-    from app.resume_processing.ai_analyzer import _ANALYSIS_CACHE
+def test_extended_resume_analysis(client, monkeypatch):
+    """Real Ollama: AI resume insights are generated, validated and grounded."""
+    from app.resume_processing.ai_insights import get_insights_service
     from app.resume_processing.service import get_resume_processing_service
 
-    pdf = REPO / "RESUME" / "3.Backend Developer Resume - Anitha Rajendran.pdf"
-    _ANALYSIS_CACHE.clear()
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "fixtures"))
+    from resume_cases import CASES
+
+    monkeypatch.setenv("RESUME_AI_MODE", "sync")
+    get_insights_service().clear()
+    text = next(c for c in CASES if c["id"] == "strong_backend")["text"]
     t = time.perf_counter()
-    output = get_resume_processing_service().process(resume_data=pdf.read_bytes(), role="backend_developer", filename=pdf.name)
-    record("resume_analysis", total_s=round(time.perf_counter() - t, 1), source=output.analysis_source)
-    assert output.analysis_source == "hybrid"
+    output = get_resume_processing_service().process(resume_data=text, role="backend_developer")
+    record("resume_insights", total_s=round(time.perf_counter() - t, 1), status=output.ai_analysis_status,
+           model=output.ai_model)
+    assert output.ai_analysis_status == "ready" and output.analysis_source == "hybrid"
+    insights = output.ai_insights
+    assert insights["overall_assessment"] and insights["interview_prep"]["likely_questions"]
+    assert all(p["project"] in ("Ledger Service",) for p in insights["project_insights"])
+
+@extended
+def test_extended_report_explanation(client):
+    """Real Ollama: Stage 4 explanation is generated, grounded, and never restates scores."""
+    import json as _json
+    import time as _time
+
+    from app.domain.ai_report import get_report_explainer
+
+    assessment = {
+        "selected_role": "Backend Developer", "role_id": "backend_developer",
+        "stage_scores": {"stages": {
+            "role_match": {"score": 77.0, "measured": True, "detail": "Resume vs role requirements"},
+            "technical_knowledge": {"score": 30.0, "measured": True, "detail": "3 answers evaluated by the LLM"},
+            "coding": {"score": None, "measured": False, "detail": "Coding test not taken"}}},
+        "skill_gaps": {"missing_skills": ["Microservices"], "weak_topics": ["Caching"], "weak_concepts": ["cache invalidation"]},
+        "misconceptions_detected": ["Caching is the source of truth"],
+        "training_plan": {"focus_areas": [{"focus": "Caching", "reason": "Scored 2/10 in the technical interview"}]},
+    }
+    explainer = get_report_explainer()
+    explainer.clear()
+    t = _time.perf_counter()
+    job = explainer.submit(assessment, "Backend Developer", ["Microservices", "Caching"])
+    while explainer.get(job["job_id"])["status"] in ("pending", "running") and _time.perf_counter() - t < 400:
+        _time.sleep(1)
+    info = explainer.get(job["job_id"])
+    record("report_explanation", total_s=round(_time.perf_counter() - t, 1), status=info["status"], model=info.get("model"),
+           completion_tokens=info.get("completion_tokens"))
+    assert info["status"] == "ready", info.get("error")
+    ex = info["explanation"]
+    assert ex["overall_summary"] and ex["priorities"]
+    assert not any(ch in _json.dumps(ex) for ch in ("/100",)), "scores must not be restated"

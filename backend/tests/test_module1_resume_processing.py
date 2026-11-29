@@ -24,9 +24,9 @@ def test_datasets_loaded_dynamically():
 
     aliases = load_skill_aliases()
     assert "Python" in aliases
-    assert "Scikit-learn" in aliases
+    assert "Scikit-Learn" in aliases  # canonical skill name (role vocabulary spelling)
     assert "React" in aliases
-    assert "sklearn" in aliases["Scikit-learn"]
+    assert "sklearn" in aliases["Scikit-Learn"]
 
     scoring = load_scoring_config()
     assert "weights" in scoring
@@ -48,7 +48,7 @@ def test_ten_fixed_roles_resolution():
         "backend_developer",
         "data_analyst",
         "ai_engineer",
-        "ml_engineer",
+        "machine_learning_engineer",
         "full_stack_developer",
     ]
     roles = list_roles()
@@ -63,8 +63,8 @@ def test_ten_fixed_roles_resolution():
 def test_skill_aliases_normalization():
     """Verify skill aliases are normalized case-insensitively according to skill_aliases.json."""
     normalizer = get_normalizer()
-    assert normalizer.normalize("sklearn") == "Scikit-learn"
-    assert normalizer.normalize("scikit learn") == "Scikit-learn"
+    assert normalizer.normalize("sklearn") == "Scikit-Learn"
+    assert normalizer.normalize("scikit learn") == "Scikit-Learn"
     assert normalizer.normalize("nodejs") == "Node.js"
     assert normalizer.normalize("node js") == "Node.js"
     assert normalizer.normalize("node") == "Node.js"
@@ -108,7 +108,7 @@ def test_ml_engineer_acceptance_test():
     output = service.process(resume_text, role="ML Engineer")
 
     # 1. Output schema compliance
-    assert output.selected_role == "ML Engineer"
+    assert output.selected_role == "Machine Learning Engineer"
     assert 0 <= output.role_match_score <= 100
     assert hasattr(output.score_breakdown, "core_skills")
     assert hasattr(output.score_breakdown, "technical_concepts")

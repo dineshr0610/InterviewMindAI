@@ -7,7 +7,9 @@ Run with:
 
 from __future__ import annotations
 
+import asyncio
 import logging
+import socket
 import sys
 from pathlib import Path
 
@@ -68,13 +70,91 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         logger.warning("Database initialization skipped: %s", exc)
         logger.info("Will connect on first database access.")
 
+    if not await _load_dataset_catalog():
+        _ensure_catalog_retry()
     _start_local_ai()
 
     yield
 
+    await _stop_catalog_retry()
     logger.info("Shutting down %s...", settings.APP_NAME)
     await close_db()
     logger.info("Shutdown complete.")
+
+
+async def _load_dataset_catalog() -> bool:
+    """Load the canonical dataset from the active database. No fallback to repository files."""
+    from app.data.catalog import CatalogUnavailable, load_catalog, set_catalog
+
+    source = "local_sqlite" if (db_module.using_fallback_db or str(db_module.db_url).startswith("sqlite")) else "database"
+    try:
+        catalog = await load_catalog(db_module.engine, source)
+        set_catalog(catalog)
+        logger.info("Dataset catalogue loaded from %s (version %s): %s", source, catalog.dataset_version, catalog.counts)
+        return True
+    except CatalogUnavailable as exc:
+        set_catalog(None, str(exc))
+        logger.error("DATASET UNAVAILABLE: %s", exc)
+        return False
+
+
+# Bounded exponential backoff for reloading the catalogue after a failed load (transient DNS/network errors).
+DATASET_RETRY_INITIAL_SECONDS = 5.0
+DATASET_RETRY_MAX_SECONDS = 300.0
+_catalog_retry_task: "asyncio.Task | None" = None
+catalog_retry_state: dict = {"active": False, "attempts": 0, "next_retry_in_seconds": None, "last_error": None}
+
+
+def _backoff_delays():
+    """5, 10, 20, 40, 80, 160, 300, 300, ... seconds, with +-10% jitter so restarts do not synchronise."""
+    import random
+
+    delay = DATASET_RETRY_INITIAL_SECONDS
+    while True:
+        yield min(delay, DATASET_RETRY_MAX_SECONDS) * random.uniform(0.9, 1.1)
+        delay = min(delay * 2, DATASET_RETRY_MAX_SECONDS)
+
+
+def _ensure_catalog_retry() -> None:
+    """Start the retry loop unless one is already running (never two competing tasks)."""
+    global _catalog_retry_task
+    if _catalog_retry_task is not None and not _catalog_retry_task.done():
+        return
+    _catalog_retry_task = asyncio.create_task(_retry_dataset_catalog(), name="dataset-catalog-retry")
+
+
+async def _stop_catalog_retry() -> None:
+    global _catalog_retry_task
+    task, _catalog_retry_task = _catalog_retry_task, None
+    if task is not None and not task.done():
+        task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
+    catalog_retry_state.update(active=False, next_retry_in_seconds=None)
+
+
+async def _retry_dataset_catalog() -> None:
+    """Retry loading the catalogue until it succeeds. Until then data endpoints answer 503
+    DATASET_UNAVAILABLE; no other data source is substituted. A failed attempt never installs a
+    partial catalogue (load_catalog assembles the whole catalogue before it is published)."""
+    from app.data.catalog import catalog_status
+
+    catalog_retry_state.update(active=True, attempts=0, last_error=catalog_status().get("error"))
+    try:
+        for delay in _backoff_delays():
+            catalog_retry_state["next_retry_in_seconds"] = round(delay, 1)
+            await asyncio.sleep(delay)
+            catalog_retry_state["attempts"] += 1
+            if await _load_dataset_catalog():
+                logger.info("Dataset catalogue recovered after %d attempt(s).", catalog_retry_state["attempts"])
+                _start_local_ai()  # rebuild the semantic index from the recovered catalogue
+                return
+            catalog_retry_state["last_error"] = catalog_status().get("error")
+            logger.warning("Dataset catalogue still unavailable (attempt %d).", catalog_retry_state["attempts"])
+    finally:
+        catalog_retry_state.update(active=False, next_retry_in_seconds=None)
 
 
 def _start_local_ai() -> None:
@@ -195,11 +275,24 @@ def _register_exception_handlers(app: FastAPI) -> None:
             },
         )
 
+    from app.data.catalog import CatalogUnavailable
+
+    @app.exception_handler(CatalogUnavailable)
+    async def dataset_unavailable_handler(request: Request, exc: CatalogUnavailable) -> JSONResponse:
+        logger.error("Dataset unavailable on %s %s: %s", request.method, request.url.path, exc)
+        return JSONResponse(
+            status_code=503,
+            content={"success": False, "message": str(exc), "error_code": "DATASET_UNAVAILABLE"},
+        )
+
     @app.exception_handler(OperationalError)
     @app.exception_handler(InterfaceError)
     @app.exception_handler(DBAPIError)
     @app.exception_handler(asyncpg.PostgresError)
     @app.exception_handler(asyncpg.InterfaceError)
+    # Connection-level failures that asyncpg raises before SQLAlchemy can wrap them (refused, reset, DNS).
+    @app.exception_handler(ConnectionError)
+    @app.exception_handler(socket.gaierror)
     async def database_error_handler(request: Request, exc: Exception) -> JSONResponse:
         logger.error("Database error on %s %s: %s", request.method, request.url.path, exc)
         return JSONResponse(

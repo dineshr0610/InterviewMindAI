@@ -12,6 +12,16 @@ from langchain_core.documents import Document
 
 from ai_engine.vectorstores.supabase_store import SupabaseVectorRetriever
 from ai_engine.embeddings.embedding_provider import embedding_provider, EmbeddingProvider
+from ai_engine.vectorstores import supabase_store
+
+
+@pytest.fixture(autouse=True)
+def _pgvector_enabled(monkeypatch):
+    """These tests cover the opt-in pgvector path (PGVECTOR_ENABLED=true)."""
+    monkeypatch.setattr(supabase_store, "PGVECTOR_ENABLED", True)
+    supabase_store.circuit.reset()
+    yield
+    supabase_store.circuit.reset()
 
 
 def test_relevant_query_retrieval() -> None:
@@ -105,8 +115,11 @@ def test_embedding_generation_failure_handled_safely() -> None:
         assert len(docs) == 0
 
 
-def test_malformed_document_handled_safely() -> None:
+def test_malformed_document_handled_safely(monkeypatch) -> None:
     """Test 6: Malformed response row missing fields handled safely."""
+    # The REST call is mocked; fake (never contacted) settings make the store attempt it.
+    monkeypatch.setenv("SUPABASE_URL", "https://example.invalid")
+    monkeypatch.setenv("SUPABASE_SECRET_KEY", "test-key-not-real")
     retriever = SupabaseVectorRetriever(k=2, similarity_threshold=0.0)
 
     mock_rows = [

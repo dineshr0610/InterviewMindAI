@@ -3,7 +3,7 @@
 Everything here is deterministic and derived from measured results. A stage
 that was not completed is reported as ``measured: False`` with a null score
 and is excluded from the overall score (never filled with a placeholder).
-Resources come from ``data/training/learning_resources.json``.
+Resources come from the canonical catalogue (training_topics / training_resources).
 """
 
 from __future__ import annotations
@@ -14,7 +14,6 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-RESOURCES_PATH = Path(__file__).resolve().parents[2] / "data" / "training" / "learning_resources.json"
 
 # Relative weights of measured stages in the overall score (re-normalised over measured stages).
 STAGE_WEIGHTS = {
@@ -27,16 +26,24 @@ STAGE_WEIGHTS = {
 }
 
 
-@lru_cache(maxsize=1)
 def load_topics() -> List[Dict[str, Any]]:
-    try:
-        return json.loads(RESOURCES_PATH.read_text(encoding="utf-8"))["topics"]
-    except (OSError, ValueError, KeyError):
-        return []
+    """Training topics/resources from the canonical catalogue."""
+    from app.data.catalog import get_catalog
+
+    return get_catalog().training_topics
 
 
 def match_topic(text: str) -> Optional[Dict[str, Any]]:
-    """Map a free-text gap/topic to the best resource topic by alias match (longest alias wins)."""
+    """Map a gap/topic to a resource topic.
+
+    A canonical skill name is resolved through the database relationship ``training_topic_skills`` first;
+    free text falls back to topic-alias matching (longest alias wins).
+    """
+    from app.data.catalog import get_catalog
+
+    linked = get_catalog().topics_for_skill(text)
+    if linked:
+        return linked[0]
     lowered = f" {(text or '').lower()} "
     best, best_len = None, 0
     for topic in load_topics():

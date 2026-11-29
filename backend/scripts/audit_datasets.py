@@ -19,7 +19,10 @@ BACKEND = Path(__file__).resolve().parent.parent
 ROOT = BACKEND.parent
 sys.path.insert(0, str(BACKEND))
 
+from app.data.catalog import use_source_bundle_for_tools  # noqa: E402
 from app.domain.roles import list_roles  # noqa: E402
+
+use_source_bundle_for_tools()  # offline tool: role catalogue from data/sources (labelled source_bundle)
 
 CATALOGUE_IDS = {r["id"] for r in list_roles()}
 CATALOGUE_NAMES = {r["name"].lower() for r in list_roles()} | {n.lower() for r in list_roles() for n in r.get("aliases", [])}
@@ -81,28 +84,31 @@ def main() -> None:
     data = BACKEND / "data"
     report = {"role_catalogue": sorted(CATALOGUE_IDS), "datasets": []}
 
+    src = data / "sources"
+    legacy = ROOT / "archive" / "legacy_datasets"
     jsonl_sets = [
-        ("Question bank V3 (canonical)", data / "question_bank_v3" / "canonical_questions.jsonl", "question",
-         "QuestionBankService local retrieval + local semantic index; pgvector seed"),
-        ("Question bank V3 (quarantine)", data / "question_bank_v3" / "quarantine_questions.jsonl", "question", None),
-        ("Curated question bank V1", data / "curated_question_bank_v1.jsonl", "question", None),
-        ("Interview question bank V2", data / "interview_question_bank_v2.jsonl", "question", None),
-        ("Interview question bank V2 (generated)", data / "interview_question_bank_v2_generated.jsonl", "question",
-         "QuestionBankService fallback path only if V3 file is missing"),
-        ("Interview question bank V2 (pre role normalisation)",
-         data / "interview_question_bank_v2_generated.pre_role_normalization.jsonl", "question", None),
-        ("Knowledge base: real_technical_dataset", data / "knowledge_base" / "real_technical_dataset.jsonl", "content",
-         "ingest scripts (pgvector), not the runtime"),
-        ("Knowledge base: technical_knowledge_5000", data / "knowledge_base" / "technical_knowledge_5000.jsonl", "content",
-         "ingest scripts (pgvector), not the runtime"),
+        ("Question bank V3 (canonical source)", src / "questions" / "canonical_questions.jsonl", "question",
+         "import source -> technical_questions (runtime reads the DB)"),
+        ("Question bank V3 (quarantine source)", src / "questions" / "quarantine_questions.jsonl", "question",
+         "import source -> dataset_review_queue (never active)"),
+        ("ARCHIVED Curated question bank V1", legacy / "curated_question_bank_v1.jsonl", "question", "archived; source of reference answers"),
+        ("ARCHIVED Interview question bank V2", legacy / "interview_question_bank_v2.jsonl", "question", "archived; source of reference answers"),
+        ("ARCHIVED Interview question bank V2 (generated)", legacy / "interview_question_bank_v2_generated.jsonl", "question",
+         "archived; source of reference answers"),
+        ("ARCHIVED V2 (pre role normalisation)", legacy / "interview_question_bank_v2_generated.pre_role_normalization.jsonl",
+         "question", "archived; not used"),
+        ("ARCHIVED Knowledge base: real_technical_dataset", legacy / "knowledge_base" / "real_technical_dataset.jsonl",
+         "content", "archived; not used"),
+        ("ARCHIVED Knowledge base: technical_knowledge_5000", legacy / "knowledge_base" / "technical_knowledge_5000.jsonl",
+         "content", "archived; not used"),
     ]
     for name, path, key, used in jsonl_sets:
         if path.exists():
             rows, bad = load_jsonl(path)
             report["datasets"].append(audit_records(name, path, rows, bad, text_key=key, used_by=used))
 
-    coding = json.loads((data / "coding" / "coding_problems.json").read_text(encoding="utf-8"))["problems"]
-    entry = audit_records("Coding problems", data / "coding" / "coding_problems.json", coding, text_key="statement",
+    coding = json.loads((src / "coding" / "coding_problems.json").read_text(encoding="utf-8"))["problems"]
+    entry = audit_records("Coding problems", src / "coding" / "coding_problems.json", coding, text_key="statement",
                           role_keys=(), used_by="Stage 3 (app/domain/coding.py)")
     role_counts = collections.Counter(r for p in coding for r in p["roles"])
     entry.update({
@@ -111,14 +117,14 @@ def main() -> None:
         "catalogue_roles_without_problems": sorted(CATALOGUE_IDS - set(role_counts)),
         "examples": sum(len(p["examples"]) for p in coding),
         "hidden_tests": sum(len(p["hidden_tests"]) for p in coding),
-        "reference_solutions_present": sum((data / "coding" / p["reference_solution"]).exists() for p in coding),
+        "reference_solutions_present": sum((src / "coding" / p["reference_solution"]).exists() for p in coding),
     })
     report["datasets"].append(entry)
 
-    topics = json.loads((data / "training" / "learning_resources.json").read_text(encoding="utf-8"))
+    topics = json.loads((src / "training" / "learning_resources.json").read_text(encoding="utf-8"))
     report["datasets"].append({
         "name": "Learning resources (training plans)",
-        "path": "backend/data/training/learning_resources.json",
+        "path": "backend/data/sources/training/learning_resources.json",
         "records": len(topics["topics"]),
         "resources": sum(len(t["resources"]) for t in topics["topics"]),
         "links_checked_on": topics.get("links_checked_on"),
@@ -126,21 +132,21 @@ def main() -> None:
         "used_by": "Stage 4 training plan (app/domain/training_plan.py)",
     })
 
-    evals = data / "evaluation" / "answer_evaluation_cases.jsonl"
+    evals = src / "evaluation" / "answer_evaluation_cases.jsonl"
     if evals.exists():
         rows, bad = load_jsonl(evals)
         report["datasets"].append(audit_records("Answer evaluation cases", evals, rows, bad, text_key="answer",
                                                 role_keys=("role",), used_by="tests (labelled regression/smoke cases)"))
 
-    rr = json.loads((ROOT / "role_requirements.json").read_text(encoding="utf-8"))
-    tr = json.loads((BACKEND / "app" / "resume_processing" / "data" / "technical_roles.json").read_text(encoding="utf-8"))
+    rr = json.loads((src / "roles" / "role_requirements_esco.json").read_text(encoding="utf-8"))
+    tr = json.loads((src / "roles" / "technical_roles.json").read_text(encoding="utf-8"))
     tr_roles = tr["roles"] if isinstance(tr.get("roles"), (list, dict)) else []
     tr_ids = list(tr_roles) if isinstance(tr_roles, dict) else [r.get("id") or r.get("role_id") for r in tr_roles]
     report["role_data"] = {
-        "role_requirements.json": {"roles": sorted(rr.get("roles", {})), "source": rr.get("source"),
-                                   "used_by": "skill-importance ranking in ai_engine/services/interview_service.py",
+        "role_requirements_esco.json (source)": {"roles": sorted(rr.get("roles", {})), "source": rr.get("source"),
+                                   "used_by": "attached to job_roles.profile.esco (reference only); Stage 2 ranking now uses role_skills (all 10 roles)",
                                    "catalogue_roles_missing": sorted(CATALOGUE_IDS - set(rr.get("roles", {})))},
-        "technical_roles.json": {"roles": tr_ids, "used_by": "Stage 1 resume processing",
+        "technical_roles.json (source)": {"roles": tr_ids, "used_by": "import source -> skills / role_skills",
                                  "catalogue_roles_missing": sorted(CATALOGUE_IDS - set(map(str, tr_ids)))},
         "domain role catalogue (app/domain/roles.py)": sorted(CATALOGUE_IDS),
     }

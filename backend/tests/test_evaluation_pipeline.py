@@ -212,9 +212,9 @@ def test_coding_result_flows_into_stage_scores():
 
 def test_reference_answer_is_attached_only_for_exact_bank_questions():
     import json
-    from ai_engine.services.evaluation_service import _REFERENCE_PATH, find_reference_answer
+    from ai_engine.services.evaluation_service import _reference_index, find_reference_answer
 
-    first = json.loads(_REFERENCE_PATH.read_text(encoding="utf-8").splitlines()[0])
+    first = next(iter(_reference_index().values()))
     assert find_reference_answer(first["question"].upper())["id"] == first["id"]
     assert find_reference_answer("A question that is not in the bank at all?") is None
 
@@ -241,7 +241,7 @@ class TwoPassClient(FakeClient):
 
 
 def test_second_pass_fills_misconceptions_only_for_clearly_wrong_on_topic_answers():
-    wrong = TwoPassClient(evaluation(1, technical_correctness=1))
+    wrong = TwoPassClient(evaluation(1, technical_correctness=1, relevance=7))
     r = EvaluationService(client=wrong).evaluate(QUESTION, "A B-tree index hashes keys so range queries are O(1).", "DB")
     assert r["misconceptions"] == ["Claims B-trees hash keys"] and r["misconception_source"] == "second_pass"
 
@@ -249,6 +249,23 @@ def test_second_pass_fills_misconceptions_only_for_clearly_wrong_on_topic_answer
     r = EvaluationService(client=correct).evaluate(QUESTION, "A B-tree keeps keys sorted so range scans walk leaf pages.", "DB")
     assert correct.chat_calls == 0 and r["misconceptions"] == []
 
-    offtopic = TwoPassClient(evaluation(0, technical_correctness=0))
+    offtopic = TwoPassClient(evaluation(0, technical_correctness=0, relevance=1))
     r = EvaluationService(client=offtopic).evaluate(QUESTION, "I enjoy agile teams and clear stakeholder communication.", "DB")
     assert offtopic.chat_calls == 0 and r["misconceptions"] == []
+
+    # Regression (live run): a correct statement about a *different* topic shares words with the
+    # question but is irrelevant, not false; it must not become a misconception.
+    true_but_offtopic = TwoPassClient(evaluation(0, technical_correctness=0, relevance=0))
+    r = EvaluationService(client=true_but_offtopic).evaluate(
+        "How would you design idempotency for a POST /transactions endpoint?",
+        "I would add a composite B-tree index on (user_id, created_at) and check EXPLAIN ANALYZE.", "API")
+    assert true_but_offtopic.chat_calls == 0 and r["misconceptions"] == []
+
+    # Regression (real qwen3:4b): the small model rates a confidently WRONG on-topic answer as irrelevant
+    # (relevance 1). Two shared question terms ("b-tree", "range") prove it is on topic, so the false
+    # claim must still be reported.
+    wrong_low_relevance = TwoPassClient(evaluation(0, technical_correctness=0, relevance=1))
+    r = EvaluationService(client=wrong_low_relevance).evaluate(
+        "How does a B-tree index speed up a range query in PostgreSQL?",
+        "A B-tree hashes every key into a bucket, so range queries take constant time.", "DB")
+    assert wrong_low_relevance.chat_calls == 1 and r["misconceptions"] == ["Claims B-trees hash keys"]

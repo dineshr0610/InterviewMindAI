@@ -5,6 +5,8 @@ from __future__ import annotations
 from typing import Any, Dict, List, Literal, Optional
 from pydantic import BaseModel, Field
 
+from app.utils.resume import MAX_RESUME_TEXT_CHARS
+
 
 class ScoreBreakdown(BaseModel):
     core_skills: float = Field(..., ge=0, le=100, description="Core skills score (0-100)")
@@ -21,6 +23,28 @@ class MatchedArea(BaseModel):
     section: str = Field(..., description="Section of resume: Projects, Experience, Skills, Certifications, etc.")
     source: str = Field(..., description="Specific project name, company, or section context")
     evidence: str = Field(..., description="Concrete sentence or phrase extracted from resume proving usage")
+    evidence_type: str = Field(
+        default="explicit",
+        description="explicit (skill named) | equivalent (specific instance named) | implied (related work only)",
+    )
+    matched_phrase: Optional[str] = Field(default=None, description="Exact resume phrase that matched")
+    reason: Optional[str] = Field(default=None, description="Why this evidence supports (or only suggests) the skill")
+    # Added in scoring 2.1 (backward compatible; older clients ignore them).
+    evidence_class: Optional[str] = Field(
+        default=None,
+        description="direct | equivalent | partial | listed_only (missing skills are reported in missing_areas)",
+    )
+    counts_as_practical: bool = Field(default=False, description="True when the evidence is use in Projects or Work")
+    match_confidence: Optional[float] = Field(
+        default=None, ge=0.0, le=1.0,
+        description="How certain it is that the phrase refers to this skill (not the candidate's proficiency)",
+    )
+    evidence_strength: Optional[str] = Field(
+        default=None, description="demonstrated (projects/work) | stated (summary, achievements) | listed (skills) | other",
+    )
+    supporting_evidence: List[Dict[str, str]] = Field(
+        default_factory=list, description="Other verbatim resume evidence for the same skill (section, phrase, quote)",
+    )
 
 
 class InterviewContextItem(BaseModel):
@@ -86,15 +110,38 @@ class Module1Output(BaseModel):
             "role_match_score and score_breakdown are ALWAYS deterministic."
         ),
     )
+    required_coverage: Optional[float] = Field(default=None, description="Required-skill coverage 0-100 (scoring v2)")
+    preferred_coverage: Optional[float] = Field(default=None, description="Preferred-skill coverage 0-100; null if the role has none")
+    practical_evidence: Optional[float] = Field(default=None, description="Required skills shown in project/work use, 0-100")
+    resume_completeness: Optional[float] = Field(default=None, description="Share of standard resume sections present, 0-100")
+    missing_sections: List[str] = Field(default_factory=list, description="Standard sections not found in the resume")
+    missing_preferred: List[str] = Field(default_factory=list, description="Entries of missing_areas that are nice-to-have (preferred), not required")
+    has_work_experience: Optional[bool] = Field(default=None, description="Whether a work-experience section was found")
+    score_explanation: List[str] = Field(default_factory=list, description="Plain-language explanation of every score")
+    scoring_version: Optional[str] = Field(default=None, description="Version of the documented scoring rules")
+    ai_insights: Optional[Dict[str, Any]] = Field(
+        default=None,
+        description="AI-generated (local Ollama) interpretation: assessment, role fit, projects, improvements, "
+                    "interview prep. Grounded against the resume; never evidence, never changes scores.",
+    )
+    ai_job_id: Optional[str] = Field(default=None, description="Poll GET /api/interview/resume/ai-insights/{ai_job_id}")
+    ai_model: Optional[str] = Field(default=None, description="Ollama model that produced ai_insights")
+    ai_error: Optional[str] = Field(default=None, description="Why AI insights failed (no resume content)")
+    ai_mode: Optional[str] = Field(default=None, description="RESUME_AI_MODE in effect: on | sync | off")
     ai_analysis_status: Optional[str] = Field(
         default=None,
-        description="ready | pending (local model still working; deterministic results shown) | failed | disabled",
+        description=(
+            "ready | pending (local model still working; deterministic results shown) | failed | disabled | "
+            "skipped (no evidenced skill, so there is nothing to interpret; reason in ai_error)"
+        ),
     )
 
 
 class Module1AnalysisRequest(BaseModel):
     role: str = Field(..., description="Selected technical role name or role_id")
-    resume_text: Optional[str] = Field(None, description="Pre-extracted or raw resume text")
+    resume_text: Optional[str] = Field(
+        None, max_length=MAX_RESUME_TEXT_CHARS, description="Pre-extracted or raw resume text",
+    )
     candidate_name: Optional[str] = Field(None, description="Candidate name (optional)")
 
 

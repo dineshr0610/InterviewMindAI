@@ -47,39 +47,17 @@ _SCORING_CONFIG_CACHE: Optional[Dict[str, Any]] = None
 
 
 def load_technical_roles(force_reload: bool = False) -> Dict[str, Any]:
-    """Load role knowledge base from technical_roles.json dynamically."""
-    global _TECHNICAL_ROLES_CACHE
-    if _TECHNICAL_ROLES_CACHE is not None and not force_reload:
-        return _TECHNICAL_ROLES_CACHE
+    """Stage 1 role definitions, built from the canonical catalogue (role_skills table)."""
+    from app.data.catalog import get_catalog
 
-    filepath = _find_file("technical_roles.json", _DATA_DIR_CANDIDATES)
-    try:
-        with open(filepath, "r", encoding="utf-8") as f:
-            data = json.load(f)
-        _TECHNICAL_ROLES_CACHE = data
-        logger.info("Loaded technical roles from %s (%d roles)", filepath, len(data.get("roles", [])))
-        return data
-    except Exception as exc:
-        logger.error("Failed to load technical_roles.json from %s: %s", filepath, exc)
-        raise RuntimeError(f"Could not load technical_roles.json: {exc}") from exc
+    return get_catalog().technical_roles_view()
 
 
 def load_skill_aliases(force_reload: bool = False) -> Dict[str, List[str]]:
-    """Load canonical skill aliases dictionary dynamically from skill_aliases.json."""
-    global _SKILL_ALIASES_CACHE
-    if _SKILL_ALIASES_CACHE is not None and not force_reload:
-        return _SKILL_ALIASES_CACHE
+    """Canonical skill aliases from the catalogue (skills.aliases)."""
+    from app.data.catalog import get_catalog
 
-    filepath = _find_file("skill_aliases.json", _DATA_DIR_CANDIDATES)
-    try:
-        with open(filepath, "r", encoding="utf-8") as f:
-            data = json.load(f)
-        _SKILL_ALIASES_CACHE = data
-        logger.info("Loaded skill aliases from %s (%d canonical skills)", filepath, len(data))
-        return data
-    except Exception as exc:
-        logger.error("Failed to load skill_aliases.json from %s: %s", filepath, exc)
-        raise RuntimeError(f"Could not load skill_aliases.json: {exc}") from exc
+    return get_catalog().skill_aliases_view()
 
 
 def load_scoring_config(force_reload: bool = False) -> Dict[str, Any]:
@@ -138,7 +116,7 @@ def normalize_role_name(role_identifier: str) -> str:
     if "ai engineer" in r or "artificial intelligence" in r or "genai" in r or "llm" in r:
         return "AI Engineer"
     if "ml engineer" in r or "machine learning" in r or "ml" in words:
-        return "ML Engineer"
+        return "Machine Learning Engineer"
         
     return role_identifier.strip().title()
 

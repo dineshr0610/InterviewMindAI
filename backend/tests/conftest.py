@@ -18,6 +18,73 @@ from httpx import AsyncClient, ASGITransport
 
 from main import app
 
+_SOURCE_CATALOG = None
+
+
+def pytest_configure(config):
+    """Load the canonical catalogue for tests from the versioned source files.
+
+    Production reads it from the database (Supabase). Tests use the same normalisation
+    pipeline in memory (``source='source_bundle'``) so they need no database.
+    """
+    global _SOURCE_CATALOG
+    from app.data.bundle import build_bundle
+    from app.data.catalog import catalog_from_bundle, set_catalog
+
+    _SOURCE_CATALOG = catalog_from_bundle(build_bundle())
+    set_catalog(_SOURCE_CATALOG)
+
+
+@pytest.fixture(autouse=True)
+def canonical_catalog():
+    """Each test starts with the source catalogue (tests may replace it)."""
+    from app.data.catalog import set_catalog
+
+    set_catalog(_SOURCE_CATALOG)
+    yield
+    set_catalog(_SOURCE_CATALOG)
+
+
+@pytest.fixture(scope="session")
+def _unit_test_db_url(tmp_path_factory) -> str:
+    return f"sqlite+aiosqlite:///{tmp_path_factory.mktemp('db') / 'unit_tests.db'}"
+
+
+@pytest.fixture(autouse=True)
+def isolated_database(request, monkeypatch, _unit_test_db_url):
+    """Unit tests never touch a remote database.
+
+    ``app.core.database`` builds its engine at import time from DATABASE_URL in backend/.env (the Supabase
+    pooler). Without this fixture, any code path that uses the global engine (health ping, startup, routes
+    without a session override) opened real network connections. Every test gets a local SQLite engine, and
+    any attempt to open a PostgreSQL connection fails loudly. Real-database tests opt out with
+    ``@pytest.mark.supabase_integration``.
+    """
+    if request.node.get_closest_marker("supabase_integration"):
+        yield
+        return
+    import asyncpg
+    from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+    from app.core import database as db_module
+
+    engine = db_module._build_engine(_unit_test_db_url)
+    monkeypatch.setattr(db_module, "engine", engine)
+    monkeypatch.setattr(db_module, "db_url", _unit_test_db_url)
+    monkeypatch.setattr(db_module, "async_session_factory",
+                        async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False))
+    monkeypatch.setattr(db_module, "using_fallback_db", False)
+
+    async def _no_remote_postgres(*args, **kwargs):
+        raise RuntimeError("Unit tests must not connect to a PostgreSQL server (use @pytest.mark.supabase_integration).")
+
+    monkeypatch.setattr(asyncpg, "connect", _no_remote_postgres)
+    yield
+    try:
+        asyncio.get_event_loop().run_until_complete(engine.dispose())
+    except Exception:  # pragma: no cover - best effort cleanup
+        pass
+
 
 @pytest.fixture(scope="session")
 def event_loop() -> Generator[asyncio.AbstractEventLoop, None, None]:
@@ -58,13 +125,17 @@ def offline_local_ai(request, monkeypatch):
 
     from ai_engine.providers import ollama_client
     from ai_engine.vectorstores import supabase_store
-    from app.resume_processing import ai_analyzer
+    from app.resume_processing.ai_insights import get_insights_service
 
     ollama_client.set_ollama_client(OfflineOllamaClient())
-    ai_analyzer._ANALYSIS_CACHE.clear()
+    get_insights_service().clear()
     supabase_store.circuit.reset()
+    # Unit tests never reach a remote database: the pgvector store reads these at call time.
+    monkeypatch.setenv("DATABASE_URL", "")
+    monkeypatch.setenv("SUPABASE_URL", "")
+    monkeypatch.setenv("SUPABASE_SECRET_KEY", "")
     monkeypatch.setenv("AI_WARMUP_ON_STARTUP", "false")
-    monkeypatch.setenv("RESUME_AI_MODE", "sync")  # LLM is mocked; background mode has its own tests
+    monkeypatch.setenv("RESUME_AI_MODE", "off")  # AI insights have their own tests with a fake Ollama client
     monkeypatch.setattr("app.core.config.settings.AI_WARMUP_ON_STARTUP", False)
     monkeypatch.setattr("app.core.config.settings.LOCAL_SEMANTIC_INDEX", False)
 
@@ -82,7 +153,7 @@ def offline_local_ai(request, monkeypatch):
     monkeypatch.setattr(OllamaChatModel, "invoke", mock_invoke)
     yield
     ollama_client.set_ollama_client(None)
-    ai_analyzer._ANALYSIS_CACHE.clear()
+    get_insights_service().clear()
 
 
 @pytest.fixture

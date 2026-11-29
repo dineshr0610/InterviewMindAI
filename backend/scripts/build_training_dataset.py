@@ -1,6 +1,6 @@
 """Source of truth for the learning-resource dataset used by Stage 4 training plans.
 
-Writes ``data/training/learning_resources.json``. Every resource is an official
+Writes ``data/sources/training/learning_resources.json`` (an import source). Every resource is an official
 documentation or well-known open learning page; ``--check-links`` verifies each
 URL responds (records the date checked). Practice tasks are written for this
 project and are suggestions, not validated curricula.
@@ -15,7 +15,7 @@ import datetime as dt
 import json
 from pathlib import Path
 
-OUT = Path(__file__).resolve().parent.parent / "data" / "training" / "learning_resources.json"
+OUT = Path(__file__).resolve().parent.parent / "data" / "sources" / "training" / "learning_resources.json"
 
 
 def t(tid, aliases, category, resources, practice):

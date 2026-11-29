@@ -1,8 +1,8 @@
-"""End-to-end interview journey against a running backend (uses the same calls as the React app).
+r"""End-to-end interview journey against a running backend (uses the same calls as the React app).
 
 Usage (backend must be running, e.g. ``uvicorn main:app --port 8000``)::
 
-    python scripts/e2e_interview_smoke.py --base http://localhost:8000 --resume "../RESUME/3.Backend Developer Resume - Anitha Rajendran.pdf"
+    python scripts/e2e_interview_smoke.py --base http://localhost:8000 --resume path	o\synthetic_resume.pdf
 
 Prints each step with timings; exits non-zero if any step fails.
 """
@@ -92,10 +92,11 @@ def main() -> int:
     t = time.perf_counter()
     problem = data(c.post(f"/api/interview/{interview_id}/coding/problem", json={}))["problem"]
     step(f"coding problem: {problem['id']} ({problem['difficulty']}), {problem.get('hidden_test_count')} hidden tests", t)
-    import json as _json
-    dataset = _json.loads((Path(__file__).resolve().parent.parent / "data" / "coding" / "coding_problems.json").read_text(encoding="utf-8"))
-    ref = next(p for p in dataset["problems"] if p["id"] == problem["id"])["reference_solution"]
-    source = (Path(__file__).resolve().parent.parent / "data" / "coding" / ref).read_text(encoding="utf-8")
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    from app.data.catalog import use_source_bundle_for_tools
+
+    source = next(p["reference_solution_code"] for p in use_source_bundle_for_tools().coding_problems
+                  if p["id"] == problem["id"])
     t = time.perf_counter()
     sub = data(c.post(f"/api/interview/{interview_id}/coding/submit", json={"problem_id": problem["id"], "source_code": source}))
     r = sub["result"]

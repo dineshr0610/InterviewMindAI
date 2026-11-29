@@ -307,6 +307,15 @@ class AdaptiveQuestionController:
         
         return candidates
 
+    def fallback(self, difficulty: str = "Medium", previous_questions: list[str] | None = None) -> str:
+        """First deterministic template question that was not already asked (never raises)."""
+        asked = {q.strip().lower() for q in (previous_questions or []) if q}
+        candidates = self.fallback_candidates(difficulty)
+        for candidate in candidates:
+            if candidate.strip().lower() not in asked:
+                return candidate
+        return candidates[-1] if candidates else f"What is your experience with {self.topic or 'this topic'}?"
+
     def validate(
         self,
         question: str,

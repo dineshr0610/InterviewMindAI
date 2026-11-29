@@ -34,18 +34,19 @@ function ControlButton({
       type="button"
       onClick={onClick}
       title={title}
+      aria-label={`${label}: ${title}`}
       aria-pressed={active}
       className={cn(
-        'flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition-all duration-200',
+        'flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition-colors duration-200',
         danger
           ? 'border-error/50 bg-error/10 text-error hover:bg-error/20'
           : active
-            ? 'border-surface-light bg-surface-light text-text hover:bg-surface-light/80'
-            : 'border-surface-light bg-surface/60 text-text-secondary hover:text-text hover:bg-surface-light/50'
+            ? 'border-border bg-surface-light text-text hover:bg-surface-light/80'
+            : 'border-border bg-surface/60 text-text-secondary hover:bg-surface-light/50 hover:text-text'
       )}
     >
       {children}
-      <span className="hidden sm:inline">{label}</span>
+      <span className="hidden sm:inline" aria-hidden>{label}</span>
     </button>
   )
 }
@@ -64,7 +65,7 @@ export function InterviewControls({
   const micOff = !isMicrophoneActive
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center justify-center gap-2" role="group" aria-label="Media controls">
       <ControlButton
         label={micOff ? 'Muted' : 'Mic'}
         active={isMicrophoneActive}

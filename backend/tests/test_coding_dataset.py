@@ -13,17 +13,15 @@ from app.domain import coding
 from app.domain.code_sandbox import run_python_function, values_equal
 from app.domain.roles import list_roles
 
-DATA = Path(coding.DATASET_PATH)
 REQUIRED = {"id", "title", "roles", "difficulty", "language", "function_name", "starter", "statement",
-            "examples", "hidden_tests", "reference_solution", "reference_time_complexity", "provenance"}
+            "examples", "hidden_tests", "reference_solution_code", "reference_time_complexity", "provenance"}
 
 
 def _reference(problem):
-    path = DATA.parent / problem["reference_solution"]
-    spec = importlib.util.spec_from_file_location(problem["id"], path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return getattr(module, problem["function_name"]), path.read_text(encoding="utf-8")
+    source = problem["reference_solution_code"]
+    namespace: dict = {}
+    exec(compile(source, f"<reference:{problem['id']}>", "exec"), namespace)  # trusted project code
+    return namespace[problem["function_name"]], source
 
 
 def test_schema_and_unique_ids():

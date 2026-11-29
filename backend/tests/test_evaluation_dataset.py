@@ -5,7 +5,7 @@ from pathlib import Path
 
 from app.domain.roles import list_roles
 
-PATH = Path(__file__).resolve().parents[1] / "data" / "evaluation" / "answer_evaluation_cases.jsonl"
+PATH = Path(__file__).resolve().parents[1] / "data" / "sources" / "evaluation" / "answer_evaluation_cases.jsonl"
 
 
 def test_evaluation_cases_schema():

@@ -29,6 +29,7 @@ from app.resume_processing.config import normalize_role_name
 from app.utils.resume import (
     ALLOWED_MIME_TYPES,
     MAX_RESUME_SIZE_BYTES,
+    MAX_RESUME_TEXT_CHARS,
     extract_text_from_file,
     extract_text_from_pdf,
 )
@@ -38,7 +39,9 @@ router = APIRouter(prefix="/api/interview", tags=["Interview"])
 
 
 async def get_interview_service(
-    db: AsyncSession = Depends(get_db_session),
+    # scope="function": commit (or roll back) BEFORE the response is sent, so a client never receives a success
+    # response for data that then fails to commit (FastAPI otherwise runs this cleanup after the response).
+    db: AsyncSession = Depends(get_db_session, scope="function"),
 ) -> InterviewService:
     """Dependency that creates an InterviewService instance with an active DB session."""
     return InterviewService(session=db)
@@ -143,6 +146,15 @@ async def upload_resume(
             detail="Unable to read this resume. Please upload a valid text-based PDF or DOCX file.",
         )
 
+    if len(resume_text) > MAX_RESUME_TEXT_CHARS:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"This resume contains {len(resume_text):,} characters of text; the maximum is "
+                f"{MAX_RESUME_TEXT_CHARS:,}. Please upload a shorter resume."
+            ),
+        )
+
     logger.info(
         "Resume uploaded and parsed: filename=%s, chars=%d",
         filename,
@@ -181,11 +193,19 @@ async def analyze_resume(
             detail="Resume text is required for analysis.",
         )
 
+    from app.domain.roles import UnknownRoleError, analysis_role_name
+
+    try:
+        # Same role resolution (aliases included) as /start, so both endpoints accept and reject the same roles.
+        role = analysis_role_name(request.role)
+    except UnknownRoleError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
     service = get_resume_processing_service()
     try:
         result = service.process(
             resume_data=request.resume_text,
-            role=request.role,
+            role=role,
             candidate_name=request.candidate_name,
         )
         res_dump = result.model_dump()
@@ -193,11 +213,85 @@ async def analyze_resume(
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     except Exception as exc:
-        logger.error("Resume analysis failed: %s", exc, exc_info=True)
+        logger.error("Resume analysis failed: %s", type(exc).__name__, exc_info=True)
         raise HTTPException(
             status_code=500,
-            detail=f"An error occurred during resume analysis: {str(exc)}",
+            detail="Resume analysis failed on the server. Please try again; the error has been logged.",
         )
+
+
+@router.post(
+    "/{interview_id}/assessment/ai-explanation",
+    response_model=dict,
+    summary="Start (or reuse) the local-AI explanation of the final report",
+)
+async def start_assessment_explanation(
+    interview_id: UUID,
+    retry: bool = False,
+    service: InterviewService = Depends(get_interview_service),
+) -> dict:
+    from app.domain.ai_report import get_report_explainer
+    from app.resume_processing.ai_insights import ai_mode
+
+    if ai_mode() == "off":
+        raise HTTPException(status_code=409, detail="AI explanations are turned off (RESUME_AI_MODE=off).")
+    data = await service.get_final_assessment(interview_id)
+    assessment = data.get("final_assessment")
+    if not assessment:
+        raise HTTPException(status_code=409, detail="The final report is not available yet.")
+    role_id = assessment.get("role_id")
+    try:
+        from app.data.catalog import get_catalog
+
+        role_skills = get_catalog().role_requirements(role_id)["required"] if role_id else []
+    except Exception:
+        role_skills = []
+    return success_response(get_report_explainer().submit(
+        assessment, assessment.get("selected_role") or "", role_skills, retry=retry))
+
+
+@router.get(
+    "/assessment/ai-explanation/{job_id}",
+    response_model=dict,
+    summary="Status and result of a final-report explanation job",
+)
+async def get_assessment_explanation(job_id: str) -> dict:
+    from app.domain.ai_report import get_report_explainer
+
+    info = get_report_explainer().get(job_id)
+    if info is None:
+        raise HTTPException(status_code=404, detail="Unknown or expired explanation job. Open the report again.")
+    return success_response(info)
+
+
+@router.get(
+    "/resume/ai-insights/{job_id}",
+    response_model=dict,
+    summary="Status and result of the AI resume insights job (local Ollama)",
+)
+async def get_resume_ai_insights(job_id: str) -> dict:
+    from app.resume_processing.ai_insights import get_insights_service
+
+    info = get_insights_service().get(job_id)
+    if info is None:
+        raise HTTPException(status_code=404, detail="Unknown or expired AI insights job. Run the analysis again.")
+    return success_response(info)
+
+
+@router.post(
+    "/resume/ai-insights/{job_id}/retry",
+    response_model=dict,
+    summary="Retry a failed AI resume insights job (no-op for running or finished jobs)",
+)
+async def retry_resume_ai_insights(job_id: str) -> dict:
+    from app.resume_processing.ai_insights import ai_mode, get_insights_service
+
+    if ai_mode() == "off":
+        raise HTTPException(status_code=409, detail="AI insights are turned off (RESUME_AI_MODE=off).")
+    service = get_insights_service()
+    if service.retry(job_id) is None:
+        raise HTTPException(status_code=404, detail="Unknown or expired AI insights job. Run the analysis again.")
+    return success_response(service.get(job_id))
 
 
 @router.post(

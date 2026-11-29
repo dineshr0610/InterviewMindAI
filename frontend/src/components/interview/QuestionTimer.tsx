@@ -24,16 +24,16 @@ export function QuestionTimer({ startTime }: InterviewDurationProps) {
   const formatted = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
 
   return (
-    <div className="flex items-center gap-3 rounded-xl border border-slate-600 bg-slate-800/80 px-5 py-3 min-w-[220px]">
-      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-cyan-500/20 text-cyan-400">
-        <Clock3 size={22} />
+    <div className="flex items-center gap-3 rounded-xl border border-border bg-surface-light/60 px-4 py-2.5">
+      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary">
+        <Clock3 size={20} aria-hidden />
       </div>
 
       <div>
-        <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+        <div className="text-xs font-semibold uppercase tracking-wider text-text-secondary">
           Interview Duration
         </div>
-        <div className="font-mono text-2xl font-bold tracking-widest text-white">
+        <div className="font-mono text-xl font-bold tracking-widest text-text" aria-label={`Elapsed ${minutes} minutes ${seconds} seconds`} role="timer">
           {formatted}
         </div>
       </div>

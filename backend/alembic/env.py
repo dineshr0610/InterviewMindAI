@@ -32,7 +32,11 @@ def get_url() -> str:
     Prioritizes DIRECT_URL if configured, falling back to DATABASE_URL.
     Ensures asyncpg driver is specified.
     """
-    url = settings.DIRECT_URL or settings.DATABASE_URL
+    # `alembic -x url=sqlite+aiosqlite:///tmp.db upgrade head` targets another database (tests, local dev).
+    override = context.get_x_argument(as_dictionary=True).get("url")
+    url = override or settings.DIRECT_URL or settings.DATABASE_URL
+    if url.startswith("sqlite"):
+        return url
     if url.startswith("postgresql://"):
         url = url.replace("postgresql://", "postgresql+asyncpg://", 1)
     elif url.startswith("postgres://"):

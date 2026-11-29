@@ -46,7 +46,9 @@ def build_final_assessment(
 
     # Extract AI analysis enrichment from Module 1 output (if available)
     module1_output = resume_match.get("module1_output") or {}
-    ai_analysis = module1_output.get("ai_analysis") or {}
+    from app.resume_processing.ai_insights import interview_hints
+
+    ai_analysis = module1_output.get("ai_analysis") or interview_hints(module1_output.get("ai_insights"))
     ai_focus_areas = ai_analysis.get("interview_focus_areas") or []
     ai_skill_gaps_raw = ai_analysis.get("skill_gaps") or []
     ai_transferable_skills = ai_analysis.get("transferable_skills") or []
@@ -295,11 +297,16 @@ def _candidate_summary(
 ) -> str:
     skills = ", ".join((profile.get("skills") or [])[:6]) or "no extracted skills"
     tech = f"{technical}/10" if technical is not None else "n/a"
+    strength = resume_match.get("resume_strength")
+    role_match = resume_match.get("role_match_score", resume_match.get("match_score"))
+    resume_part = (
+        f"Role match {role_match}/100, resume evidence strength {strength}/100. "
+        if strength is not None and role_match is not None
+        else "No resume was provided, so Stage 1 was not measured. "
+    )
     return (
         f"{name} assessed for {role.get('selected_name') or role.get('name')}. "
-        f"Resume strength {resume_match.get('resume_strength', 0)}/100 "
-        f"({resume_match.get('role_relevance', 'unknown')} role overlap). "
-        f"Extracted skills: {skills}. Technical performance: {tech}."
+        f"{resume_part}Extracted skills: {skills}. Technical performance: {tech}."
     )
 
 

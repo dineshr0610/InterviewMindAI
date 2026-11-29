@@ -30,7 +30,9 @@ class Settings(BaseSettings):
     DIRECT_URL: str = "postgresql+asyncpg://postgres:postgres@localhost:5432/interviewmind"
     DATABASE_ECHO: bool = False
     # Use a local SQLite DB if the primary DB is unreachable at startup.
-    DB_FALLBACK_TO_SQLITE: bool = True
+    # Supabase is the primary database. Switching to the local SQLite file is an explicit opt-in
+    # (DB_FALLBACK_TO_SQLITE=true); it is labelled 'local_sqlite' everywhere when used.
+    DB_FALLBACK_TO_SQLITE: bool = False
     SQLITE_FALLBACK_URL: str = "sqlite+aiosqlite:///./interviewmind_local.db"
 
     # Supabase Credentials
@@ -38,14 +40,11 @@ class Settings(BaseSettings):
     SUPABASE_PUBLISHABLE_KEY: str = ""
     SUPABASE_SECRET_KEY: str = ""
 
-    # Local AI (Ollama). The ai_engine reads the same variables via OllamaConfig.from_env().
-    OLLAMA_BASE_URL: str = "http://127.0.0.1:11434"
-    OLLAMA_CHAT_MODEL: str = "qwen3:4b"
-    OLLAMA_FALLBACK_CHAT_MODEL: str = "qwen3:1.7b"
-    OLLAMA_EMBEDDING_MODEL: str = "qwen3-embedding:0.6b"
-    OLLAMA_EMBEDDING_DIMENSIONS: int = 1024
-    # Load models into memory and build the local semantic index at startup.
-    AI_WARMUP_ON_STARTUP: bool = True
+    # Local AI (Ollama): every OLLAMA_* setting is read in ONE place, OllamaConfig.from_env()
+    # (ai_engine/providers/ollama_client.py), which all model calls share through get_ollama_client().
+    # Load the chat model at startup (uses ~2.3 GB VRAM even before the first request).
+    AI_WARMUP_ON_STARTUP: bool = False
+    # Build (or load from cache) the local semantic index of the question bank at startup.
     LOCAL_SEMANTIC_INDEX: bool = True
 
     # CORS Configuration

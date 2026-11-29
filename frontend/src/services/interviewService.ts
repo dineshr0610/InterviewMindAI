@@ -99,6 +99,41 @@ export const interviewService = {
     return resData.data || resData
   },
 
+  /**
+   * Status/result of the AI resume insights job started by analyzeResume (local Ollama).
+   */
+  async getResumeAiInsights(jobId: string) {
+    const response = await api.get(`/api/interview/resume/ai-insights/${encodeURIComponent(jobId)}`)
+    const resData = response.data
+    return resData.data || resData
+  },
+
+  /**
+   * Retry a failed AI insights job (no-op for running or finished jobs).
+   */
+  async retryResumeAiInsights(jobId: string) {
+    const response = await api.post(`/api/interview/resume/ai-insights/${encodeURIComponent(jobId)}/retry`)
+    const resData = response.data
+    return resData.data || resData
+  },
+
+  /**
+   * Start (or reuse) the local-AI explanation of the final report. retry=true re-runs a failed job.
+   */
+  async startReportExplanation(interviewId: string, retry = false) {
+    const response = await api.post(`/api/interview/${encodeURIComponent(interviewId)}/assessment/ai-explanation`, null, {
+      params: retry ? { retry: true } : undefined,
+    })
+    const resData = response.data
+    return resData.data || resData
+  },
+
+  async getReportExplanation(jobId: string) {
+    const response = await api.get(`/api/interview/assessment/ai-explanation/${encodeURIComponent(jobId)}`)
+    const resData = response.data
+    return resData.data || resData
+  },
+
   async submitAnswer(request: AnswerRequest) {
     const response = await api.post('/api/interview/answer', {
       interview_id: request.interview_id,

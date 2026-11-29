@@ -12,6 +12,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Set, Tuple
 
+from app.resume_processing.evidence import WORD_PREFIX, ambiguous_match_ok
 from app.resume_processing.normalizer import get_normalizer
 from app.resume_processing.parser import ParsedResume, ResumeItem, parse_resume_text
 
@@ -155,11 +156,15 @@ class TechnicalExtractor:
         for canonical, aliases in self.normalizer._canonical_to_aliases.items():
             for alias in aliases:
                 escaped = re.escape(alias)
-                prefix = r"(?<![a-zA-Z0-9])" if alias[0].isalnum() else r""
+                prefix = WORD_PREFIX if alias[0].isalnum() else r""
                 suffix = r"(?![a-zA-Z0-9])" if alias[-1].isalnum() else r""
                 pattern = rf"{prefix}{escaped}{suffix}"
 
-                m = re.search(pattern, text, re.IGNORECASE)
+                m = next(
+                    (mm for mm in re.finditer(pattern, text, re.IGNORECASE)
+                     if ambiguous_match_ok(canonical, text, mm.start(), mm.end())),
+                    None,
+                )
                 if m:
                     if canonical not in seen:
                         seen.add(canonical)

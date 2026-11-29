@@ -9,9 +9,10 @@ Modes
   ``metadata.embedding_model`` differs from the configured model) and update
   them in batches. Only ``embedding_ollama`` and ``metadata.embedding_model``
   are written; content and the legacy Gemini column are never modified.
-* ``--seed-canonical --apply``: for an empty/new project, insert the curated
-  canonical V3 question bank (``data/question_bank_v3/canonical_questions.jsonl``)
-  and embed it. Rows whose ``metadata.id`` already exists are skipped.
+* ``--seed-canonical --apply``: insert the active rows of the canonical ``technical_questions``
+  table (same database; import it first with scripts/import_datasets.py) and embed them.
+  Rows whose ``metadata.id`` already exists are skipped, so embeddings always map 1:1 to
+  canonical question ids.
 
 Usage (from backend/)::
 
@@ -40,7 +41,6 @@ load_dotenv(BACKEND / ".env")
 from ai_engine.embeddings.embedding_provider import embedding_provider  # noqa: E402
 from ai_engine.vectorstores.supabase_store import EMBEDDING_COLUMN  # noqa: E402
 
-CANONICAL = BACKEND / "data" / "question_bank_v3" / "canonical_questions.jsonl"
 
 
 def _vec(values) -> str:
@@ -50,17 +50,16 @@ def _vec(values) -> str:
 async def seed_canonical(conn, apply: bool) -> int:
     existing = {r[0] for r in await conn.fetch("SELECT metadata->>'id' FROM public.document_embeddings WHERE metadata ? 'id'")}
     rows = []
-    with open(CANONICAL, encoding="utf-8") as fh:
-        for line in fh:
-            if not line.strip():
-                continue
-            rec = json.loads(line)
-            if str(rec.get("id")) in existing:
-                continue
-            meta = {k: v for k, v in rec.items() if k != "question"}
-            meta["source"] = "question_bank_v3"
-            rows.append((rec["question"], json.dumps(meta)))
-    print(f"Canonical records to insert: {len(rows)} (already present: {len(existing)})")
+    for r in await conn.fetch(
+        "SELECT q.id, q.question, q.difficulty, q.intent, q.topic, q.provenance, j.name AS role "
+        "FROM public.technical_questions q JOIN public.job_roles j ON j.id = q.role_id WHERE q.status = 'active'"
+    ):
+        if r["id"] in existing:
+            continue
+        meta = {"id": r["id"], "role": r["role"], "difficulty": r["difficulty"], "intent": r["intent"],
+                "topic": r["topic"], "provenance": r["provenance"], "source": "technical_questions"}
+        rows.append((r["question"], json.dumps(meta)))
+    print(f"Canonical questions to insert: {len(rows)} (already present: {len(existing)})")
     if apply and rows:
         await conn.executemany(
             "INSERT INTO public.document_embeddings (content, metadata) VALUES ($1, $2::jsonb)", rows

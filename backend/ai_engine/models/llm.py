@@ -78,6 +78,7 @@ class OllamaChatModel(Runnable):
         temperature = kwargs.pop("temperature", None)
         num_ctx = kwargs.pop("num_ctx", None)
         max_tokens = kwargs.pop("max_tokens", None)
+        use_fallback_model = kwargs.pop("use_fallback_model", True)
         if max_tokens is None and json_schema is QUESTION_JSON_SCHEMA:
             max_tokens = self.client.config.max_tokens_question
         result = self.client.chat(
@@ -87,6 +88,7 @@ class OllamaChatModel(Runnable):
             temperature=temperature,
             num_ctx=num_ctx,
             max_tokens=max_tokens,
+            use_fallback_model=use_fallback_model,
         )
         return AIMessage(
             content=result.content,

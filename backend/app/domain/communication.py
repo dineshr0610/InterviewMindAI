@@ -15,6 +15,20 @@ FILLERS = {
     "you know", "i think", "maybe", "perhaps",
 }
 
+# "like" is a filler only when set off by commas ("it was, like, slow"); "languages like Python" is not.
+_FILLER_PATTERNS = {
+    word: re.compile(r"(?<![a-z'])" + re.escape(word).replace(r"\ ", r"\s+") + r"(?![a-z'])")
+    for word in FILLERS if word != "like"
+}
+_FILLER_PATTERNS["like"] = re.compile(r",\s*like\s*,|^\s*like\s*,")
+
+
+def find_fillers(answer: str) -> List[str]:
+    """Filler words that actually occur as whole words (never substrings: "maximum" contains no "um")."""
+    lowered = (answer or "").lower()
+    return sorted(word for word, pattern in _FILLER_PATTERNS.items() if pattern.search(lowered))
+
+
 TECHNICAL_CUES = {
     "because", "therefore", "however", "trade-off", "complexity", "invariant",
     "throughput", "latency", "consistency", "index", "cache", "transaction",
@@ -40,7 +54,7 @@ def analyze_communication(answer: str, question: str = "") -> Dict[str, Any]:
 
     sentences = [part.strip() for part in re.split(r"[.!?]+", text) if part.strip()]
     words = re.findall(r"[a-zA-Z']+", text.lower())
-    filler_hits = [word for word in FILLERS if word in text.lower()]
+    filler_hits = find_fillers(text)
     term_hits = [cue for cue in TECHNICAL_CUES if cue in text.lower()]
 
     clarity = 8 if len(sentences) >= 2 else 5
