@@ -43,7 +43,7 @@ from app.resume_processing.schemas import ScoreBreakdown
 
 logger = logging.getLogger("interviewmind.resume_processing.scorer")
 
-SCORING_VERSION = "2.0"
+SCORING_VERSION = "2.1"
 WEIGHTS = {"required": 0.60, "preferred": 0.15, "practical": 0.25}
 PRACTICAL_SECTIONS = {"Projects", "Work Experience"}
 COMPLETENESS_SECTIONS = {
@@ -103,10 +103,15 @@ def _best_evidence(match: MatchResult) -> Dict[str, Tuple[float, str]]:
     return best
 
 
-def _units_credit(names: List[str], requirements: Dict[str, str], groups, credit_of) -> Tuple[float, float]:
-    """(credit, units) over required singles plus alternative-group units among ``names``."""
+def _units_selection(names: List[str], requirements: Dict[str, str], groups, credit_of):
+    """([(skill, credit)] counted, units) over required singles plus alternative-group units among ``names``.
+
+    A group "any N of" counts N units credited with its N best members, so a group counts once however many
+    options the resume shows.
+    """
     names_l = {n.lower() for n in names}
-    units = credit = 0.0
+    units = 0.0
+    chosen: List[Tuple[str, float]] = []
     grouped = set()
     for items, needed in groups:
         members = [i.lower() for i in items if i.lower() in names_l]
@@ -115,12 +120,18 @@ def _units_credit(names: List[str], requirements: Dict[str, str], groups, credit
         grouped.update(members)
         need = min(needed, len(members))
         units += need
-        credit += sum(sorted((credit_of(i) for i in members), reverse=True)[:need])
-    for n in names_l - grouped:
+        chosen += sorted(((i, credit_of(i)) for i in members), key=lambda x: x[1], reverse=True)[:need]
+    for n in sorted(names_l - grouped):
         if requirements.get(n, "required") == "required":
             units += 1
-            credit += credit_of(n)
-    return credit, units
+            chosen.append((n, credit_of(n)))
+    return chosen, units
+
+
+def _units_credit(names: List[str], requirements: Dict[str, str], groups, credit_of) -> Tuple[float, float]:
+    """(credit, units) over required singles plus alternative-group units among ``names``."""
+    chosen, units = _units_selection(names, requirements, groups, credit_of)
+    return sum(c for _, c in chosen), units
 
 
 class DeterministicScorer:
@@ -152,9 +163,11 @@ class DeterministicScorer:
         required_cov = req_credit / req_units if req_units else 0.0
         preferred = [s for s in all_skills if requirements.get(s.lower()) == "preferred"]
         preferred_cov = (sum(conf(s) for s in preferred) / len(preferred)) if preferred else None
-        prac_credit, _ = _units_credit(all_skills, requirements, groups, conf_in(PRACTICAL_SECTIONS))
-        proj_credit, _ = _units_credit(all_skills, requirements, groups, conf_in({"Projects"}))
-        work_credit, _ = _units_credit(all_skills, requirements, groups, conf_in({"Work Experience"}))
+        practical_units, _ = _units_selection(all_skills, requirements, groups, conf_in(PRACTICAL_SECTIONS))
+        prac_credit = sum(c for _, c in practical_units)
+        # Split the same counted practical credit by where it was shown, so Projects + Work = Practical evidence.
+        proj_credit = sum(c for n, c in practical_units if best.get(n, (0.0, ""))[1] == "Projects")
+        work_credit = sum(c for n, c in practical_units if best.get(n, (0.0, ""))[1] == "Work Experience")
         practical = prac_credit / req_units if req_units else 0.0
 
         if preferred_cov is None:
@@ -171,7 +184,8 @@ class DeterministicScorer:
             project_experience=round(100.0 * proj_credit / req_units, 1) if req_units else 0.0,
             relevant_experience=round(100.0 * work_credit / req_units, 1) if req_units else 0.0,
         )
-        details = self._details(match, required_cov, preferred_cov, practical, req_units, len(preferred))
+        details = self._details(match, required_cov, preferred_cov, practical, req_units, len(preferred),
+                               breakdown.project_experience, breakdown.relevant_experience)
         return overall, breakdown, details
 
     @staticmethod
@@ -185,7 +199,8 @@ class DeterministicScorer:
         return round(100.0 * credit / units, 1) if units else 0.0
 
     @staticmethod
-    def _details(match: MatchResult, required_cov, preferred_cov, practical, req_units, n_pref) -> ScoreDetails:
+    def _details(match: MatchResult, required_cov, preferred_cov, practical, req_units, n_pref,
+                 proj_pct: float = 0.0, work_pct: float = 0.0) -> ScoreDetails:
         parsed = getattr(match.candidate_profile, "parsed_resume", None)
         sections = set(parsed.sections) if parsed else set()
         present = [k for k in COMPLETENESS_SECTIONS if k in sections]
@@ -198,7 +213,9 @@ class DeterministicScorer:
             (f"Preferred skills: {preferred_cov * 100:.0f}% of {n_pref} nice-to-have skills are evidenced."
              if preferred_cov is not None else "This role lists no preferred skills."),
             f"Practical evidence: {practical * 100:.0f}% of the required units are shown in use in projects or work "
-            "experience; skills that are only listed earn nothing here.",
+            "experience; skills that are only listed, stated in the summary or implied by a job title earn nothing here.",
+            f"Project experience ({proj_pct:.0f}%) and work experience ({work_pct:.0f}%) split that practical evidence by "
+            "where each skill was shown, so together they equal the practical-evidence score.",
             ("Work experience: no work-experience section was found, so experience evidence is 0. "
              "Projects still count as practical evidence." if not has_work else
              "Work experience: a work-experience section was found and used as evidence."),

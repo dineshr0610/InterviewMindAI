@@ -21,7 +21,7 @@ React (Vite) ──HTTP──► FastAPI (backend/main.py)
 | **3. Coding assessment** | Role-specific problem, sandboxed execution against example and hidden tests, deterministic score, static complexity estimate | **None.** AI cannot affect test results |
 | **4. Final report** | Stage scores (unmeasured stages are "not measured", never 0), skill gaps, misconceptions, prioritised training plan with resources mapped through `training_topic_skills` | Background **report explanation** (summary, priorities with first steps, study tips) that never changes the report (`domain/ai_report.py`) |
 
-### Stage 1 scoring rules v2 (`resume_processing/scorer.py`)
+### Stage 1 scoring rules v2.1 (`resume_processing/scorer.py`, `evidence.py`)
 
 - **Role match = 60 % required skills + 15 % preferred skills + 25 % practical evidence.**
 - Each required unit earns the confidence of its best evidence:
@@ -35,6 +35,14 @@ React (Vite) ──HTTP──► FastAPI (backend/main.py)
 - Repeated mentions add nothing, and nothing is curved: about 50–60 already means most must-haves are evidenced.
 - Ambiguous terms (Go, R, C, TS, "react" the verb, "Go-to person") are matched case-sensitively with context checks.
 - `.js` suffixes do not count as JavaScript evidence on their own (Vue.js).
+- Named technologies never match plurals ("10 nodes" is not Node.js); bare "node", "express" and "rest" need the
+  technology spelling or context; "Go-based" is Go, "go-to" is not; a capital "C" needs a programming context.
+- Job titles (employment lines, the headline under the name) are never evidence; they describe a title, not work.
+- Each match has an `evidence_class`: **direct** (named), **equivalent** (a reviewed specific instance, e.g.
+  PostgreSQL for SQL; every mapping has a recorded reason in `MAPPING_REASONS`), **partial** (related work only),
+  **listed_only** (Skills section only). `counts_as_practical` is true only for Projects/Work Experience.
+  `match_confidence` (is the phrase this skill?) is kept separate from `confidence` (evidence credit by section).
+- Project experience + work experience in the breakdown split the practical-evidence credit, so they add up to it.
 
 ### Coding sandbox (`domain/code_sandbox.py`)
 
@@ -74,11 +82,22 @@ The client polls `GET …/ai-insights/{job_id}` and `GET …/ai-explanation/{job
 - If Ollama is unreachable, the job fails with a clear message.
 - The evidence-based results and computed scores are always shown; AI output is never fabricated.
 
+**Interview questions** share one time budget (`AI_QUESTION_BUDGET_SECONDS`, default 25 s) with no slower fallback
+model; when it is spent, or when a background generation (resume insights) holds the GPU, the question comes from the
+role's bank immediately. Measured: interview start took 122 s before and 2.5 s after, while insights were generating.
+The semantic index build pauses between batches while any chat generation runs.
+
 **Grounding (insights and report).** These are removed:
 - items naming technologies absent from the resume or report and the role requirements (catalogue vocabulary plus common extra technologies);
 - unknown projects;
 - "quoted" bullets that are not resume text;
-- sentences restating scores.
+- sentences restating scores;
+- numbers not in the resume ("5+ years" when it says 6), missing skills described as present or "listed",
+  listed/summary-only technologies presented as demonstrated strengths, broad over-claims at partial coverage,
+  a preferred skill called "required", project technologies not named in that project.
+
+The prompt marks each evidenced skill with its class and whether it was shown in use; `grounding.reasons` counts
+removals by rule.
 
 The panels show how many items were dropped and label all content "AI-generated".
 
@@ -115,11 +134,12 @@ Typical times at 4096:
 |---|---|
 | Question | ~3 s |
 | Answer evaluation | ~20 s |
-| Resume insights | 1–2.5 min |
+| Resume insights | 1–2.5 min (2026-11-29, cold, synthetic backend resume: 96.9 s → 88.7 s after the v2 prompt; 924 → 829 output tokens at ~11 tokens/s) |
 | Report explanation | 10–30 s |
 
 The largest real prompt plus output is about 2.6k tokens, which is why 4096 is enough. `qwen3:4b` does not fit fully
-on 4 GB; more layers are not forced, because that risks out-of-memory failures.
+on 4 GB. Forcing more layers was benchmarked on 2026-11-29 (num_gpu 30, 33, 37: 8.6–10.0 tokens/s vs 9.1 automatic), so the
+automatic split is kept.
 
 ### Semantic question index (`ai_engine/services/local_vector_index.py`)
 
@@ -129,6 +149,10 @@ on 4 GB; more layers are not forced, because that risks out-of-memory failures.
 - The finished cache (`backend/data/cache/embeddings/*.npz`, gitignored, keyed by model, dimensions and catalogue
   fingerprint) loads in about 1 s.
 - Until the index is ready, retrieval ranks by keywords only.
+- Supabase pgvector retrieval is opt-in (`PGVECTOR_ENABLED=false` by default). A missing RPC (404) or column
+  disables it until restart instead of retrying every 5 minutes. Proposed fix (not applied): run
+  `alembic/pgvector_ollama_migration.sql` on the project, backfill with `scripts/backfill_ollama_embeddings.py`, then
+  set `PGVECTOR_ENABLED=true`.
 - Supabase pgvector retrieval exists (`ai_engine/vectorstores/supabase_store.py`, migration SQL
   `alembic/pgvector_ollama_migration.sql`, backfill `scripts/backfill_ollama_embeddings.py`) but is not enabled on the
   live project; a circuit breaker keeps it from slowing requests.

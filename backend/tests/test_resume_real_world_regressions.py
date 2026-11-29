@@ -119,7 +119,7 @@ def test_all_ten_roles_return_explained_scores_and_rank_sensibly():
         out = _service().process(resume_data=FRESHER["text"], role=role)
         assert 0 <= out.role_match_score <= 100
         assert out.required_coverage is not None and out.practical_evidence is not None
-        assert len(out.score_explanation) >= 5 and out.scoring_version == "2.0"
+        assert len(out.score_explanation) >= 5 and out.scoring_version == "2.1"
         assert out.has_work_experience is False and "Work experience" in out.missing_sections
         scores[role] = out.role_match_score
     assert len(scores) == 10
@@ -164,7 +164,7 @@ async def test_pdf_and_docx_uploads_reach_the_canonical_analyser(client):
     for data in (from_pdf, from_docx):
         topics = {m["topic"] for m in data["matched_areas"]}
         assert {"React", "Node.js", "MongoDB", "Express.js"} <= topics
-        assert data["scoring_version"] == "2.0" and data["score_explanation"]
+        assert data["scoring_version"] == "2.1" and data["score_explanation"]
         for m in data["matched_areas"] + data["partial_matches"]:
             assert m["matched_phrase"] and m["reason"] and m["evidence_type"] in ("explicit", "equivalent", "implied")
     # The API returns exactly what the analyser computes (no second scoring path).

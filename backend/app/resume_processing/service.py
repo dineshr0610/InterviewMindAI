@@ -66,6 +66,7 @@ class ResumeProcessingService:
         role: str,
         filename: Optional[str] = None,
         candidate_name: Optional[str] = None,
+        request_ai: bool = True,
     ) -> Module1Output:
         """
         Process a resume against a single selected role and return standard Module 1 output.
@@ -102,7 +103,13 @@ class ResumeProcessingService:
         # RESUME_AI_MODE: "on" (default; background job, polled by the UI), "sync" (wait), "off" (disabled).
         ai_insights, ai_status, ai_job_id, ai_model, ai_error = None, "disabled", None, None, None
         mode = ai_mode()
-        if mode != "off":
+        if mode != "off" and not match_result.matched_areas and not match_result.partial_matches:
+            # Nothing to interpret (not a resume, or an unrelated profession): a local-model job here only
+            # occupies the GPU for minutes and slows answer evaluation, so it is never queued.
+            ai_status = "skipped"
+            ai_error = ("Skipped: the resume shows no evidence for any skill this role requires, so there is "
+                        "nothing for the local model to interpret.")
+        elif mode != "off":
             try:
                 inp = build_input(
                     match_result, profile,
@@ -112,9 +119,16 @@ class ResumeProcessingService:
                     dataset_version=_dataset_version(), known_technologies=_known_technologies(),
                 )
                 service = get_insights_service()
-                job = service.run_sync(inp) if mode == "sync" else service.submit(inp)
-                info = service.get(job.id) or {}
-                ai_job_id, ai_status, ai_model, ai_error = job.id, info.get("status"), info.get("model"), info.get("error")
+                if request_ai:
+                    job = service.run_sync(inp) if mode == "sync" else service.submit(inp)
+                else:
+                    # Interview start re-runs the analysis: reuse finished insights, never queue another job
+                    # (it would hold the GPU while the first question is being generated).
+                    job = service.peek(inp)
+                info = (service.get(job.id) or {}) if job else {}
+                ai_job_id = job.id if job else None
+                ai_status = info.get("status") or "disabled"
+                ai_model, ai_error = info.get("model"), info.get("error")
                 if ai_status in ("pending", "running"):
                     ai_status = "pending"
                 ai_insights = info.get("insights")

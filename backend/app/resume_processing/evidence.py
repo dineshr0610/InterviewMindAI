@@ -44,10 +44,29 @@ SECTION_LABEL = {
 # so it is reported as a partial match, never as a confirmed skill.
 EQUIVALENT_MAX = 0.85
 IMPLIED_MAX = 0.65
+# Indirect evidence outside Projects/Work is discounted; a skills-list entry most of all (listed, not shown).
+INDIRECT_SECTION_FACTOR: Dict[str, float] = {"projects": 1.0, "experience": 1.0, "skills": 0.85}
+PRACTICAL_SECTION_KEYS = {"projects", "experience"}
 
 # Short or common-word skill names need case-sensitive, context-checked matching.
 # "go live", "go ahead", "Go-to person" ... are English, not the Go language.
-_GO_NEGATIVE = re.compile(r"^(?:-|\s+(?:to|live|ahead|through|back|over|beyond|out|on|into|forward|for)\b)")
+# "Go-based"/"Go-powered" are the language; only "Go-to"/"Go-getter"... after a hyphen are English.
+_GO_NEGATIVE = re.compile(
+    r"^(?:-(?:to|getter|ahead|live|between)\b|\s+(?:to|live|ahead|through|back|over|beyond|out|on|into|forward|for)\b)"
+)
+# Whole-word context terms (substring checks matched "in charge", "chemistry", "ci/cd", "American Express").
+_C_CONTEXT = re.compile(
+    r"\b(?:programming|language|languages|embedded|firmware|drivers?|kernel|compilers?|pointers?|python|java|rust|"
+    r"assembly|microcontrollers?|linux|posix|memory management|malloc|(?:written|coded|programmed|implemented) in)\b"
+    r"|c\+\+|c#",
+    re.IGNORECASE,
+)
+# "Express" next to other server-side technology is the framework; "express interest" is English.
+_EXPRESS_CONTEXT = re.compile(
+    r"\b(?:node(?:\.?js)?|nestjs|nest\.js|javascript|typescript|mongo(?:db)?|apis?|rest(?:ful)?|servers?|routes?|"
+    r"routing|middleware|backend|mern|mean stack)\b",
+    re.IGNORECASE,
+)
 
 
 def ambiguous_match_ok(canonical: str, text: str, start: int, end: int) -> bool:
@@ -67,12 +86,28 @@ def ambiguous_match_ok(canonical: str, text: str, start: int, end: int) -> bool:
         window = text[max(0, start - 60):end + 60].lower()
         return any(w in window for w in (",", "programming", "rstudio", "statistic", "language", "tidyverse", "ggplot", "shiny"))
     if key == "c":
-        return token == "C" and after[:1] not in ("+", "#", "&", "-", "'")
+        # "Section C", "grade C", "Plan C" are letters; the language appears in a programming context.
+        if token != "C" or after[:1] in ("+", "#", "&", "-", "'", "’"):
+            return False
+        window = text[max(0, start - 50):start] + " " + text[end:end + 50]
+        return bool(_C_CONTEXT.search(window))
     if key in ("ts", "typescript") and token.lower() == "ts":
         return token == "TS"
     if key == "react" and token.lower() == "react":
         # "react quickly to incidents" is a verb; the library is written with a capital R.
         return token != "react"
+    if key == "node.js" and token.lower() == "node":
+        # "a cluster of 10 nodes", "graph node": the runtime is written "Node" (or Node.js / NodeJS).
+        return token == "Node"
+    if key in ("express.js", "express") and token.lower() == "express":
+        before_text = text[max(0, start - 60):start]
+        if re.search(r"\bamerican\s*$", before_text, re.IGNORECASE):
+            return False                       # American Express is a company
+        window = before_text + " " + text[end:end + 60]
+        return token == "Express" and bool(_EXPRESS_CONTEXT.search(window))
+    if key == "rest api" and token.lower() == "rest":
+        # "the rest of the team" is English; the architectural style is written "REST".
+        return token == "REST"
     return True
 
 
@@ -130,36 +165,144 @@ def skill_variants(name: str) -> set:
 _JS_FRAMEWORKS = {"vue", "react", "angular", "ember", "svelte", "nuxt", "nest", "backbone", "three", "d3", "express", "next", "node"}
 
 
-def phrase_pattern(phrase: str) -> re.Pattern:
-    """Whole-word pattern; allows plural endings; trailing partial words (e.g. 'load balanc') may extend."""
+def phrase_pattern(phrase: str, plural: bool = True) -> re.Pattern:
+    """Whole-word pattern; trailing partial words (e.g. 'load balanc') may extend.
+
+    ``plural`` allows "-s/-es" endings for concept phrases (microservices, containers). It is off for named
+    technologies: "nodes" is not Node.js.
+    """
     prefix = WORD_PREFIX if phrase[:1].isalnum() else ""
     if phrase.endswith("balanc"):
         suffix = ""
     elif phrase[-1:].isalnum():
-        suffix = r"(?:s|es)?(?![A-Za-z0-9])"
+        suffix = (r"(?:s|es)?" if plural else "") + r"(?![A-Za-z0-9])"
     else:
         suffix = ""
     return re.compile(prefix + re.escape(phrase) + suffix, re.IGNORECASE)
 
 
+# Named-technology categories in the catalogue. Their names never take plural endings in evidence.
+TECHNOLOGY_CATEGORIES = {"language", "framework", "database", "tool", "library"}
+
+
+def skill_category(name: str) -> str:
+    """Catalogue category of a skill ("" when unknown or the catalogue is not loaded)."""
+    try:
+        from app.data.catalog import get_catalog
+
+        low = (name or "").strip().lower()
+        for s in get_catalog().skills.values():
+            if str(s.get("name", "")).lower() == low:
+                return str(s.get("category") or "")
+    except Exception:
+        return ""
+    return ""
+
+
+# A title is: optional seniority, at most three qualifier words, ONE singular title noun, then optionally a
+# separator followed by company / dates / location. Plurals ("senior engineers") describe other people.
+_TITLE_LINE = re.compile(
+    r"^(?:(?:senior|junior|lead|principal|staff|sr\.?|jr\.?|associate|chief|head of)\s+)?"
+    r"(?:[A-Za-z/+&.\-]+\s+){0,3}?(?:developer|engineer|programmer|architect|analyst|scientist|consultant|intern)\b"
+    r"(?!s\b)(?P<tail>\s*(?:,|\||@|-|–|\bat\b).{0,70})?$",
+    re.IGNORECASE,
+)
+# Verbs that describe work. A line containing one is a description, even if it starts with a title noun.
+_WORK_VERB = re.compile(
+    r"\b(?:built|building|develop(?:ed|ing)|design(?:ed|ing)|implement(?:ed|ing)|creat(?:ed|ing)|led|leading|"
+    r"wrote|writing|ship(?:ped|ping)|migrat(?:ed|ing)|maintain(?:ed|ing)|deploy(?:ed|ing)|optimi[sz](?:ed|ing)|"
+    r"reduc(?:ed|ing)|improv(?:ed|ing)|automat(?:ed|ing)|integrat(?:ed|ing)|own(?:ed|ing)|onboard(?:ed|ing)|"
+    r"mentor(?:ed|ing)|support(?:ed|ing)|programmed|launch(?:ed|ing)|architected|refactor(?:ed|ing)|scal(?:ed|ing)|"
+    r"test(?:ed|ing)|using|with|years?|experience)\b",
+    re.IGNORECASE,
+)
+
+
+_TECH_PATTERN_CACHE: Dict[int, Optional[re.Pattern]] = {}
+
+
+def _tech_pattern() -> Optional[re.Pattern]:
+    """One compiled whole-word pattern of catalogue skill names/aliases (3+ chars), cached per loaded catalogue."""
+    try:
+        from app.data.catalog import get_catalog
+
+        catalog = get_catalog()
+    except Exception:
+        return None
+    key = id(catalog)
+    if key not in _TECH_PATTERN_CACHE:
+        terms = set()
+        for s in catalog.skills.values():
+            for t in [s.get("name", ""), *(s.get("aliases") or [])]:
+                t = (t or "").strip().lower()
+                if len(t) >= 3:
+                    terms.add(t)
+        try:  # common technologies outside the catalogue (Kafka, Spark, Airflow ...)
+            from app.resume_processing.ai_insights import EXTRA_TECHNOLOGIES
+
+            terms |= {t.lower() for t in EXTRA_TECHNOLOGIES if len(t) >= 3}
+        except Exception:
+            pass
+        alternation = "|".join(re.escape(t) for t in sorted(terms, key=len, reverse=True))
+        _TECH_PATTERN_CACHE.clear()
+        _TECH_PATTERN_CACHE[key] = re.compile(rf"(?<![a-z0-9])(?:{alternation})(?![a-z0-9])") if terms else None
+    return _TECH_PATTERN_CACHE[key]
+
+
+def looks_like_job_title(text: str) -> bool:
+    """A short line that is only a job title (headline or employment line) and describes no work.
+
+    "Senior Backend Developer, Example Corp (2021 - Present)" is a title. These are NOT titles and stay evidence:
+    "Backend engineer at Acme building microservices in Go" (work verb), "Onboarded new engineers | wrote ..."
+    (plural, verb), "Data Engineer - Kafka, Spark, Airflow" (the tail names technologies).
+    """
+    t = (text or "").strip()
+    if not t or len(t) > 110 or len(t.split()) > 12 or _WORK_VERB.search(t):
+        return False
+    m = _TITLE_LINE.match(t)
+    if not m:
+        return False
+    tail = (m.group("tail") or "").lower()
+    pattern = _tech_pattern() if tail else None
+    if pattern is not None and pattern.search(tail):
+        return False
+    return True
+
+
 def iter_resume_units(candidate) -> Iterable[Tuple[str, str, str]]:
-    """Yield (section_key, source_title, text) for every bullet/description, then loose sentences."""
+    """Yield (section_key, source_title, text) for every bullet/description, then loose sentences.
+
+    Job titles ("Senior Backend Developer, Example Corp", or a headline under the name) are never yielded:
+    a title says what someone was called, not what they did, so it cannot prove a technical skill.
+    Project titles are kept (a project name such as "React dashboard" describes what was built).
+    """
     parsed = getattr(candidate, "parsed_resume", None)
     seen = set()
+    skipped = set()
     if parsed:
         for sec_name, sec in parsed.sections.items():
             key = section_key(sec_name)
             for item in sec.items:
                 title = item.title if item.title and item.title.lower() != sec_name.lower() else SECTION_LABEL.get(key, sec_name.title())
-                units = item.bullet_points or [item.description]
-                if item.title and item.title not in units:
-                    units = [item.title] + list(units)
+                units = list(item.bullet_points or [item.description])
+                # Experience headers are skipped only when they ARE job titles. When an entry has no header line,
+                # the parser stores its first bullet as the title; that text describes work and must stay evidence.
+                if item.title and key == "experience" and looks_like_job_title(item.title):
+                    skipped.add(item.title.strip())
+                elif item.title and item.title not in units:
+                    units = [item.title] + units
                 for text in units:
                     text = (text or "").strip()
-                    if text and (key, text) not in seen:
+                    if not text or (key == "experience" and looks_like_job_title(text)):
+                        skipped.add(text)
+                        continue
+                    if (key, text) not in seen:
                         seen.add((key, text))
                         yield key, title, text
         for sentence in parsed.all_sentences:
+            s = (sentence or "").strip()
+            if s in skipped or looks_like_job_title(s):
+                continue
             if not any(sentence == t for (_, t) in seen):
                 yield "general", "Resume", sentence
     elif getattr(candidate, "raw_text", ""):
@@ -483,14 +626,24 @@ EVIDENCE_RULES: Dict[str, Dict[str, List[Tuple[str, float]]]] = {
         "implied": [("async/await", 0.55), ("asynchronous", 0.5)],
     },
     "backend development": {
-        "equivalent": [("backend engineer", 0.85), ("backend developer", 0.85), ("back-end developer", 0.85),
-                       ("backend services", 0.82), ("server-side", 0.80)],
-        "implied": [("microservices", 0.6), ("rest api", 0.6)],
+        # Job titles ("Backend Developer") are not used: titles are excluded from evidence and a self-description
+        # in a summary only suggests the skill.
+        "equivalent": [("backend services", 0.82), ("back-end services", 0.82), ("backend service", 0.82),
+                       ("server-side", 0.80), ("nestjs", 0.80), ("django", 0.80), ("spring boot", 0.80),
+                       ("fastapi", 0.80), ("flask", 0.78), ("asp.net", 0.80), ("ruby on rails", 0.80),
+                       ("laravel", 0.78), ("express.js", 0.78)],
+        "implied": [("backend engineer", 0.55), ("backend developer", 0.55), ("back-end developer", 0.55),
+                    ("microservices", 0.6), ("rest api", 0.6)],
     },
     "server-side programming": {
         "equivalent": [("server-side", 0.85), ("node.js", 0.80), ("nestjs", 0.80), ("django", 0.80),
                        ("spring boot", 0.80), ("fastapi", 0.80), ("flask", 0.80), ("asp.net", 0.80), ("express", 0.78)],
         "implied": [("backend", 0.55)],
+    },
+    "microservices": {
+        "equivalent": [("service mesh", 0.8), ("distributed services", 0.8)],
+        # gRPC, events and service orientation are common in microservice systems but do not prove one.
+        "implied": [("grpc", 0.6), ("event-driven", 0.55), ("service-oriented", 0.6), ("api gateway", 0.55)],
     },
     "api design": {
         # Designing APIs: artefacts of design work count; merely consuming/building on GraphQL/REST/gRPC
@@ -575,6 +728,59 @@ EVIDENCE_RULES: Dict[str, Dict[str, List[Tuple[str, float]]]] = {
 }
 
 
+# Why each reviewed mapping holds. Equivalent = the phrase names a specific instance or implementation of the
+# skill (it counts as evidence of the skill, labelled "equivalent"). Implied = related work that suggests, but
+# does not prove, the skill (a partial match; never a confirmed skill).
+MAPPING_REASONS: Dict[str, Dict[str, str]] = {
+    "message queues": {"equivalent": "it is a message broker/queue technology",
+                       "implied": "it is often used with queues but is not itself a message queue"},
+    "sql": {"equivalent": "it is a SQL database engine or SQL dialect, so using it means writing SQL",
+            "implied": "relational work usually involves SQL, but the resume does not say so"},
+    "concurrency": {"equivalent": "it is a concurrency mechanism (threads, locks, goroutines)",
+                    "implied": "asynchronous code is related to, but not the same as, concurrency control"},
+    "backend development": {"equivalent": "building services with a server-side framework is backend work",
+                            "implied": "a job title or related term suggests backend work without describing it"},
+    "server-side programming": {"equivalent": "it is a server-side runtime or framework",
+                                "implied": "the word 'backend' alone does not show server-side code"},
+    "microservices": {"equivalent": "it is infrastructure specific to microservice systems",
+                      "implied": "it is common in microservice systems but does not prove one was built"},
+    "api design": {"equivalent": "it is an artefact of API design work (specification, versioning, contract)",
+                   "implied": "building or consuming an API is not the same as designing it"},
+    "rest api": {"equivalent": "it is a spelling of REST API work", "implied": "an HTTP API is not necessarily REST"},
+    "http": {"equivalent": "it is part of the HTTP protocol", "implied": "REST/WebSocket work runs over HTTP but "
+             "does not show HTTP knowledge itself"},
+    "crud operations": {"equivalent": "it names create/read/update/delete operations",
+                        "implied": "REST APIs usually expose CRUD operations, but that is not stated"},
+    "server architecture": {"equivalent": "it is a server-architecture practice",
+                            "implied": "it is an architectural style that suggests, but does not prove, the skill"},
+    "caching": {"equivalent": "it is a caching technique or cache technology",
+                "implied": "Redis is often, but not always, used as a cache"},
+    "containerization": {"equivalent": "it is a container technology", "implied": ""},
+    "ci/cd": {"equivalent": "it is a CI/CD system or practice", "implied": "a 'pipeline' may not be a CI/CD pipeline"},
+    "cloud platforms": {"equivalent": "it is a cloud platform", "implied": ""},
+    "javascript": {"equivalent": "writing code with this framework/runtime/superset requires JavaScript", "implied": ""},
+    "state management": {"equivalent": "it is a state-management library or technique",
+                         "implied": "component state is related to, but not the same as, state management"},
+    "component architecture": {"equivalent": "it describes component-based UI design",
+                               "implied": "a component framework suggests, but does not prove, component design"},
+    "dom": {"equivalent": "it is DOM work", "implied": "UI frameworks abstract the DOM; they do not show DOM skill"},
+    "responsive web design": {"equivalent": "it is a responsive-design technique",
+                              "implied": "a CSS framework suggests, but does not prove, responsive layout work"},
+    "git": {"equivalent": "", "implied": "a GitHub/GitLab account suggests, but does not prove, Git use"},
+    "authentication": {"equivalent": "it is an authentication protocol or mechanism",
+                       "implied": "a login feature suggests authentication without describing it"},
+    "authorization": {"equivalent": "it is an authorization model or mechanism",
+                      "implied": "OAuth is mainly delegated authentication/consent, not access control"},
+}
+
+
+def mapping_reason(concept: str, kind: str) -> str:
+    key = concept.strip().lower()
+    if key in MAPPING_REASONS:
+        return MAPPING_REASONS[key].get(kind, "")
+    return "recorded association for this skill" if kind == "equivalent" else "related work only"
+
+
 def _rules_for(concept: str) -> List[Tuple[str, float, str]]:
     key = concept.strip().lower()
     if key in EVIDENCE_RULES:
@@ -598,15 +804,16 @@ def best_indirect_hit(candidate, concept: str) -> Optional[EvidenceHit]:
             if not m:
                 continue
             cap = EQUIVALENT_MAX if kind == "equivalent" else IMPLIED_MAX
-            # Skills-list mentions of an equivalent technology are weaker than demonstrated use.
-            section_factor = 1.0 if sec in ("projects", "experience") else 0.9
+            # An equivalent technology that is only listed is weaker than one shown in use.
+            section_factor = INDIRECT_SECTION_FACTOR.get(sec, 0.9)
             confidence = round(min(conf, cap) * section_factor, 2)
             if best is None or confidence > best.confidence:
+                why = mapping_reason(concept, kind)
                 reason = (
-                    f"'{m.group(0)}' is direct evidence of {concept} (equivalent technology, not the exact name)"
+                    f"'{m.group(0)}' is equivalent evidence of {concept} (not the exact name)"
                     if kind == "equivalent"
                     else f"'{m.group(0)}' suggests related work but does not prove {concept}"
-                )
+                ) + (f": {why}" if why else "")
                 best = EvidenceHit(sec, source, text, m.group(0), kind, confidence, reason + f" ({SECTION_LABEL.get(sec, sec)})")
     return best
 
@@ -614,7 +821,8 @@ def best_indirect_hit(candidate, concept: str) -> Optional[EvidenceHit]:
 def best_explicit_hit(candidate, skill: str, aliases: Iterable[str]) -> Optional[EvidenceHit]:
     """Strongest explicit mention of ``skill`` (or an alias), by section confidence."""
     terms = sorted({a for a in aliases if a} | {skill.lower()}, key=len, reverse=True)
-    patterns = [(phrase_pattern(t), t) for t in terms]
+    plural = skill_category(skill) not in TECHNOLOGY_CATEGORIES
+    patterns = [(phrase_pattern(t, plural=plural), t) for t in terms]
     best: Optional[EvidenceHit] = None
     for sec, source, text in iter_resume_units(candidate):
         for pattern, _term in patterns:

@@ -14,7 +14,40 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 from app.resume_processing.config import get_role_by_identifier, load_scoring_config
 from app.resume_processing.extractor import ExtractedCandidateProfile, ExtractedEvidence
 from app.resume_processing.normalizer import get_normalizer
-from app.resume_processing.evidence import best_explicit_hit, best_indirect_hit, phrase_pattern, skill_variants
+from app.resume_processing.evidence import (
+    PRACTICAL_SECTION_KEYS, EvidenceHit, best_explicit_hit, best_indirect_hit, phrase_pattern, skill_variants,
+)
+
+
+def evidence_class(hit: EvidenceHit) -> str:
+    """direct | equivalent | partial | listed_only, from the evidence kind and where it was found."""
+    if hit.evidence_type == "implied":
+        return "partial"
+    if hit.section == "skills":
+        return "listed_only"
+    return "direct" if hit.evidence_type == "explicit" else "equivalent"
+
+
+def match_confidence(hit: EvidenceHit, skill: str) -> float:
+    """Certainty that the phrase refers to the skill, independent of section or proficiency.
+
+    exact name 1.0 · registered alias/spelling 0.95 · equivalent mapping = its reviewed strength · implied = its
+    (lower) strength. Section does not change it: "Go" in a skills list is certainly Go, it is just not shown in use.
+    """
+    if hit.evidence_type == "explicit":
+        return 1.0 if hit.phrase.strip().lower() == skill.strip().lower() else 0.95
+    factor = {"projects": 1.0, "experience": 1.0, "skills": 0.85}.get(hit.section, 0.9)
+    return round(min(1.0, hit.confidence / factor), 2)
+
+
+def evidence_strength(section: str) -> str:
+    if section in PRACTICAL_SECTION_KEYS:
+        return "demonstrated"
+    if section in ("summary", "achievements"):
+        return "stated"
+    if section == "skills":
+        return "listed"
+    return "other"
 from app.resume_processing.schemas import MatchedArea
 
 logger = logging.getLogger("interviewmind.resume_processing.matcher")
@@ -258,6 +291,11 @@ class RoleMatcher:
             hit = indirect
         if hit is None or hit.confidence < partial_threshold:
             return None
+        other = indirect if hit is explicit else explicit
+        supporting = []
+        if other is not None and other.snippet != hit.snippet and other.confidence >= partial_threshold:
+            supporting.append({"section": other.section_label, "phrase": other.phrase, "quote": other.snippet[:300],
+                               "evidence_type": other.evidence_type})
         return MatchedArea(
             topic=role_skill,
             category=category,
@@ -268,6 +306,11 @@ class RoleMatcher:
             evidence_type=hit.evidence_type,
             matched_phrase=hit.phrase,
             reason=hit.reason,
+            evidence_class=evidence_class(hit),
+            counts_as_practical=hit.section in PRACTICAL_SECTION_KEYS,
+            match_confidence=match_confidence(hit, role_skill),
+            evidence_strength=evidence_strength(hit.section),
+            supporting_evidence=supporting,
         )
 
     @staticmethod
