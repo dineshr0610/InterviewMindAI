@@ -31,6 +31,23 @@ CACHE_DIR = Path(__file__).resolve().parent.parent.parent / "data" / "cache" / "
 CHECKPOINT_RECORDS = int(os.getenv("LOCAL_INDEX_CHECKPOINT_RECORDS", "256"))
 
 
+# The index is embedded on the CPU, which also runs the layers of the chat model that do not fit on the 4 GB GPU.
+# Between batches the build waits (up to INDEX_YIELD_MAX_WAIT seconds per batch) while a chat generation is in
+# flight, so building the index never slows down a question, an evaluation or the resume insights.
+INDEX_YIELD_MAX_WAIT = float(os.getenv("INDEX_YIELD_MAX_WAIT_SECONDS", "300"))
+
+
+def _yield_to_chat() -> None:
+    try:
+        from ai_engine.providers.ollama_client import chats_in_flight, wait_for_chat_idle
+    except Exception:  # pragma: no cover - client import problems must not stop the build
+        return
+    if chats_in_flight():
+        waited = time.time()
+        wait_for_chat_idle(INDEX_YIELD_MAX_WAIT)
+        logger.debug("Local vector index paused %.1fs for a chat generation.", time.time() - waited)
+
+
 def _file_sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with open(path, "rb") as fh:
@@ -104,9 +121,12 @@ class LocalVectorIndex:
                 logger.info("Local vector index: resuming from checkpoint (%d of %d already embedded).", len(done), len(ids))
             for begin in range(0, len(todo), max(1, CHECKPOINT_RECORDS)):
                 chunk = todo[begin:begin + CHECKPOINT_RECORDS]
-                vecs = self.embedder.embed_documents([texts[i] for i in chunk], batch_size=batch_size)
-                for i, vec in zip(chunk, vecs):
-                    done[ids[i]] = vec
+                for b in range(0, len(chunk), max(1, batch_size)):
+                    part = chunk[b:b + batch_size]
+                    _yield_to_chat()
+                    vecs = self.embedder.embed_documents([texts[i] for i in part], batch_size=batch_size)
+                    for i, vec in zip(part, vecs):
+                        done[ids[i]] = vec
                 self._save_partial(path, done)
                 logger.info("Local vector index: %d/%d embedded (%.0fs).", len(done), len(ids), time.time() - started)
             vectors = np.asarray([done[rid] for rid in ids], dtype=np.float32)

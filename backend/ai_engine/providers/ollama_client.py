@@ -27,6 +27,39 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Sequence, Type, TypeVar
 
 import httpx
+
+# --- in-flight chat tracking ------------------------------------------------------------------------------
+# Ollama serves one generation at a time on this hardware. Background CPU work (the semantic index build)
+# checks this counter and pauses while a chat generation runs, so it does not slow the user-facing request.
+_inflight_lock = threading.Lock()
+_inflight_chats = 0
+_idle_event = threading.Event()
+_idle_event.set()
+
+
+def _chat_started() -> None:
+    global _inflight_chats
+    with _inflight_lock:
+        _inflight_chats += 1
+        _idle_event.clear()
+
+
+def _chat_finished() -> None:
+    global _inflight_chats
+    with _inflight_lock:
+        _inflight_chats = max(0, _inflight_chats - 1)
+        if _inflight_chats == 0:
+            _idle_event.set()
+
+
+def chats_in_flight() -> int:
+    with _inflight_lock:
+        return _inflight_chats
+
+
+def wait_for_chat_idle(max_wait: float) -> bool:
+    """Block until no chat generation is running (or ``max_wait`` seconds pass). Returns True when idle."""
+    return _idle_event.wait(timeout=max(0.0, max_wait))
 from dotenv import load_dotenv
 from pydantic import BaseModel, ValidationError
 
@@ -100,7 +133,7 @@ class OllamaConfig:
     embedding_num_gpu: Optional[int] = 0
     # Output caps per task (tokens). At ~5 tok/s on an RTX 2050 these bound latency.
     max_tokens_question: int = 160
-    max_tokens_evaluation: int = 450
+    max_tokens_evaluation: int = 600  # every list field is now required: ~260-380 tokens observed, headroom for long answers
     max_tokens_resume: int = 900
 
     @classmethod
@@ -253,6 +286,19 @@ class OllamaClient:
 
     # -- chat ----------------------------------------------------------------
     def chat(
+        self,
+        messages: Sequence[Dict[str, str]],
+        *args: Any,
+        **kwargs: Any,
+    ) -> ChatResult:
+        """Run a chat completion (see ``_chat``) and record that a generation is in flight."""
+        _chat_started()
+        try:
+            return self._chat(messages, *args, **kwargs)
+        finally:
+            _chat_finished()
+
+    def _chat(
         self,
         messages: Sequence[Dict[str, str]],
         *,

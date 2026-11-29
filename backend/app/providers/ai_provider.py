@@ -21,7 +21,9 @@ import os
 
 # Local models are slower than hosted APIs; these bound how long a request may
 # wait for question generation / evaluation before the labelled fallback runs.
-QUESTION_TIMEOUT_SECONDS = float(os.getenv("AI_QUESTION_TIMEOUT_SECONDS", "120"))
+# The question service has its own shorter budget (AI_QUESTION_BUDGET_SECONDS) and falls back to the bank;
+# this outer limit only catches a stuck call.
+QUESTION_TIMEOUT_SECONDS = float(os.getenv("AI_QUESTION_TIMEOUT_SECONDS", "60"))
 EVALUATION_TIMEOUT_SECONDS = float(os.getenv("AI_EVALUATION_TIMEOUT_SECONDS", "150"))
 
 try:
@@ -170,6 +172,28 @@ class AIProvider:
         from ai_engine.services.question_controller import (
             AdaptiveQuestionController,
         )
+
+        from ai_engine.services.question_bank_service import bank_fallback_question
+        from app.domain.questions import validate_question
+
+        def accept(text: str) -> bool:
+            # Same check the interview service applies afterwards, so an accepted question is not re-fetched there.
+            return validate_question(text, topic, previous_questions, resume_context=resume_text)[0]
+
+        # Synchronous retrieval runs in a worker thread so it never blocks the event loop.
+        bank = await asyncio.to_thread(bank_fallback_question, role, topic, difficulty, previous_questions, accept)
+        if bank:
+            text = str(bank["question"]).strip()
+            if return_metadata:
+                return {
+                    "answer": text,
+                    "source": "question_bank_fallback",
+                    "category": bank.get("category") or "concept",
+                    "intent": bank.get("intent") or "explain",
+                    "difficulty": difficulty,
+                    "technology": bank.get("technology"),
+                }
+            return text
 
         controller = AdaptiveQuestionController(topic)
         fallback_text = controller.fallback(

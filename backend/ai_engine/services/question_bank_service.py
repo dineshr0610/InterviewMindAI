@@ -460,6 +460,39 @@ class QuestionBankService:
         return results
 
 
+def bank_fallback_question(
+    role: Optional[str],
+    topic: Optional[str],
+    difficulty: Optional[str],
+    previous_questions: Optional[List[str]] = None,
+    accept: Optional[Any] = None,
+) -> Optional[Dict[str, Any]]:
+    """Best question-bank question for the role/topic that was not asked yet, without any model call.
+
+    Used when local generation is slow or failing, so the candidate still gets a real, role-specific question
+    instead of a template. ``accept(text) -> bool`` lets the caller apply its own validation (topic alignment,
+    duplicates); the first candidate it accepts is returned. Returns None when the bank is unavailable or no
+    candidate is acceptable. This is synchronous (retrieval may embed a query): call it via asyncio.to_thread.
+    """
+    asked = {q.strip().lower() for q in (previous_questions or []) if q}
+    try:
+        service = get_question_bank_service()
+        results = service.retrieve_candidates(
+            role or "", topic=topic, difficulty=difficulty, search_query=topic,
+            excluded_questions=list(previous_questions or []), limit=8,
+        )
+    except Exception as exc:  # the catalogue may be unavailable (database outage)
+        logger.warning("Question bank fallback unavailable: %s", type(exc).__name__)
+        return None
+    for item in results:
+        text = str(item.get("question") or "").strip()
+        if len(text) < 15 or text.lower() in asked:
+            continue
+        if accept is None or accept(text):
+            return item
+    return None
+
+
 # Module-level convenience functions
 def get_question_bank_service() -> QuestionBankService:
     return QuestionBankService.get_instance()

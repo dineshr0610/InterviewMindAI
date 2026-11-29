@@ -12,6 +12,16 @@ from langchain_core.documents import Document
 
 from ai_engine.vectorstores.supabase_store import SupabaseVectorRetriever
 from ai_engine.embeddings.embedding_provider import embedding_provider, EmbeddingProvider
+from ai_engine.vectorstores import supabase_store
+
+
+@pytest.fixture(autouse=True)
+def _pgvector_enabled(monkeypatch):
+    """These tests cover the opt-in pgvector path (PGVECTOR_ENABLED=true)."""
+    monkeypatch.setattr(supabase_store, "PGVECTOR_ENABLED", True)
+    supabase_store.circuit.reset()
+    yield
+    supabase_store.circuit.reset()
 
 
 def test_relevant_query_retrieval() -> None:
