@@ -98,3 +98,29 @@ def resolve_role(name: Optional[str]) -> Dict[str, Any]:
         "languages": ["python"],
         "custom": True,
     }
+
+
+class UnknownRoleError(ValueError):
+    """The role is not in the catalogue, so a resume cannot be scored against it."""
+
+
+def analysis_role_name(name: Optional[str]) -> str:
+    """Catalogue role name the resume analysis (Module 1) should score against.
+
+    Custom roles ("Other - Type your own role" in the UI) are an intended feature for interviews WITHOUT a
+    resume: :func:`resolve_role` gives them a generic profile. A resume, however, can only be scored against a
+    catalogued role's requirements, so ``/resume/analyze`` and ``/start`` (with a resume) both resolve the role
+    here, with the same alias handling, and both reject an unknown role with the same message.
+    """
+    from app.resume_processing.config import get_role_by_identifier
+
+    raw = (name or "").strip()
+    if raw and get_role_by_identifier(raw):
+        return raw
+    role = resolve_role(raw) if raw else {"custom": True}
+    if not role.get("custom") and get_role_by_identifier(role["name"]):
+        return role["name"]
+    raise UnknownRoleError(
+        f"'{raw}' is not a role in the catalogue, so a resume cannot be scored against it. "
+        "Choose one of the listed roles, or start the interview without a resume to practise a custom role."
+    )

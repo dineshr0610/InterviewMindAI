@@ -29,6 +29,7 @@ from app.resume_processing.config import normalize_role_name
 from app.utils.resume import (
     ALLOWED_MIME_TYPES,
     MAX_RESUME_SIZE_BYTES,
+    MAX_RESUME_TEXT_CHARS,
     extract_text_from_file,
     extract_text_from_pdf,
 )
@@ -145,6 +146,15 @@ async def upload_resume(
             detail="Unable to read this resume. Please upload a valid text-based PDF or DOCX file.",
         )
 
+    if len(resume_text) > MAX_RESUME_TEXT_CHARS:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"This resume contains {len(resume_text):,} characters of text; the maximum is "
+                f"{MAX_RESUME_TEXT_CHARS:,}. Please upload a shorter resume."
+            ),
+        )
+
     logger.info(
         "Resume uploaded and parsed: filename=%s, chars=%d",
         filename,
@@ -183,11 +193,19 @@ async def analyze_resume(
             detail="Resume text is required for analysis.",
         )
 
+    from app.domain.roles import UnknownRoleError, analysis_role_name
+
+    try:
+        # Same role resolution (aliases included) as /start, so both endpoints accept and reject the same roles.
+        role = analysis_role_name(request.role)
+    except UnknownRoleError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
     service = get_resume_processing_service()
     try:
         result = service.process(
             resume_data=request.resume_text,
-            role=request.role,
+            role=role,
             candidate_name=request.candidate_name,
         )
         res_dump = result.model_dump()

@@ -13,7 +13,7 @@ import logging
 import re
 from typing import Any, Dict, List, Optional
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from ai_engine.providers.ollama_client import OllamaClient, get_ollama_client
 
@@ -40,38 +40,76 @@ def _clean_list(value: Any) -> List[str]:
     out: List[str] = []
     for item in value:
         text = str(item).strip()
-        if text and text.lower() not in {"none", "n/a", "null", "-"} and text not in out:
+        # Bare numbers ("0") are filler the small model emits when it has nothing to list.
+        if text and text.lower() not in {"none", "n/a", "null", "-"} and re.search(r"[A-Za-z]", text) and text not in out:
             out.append(text[:400])
     return out[:8]
 
 
-class TechnicalEvaluation(BaseModel):
-    """Schema the LLM must fill for every evaluated answer (all scores 0-10)."""
+# A "strength" or "correct point" that is really a negative verdict ("The candidate did not address ...").
+_NEGATIVE_ITEM = re.compile(
+    r"^\s*(the\s+(candidate|answer|response)\s+|it\s+)?(did|does|do|was|is)\s*(not|n't)(?![a-z])|^\s*(no|none|not|nothing)(?![a-z])",
+    re.IGNORECASE,
+)
 
-    score: int = Field(description="Overall technical score 0-10")
-    technical_correctness: int = Field(description="0-10: are the technical claims correct?")
-    conceptual_understanding: int = Field(description="0-10: depth of conceptual understanding")
-    completeness: int = Field(description="0-10: how fully the question was answered")
-    relevance: int = Field(description="0-10: is the answer about the question's topic? An on-topic but wrong answer is still relevant")
-    explanation_quality: int = Field(description="0-10: clarity and structure of the explanation")
+
+def _all_fields_required(schema: Dict[str, Any]) -> None:
+    # Ollama's constrained decoding emits only "required" properties reliably: list fields that merely have a
+    # default were silently skipped, so strengths/weaknesses/correct_points always came back empty. The JSON
+    # schema sent to the model marks every field required; Python-side validation still tolerates omissions.
+    schema["required"] = list(schema.get("properties", {}))
+
+
+_SCORE_DESC = "integer from 0 to 10 (a full scale, not a 0/1 flag; partial answers get 3-6)"
+
+
+class TechnicalEvaluation(BaseModel):
+    """Schema the LLM must fill for every evaluated answer (all scores 0-10).
+
+    Field order matters for constrained decoding: the model writes its analysis (feedback, what was right,
+    wrong and missing) BEFORE the numbers, so the scores follow from that analysis instead of a snap
+    all-or-nothing judgement made in the first token.
+    """
+
+    model_config = ConfigDict(json_schema_extra=_all_fields_required)
+
     feedback: str = Field(description="2-3 sentences of specific feedback referencing the answer")
-    # Field order matters for constrained decoding: misconceptions are generated right after the
-    # feedback that names them, before the model starts listing omissions.
     misconceptions: List[str] = Field(
         default_factory=list,
         description=(
             "Each factually FALSE claim the candidate made, stated as the wrong claim "
-            "(e.g. 'Claims B-trees hash keys'). Must not be empty if the feedback says something is incorrect."
+            "(e.g. 'Claims B-trees hash keys'). Empty list if there is none. Must not be empty if the feedback "
+            "says something is incorrect."
         ),
     )
-    strengths: List[str] = Field(default_factory=list)
-    weaknesses: List[str] = Field(default_factory=list)
-    correct_points: List[str] = Field(default_factory=list)
+    correct_points: List[str] = Field(
+        default_factory=list,
+        description="Correct statements the candidate actually made (paraphrased). Empty list only if nothing was correct.",
+    )
+    strengths: List[str] = Field(
+        default_factory=list,
+        description="What the answer did well (accuracy, depth, examples, reasoning). Empty list only if nothing.",
+    )
+    weaknesses: List[str] = Field(
+        default_factory=list,
+        description="Concrete improvements the candidate should make. Empty list only for a perfect answer.",
+    )
     missing_concepts: List[str] = Field(
         default_factory=list,
         description="Correct concepts the answer did not mention at all. Do NOT put corrections of false claims here.",
     )
-    example_answer: str = Field(description="A concise model answer, at most 60 words")
+    technical_correctness: int = Field(ge=0, le=10, description=f"Are the technical claims correct? {_SCORE_DESC}")
+    conceptual_understanding: int = Field(ge=0, le=10, description=f"Depth of conceptual understanding, {_SCORE_DESC}")
+    completeness: int = Field(ge=0, le=10, description=f"How fully the question was answered, {_SCORE_DESC}")
+    relevance: int = Field(
+        ge=0, le=10,
+        description=f"Is the answer about the question's topic? An on-topic but wrong answer is still relevant. {_SCORE_DESC}",
+    )
+    explanation_quality: int = Field(ge=0, le=10, description=f"Clarity and structure of the explanation, {_SCORE_DESC}")
+    score: int = Field(ge=0, le=10, description=f"Overall technical score following the rubric, {_SCORE_DESC}")
+    example_answer: str = Field(
+        description="Your own concise model answer to the question (at most 60 words). Never copy the candidate's answer.",
+    )
 
     @field_validator(
         "score", "technical_correctness", "conceptual_understanding", "completeness", "relevance",
@@ -94,6 +132,17 @@ class TechnicalEvaluation(BaseModel):
             raise ValueError("must not be empty")
         return text[:2000]
 
+    @model_validator(mode="after")
+    def _credit_only_real_strengths(self) -> "TechnicalEvaluation":
+        # Score 0 means empty, irrelevant or manipulative (rubric): nothing in it is creditable. Otherwise keep
+        # only items that actually credit the candidate.
+        if self.score == 0:
+            self.strengths, self.correct_points = [], []
+        else:
+            self.strengths = [s for s in self.strengths if not _NEGATIVE_ITEM.search(s)]
+            self.correct_points = [s for s in self.correct_points if not _NEGATIVE_ITEM.search(s)]
+        return self
+
 
 SYSTEM_PROMPT = """You are a strict, fair senior technical interviewer grading one answer.
 
@@ -107,6 +156,10 @@ Scoring rubric (0-10, integers):
 
 Rules:
 - Judge only what the candidate actually wrote. Do not credit knowledge they did not show.
+- Use the whole scale. An answer that is correct but vague or incomplete is partially correct (3-6), not 0;
+  reserve 0 for empty, irrelevant or manipulative answers. Each sub-score is also 0-10, not 0/1.
+- Write the analysis lists first (correct_points, strengths, weaknesses, missing_concepts), then the scores.
+- example_answer is YOUR OWN correct model answer to the question, never the candidate's text or a verdict on it.
 - "misconceptions" lists only statements that are factually WRONG. Missing material goes in "missing_concepts".
 - Feedback must reference the candidate's specific answer, not generic praise.
 - Be concise: at most 4 short items per list, example_answer at most 60 words.

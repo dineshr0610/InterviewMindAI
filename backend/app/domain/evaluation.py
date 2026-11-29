@@ -51,7 +51,12 @@ def normalize_technical_evaluation(
     if not incorrect and not is_llm:
         incorrect = heuristic["incorrect_points"]
     strengths = _as_list(data.get("strengths")) or correct[:3]
-    weaknesses = _as_list(data.get("weaknesses")) or missing[:3]
+    # Deterministic fallback from the evaluator's own findings (never invented): what was missing, then what
+    # was wrong.
+    weaknesses = (
+        _as_list(data.get("weaknesses")) or missing[:3]
+        or [f"Correct this claim: {item}" for item in misconceptions[:3]]
+    )
     explanation = str(data.get("explanation") or data.get("feedback") or "").strip()
     if not explanation or explanation.lower().strip() in GENERIC_FEEDBACK:
         explanation = heuristic["explanation"]
@@ -62,7 +67,7 @@ def normalize_technical_evaluation(
         )
 
     example = str(data.get("example_answer") or data.get("stronger_example_answer") or "").strip()
-    if not example:
+    if not example or not is_valid_example_answer(example, answer):
         example = heuristic["example_answer"]
 
     def sub_score(key: str, default: int) -> int:
@@ -86,6 +91,28 @@ def normalize_technical_evaluation(
         "relevance": sub_score("relevance", score),
         "evaluation_source": source,
     }
+
+
+_VERDICT_OPENING = re.compile(
+    r"^\s*(the|this|your)\s+(candidate|answer|response)(?![a-z])|^\s*(the\s+)?candidate(?![a-z])", re.IGNORECASE
+)
+
+
+def is_valid_example_answer(example: str, answer: str) -> bool:
+    """A model answer must be a model answer: not the candidate's own text and not a verdict on it.
+
+    The small model sometimes copies the candidate's answer (e.g. nonsense) into example_answer or writes
+    "The answer is irrelevant..." there; both would mislead the candidate.
+    """
+    ex_tokens = re.findall(r"[a-z0-9]+", (example or "").lower())
+    if not ex_tokens or _VERDICT_OPENING.search(example or ""):
+        return False
+    ans_tokens = set(re.findall(r"[a-z0-9]+", (answer or "").lower()))
+    if not ans_tokens:
+        return True
+    copied = sum(1 for token in ex_tokens if token in ans_tokens) / len(ex_tokens)
+    # A good model answer naturally reuses some of a good candidate's terms; near-total reuse is a copy.
+    return copied < 0.85
 
 
 def heuristic_technical_evaluation(
