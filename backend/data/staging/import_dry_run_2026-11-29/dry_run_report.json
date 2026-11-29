@@ -1,0 +1,340 @@
+{
+ "baseline_active_questions": 3146,
+ "baseline_unchanged_in_merge": true,
+ "candidate_rows_offered": 8602,
+ "candidate_rows_by_set": {
+  "phase1_ai_generated": 70,
+  "phase1_adithegod": 4526,
+  "phase1_grigorev": 439,
+  "phase3_thirty_seconds_of_interviews": 212,
+  "phase3_fullstack_interview_questions": 1710,
+  "phase3_java_interview_qa": 1000,
+  "phase3_codeprep_questions": 228,
+  "phase3_llm_interview_hub": 220,
+  "phase3_rag_interview_hub": 104,
+  "phase3_amazon_leadership_principles": 93
+ },
+ "would_be_active_by_set": {
+  "phase1_ai_generated": 46,
+  "phase1_adithegod": 4304,
+  "phase1_grigorev": 439,
+  "phase3_thirty_seconds_of_interviews": 210,
+  "phase3_fullstack_interview_questions": 1707,
+  "phase3_java_interview_qa": 994,
+  "phase3_codeprep_questions": 228
+ },
+ "would_be_active_total": 7928,
+ "rejected_by_set_and_reason": {
+  "phase1_ai_generated": {
+   "unknown_role": 24
+  },
+  "phase1_adithegod": {
+   "missing_or_short_text": 72,
+   "unknown_role": 150,
+   "near_duplicate": 1
+  },
+  "phase3_thirty_seconds_of_interviews": {
+   "invalid_difficulty": 2
+  },
+  "phase3_fullstack_interview_questions": {
+   "missing_or_short_text": 3
+  },
+  "phase3_java_interview_qa": {
+   "missing_or_short_text": 6
+  },
+  "phase3_llm_interview_hub": {
+   "invalid_difficulty": 220
+  },
+  "phase3_rag_interview_hub": {
+   "invalid_difficulty": 104
+  },
+  "phase3_amazon_leadership_principles": {
+   "unknown_role": 93
+  }
+ },
+ "merged_active_questions": 11074,
+ "ai_generated_candidates_labelled_ai_draft": 46,
+ "llm_generated_provenance_set": [
+  "Antigravity_Internal_Knowledge"
+ ],
+ "merged_review_queue": 3283,
+ "coverage_per_role_after": {
+  "frontend_developer": {
+   "required_skills": 14,
+   "preferred_skills": 16,
+   "questions": 756,
+   "questions_by_difficulty": {
+    "hard": 241,
+    "medium": 346,
+    "easy": 169
+   },
+   "questions_with_skill_links": 362,
+   "reference_answers": 111,
+   "coding_problems": 5,
+   "reference_answers_by_status": {
+    "ai_generated_draft": 99,
+    "unverified": 12
+   },
+   "required_skills_with_training": {
+    "covered": 13,
+    "of": 14,
+    "uncovered": [
+     "frontend-architecture"
+    ]
+   }
+  },
+  "backend_developer": {
+   "required_skills": 20,
+   "preferred_skills": 12,
+   "questions": 2226,
+   "questions_by_difficulty": {
+    "hard": 539,
+    "medium": 1208,
+    "easy": 479
+   },
+   "questions_with_skill_links": 421,
+   "reference_answers": 138,
+   "coding_problems": 7,
+   "reference_answers_by_status": {
+    "ai_generated_draft": 106,
+    "unverified": 32
+   },
+   "required_skills_with_training": {
+    "covered": 14,
+    "of": 20,
+    "uncovered": [
+     "backend-development",
+     "crud-operations",
+     "csharp",
+     "go",
+     "message-queues",
+     "server-side-programming"
+    ]
+   }
+  },
+  "full_stack_developer": {
+   "required_skills": 14,
+   "preferred_skills": 15,
+   "questions": 1956,
+   "questions_by_difficulty": {
+    "hard": 519,
+    "medium": 965,
+    "easy": 472
+   },
+   "questions_with_skill_links": 489,
+   "reference_answers": 142,
+   "coding_problems": 5,
+   "reference_answers_by_status": {
+    "ai_generated_draft": 97,
+    "unverified": 45
+   },
+   "required_skills_with_training": {
+    "covered": 11,
+    "of": 14,
+    "uncovered": [
+     "backend-development",
+     "database-management",
+     "frontend-development"
+    ]
+   }
+  },
+  "python_developer": {
+   "required_skills": 16,
+   "preferred_skills": 8,
+   "questions": 903,
+   "questions_by_difficulty": {
+    "medium": 478,
+    "hard": 218,
+    "easy": 207
+   },
+   "questions_with_skill_links": 391,
+   "reference_answers": 124,
+   "coding_problems": 5,
+   "reference_answers_by_status": {
+    "ai_generated_draft": 124
+   },
+   "required_skills_with_training": {
+    "covered": 9,
+    "of": 16,
+    "uncovered": [
+     "debugging",
+     "dependency-management",
+     "design-patterns",
+     "object-oriented-programming",
+     "packaging",
+     "performance",
+     "typing"
+    ]
+   }
+  },
+  "java_developer": {
+   "required_skills": 13,
+   "preferred_skills": 10,
+   "questions": 1356,
+   "questions_by_difficulty": {
+    "hard": 314,
+    "medium": 755,
+    "easy": 287
+   },
+   "questions_with_skill_links": 411,
+   "reference_answers": 169,
+   "coding_problems": 5,
+   "reference_answers_by_status": {
+    "ai_generated_draft": 136,
+    "unverified": 33
+   },
+   "required_skills_with_training": {
+    "covered": 10,
+    "of": 13,
+    "uncovered": [
+     "design-patterns",
+     "jvm-internals",
+     "object-oriented-programming"
+    ]
+   }
+  },
+  "data_analyst": {
+   "required_skills": 14,
+   "preferred_skills": 11,
+   "questions": 681,
+   "questions_by_difficulty": {
+    "hard": 133,
+    "medium": 369,
+    "easy": 179
+   },
+   "questions_with_skill_links": 256,
+   "reference_answers": 60,
+   "coding_problems": 3,
+   "reference_answers_by_status": {
+    "ai_generated_draft": 41,
+    "unverified": 19
+   },
+   "required_skills_with_training": {
+    "covered": 8,
+    "of": 14,
+    "uncovered": [
+     "dashboards",
+     "data-preprocessing",
+     "etl",
+     "metrics",
+     "r",
+     "reporting"
+    ]
+   }
+  },
+  "machine_learning_engineer": {
+   "required_skills": 15,
+   "preferred_skills": 8,
+   "questions": 940,
+   "questions_by_difficulty": {
+    "medium": 518,
+    "hard": 204,
+    "easy": 218
+   },
+   "questions_with_skill_links": 241,
+   "reference_answers": 136,
+   "coding_problems": 4,
+   "reference_answers_by_status": {
+    "ai_generated_draft": 93,
+    "unverified": 43
+   },
+   "required_skills_with_training": {
+    "covered": 9,
+    "of": 15,
+    "uncovered": [
+     "classification",
+     "cpp",
+     "cross-validation",
+     "data-preprocessing",
+     "hyperparameter-tuning",
+     "mlops"
+    ]
+   }
+  },
+  "ai_engineer": {
+   "required_skills": 13,
+   "preferred_skills": 9,
+   "questions": 752,
+   "questions_by_difficulty": {
+    "hard": 171,
+    "medium": 415,
+    "easy": 166
+   },
+   "questions_with_skill_links": 286,
+   "reference_answers": 112,
+   "coding_problems": 4,
+   "reference_answers_by_status": {
+    "ai_generated_draft": 82,
+    "unverified": 30
+   },
+   "required_skills_with_training": {
+    "covered": 9,
+    "of": 13,
+    "uncovered": [
+     "artificial-intelligence",
+     "cpp",
+     "fine-tuning",
+     "natural-language-processing"
+    ]
+   }
+  },
+  "database_developer": {
+   "required_skills": 16,
+   "preferred_skills": 9,
+   "questions": 599,
+   "questions_by_difficulty": {
+    "medium": 295,
+    "hard": 179,
+    "easy": 125
+   },
+   "questions_with_skill_links": 253,
+   "reference_answers": 94,
+   "coding_problems": 3,
+   "reference_answers_by_status": {
+    "ai_generated_draft": 94
+   },
+   "required_skills_with_training": {
+    "covered": 6,
+    "of": 16,
+    "uncovered": [
+     "acid",
+     "data-modeling",
+     "data-warehousing",
+     "database-management",
+     "normalization",
+     "pl-sql",
+     "replication",
+     "stored-procedures",
+     "t-sql",
+     "triggers"
+    ]
+   }
+  },
+  "devops_cloud_engineer": {
+   "required_skills": 16,
+   "preferred_skills": 9,
+   "questions": 905,
+   "questions_by_difficulty": {
+    "hard": 222,
+    "medium": 489,
+    "easy": 194
+   },
+   "questions_with_skill_links": 267,
+   "reference_answers": 123,
+   "coding_problems": 3,
+   "reference_answers_by_status": {
+    "ai_generated_draft": 123
+   },
+   "required_skills_with_training": {
+    "covered": 12,
+    "of": 16,
+    "uncovered": [
+     "go",
+     "network-security",
+     "observability",
+     "threat-detection"
+    ]
+   }
+  }
+ }
+}

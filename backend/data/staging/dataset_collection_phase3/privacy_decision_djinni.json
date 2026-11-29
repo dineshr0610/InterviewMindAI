@@ -1,0 +1,45 @@
+{
+ "decision": "deleted",
+ "decided_by": "project owner (explicit approval in chat, 2026-11-29)",
+ "reason": "Real-person CVs and job descriptions: redistribution and privacy permissions were not established; no privacy review approved their use.",
+ "deleted_utc": "2026-11-29T00:59:41+00:00",
+ "never_processed": "The files were downloaded, then quarantined; they were never opened, parsed, normalised or imported.",
+ "sources": {
+  "djinni_cvs_en": {
+   "url": "https://huggingface.co/datasets/lang-uk/recruitment-dataset-candidate-profiles-english",
+   "licence_stated": "MIT",
+   "files": [
+    {
+     "name": "README.md",
+     "bytes": 4106,
+     "sha256": "7eaa52b9bee0a439176973546da2fcf5fbdeae551f243c45d2fab917010cd6e6",
+     "downloaded_utc": "2026-11-29T00:47:32+00:00"
+    },
+    {
+     "name": "train-00000-of-00001.parquet",
+     "bytes": 237415736,
+     "sha256": "a7b1378e0b231507c377659bf2c80fa4ba60c4e31e1107b13425d103879ecc3b",
+     "downloaded_utc": "2026-11-29T00:48:07+00:00"
+    }
+   ]
+  },
+  "djinni_jds_en": {
+   "url": "https://huggingface.co/datasets/lang-uk/recruitment-dataset-job-descriptions-english",
+   "licence_stated": "MIT",
+   "files": [
+    {
+     "name": "README.md",
+     "bytes": 4087,
+     "sha256": "bc28c19bf08c05ea3ce37fbfe7cd10d565c72ad98ac3096179790d5b74bd3dad",
+     "downloaded_utc": "2026-11-29T00:48:07+00:00"
+    },
+    {
+     "name": "train-00000-of-00001.parquet",
+     "bytes": 145859589,
+     "sha256": "71dddaf0d9660f34ddf946953b67f54f1e7d60e22dcf9a4b8139b6378b18aab9",
+     "downloaded_utc": "2026-11-29T00:48:28+00:00"
+    }
+   ]
+  }
+ }
+}

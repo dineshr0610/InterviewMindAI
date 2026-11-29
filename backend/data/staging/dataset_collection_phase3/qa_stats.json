@@ -1,0 +1,832 @@
+{
+ "existing_unique_question_texts": 4810,
+ "near_dup_by_method": {
+  "existing/jaccard": 22,
+  "existing/token_set_ratio": 31,
+  "phase3/token_set_ratio": 7,
+  "phase3/jaccard": 13
+ },
+ "sources": {
+  "thirty_seconds_of_interviews": {
+   "normalised": 109,
+   "accepted": 104,
+   "rejected": 1,
+   "pending": 4,
+   "rejected_by_reason": {
+    "exact_duplicate_of_existing": 1
+   },
+   "pending_by_reason": {
+    "possible_third_party_content_in_answer": 1,
+    "near_duplicate_of_existing": 3
+   },
+   "flags": {
+    "answer_references_image": 1
+   },
+   "new_unique_vs_canonical_phase1": 105,
+   "record_types": {
+    "technical_question": 109
+   },
+   "difficulty": {
+    "easy": 18,
+    "medium": 58,
+    "hard": 32,
+    "unknown": 1
+   },
+   "unknown_difficulty_share": 0.009,
+   "roles_accepted": {
+    "frontend_developer": 104,
+    "full_stack_developer": 104,
+    "backend_developer": 4
+   },
+   "topics": {
+    "javascript": 54,
+    "react": 23,
+    "html": 10,
+    "css": 10,
+    "accessibility": 7,
+    "node": 4,
+    "security": 1
+   }
+  },
+  "fullstack_interview_questions": {
+   "normalised": 817,
+   "accepted": 790,
+   "rejected": 8,
+   "pending": 19,
+   "rejected_by_reason": {
+    "exact_duplicate_of_existing": 6,
+    "exact_duplicate_within_phase3": 2
+   },
+   "pending_by_reason": {
+    "near_duplicate_of_existing": 13,
+    "near_duplicate_of_phase3": 5,
+    "question_context_incomplete_code_only_in_answer": 1
+   },
+   "flags": {
+    "example_email_only_in_reference_answer": 20,
+    "answer_references_image": 155,
+    "topic_role_mismatch_suspect": 4
+   },
+   "new_unique_vs_canonical_phase1": 796,
+   "record_types": {
+    "technical_question": 817
+   },
+   "difficulty": {
+    "easy": 209,
+    "medium": 371,
+    "hard": 237
+   },
+   "unknown_difficulty_share": 0.0,
+   "roles_accepted": {
+    "backend_developer": 476,
+    "full_stack_developer": 696,
+    "devops_cloud_engineer": 94,
+    "database_developer": 93,
+    "frontend_developer": 351
+   },
+   "topics": {
+    "postgres": 50,
+    "databases": 49,
+    "devops": 49,
+    "aws": 48,
+    "frontend": 48,
+    "javascript": 48,
+    "api": 47,
+    "nestjs": 47,
+    "react": 47,
+    "security": 47,
+    "backend": 46,
+    "nodejs": 46,
+    "react-native": 45,
+    "typescript": 43,
+    "microservices": 42,
+    "nextjs": 42,
+    "testing": 41,
+    "system-design": 32
+   }
+  },
+  "java_interview_qa": {
+   "normalised": 516,
+   "accepted": 459,
+   "rejected": 4,
+   "pending": 53,
+   "rejected_by_reason": {
+    "exact_duplicate_of_existing": 2,
+    "exact_duplicate_within_phase3": 2
+   },
+   "pending_by_reason": {
+    "near_duplicate_of_existing": 33,
+    "near_duplicate_of_phase3": 10,
+    "possible_third_party_content_in_answer": 10,
+    "privacy_email_address_in_reference_answer": 1
+   },
+   "flags": {
+    "example_email_only_in_reference_answer": 23,
+    "code_comment_cites_upstream_source": 74,
+    "answer_ends_without_terminal_punctuation": 11
+   },
+   "new_unique_vs_canonical_phase1": 479,
+   "record_types": {
+    "technical_question": 516
+   },
+   "difficulty": {
+    "hard": 113,
+    "easy": 84,
+    "medium": 319
+   },
+   "unknown_difficulty_share": 0.0,
+   "roles_accepted": {
+    "java_developer": 459,
+    "backend_developer": 459,
+    "database_developer": 62,
+    "devops_cloud_engineer": 20
+   },
+   "topics": {
+    "Kafka": 30,
+    "Hibernate JPA": 30,
+    "Collections": 30,
+    "HashMap equals hashCode": 29,
+    "Immutability": 29,
+    "Spring Spring Boot": 29,
+    "Exceptions": 29,
+    "Stream API": 29,
+    "CompletableFuture and Asynchrony": 28,
+    "Memory and Garbage Collection": 28,
+    "Records and Generics": 27,
+    "Multithreading": 27,
+    "Microservices": 26,
+    "Docker Kubernetes": 24,
+    "String": 23,
+    "Transactions": 22,
+    "OOP and SOLID": 22,
+    "Databases SQL PostgreSQL": 21,
+    "REST HTTP": 17,
+    "Design Patterns": 16
+   }
+  },
+  "codeprep_questions": {
+   "normalised": 110,
+   "accepted": 109,
+   "rejected": 0,
+   "pending": 1,
+   "rejected_by_reason": {},
+   "pending_by_reason": {
+    "near_duplicate_of_existing": 1
+   },
+   "flags": {
+    "statement_not_question_true_false_format": 16,
+    "topic_role_mismatch_suspect": 1
+   },
+   "new_unique_vs_canonical_phase1": 109,
+   "record_types": {
+    "technical_question": 110
+   },
+   "difficulty": {
+    "easy": 40,
+    "medium": 28,
+    "hard": 42
+   },
+   "unknown_difficulty_share": 0.0,
+   "roles_accepted": {
+    "frontend_developer": 49,
+    "full_stack_developer": 89,
+    "backend_developer": 50,
+    "database_developer": 10,
+    "data_analyst": 10,
+    "ai_engineer": 10,
+    "python_developer": 10
+   },
+   "topics": {
+    "javascript": 10,
+    "typescript": 10,
+    "react": 10,
+    "web-platform": 10,
+    "css": 10,
+    "nodejs": 10,
+    "http-apis": 10,
+    "databases-sql": 10,
+    "system-design": 10,
+    "ai-engineering": 10,
+    "python": 10
+   }
+  },
+  "llm_interview_hub": {
+   "normalised": 115,
+   "accepted": 110,
+   "rejected": 0,
+   "pending": 5,
+   "rejected_by_reason": {},
+   "pending_by_reason": {
+    "near_duplicate_of_phase3": 4,
+    "near_duplicate_of_existing": 1
+   },
+   "flags": {
+    "answer_ends_without_terminal_punctuation": 8,
+    "answer_references_image": 3,
+    "topic_role_mismatch_suspect": 1
+   },
+   "new_unique_vs_canonical_phase1": 114,
+   "record_types": {
+    "technical_question": 115
+   },
+   "difficulty": {
+    "unknown": 115
+   },
+   "unknown_difficulty_share": 1.0,
+   "roles_accepted": {
+    "ai_engineer": 110,
+    "machine_learning_engineer": 110
+   },
+   "topics": {
+    "llm": 115
+   }
+  },
+  "rag_interview_hub": {
+   "normalised": 105,
+   "accepted": 104,
+   "rejected": 0,
+   "pending": 1,
+   "rejected_by_reason": {},
+   "pending_by_reason": {
+    "near_duplicate_of_phase3": 1
+   },
+   "flags": {
+    "answer_ends_without_terminal_punctuation": 7,
+    "answer_references_image": 3
+   },
+   "new_unique_vs_canonical_phase1": 105,
+   "record_types": {
+    "technical_question": 105
+   },
+   "difficulty": {
+    "unknown": 105
+   },
+   "unknown_difficulty_share": 1.0,
+   "roles_accepted": {
+    "ai_engineer": 104
+   },
+   "topics": {
+    "rag": 105
+   }
+  },
+  "amazon_leadership_principles": {
+   "normalised": 112,
+   "accepted": 93,
+   "rejected": 1,
+   "pending": 18,
+   "rejected_by_reason": {
+    "exact_duplicate_of_existing": 1
+   },
+   "pending_by_reason": {
+    "exemplar_answer_linked_to_principle_not_question": 16,
+    "near_duplicate_of_existing": 2
+   },
+   "flags": {},
+   "new_unique_vs_canonical_phase1": 93,
+   "record_types": {
+    "behavioral_question": 96,
+    "reference_answer": 16
+   },
+   "difficulty": {
+    "unknown": 112
+   },
+   "unknown_difficulty_share": 1.0,
+   "roles_accepted": {
+    "*": 93
+   },
+   "topics": {
+    "behavioral": 112
+   }
+  },
+  "skillspan": {
+   "normalised": 11543,
+   "accepted": 8707,
+   "rejected": 2836,
+   "pending": 0,
+   "rejected_by_reason": {
+    "placeholder_or_punctuation_only_sentence": 369,
+    "exact_duplicate_sentence_and_labels_within_source": 2467
+   },
+   "pending_by_reason": {},
+   "flags": {},
+   "new_unique_vs_canonical_phase1": null,
+   "record_types": {
+    "skill_extraction": 11543
+   },
+   "difficulty": {
+    "unknown": 11543
+   },
+   "unknown_difficulty_share": 1.0,
+   "roles_accepted": {
+    "*": 8707
+   },
+   "topics": {
+    "skill_extraction": 11543
+   }
+  },
+  "techwolf_skill_extraction_tech": {
+   "normalised": 526,
+   "accepted": 526,
+   "rejected": 0,
+   "pending": 0,
+   "rejected_by_reason": {},
+   "pending_by_reason": {},
+   "flags": {
+    "sentence_derived_from_skillspan": 526
+   },
+   "new_unique_vs_canonical_phase1": null,
+   "record_types": {
+    "skill_extraction": 526
+   },
+   "difficulty": {
+    "unknown": 526
+   },
+   "unknown_difficulty_share": 1.0,
+   "roles_accepted": {
+    "*": 526
+   },
+   "topics": {
+    "skill_extraction": 526
+   }
+  },
+  "techwolf_skill_extraction_house": {
+   "normalised": 403,
+   "accepted": 403,
+   "rejected": 0,
+   "pending": 0,
+   "rejected_by_reason": {},
+   "pending_by_reason": {},
+   "flags": {
+    "sentence_derived_from_skillspan": 403
+   },
+   "new_unique_vs_canonical_phase1": null,
+   "record_types": {
+    "skill_extraction": 403
+   },
+   "difficulty": {
+    "unknown": 403
+   },
+   "unknown_difficulty_share": 1.0,
+   "roles_accepted": {
+    "*": 403
+   },
+   "topics": {
+    "skill_extraction": 403
+   }
+  },
+  "mind_tech_ontology": {
+   "normalised": 4307,
+   "accepted": 4307,
+   "rejected": 0,
+   "pending": 0,
+   "rejected_by_reason": {},
+   "pending_by_reason": {},
+   "flags": {
+    "source_type_field_is_string_not_list": 33
+   },
+   "new_unique_vs_canonical_phase1": null,
+   "record_types": {
+    "ontology_entry": 4307
+   },
+   "difficulty": {
+    "unknown": 4307
+   },
+   "unknown_difficulty_share": 1.0,
+   "roles_accepted": {
+    "*": 4307
+   },
+   "topics": {
+    "skill": 3333,
+    "concept": 974
+   }
+  },
+  "digiklausur_asag": {
+   "normalised": 646,
+   "accepted": 495,
+   "rejected": 39,
+   "pending": 112,
+   "rejected_by_reason": {
+    "empty_student_answer": 39
+   },
+   "pending_by_reason": {
+    "reference_answer_likely_textbook_wording": 112
+   },
+   "flags": {
+    "student_exam_work_consent_not_documented": 646,
+    "short_student_answer": 1
+   },
+   "new_unique_vs_canonical_phase1": null,
+   "record_types": {
+    "candidate_response": 646
+   },
+   "difficulty": {
+    "unknown": 646
+   },
+   "unknown_difficulty_share": 1.0,
+   "roles_accepted": {
+    "machine_learning_engineer": 495,
+    "ai_engineer": 495
+   },
+   "topics": {
+    "neural_networks": 646
+   }
+  }
+ },
+ "raw_counts": {
+  "thirty_seconds_of_interviews": {
+   "question_md_files": 109,
+   "data/questions.json entries": 103
+  },
+  "fullstack_interview_questions": {
+   "### N. headings in topic READMEs": 817,
+   "README total claim": 817
+  },
+  "java_interview_qa": {
+   "eng question files": 516,
+   "eng topic folders": 20,
+   "ru files (partial, ignored)": 283
+  },
+  "codeprep_questions": {
+   "questions": 110,
+   "questionCount field": 110
+  },
+  "llm_interview_hub": {
+   "Q headings in Interview_QA": 115,
+   "README table rows": 115
+  },
+  "rag_interview_hub": {
+   "Q headings in Interview_QA": 105,
+   "README table rows": 105
+  },
+  "amazon_leadership_principles": {
+   "question-bank numbered questions": 96,
+   "principle pages": 16,
+   "sample answers": 16
+  },
+  "skillspan": {
+   "train": 4800,
+   "dev": 3174,
+   "test": 3569
+  },
+  "techwolf_skill_extraction_tech": {
+   "validation span rows": 293,
+   "validation unique sentences": 101,
+   "validation LABEL NOT PRESENT": 127,
+   "validation UNDERSPECIFIED": 13,
+   "test span rows": 1164,
+   "test unique sentences": 425,
+   "test LABEL NOT PRESENT": 390,
+   "test UNDERSPECIFIED": 100
+  },
+  "techwolf_skill_extraction_house": {
+   "validation span rows": 231,
+   "validation unique sentences": 77,
+   "validation LABEL NOT PRESENT": 87,
+   "validation UNDERSPECIFIED": 8,
+   "test span rows": 891,
+   "test unique sentences": 326,
+   "test LABEL NOT PRESENT": 278,
+   "test UNDERSPECIFIED": 45
+  },
+  "mind_tech_ontology": {
+   "skills": 3333,
+   "concepts": 974,
+   "skills with 'type' as string not list": 33,
+   "relation links (sum of list fields)": 14916
+  },
+  "digiklausur_asag": {
+   "rows": 646,
+   "questions": 17,
+   "grade distribution": {
+    "2": 333,
+    "1": 219,
+    "0": 94
+   },
+   "empty student answers": 39,
+   "student notebooks (not processed)": 39
+  }
+ },
+ "catalogue_counts": {
+  "thirty_seconds_of_interviews": "110 entries in questions/ folder (incl. one config file, so ~109 Q+A files)",
+  "fullstack_interview_questions": "800+ claimed; README topic table lists 32-50 per topic across 18 topics",
+  "java_interview_qa": "516 numbered questions in README ToC (20 categories)",
+  "codeprep_questions": "110 questions, 11 technologies",
+  "llm_interview_hub": "100+ (per description; README table)",
+  "rag_interview_hub": "100+ (per description; README table)",
+  "amazon_leadership_principles": "'More than 90 questions' (README claim, unverified)",
+  "skillspan": "11543 sentences (train 4800 / validation 3174 / test 3569)",
+  "techwolf_skill_extraction_tech": "tech: 1457 rows (val 293 / test 1164); house: 1122 rows (val 231 / test 891)",
+  "techwolf_skill_extraction_house": "tech: 1457 rows (val 293 / test 1164); house: 1122 rows (val 231 / test 891)",
+  "mind_tech_ontology": "unverified",
+  "workrb": "Per README e.g. Job2Skill 3039 queries x 13939 targets; SkillMatch-1K 900 queries",
+  "techwolf_working_histories": "2164 career paths (train 1720 / val 217 / test 227); up to 17 experiences each",
+  "digiklausur_asag": "646 entries (per ASAG2024 paper table)"
+ },
+ "manifest_verification": {
+  "skillspan": {
+   "files": 4,
+   "sha_ok": 4,
+   "sha_mismatch": 0,
+   "missing_in_raw": 0
+  },
+  "techwolf_skill_extraction_tech": {
+   "files": 3,
+   "sha_ok": 3,
+   "sha_mismatch": 0,
+   "missing_in_raw": 0
+  },
+  "techwolf_skill_extraction_house": {
+   "files": 3,
+   "sha_ok": 3,
+   "sha_mismatch": 0,
+   "missing_in_raw": 0
+  },
+  "techwolf_working_histories": {
+   "files": 4,
+   "sha_ok": 4,
+   "sha_mismatch": 0,
+   "missing_in_raw": 0
+  },
+  "djinni_cvs_en": {
+   "files": 2,
+   "sha_ok": 0,
+   "sha_mismatch": 0,
+   "missing_in_raw": 2
+  },
+  "djinni_jds_en": {
+   "files": 2,
+   "sha_ok": 0,
+   "sha_mismatch": 0,
+   "missing_in_raw": 2
+  },
+  "mohler_asag": {
+   "files": 9,
+   "sha_ok": 0,
+   "sha_mismatch": 0,
+   "missing_in_raw": 9
+  },
+  "workrb": {
+   "files": 1,
+   "sha_ok": 1,
+   "sha_mismatch": 0,
+   "missing_in_raw": 0
+  },
+  "mind_tech_ontology": {
+   "files": 1,
+   "sha_ok": 1,
+   "sha_mismatch": 0,
+   "missing_in_raw": 0
+  },
+  "thirty_seconds_of_interviews": {
+   "files": 1,
+   "sha_ok": 1,
+   "sha_mismatch": 0,
+   "missing_in_raw": 0
+  },
+  "fullstack_interview_questions": {
+   "files": 1,
+   "sha_ok": 1,
+   "sha_mismatch": 0,
+   "missing_in_raw": 0
+  },
+  "java_interview_qa": {
+   "files": 1,
+   "sha_ok": 1,
+   "sha_mismatch": 0,
+   "missing_in_raw": 0
+  },
+  "codeprep_questions": {
+   "files": 1,
+   "sha_ok": 1,
+   "sha_mismatch": 0,
+   "missing_in_raw": 0
+  },
+  "llm_interview_hub": {
+   "files": 1,
+   "sha_ok": 1,
+   "sha_mismatch": 0,
+   "missing_in_raw": 0
+  },
+  "rag_interview_hub": {
+   "files": 1,
+   "sha_ok": 1,
+   "sha_mismatch": 0,
+   "missing_in_raw": 0
+  },
+  "amazon_leadership_principles": {
+   "files": 1,
+   "sha_ok": 1,
+   "sha_mismatch": 0,
+   "missing_in_raw": 0
+  },
+  "digiklausur_asag": {
+   "files": 1,
+   "sha_ok": 1,
+   "sha_mismatch": 0,
+   "missing_in_raw": 0
+  }
+ },
+ "raw_privacy_scan": {
+  "thirty_seconds_of_interviews": {
+   "files_scanned": 117,
+   "non_example_emails": 2,
+   "example_domain_emails": 0,
+   "phone_like_numbers": 0,
+   "social_profile_links": 4
+  },
+  "fullstack_interview_questions": {
+   "files_scanned": 22,
+   "non_example_emails": 0,
+   "example_domain_emails": 31,
+   "phone_like_numbers": 0,
+   "social_profile_links": 0
+  },
+  "java_interview_qa": {
+   "files_scanned": 566,
+   "non_example_emails": 1,
+   "example_domain_emails": 57,
+   "phone_like_numbers": 0,
+   "social_profile_links": 0
+  },
+  "codeprep_questions": {
+   "files_scanned": 4,
+   "non_example_emails": 0,
+   "example_domain_emails": 0,
+   "phone_like_numbers": 0,
+   "social_profile_links": 0
+  },
+  "llm_interview_hub": {
+   "files_scanned": 42,
+   "non_example_emails": 0,
+   "example_domain_emails": 0,
+   "phone_like_numbers": 0,
+   "social_profile_links": 78
+  },
+  "rag_interview_hub": {
+   "files_scanned": 38,
+   "non_example_emails": 0,
+   "example_domain_emails": 0,
+   "phone_like_numbers": 0,
+   "social_profile_links": 70
+  },
+  "amazon_leadership_principles": {
+   "files_scanned": 29,
+   "non_example_emails": 0,
+   "example_domain_emails": 0,
+   "phone_like_numbers": 0,
+   "social_profile_links": 0
+  },
+  "skillspan": {
+   "files_scanned": 3,
+   "non_example_emails": 0,
+   "example_domain_emails": 0,
+   "phone_like_numbers": 0,
+   "social_profile_links": 0
+  },
+  "techwolf_skill_extraction_tech": {
+   "files_scanned": 2,
+   "non_example_emails": 0,
+   "example_domain_emails": 0,
+   "phone_like_numbers": 0,
+   "social_profile_links": 0
+  },
+  "techwolf_skill_extraction_house": {
+   "files_scanned": 2,
+   "non_example_emails": 0,
+   "example_domain_emails": 0,
+   "phone_like_numbers": 0,
+   "social_profile_links": 0
+  },
+  "mind_tech_ontology": {
+   "files_scanned": 30,
+   "non_example_emails": 0,
+   "example_domain_emails": 0,
+   "phone_like_numbers": 0,
+   "social_profile_links": 0
+  },
+  "digiklausur_asag": {
+   "files_scanned": 42,
+   "non_example_emails": 0,
+   "example_domain_emails": 0,
+   "phone_like_numbers": 0,
+   "social_profile_links": 0
+  },
+  "techwolf_working_histories": {
+   "files_scanned": 3,
+   "non_example_emails": 0,
+   "example_domain_emails": 0,
+   "phone_like_numbers": 1,
+   "social_profile_links": 0
+  }
+ },
+ "extra": {
+  "workrb": {
+   "python_files": 70,
+   "task_modules": [
+    "base",
+    "classification_base",
+    "freelancer_project_matching",
+    "graded_beir",
+    "job2skill",
+    "job2skill",
+    "job_similarity",
+    "jobnorm",
+    "melo",
+    "mels",
+    "ranking_base",
+    "skill2job",
+    "skill_extraction",
+    "skill_similarity",
+    "skillnorm"
+   ],
+   "bundled_data_files": 0,
+   "hf_datasets_referenced_in_src": [
+    "huggingface.co/datasets/Avature/Job-Title-Similarity",
+    "huggingface.co/datasets/Avature/MELO-Benchmark",
+    "huggingface.co/datasets/Avature/MELS-Benchmark",
+    "huggingface.co/datasets/MaltCompany/Freelancer-Project-Matching"
+   ],
+   "readme_task_rows": 21
+  },
+  "techwolf_working_histories": {
+   "splits": {
+    "train": 1720,
+    "validation": 217,
+    "test": 227
+   },
+   "industries": {
+    "FINANCE": 108,
+    "SALES": 107,
+    "ACCOUNTANT": 106,
+    "BUSINESS-DEVELOPMENT": 106,
+    "ADVOCATE": 104,
+    "CHEF": 103,
+    "CONSULTANT": 103,
+    "FITNESS": 102,
+    "INFORMATION-TECHNOLOGY": 102,
+    "PUBLIC-RELATIONS": 99,
+    "BANKING": 98,
+    "HR": 98,
+    "HEALTHCARE": 98,
+    "ENGINEERING": 97,
+    "ARTS": 93,
+    "AVIATION": 92,
+    "TEACHER": 91,
+    "DESIGNER": 90,
+    "CONSTRUCTION": 88,
+    "APPAREL": 87,
+    "DIGITAL-MEDIA": 82,
+    "AGRICULTURE": 62,
+    "AUTOMOBILE": 29,
+    "BPO": 19
+   },
+   "experiences": {
+    "2": 96,
+    "3": 579,
+    "4": 704,
+    "5": 263,
+    "6": 195,
+    "7": 145,
+    "8": 81,
+    "9": 47,
+    "10": 29,
+    "11": 9,
+    "12": 5,
+    "13": 5,
+    "14": 3,
+    "15": 2,
+    "17": 1
+   },
+   "total_experiences": 9919,
+   "email_hits": 0,
+   "phone_hits": 1,
+   "esco_uri_filled": 9919,
+   "columns": 122
+  }
+ },
+ "gap_hits_in_accepted_plus_pending_questions": {
+  "frontend (HTML/CSS/browser/React)": 105,
+  "operating systems": 6,
+  "DBMS theory (normalisation/ACID/indexing/transactions)": 119,
+  "data analysis (pandas/statistics/BI)": 3
+ },
+ "role_coverage_accepted_questions": {
+  "frontend_developer": 504,
+  "full_stack_developer": 889,
+  "backend_developer": 989,
+  "devops_cloud_engineer": 114,
+  "database_developer": 165,
+  "java_developer": 459,
+  "data_analyst": 10,
+  "ai_engineer": 224,
+  "python_developer": 10,
+  "machine_learning_engineer": 110,
+  "*": 93
+ },
+ "totals": {
+  "normalised": 19309,
+  "accepted": 16207,
+  "rejected": 2889,
+  "pending": 213
+ }
+}

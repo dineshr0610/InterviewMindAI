@@ -1,0 +1,34 @@
+level,name,url,license,redistribution_permitted,reason
+source,Sayfullina soft-skill dataset (HF jjzha/sayfullina),https://huggingface.co/datasets/jjzha/sayfullina,unknown (HF card),unclear,No license stated
+source,Gnehm et al. German job ads skill dataset (HF jjzha/gnehm),https://huggingface.co/datasets/jjzha/gnehm,CC-BY-NC-SA-4.0,no,Non-commercial license; German language
+source,Resume-posting pairs (LLM-labelled fit),https://huggingface.co/datasets/anatiagent/resume-posting-pairs,"other: each source keeps its own terms; heldout scraped from public pages, 'use for research'",no,LLM labels not human; inherits unlicensed Florex and LinkedIn terms; scraped personal resumes
+source,Resume-ATS Score Dataset v1,https://huggingface.co/datasets/0xnbk/resume-ats-score-v1-en,Apache-2.0 (card),unclear,"Apache claim conflicts with unlicensed source; score is model-computed similarity, not human judgment (circular for evaluation)"
+source,resume-jd-match (facehuggerapoorv),https://huggingface.co/datasets/facehuggerapoorv/resume-jd-match,none stated,unclear,"No dataset card, provenance, label definition or license"
+source,Resume Parser Dataset (md-zain),https://huggingface.co/datasets/md-zain/resume-parser-dataset,none stated on card,unclear,No license; raw resume provenance not stated
+source,Florex multi-label resume corpus (Jiechieu & Tsopze 2020),https://github.com/florex/resume_corpus,none (GitHub license null); Kaggle mirror amrwael shows Unknown,no,No license; real personal resumes
+source,DataTurks Resume Entities for NER,https://www.kaggle.com/datasets/dataturks/resume-entities-for-ner,Unknown (Kaggle); GitHub DataTurks-Engg repo license null,unclear,Unknown license; real personal data; small
+source,JobBERT evaluation dataset (job title normalization),https://github.com/jensjorisdecorte/JobBERT-evaluation-dataset,none (GitHub license null),unclear,No license on repo; also exposed in WorkRB as JobBERTJobNormRanking (15463 queries per WorkRB README)
+source,python_interview_questions (yakimka),https://github.com/yakimka/python_interview_questions,MIT,yes,Russian language; questions with links
+source,angular-interview-questions (sudheerj),https://github.com/sudheerj/angular-interview-questions,none (GitHub license field null),unclear (no license = all rights reserved),No license
+source,vuejs-interview-questions (sudheerj),https://github.com/sudheerj/vuejs-interview-questions,none (GitHub license field null),unclear (no license),No license
+source,123-Essential-JavaScript-Interview-Questions,https://github.com/ganqqwerty/123-Essential-JavaScript-Interview-Questions,CONFLICT: GitHub field BSD-3-Clause vs README CC BY-NC-ND 3.0 US,no (README states NC-ND),License conflict; NC-ND
+source,Back-End-Developer-Interview-Questions,https://github.com/arialdomartini/Back-End-Developer-Interview-Questions,GPL-2.0,unclear (copyleft software license applied to text),No answers; GPL copyleft
+source,awesome-behavioral-interviews,https://github.com/ashishps1/awesome-behavioral-interviews,GPL-3.0,unclear (copyleft),Mostly tips/links; GPL
+source,JavaInterviewQuestionsAndAnswers (in28minutes),https://github.com/in28minutes/JavaInterviewQuestionsAndAnswers,none (GitHub license field null),unclear (no license),No license
+source,data-analytics-interviews (DataTalksClub),https://github.com/DataTalksClub/data-analytics-interviews,CC-BY-4.0,yes (attribution),Near-empty stub
+source,ali-alkhars/interviews,https://huggingface.co/datasets/ali-alkhars/interviews,none declared,unclear (compiled from repos incl. unlicensed sudheerj Angular/Vue and in28minutes Java),No license; inherits unlicensed sources; questions only
+source,akshatshaw/eddcv,https://huggingface.co/datasets/akshatshaw/eddcv,none declared,unclear,No license or dataset card; mixed roles
+source,remomo/software-interview-questions,https://huggingface.co/datasets/remomo/software-interview-questions,none declared,unclear,No license; small
+source,Shaharyar1/30k-tech-interview-questions-dataset,https://huggingface.co/datasets/Shaharyar1/30k-tech-interview-questions-dataset,other (custom commercial license),no,Custom commercial license; no data visible
+source,AprilBoy/interview-assesment-questions,https://huggingface.co/datasets/AprilBoy/interview-assesment-questions,Apache-2.0,yes,Only 20 rows
+source,SemEval-2013 Beetle 5-way (alternate HF copy),https://huggingface.co/datasets/Atomi/semeval_2013_task_7_beetle_5way,cc (variant unspecified),unclear,duplicate of nkazi/Beetle with different row expansion; licence variant unspecified
+source,EngSAF HF mirror,https://huggingface.co/datasets/IsmaelMousa/engsaf,Apache-2.0 tag conflicts with card text forbidding redistribution/commercial use,no,licence conflict with upstream no-redistribution terms; do not ingest from mirror
+source,SAF Legal Domain German,https://huggingface.co/datasets/Short-Answer-Feedback/saf_legal_domain_german,CC-BY-4.0,yes,German; legal domain mismatch
+source,Powergrading Short Answer Grading Corpus,https://www.microsoft.com/en-us/download/details.aspx?id=52397,no dataset licence shown (generic Microsoft terms only),unclear,civics domain; licence unclear; not downloaded
+source,misconception_mining_asag,https://huggingface.co/datasets/vancevo/misconception_mining_asag,not stated,unclear,no licence; provenance unknown; possibly synthetic (unverified)
+source,Indonesian short answer grading (SEACrowd),https://huggingface.co/datasets/SEACrowd/id_short_answer_grading,LICENSE file reads Unknown,unclear,non-English; non-technical; licence unknown
+source,ASAG_ElectricDataset,https://huggingface.co/datasets/baby666/ASAG_ElectricDataset,Apache-2.0 (HF tag),yes,"provenance, language and size unverified; minimal card"
+source,CodeReviewer (comment generation / diff quality),https://zenodo.org/records/6900648,CC-BY-4.0 (Zenodo),yes,not answer grading; very large
+source,ELLIPSE Corpus,https://github.com/scrosseye/ELLIPSE-Corpus,CC BY 4.0 (README; GitHub licence field null),yes,"domain mismatch (language proficiency, not technical)"
+source,CEFR-ASAG English (UniversalCEFR),https://huggingface.co/datasets/UniversalCEFR/cefr_asag_en,CC-BY-NC-SA-4.0,"yes (non-commercial, share-alike)",proficiency not correctness; NC licence
+source,interview_answer750,https://huggingface.co/datasets/2Eden2/interview_answer750,not stated,unclear,"no licence, no scores, no card"
