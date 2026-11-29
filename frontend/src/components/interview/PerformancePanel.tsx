@@ -21,15 +21,15 @@ export function PerformancePanel({
   // While submitting, show evaluating.
   if (isLoading) {
     return (
-      <Card className="space-y-4">
+      <Card className="space-y-4" aria-busy="true">
         <div className="flex items-center gap-2 text-text">
-          <Loader2 className="h-5 w-5 text-primary animate-spin" />
-          <h3 className="font-semibold">Evaluating...</h3>
+          <Loader2 className="h-5 w-5 animate-spin text-primary" aria-hidden />
+          <h2 className="font-semibold">Evaluating...</h2>
         </div>
-        <p className="text-sm text-text-secondary">
+        <p className="text-sm text-text-secondary" role="status" aria-live="polite">
           The AI is reviewing your response.
         </p>
-        <div className="space-y-3">
+        <div className="space-y-3" aria-hidden>
           <div className="h-4 bg-surface-light rounded animate-pulse" />
           <div className="h-4 bg-surface-light rounded animate-pulse w-3/4" />
           <div className="h-4 bg-surface-light rounded animate-pulse w-1/2" />
@@ -43,10 +43,10 @@ export function PerformancePanel({
     return (
       <Card className="space-y-4">
         <div className="flex items-center gap-2">
-          <Star className="h-5 w-5 text-primary" />
-          <h3 className="font-semibold text-text">Performance</h3>
+          <Star className="h-5 w-5 text-primary" aria-hidden />
+          <h2 className="font-semibold text-text">Performance</h2>
         </div>
-        <div className="flex items-center justify-center rounded-lg border border-dashed border-surface-light py-6 text-center">
+        <div className="flex items-center justify-center rounded-lg border border-dashed border-border py-6 text-center" role="status" aria-live="polite">
           {hasAnswerInProgress ? (
             <div className="space-y-2">
               <p className="text-text-secondary text-sm">Recording your response...</p>
@@ -77,13 +77,14 @@ export function PerformancePanel({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.3 }}
+      aria-live="polite"
     >
       <Card className="space-y-6">
         {/* Score Section */}
         <div className="space-y-3">
           <div className="flex items-center gap-2">
-            <Star className={`h-5 w-5 ${scoreColor}`} />
-            <h3 className="font-semibold text-text">Performance Score</h3>
+            <Star className={`h-5 w-5 ${scoreColor}`} aria-hidden />
+            <h2 className="font-semibold text-text">Performance Score</h2>
           </div>
           <div className="space-y-2">
             <div className="flex items-center justify-between">
@@ -92,7 +93,7 @@ export function PerformancePanel({
               </span>
               <span className="text-sm text-text-secondary">/ 10</span>
             </div>
-            <div className="h-2 bg-surface-light rounded-full overflow-hidden">
+            <div className="h-2 overflow-hidden rounded-full bg-surface-light" role="progressbar" aria-label="Answer score" aria-valuenow={evaluation.score} aria-valuemin={0} aria-valuemax={10}>
               <motion.div
                 initial={{ width: 0 }}
                 animate={{ width: `${scorePercentage}%` }}
@@ -113,23 +114,23 @@ export function PerformancePanel({
         <div
           className={`p-3.5 rounded-xl border flex items-start gap-3 text-xs ${
             evaluation.score >= 8
-              ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+              ? 'border-accent/40 bg-accent/10 text-accent'
               : evaluation.score <= 4
-                ? 'bg-rose-500/10 border-rose-500/30 text-rose-300'
-                : 'bg-amber-500/10 border-amber-500/30 text-amber-300'
+                ? 'border-error/40 bg-error/10 text-error'
+                : 'border-warning/40 bg-warning/10 text-warning'
           }`}
         >
           {evaluation.score >= 8 ? (
-            <div className="p-1.5 rounded-lg bg-emerald-500/20 text-emerald-400 flex-shrink-0 mt-0.5">
-              <TrendingUp className="h-4 w-4" />
+            <div className="mt-0.5 flex-shrink-0 rounded-lg bg-accent/20 p-1.5 text-accent">
+              <TrendingUp className="h-4 w-4" aria-hidden />
             </div>
           ) : evaluation.score <= 4 ? (
-            <div className="p-1.5 rounded-lg bg-rose-500/20 text-rose-400 flex-shrink-0 mt-0.5">
-              <TrendingDown className="h-4 w-4" />
+            <div className="mt-0.5 flex-shrink-0 rounded-lg bg-error/20 p-1.5 text-error">
+              <TrendingDown className="h-4 w-4" aria-hidden />
             </div>
           ) : (
-            <div className="p-1.5 rounded-lg bg-amber-500/20 text-amber-400 flex-shrink-0 mt-0.5">
-              <Zap className="h-4 w-4" />
+            <div className="mt-0.5 flex-shrink-0 rounded-lg bg-warning/20 p-1.5 text-warning">
+              <Zap className="h-4 w-4" aria-hidden />
             </div>
           )}
           <div className="flex-1 min-w-0">
@@ -155,7 +156,7 @@ export function PerformancePanel({
         {/* Feedback Section */}
         {evaluation.feedback && (
           <div className="space-y-2">
-            <h4 className="font-semibold text-text">Feedback</h4>
+            <h3 className="font-semibold text-text">Feedback</h3>
             <p className="text-sm text-text-secondary leading-relaxed">
               {evaluation.feedback}
             </p>
@@ -166,8 +167,8 @@ export function PerformancePanel({
         {evaluation.strengths.length > 0 && (
           <div className="space-y-3">
             <div className="flex items-center gap-2">
-              <CheckCircle className="h-5 w-5 text-accent" />
-              <h4 className="font-semibold text-text">Strengths</h4>
+              <CheckCircle className="h-5 w-5 text-accent" aria-hidden />
+              <h3 className="font-semibold text-text">Strengths</h3>
             </div>
             <ul className="space-y-2">
               {evaluation.strengths.map((strength, index) => (
@@ -190,8 +191,8 @@ export function PerformancePanel({
         {evaluation.weaknesses.length > 0 && (
           <div className="space-y-3">
             <div className="flex items-center gap-2">
-              <AlertCircle className="h-5 w-5 text-warning" />
-              <h4 className="font-semibold text-text">Areas to Improve</h4>
+              <AlertCircle className="h-5 w-5 text-warning" aria-hidden />
+              <h3 className="font-semibold text-text">Areas to Improve</h3>
             </div>
             <ul className="space-y-2">
               {evaluation.weaknesses.map((weakness, index) => (
@@ -212,7 +213,7 @@ export function PerformancePanel({
 
         {/* Next Question Hint */}
         {evaluation.nextQuestion && (
-          <div className="border-t border-surface-light pt-4">
+          <div className="border-t border-border pt-4">
             <div className="flex items-start gap-2 text-xs text-text-secondary">
               <TrendingUp className="h-4 w-4 flex-shrink-0 mt-0.5" />
               <span>Next question is loading...</span>

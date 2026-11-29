@@ -1,10 +1,11 @@
-import { motion } from 'framer-motion'
+import { Spinner } from '../ui/StateMessage'
 
 interface LoadingSpinnerProps {
   size?: 'sm' | 'md' | 'lg'
   message?: string
 }
 
+/** Spinner with an optional message; announced to screen readers as a status update. */
 export function LoadingSpinner({ size = 'md', message }: LoadingSpinnerProps) {
   const sizeClass = {
     sm: 'h-4 w-4',
@@ -13,13 +14,9 @@ export function LoadingSpinner({ size = 'md', message }: LoadingSpinnerProps) {
   }[size]
 
   return (
-    <div className="flex flex-col items-center justify-center gap-3">
-      <motion.div
-        animate={{ rotate: 360 }}
-        transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}
-        className={`${sizeClass} border-2 border-primary border-t-transparent rounded-full`}
-      />
-      {message && <p className="text-sm text-text-secondary">{message}</p>}
+    <div role="status" aria-live="polite" className="flex flex-col items-center justify-center gap-3 py-6">
+      <Spinner className={sizeClass} />
+      <p className={message ? 'text-sm text-text-secondary' : 'sr-only'}>{message || 'Loading'}</p>
     </div>
   )
 }

@@ -115,7 +115,7 @@ export function AIInterviewer({
       </div>
 
       {/* State indicator */}
-      <div className="absolute bottom-3 left-1/2 z-20 -translate-x-1/2">
+      <div className="absolute bottom-3 left-1/2 z-20 -translate-x-1/2" role="status" aria-live="polite">
         <div
           className={`flex items-center gap-2 rounded-full border px-3 py-1.5 backdrop-blur-sm ${accentClasses(
             cfg.accent

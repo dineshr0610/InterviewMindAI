@@ -7,7 +7,7 @@ export default function NotFoundPage() {
   const navigate = useNavigate()
 
   return (
-    <div className="flex flex-col items-center justify-center min-h-screen px-4">
+    <main id="main-content" className="flex min-h-screen flex-col items-center justify-center px-4">
       <motion.div
         initial={{ opacity: 0, scale: 0.9 }}
         animate={{ opacity: 1, scale: 1 }}
@@ -15,7 +15,7 @@ export default function NotFoundPage() {
         className="text-center space-y-6"
       >
         <div className="flex justify-center">
-          <AlertCircle className="h-16 w-16 text-warning" />
+          <AlertCircle className="h-16 w-16 text-warning" aria-hidden />
         </div>
 
         <h1 className="text-4xl font-bold text-text">Page Not Found</h1>
@@ -31,6 +31,6 @@ export default function NotFoundPage() {
           Return to Home
         </Button>
       </motion.div>
-    </div>
+    </main>
   )
 }

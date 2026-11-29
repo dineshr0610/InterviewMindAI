@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { AlertCircle, CheckCircle, Play, XCircle } from 'lucide-react'
 import { Card } from '../ui/Card'
 import { Button } from '../ui/Button'
-import { LoadingSpinner } from '../common/LoadingSpinner'
+import { ErrorState, LoadingState } from '../ui/StateMessage'
+import { Badge } from '../ui/Badge'
 import { interviewService } from '../../services/interviewService'
 import type { CodeSubmissionResponse, CodingProblem, CodingResult, FinalAssessment } from '../../types'
 
@@ -59,12 +60,21 @@ export function CodingTest({ interviewId, difficulty, onFinished, onSkip }: Codi
     }
   }
 
-  if (loading) return <LoadingSpinner message="Selecting a coding problem for your role..." />
+  if (loading) {
+    return (
+      <Card>
+        <LoadingState
+          title="Selecting a coding problem for your role..."
+          message="Stage 3 of 4 · Coding test"
+        />
+      </Card>
+    )
+  }
 
   if (!problem) {
     return (
-      <Card className="p-6 space-y-4">
-        <p className="text-warning">The coding test could not be loaded: {error}</p>
+      <Card className="space-y-4">
+        <ErrorState title="The coding test could not be loaded" message={error || 'No problem was returned for this role.'} />
         <Button variant="outline" onClick={onSkip}>Continue to final report</Button>
       </Card>
     )
@@ -74,24 +84,27 @@ export function CodingTest({ interviewId, difficulty, onFinished, onSkip }: Codi
 
   return (
     <div className="space-y-5">
-      <Card className="p-6 space-y-3">
+      <Card className="space-y-3">
+        <p className="text-xs font-semibold uppercase tracking-wider text-primary">Stage 3 of 4 · Coding test</p>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-xl font-bold text-text">{problem.title}</h2>
-          <span className="text-sm text-text-secondary">
-            {problem.difficulty} · {problem.coding_topic} · {problem.language}
+          <span className="flex flex-wrap gap-1.5">
+            <Badge tone={problem.difficulty === 'Hard' ? 'error' : problem.difficulty === 'Medium' ? 'warning' : 'success'}>{problem.difficulty}</Badge>
+            <Badge>{problem.coding_topic}</Badge>
+            <Badge tone="primary">{problem.language}</Badge>
           </span>
         </div>
-        <p className="text-text leading-relaxed">{problem.statement}</p>
-        <dl className="grid gap-2 text-sm text-text-secondary md:grid-cols-3">
+        <p className="break-words leading-relaxed text-text">{problem.statement}</p>
+        <dl className="grid gap-3 text-sm text-text-secondary md:grid-cols-3">
           <div><dt className="font-semibold text-text">Input</dt><dd>{problem.input}</dd></div>
           <div><dt className="font-semibold text-text">Output</dt><dd>{problem.output}</dd></div>
           <div><dt className="font-semibold text-text">Constraints</dt><dd>{problem.constraints}</dd></div>
         </dl>
         <div>
-          <p className="text-sm font-semibold text-text mb-1">Examples</p>
-          <ul className="space-y-1 font-mono text-xs text-text-secondary">
+          <h3 className="mb-1 text-sm font-semibold text-text">Examples</h3>
+          <ul className="space-y-1 overflow-x-auto rounded-lg border border-border bg-background p-3 font-mono text-xs text-text-secondary">
             {problem.test_cases.map((t, i) => (
-              <li key={i}>
+              <li key={i} className="whitespace-pre-wrap break-all">
                 {problem.function_name}({(t.input as unknown[]).map(show).join(', ')}) → {show(t.output)}
               </li>
             ))}
@@ -104,15 +117,28 @@ export function CodingTest({ interviewId, difficulty, onFinished, onSkip }: Codi
         </div>
       </Card>
 
-      <Card className="p-4 space-y-3">
-        <label htmlFor="code-editor" className="text-sm font-semibold text-text">
+      <Card className="space-y-3">
+        <label htmlFor="code-editor" className="block text-sm font-semibold text-text">
           Your solution ({problem.language})
         </label>
+        <p id="code-editor-help" className="text-xs text-text-secondary">
+          Tab inserts four spaces. To leave the editor with the keyboard, press Escape and then Tab.
+        </p>
         <textarea
           id="code-editor"
           value={code}
           onChange={(e) => setCode(e.target.value)}
+          aria-describedby="code-editor-help"
           onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              // Release the Tab trap so keyboard users can move on to the Run tests button.
+              e.currentTarget.dataset.tabRelease = 'true'
+              return
+            }
+            if (e.key === 'Tab' && e.currentTarget.dataset.tabRelease === 'true') {
+              delete e.currentTarget.dataset.tabRelease
+              return
+            }
             if (e.key === 'Tab') {
               e.preventDefault()
               const el = e.currentTarget
@@ -125,14 +151,23 @@ export function CodingTest({ interviewId, difficulty, onFinished, onSkip }: Codi
           spellCheck={false}
           rows={16}
           maxLength={20000}
-          className="w-full rounded-lg border border-surface-light bg-background p-3 font-mono text-sm text-text focus:border-primary focus:outline-none"
+          onBlur={(e) => {
+            delete e.currentTarget.dataset.tabRelease
+          }}
+          className="w-full rounded-lg border-2 border-border bg-background p-3 font-mono text-sm text-text focus:border-primary focus:outline-none"
         />
         {error && (
-          <p className="flex items-center gap-2 text-sm text-warning"><AlertCircle className="h-4 w-4" />{error}</p>
+          <p className="flex items-start gap-2 text-sm text-error" role="alert">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+            <span className="break-words">Running the tests failed: {error}</span>
+          </p>
         )}
-        <div className="flex flex-wrap gap-3">
-          <Button onClick={run} isLoading={running} disabled={running || !code.trim()}>
-            <Play className="mr-2 h-4 w-4" /> Run tests
+        {running && (
+          <p className="sr-only" role="status">Running your code against the tests...</p>
+        )}
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+          <Button onClick={run} isLoading={running} loadingText="Running tests..." disabled={running || !code.trim()}>
+            <Play className="h-4 w-4" aria-hidden /> Run tests
           </Button>
           {result ? (
             <Button variant="secondary" onClick={() => onFinished(submission?.final_assessment ?? null)}>
@@ -145,7 +180,7 @@ export function CodingTest({ interviewId, difficulty, onFinished, onSkip }: Codi
       </Card>
 
       {result && (
-        <Card className="p-6 space-y-4" aria-live="polite">
+        <Card className="space-y-4" aria-live="polite">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h3 className="text-lg font-bold text-text">Results</h3>
             <span className="text-2xl font-bold text-accent">
@@ -153,7 +188,7 @@ export function CodingTest({ interviewId, difficulty, onFinished, onSkip }: Codi
             </span>
           </div>
           {result.missing_dependency && <p className="text-warning">{result.missing_dependency}</p>}
-          {result.compile_error && <p className="font-mono text-sm text-warning">{result.compile_error}</p>}
+          {result.compile_error && <pre className="overflow-x-auto whitespace-pre-wrap break-words rounded-lg border border-warning/40 bg-warning/10 p-3 font-mono text-sm text-warning">{result.compile_error}</pre>}
           <p className="text-text-secondary">
             Passed {result.passed}/{result.total} tests
             {result.hidden_total ? ` (${result.hidden_passed ?? 0}/${result.hidden_total} hidden)` : ''}
@@ -162,8 +197,9 @@ export function CodingTest({ interviewId, difficulty, onFinished, onSkip }: Codi
           <ul className="space-y-1 text-sm">
             {result.test_results.map((t) => (
               <li key={t.index} className="flex items-start gap-2">
-                {t.passed ? <CheckCircle className="mt-0.5 h-4 w-4 text-accent" /> : <XCircle className="mt-0.5 h-4 w-4 text-warning" />}
-                <span className="text-text-secondary">
+                {t.passed ? <CheckCircle className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden /> : <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-error" aria-hidden />}
+                <span className="sr-only">{t.passed ? 'Passed: ' : 'Failed: '}</span>
+                <span className="min-w-0 break-all text-text-secondary">
                   {t.kind === 'example'
                     ? `Example ${t.index + 1}: expected ${show(t.expected)}, got ${show(t.actual)}`
                     : `Hidden test ${t.index + 1}`}

@@ -9,12 +9,13 @@ import { StageProgress } from '../../components/interview/StageProgress'
 import { interviewService } from '../../services/interviewService'
 import type { FinalAssessment } from '../../types'
 import { ChatTimeline } from '../../components/interview/ChatTimeline'
-import { LoadingSpinner } from '../../components/common/LoadingSpinner'
 import { Button } from '../../components/ui/Button'
 import { useInterviewContext } from '../../context/InterviewContext'
 import { ToastContainer } from '../../components/common/Toast'
 import type { ToastProps } from '../../components/common/Toast'
 import { ChevronDown } from 'lucide-react'
+import { Card } from '../../components/ui/Card'
+import { ErrorState, EmptyState, LoadingState } from '../../components/ui/StateMessage'
 import { motion } from 'framer-motion'
 
 import { InterviewStatus } from '../../components/interview/InterviewStatus'
@@ -190,8 +191,8 @@ export default function InterviewPage() {
       <div className="flex flex-col min-h-screen">
         <Header title={`Interview Complete - ${session.role}`} />
 
-        <main className="flex-1 px-4 py-8 md:px-6 lg:px-8">
-          <div className="max-w-5xl mx-auto space-y-6">
+        <main id="main-content" tabIndex={-1} className="flex-1 px-4 py-6 outline-none sm:py-8 md:px-6 lg:px-8">
+          <div className="mx-auto max-w-5xl space-y-6">
             <StageProgress
               current={postStage === 'review' ? 'interview' : postStage}
               completed={[
@@ -216,10 +217,16 @@ export default function InterviewPage() {
                   endTime={session.endTime}
                   resumeUsed={session.resumeUsed}
                 />
-                <div className="flex flex-wrap justify-center gap-3">
-                  <Button onClick={() => setPostStage('coding')}>Continue to Stage 3: Coding Test</Button>
-                  <Button variant="ghost" onClick={() => openReport(null, true)}>Skip coding and view final report</Button>
-                </div>
+                <Card className="space-y-3 text-center">
+                  <h2 className="text-lg font-bold text-text">What&apos;s next</h2>
+                  <p className="text-sm text-text-secondary">
+                    Stage 3 is an optional coding test. You can skip it and go straight to the final report.
+                  </p>
+                  <div className="flex flex-col justify-center gap-3 sm:flex-row sm:flex-wrap">
+                    <Button onClick={() => setPostStage('coding')}>Continue to Stage 3: Coding Test</Button>
+                    <Button variant="ghost" onClick={() => openReport(null, true)}>Skip coding and view final report</Button>
+                  </div>
+                </Card>
               </>
             )}
 
@@ -234,10 +241,26 @@ export default function InterviewPage() {
 
             {postStage === 'report' && (
               <>
-                {reportLoading && <LoadingSpinner message="Building your final report..." />}
-                {reportError && <p className="text-warning">{reportError}</p>}
-                {assessment && <FinalReport assessment={assessment} interviewId={session.id} />}
-                <div className="flex flex-wrap justify-center gap-3">
+                {reportLoading && (
+                  <Card>
+                    <LoadingState
+                      title="Building your final report..."
+                      message="Combining your interview and coding results into scores and a training plan."
+                    />
+                  </Card>
+                )}
+                {reportError && !reportLoading && (
+                  <ErrorState
+                    title="The final report could not be loaded"
+                    message={reportError}
+                    onRetry={() => openReport(null, codingSkipped)}
+                  />
+                )}
+                {!reportLoading && !reportError && !assessment && (
+                  <EmptyState title="No report yet" message="The final report will appear here once it is ready." />
+                )}
+                {assessment && !reportLoading && <FinalReport assessment={assessment} interviewId={session.id} />}
+                <div className="flex flex-col justify-center gap-3 sm:flex-row sm:flex-wrap">
                   {codingSkipped && (
                     <Button variant="outline" onClick={() => setPostStage('coding')}>Take the coding test</Button>
                   )}
@@ -265,8 +288,14 @@ export default function InterviewPage() {
     <div className="flex flex-col min-h-screen">
       <Header title={`Interview - ${session.role}`} />
 
-      <main className="flex-1 px-4 py-6 md:px-6 lg:px-8">
-        <div className="mx-auto max-w-[1500px]">
+      <main id="main-content" tabIndex={-1} className="flex-1 px-4 py-4 outline-none sm:py-6 md:px-6 lg:px-8">
+        <div className="mx-auto max-w-[1500px] space-y-5">
+          <StageProgress
+            current="interview"
+            completed={session.resumeUsed ? ['resume'] : []}
+            skipped={session.resumeUsed ? [] : ['resume']}
+          />
+
           <InterviewStatus
             candidateName={session.candidateName}
             resumeUsed={Boolean(session.resumeUsed)}
@@ -279,13 +308,16 @@ export default function InterviewPage() {
           />
 
           {session.messages.length === 0 ? (
-            <div className="flex items-center justify-center py-16">
-              <LoadingSpinner message="Loading your first question..." />
-            </div>
+            <Card>
+              <LoadingState
+                title="Loading your first question..."
+                message="The interviewer is preparing a question for your role."
+              />
+            </Card>
           ) : (
-            <div className="grid gap-6 lg:grid-cols-5">
+            <div className="grid gap-5 lg:grid-cols-5 lg:gap-6">
               {/* LEFT: Candidate interaction area (question + answer) */}
-              <div className="space-y-5 order-2 lg:order-1 lg:col-span-3">
+              <section aria-label="Question and answer" className="order-2 min-w-0 space-y-5 lg:order-1 lg:col-span-3">
                 {currentQuestion && (
                   <QuestionPanel
                     question={currentQuestion.content}
@@ -302,6 +334,22 @@ export default function InterviewPage() {
                       }
                     }}
                   />
+                )}
+
+                {!currentQuestion && !isLoading && (
+                  <Card>
+                    <LoadingState compact title="Waiting for the next question..." />
+                  </Card>
+                )}
+
+                {currentQuestion && isLoading && (
+                  <Card className="border-primary/40">
+                    <LoadingState
+                      compact
+                      title="Submitting and evaluating your answer..."
+                      message="The AI is reviewing your response; the next question follows automatically."
+                    />
+                  </Card>
                 )}
 
                 {currentQuestion && !isLoading && (
@@ -335,12 +383,12 @@ export default function InterviewPage() {
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: 0.2 }}
-                    className="p-4 rounded-lg bg-surface/50 border border-surface-light"
+                    className="rounded-xl border border-border bg-surface/50 p-4"
                   >
-                    <p className="text-sm font-semibold text-text-secondary mb-2">
+                    <h2 className="mb-2 text-sm font-semibold text-text-secondary">
                       Your Last Answer
-                    </p>
-                    <p className="text-text leading-relaxed">
+                    </h2>
+                    <p className="break-words leading-relaxed text-text">
                       {lastAnswer.content}
                     </p>
                   </motion.div>
@@ -348,15 +396,19 @@ export default function InterviewPage() {
 
                 {session.messages.length > 1 && (
                   <button
+                    type="button"
                     onClick={() => setShowTimeline(!showTimeline)}
-                    className="w-full flex items-center justify-between px-4 py-3 rounded-lg bg-surface border border-surface-light hover:border-primary transition-colors"
+                    aria-expanded={showTimeline}
+                    aria-controls="chat-history"
+                    className="flex w-full items-center justify-between rounded-xl border border-border bg-surface px-4 py-3 transition-colors hover:border-primary"
                   >
                     <span className="font-semibold text-text">
                       Chat History
                     </span>
 
                     <ChevronDown
-                      className={`h-4 w-4 transition-transform ${
+                      aria-hidden
+                      className={`h-4 w-4 text-text-secondary transition-transform ${
                         showTimeline ? 'rotate-180' : ''
                       }`}
                     />
@@ -365,19 +417,22 @@ export default function InterviewPage() {
 
                 {showTimeline && (
                   <motion.div
+                    id="chat-history"
                     initial={{ opacity: 0, height: 0 }}
                     animate={{ opacity: 1, height: 'auto' }}
-                    className="rounded-lg bg-surface/50 border border-surface-light p-4 max-h-96 overflow-y-auto"
+                    tabIndex={0}
+                    aria-label="Chat history"
+                    className="max-h-96 overflow-y-auto rounded-xl border border-border bg-surface/50 p-4"
                   >
                     <ChatTimeline messages={session.messages} />
                   </motion.div>
                 )}
-              </div>
+              </section>
 
               {/* RIGHT: Interviewer area (video + controls + performance) */}
-              <div className="space-y-5 order-1 lg:order-2 lg:col-span-2">
+              <section aria-label="Interviewer and feedback" className="order-1 min-w-0 space-y-5 lg:order-2 lg:col-span-2">
                 {!gatePassed ? (
-                  <div className="rounded-xl border border-surface-light bg-surface/40 p-4">
+                  <div className="rounded-xl border border-border bg-surface/40 p-4">
                     <MediaReadinessGate
                       status={media.readiness}
                       hasCamera={media.isCameraActive}
@@ -420,7 +475,7 @@ export default function InterviewPage() {
                   hasAnswerInProgress={recording}
                   currentDifficulty={currentDifficulty}
                 />
-              </div>
+              </section>
             </div>
           )}
         </div>

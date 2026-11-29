@@ -29,16 +29,16 @@ export function InterviewStatus({
     <motion.div
       initial={{ opacity: 0, y: -10 }}
       animate={{ opacity: 1, y: 0 }}
-      className="mb-5 flex flex-col gap-4 rounded-lg bg-surface/50 border border-surface-light p-4 lg:flex-row lg:items-center lg:justify-between"
+      className="grid grid-cols-2 gap-4 rounded-xl border border-border bg-surface/60 p-4 sm:grid-cols-3 lg:flex lg:flex-wrap lg:items-center lg:justify-between"
     >
       <StatusItem
         label="Candidate"
         value={
-          <span className="flex items-center gap-1.5 font-semibold text-text">
-            {candidateName}
+          <span className="flex min-w-0 flex-wrap items-center gap-1.5 font-semibold text-text">
+            <span className="truncate">{candidateName}</span>
             {resumeUsed && (
-              <span className="inline-flex items-center gap-1 text-xs font-medium text-primary bg-primary/10 px-2 py-0.5 rounded-full">
-                <FileText className="h-3 w-3" />
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+                <FileText className="h-3 w-3" aria-hidden />
                 Resume-Based
               </span>
             )}
@@ -56,18 +56,18 @@ export function InterviewStatus({
         value={
           <span className="flex items-center gap-1.5 font-semibold">
             {difficulty === 'Hard' ? (
-              <span className="inline-flex items-center gap-1 text-xs font-semibold text-rose-400 bg-rose-500/10 border border-rose-500/20 px-2.5 py-0.5 rounded-full">
-                <span className="h-1.5 w-1.5 rounded-full bg-rose-400 animate-pulse" />
+              <span className="inline-flex items-center gap-1 rounded-full border border-error/40 bg-error/10 px-2.5 py-0.5 text-xs font-semibold text-error">
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-error" aria-hidden />
                 Hard (Advanced)
               </span>
             ) : difficulty === 'Medium' ? (
-              <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2.5 py-0.5 rounded-full">
-                <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-pulse" />
+              <span className="inline-flex items-center gap-1 rounded-full border border-warning/40 bg-warning/10 px-2.5 py-0.5 text-xs font-semibold text-warning">
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-warning" aria-hidden />
                 Medium (Intermediate)
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 rounded-full">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              <span className="inline-flex items-center gap-1 rounded-full border border-accent/40 bg-accent/10 px-2.5 py-0.5 text-xs font-semibold text-accent">
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" aria-hidden />
                 Easy (Foundational)
               </span>
             )}
@@ -86,17 +86,18 @@ export function InterviewStatus({
 
       <StatusItem label="Status" value={<LiveBadge />} />
 
-      <div className="lg:order-last">
+      <div className="col-span-2 sm:col-span-1 lg:order-last">
         <QuestionTimer startTime={startTime} />
       </div>
 
       <Button
-        variant="outline"
+        variant="danger"
         size="sm"
         onClick={onEndInterview}
         disabled={endDisabled}
+        className="col-span-2 sm:col-span-1"
       >
-        <LogOut className="h-4 w-4" />
+        <LogOut className="h-4 w-4" aria-hidden />
         End Interview
       </Button>
     </motion.div>
@@ -121,7 +122,7 @@ function StatusItem({
 function LiveBadge() {
   return (
     <span className="inline-flex items-center gap-1.5">
-      <span className="relative flex h-2.5 w-2.5">
+      <span className="relative flex h-2.5 w-2.5" aria-hidden>
         <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-accent opacity-75" />
         <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-accent" />
       </span>

@@ -34,8 +34,10 @@ export function MediaReadinessGate({
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         className="flex flex-col items-center justify-center gap-4 py-10 text-center"
+        role="status"
+        aria-live="polite"
       >
-        <div className="h-10 w-10 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+        <div className="h-10 w-10 animate-spin rounded-full border-4 border-primary border-t-transparent" aria-hidden />
         <p className="text-text-secondary text-sm">Preparing your interview environment...</p>
       </motion.div>
     )
@@ -45,7 +47,7 @@ export function MediaReadinessGate({
     return (
       <div className="flex flex-col items-center gap-6 py-6 text-center">
         <div>
-          <h3 className="text-lg font-semibold text-text">Prepare for your interview</h3>
+          <h2 className="text-lg font-semibold text-text">Prepare for your interview</h2>
           <p className="text-sm text-text-secondary">
             Check your camera and microphone before you begin.
           </p>
@@ -60,10 +62,10 @@ export function MediaReadinessGate({
         <button
           type="button"
           onClick={onContinue}
-          className="inline-flex items-center gap-2 rounded-lg bg-primary px-6 py-2.5 font-medium text-background transition-colors hover:bg-primary-dark"
+          className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-6 py-2.5 font-medium text-background transition-colors hover:bg-primary-dark"
         >
           Continue
-          <ArrowRight className="h-4 w-4" />
+          <ArrowRight className="h-4 w-4" aria-hidden />
         </button>
       </div>
     )
@@ -73,10 +75,10 @@ export function MediaReadinessGate({
     return (
       <div className="flex flex-col items-center gap-6 py-6 text-center">
         <div className="flex h-12 w-12 items-center justify-center rounded-full bg-error/15">
-          <X className="h-6 w-6 text-error" />
+          <X className="h-6 w-6 text-error" aria-hidden />
         </div>
-        <div>
-          <h3 className="text-lg font-semibold text-text">Camera unavailable</h3>
+        <div role="alert">
+          <h2 className="text-lg font-semibold text-text">Camera unavailable</h2>
           <p className="text-sm text-text-secondary max-w-xs">
             Your camera could not be accessed. You can still continue with the
             text-based interview.
@@ -87,18 +89,18 @@ export function MediaReadinessGate({
           <button
             type="button"
             onClick={onRetry}
-            className="inline-flex items-center gap-2 rounded-lg border-2 border-primary px-5 py-2.5 font-medium text-primary transition-colors hover:bg-primary/10"
+            className="inline-flex min-h-11 items-center gap-2 rounded-lg border-2 border-primary px-5 py-2.5 font-medium text-primary transition-colors hover:bg-primary/10"
           >
-            <RefreshCw className="h-4 w-4" />
+            <RefreshCw className="h-4 w-4" aria-hidden />
             Try Again
           </button>
           <button
             type="button"
             onClick={onContinue}
-            className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 font-medium text-background transition-colors hover:bg-primary-dark"
+            className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-5 py-2.5 font-medium text-background transition-colors hover:bg-primary-dark"
           >
             Continue with Text
-            <ArrowRight className="h-4 w-4" />
+            <ArrowRight className="h-4 w-4" aria-hidden />
           </button>
         </div>
 
@@ -112,10 +114,10 @@ export function MediaReadinessGate({
   return (
     <div className="flex flex-col items-center gap-4 py-6 text-center">
       <div className="flex h-12 w-12 items-center justify-center rounded-full bg-surface-light">
-        <X className="h-6 w-6 text-text-secondary" />
+        <X className="h-6 w-6 text-text-secondary" aria-hidden />
       </div>
       <div>
-        <h3 className="text-lg font-semibold text-text">Camera unavailable</h3>
+        <h2 className="text-lg font-semibold text-text">Camera unavailable</h2>
         <p className="text-sm text-text-secondary max-w-xs">
           Camera access is not supported in this environment. Continuing with
           audio/text interview.
@@ -124,10 +126,10 @@ export function MediaReadinessGate({
       <button
         type="button"
         onClick={onContinue}
-        className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 font-medium text-background transition-colors hover:bg-primary-dark"
+        className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-5 py-2.5 font-medium text-background transition-colors hover:bg-primary-dark"
       >
         Continue
-        <ArrowRight className="h-4 w-4" />
+        <ArrowRight className="h-4 w-4" aria-hidden />
       </button>
     </div>
   )
@@ -135,16 +137,16 @@ export function MediaReadinessGate({
 
 function ReadinessRow({ label, ok }: { label: string; ok: boolean }) {
   return (
-    <div className="flex items-center justify-between rounded-lg border border-surface-light bg-surface/60 px-4 py-2.5">
+    <div className="flex items-center justify-between rounded-lg border border-border bg-surface/60 px-4 py-2.5">
       <span className="text-sm text-text">{label}</span>
       {ok ? (
         <span className="flex items-center gap-1.5 text-sm text-accent">
-          <Check className="h-4 w-4" />
+          <Check className="h-4 w-4" aria-hidden />
           Ready
         </span>
       ) : (
         <span className="flex items-center gap-1.5 text-sm text-warning">
-          <X className="h-4 w-4" />
+          <X className="h-4 w-4" aria-hidden />
           Unavailable
         </span>
       )}

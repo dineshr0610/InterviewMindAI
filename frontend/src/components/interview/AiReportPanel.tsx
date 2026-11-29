@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Sparkles, Loader2, AlertTriangle, RefreshCw, Cpu } from 'lucide-react'
 import { Card } from '../ui/Card'
 import { interviewService } from '../../services/interviewService'
+import { pollDelay } from '../../utils/pollDelay'
+import { Badge } from '../ui/Badge'
 
 interface Explanation {
   overall_summary: string
@@ -21,22 +23,27 @@ interface JobInfo {
   explanation?: Explanation
 }
 
-const POLL_MS = 4000
 
 /** Stage 4: AI-generated explanation of the computed report (local Ollama). Never changes scores. */
 export function AiReportPanel({ interviewId }: { interviewId: string }) {
   const [job, setJob] = useState<JobInfo>({ status: 'starting' })
   const [message, setMessage] = useState<string | null>(null)
+  const [retrying, setRetrying] = useState(false)
   const timer = useRef<number | null>(null)
+  const attempts = useRef(0)
 
   const start = async (retry = false) => {
+    if (retry) setRetrying(true)
     try {
+      attempts.current = 0
       setJob(await interviewService.startReportExplanation(interviewId, retry))
       setMessage(null)
     } catch (err) {
       const text = err instanceof Error ? err.message : 'Could not start the AI explanation.'
       // 409 = AI turned off or no report yet; shown as information, not as a failure of the report.
       setJob({ status: text.includes('turned off') ? 'disabled' : 'failed', error: text })
+    } finally {
+      setRetrying(false)
     }
   }
 
@@ -53,7 +60,7 @@ export function AiReportPanel({ interviewId }: { interviewId: string }) {
       } catch (err) {
         setMessage(err instanceof Error ? err.message : 'Could not check the AI explanation.')
       }
-    }, POLL_MS)
+    }, pollDelay(attempts.current++, job.status))
     return () => {
       if (timer.current) window.clearTimeout(timer.current)
     }
@@ -61,16 +68,14 @@ export function AiReportPanel({ interviewId }: { interviewId: string }) {
 
   const header = (
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <div className="flex items-center gap-2">
-        <Sparkles className="h-4 w-4 text-violet-400" />
+      <div className="flex flex-wrap items-center gap-2">
+        <Sparkles className="h-4 w-4 text-highlight" aria-hidden />
         <h3 className="text-lg font-bold text-text">AI coach explanation</h3>
-        <span className="text-[10px] px-1.5 py-0.5 rounded bg-violet-500/15 text-violet-300 border border-violet-500/30">
-          AI-generated · scores above are computed, not AI
-        </span>
+        <Badge tone="highlight">AI-generated · scores above are computed, not AI</Badge>
       </div>
       {job.model && (
-        <span className="text-xs text-text-secondary flex items-center gap-1">
-          <Cpu className="h-3 w-3" /> {job.model} (local Ollama){job.duration_seconds ? ` · ${job.duration_seconds}s` : ''}
+        <span className="flex items-center gap-1 text-xs text-text-secondary">
+          <Cpu className="h-3 w-3" aria-hidden /> {job.model} (local Ollama){job.duration_seconds ? ` · ${job.duration_seconds}s` : ''}
         </span>
       )}
     </div>
@@ -78,36 +83,45 @@ export function AiReportPanel({ interviewId }: { interviewId: string }) {
 
   if (job.status === 'disabled') {
     return (
-      <Card className="p-4">
+      <Card className="p-4 sm:p-4">
         <p className="text-sm text-text-secondary">AI explanations are turned off (RESUME_AI_MODE=off). The report above is complete.</p>
       </Card>
     )
   }
   if (job.status === 'starting' || job.status === 'pending' || job.status === 'running') {
     return (
-      <Card className="p-6 space-y-2" data-testid="ai-report-pending">
+      <Card className="space-y-3 border-highlight/30" data-testid="ai-report-pending" aria-busy="true">
         {header}
-        <p className="text-sm text-text-secondary flex items-center gap-2">
-          <Loader2 className="h-4 w-4 animate-spin text-violet-400" />
-          The local model is explaining your results (about 1 minute; longer if another AI task is running).
+        <p className="flex items-center gap-2 text-sm text-text-secondary" role="status" aria-live="polite">
+          <Loader2 className="h-4 w-4 shrink-0 animate-spin text-highlight" aria-hidden />
+          {job.status === 'starting'
+            ? 'Starting the AI explanation...'
+            : 'The local model is explaining your results (about 1 minute; longer if another AI task is running).'}
         </p>
-        {message && <p className="text-xs text-amber-400">{message}</p>}
+        <div className="space-y-2" aria-hidden>
+          <div className="h-3 w-full animate-pulse rounded bg-surface-light" />
+          <div className="h-3 w-3/4 animate-pulse rounded bg-surface-light" />
+        </div>
+        {message && <p className="text-xs text-warning" role="alert">{message}</p>}
       </Card>
     )
   }
   if (job.status !== 'ready' || !job.explanation) {
     return (
-      <Card className="p-6 space-y-3" data-testid="ai-report-failed">
+      <Card className="space-y-3 border-warning/40" data-testid="ai-report-failed">
         {header}
-        <p className="text-sm text-amber-300 flex items-start gap-2">
-          <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+        <p className="flex items-start gap-2 text-sm text-text" role="alert">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden />
           <span>The AI explanation could not be generated. {job.error || ''} Your scores and training plan above are unaffected.</span>
         </p>
         <button
+          type="button"
           onClick={() => start(true)}
-          className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border border-amber-500/40 text-amber-200 hover:bg-amber-500/10"
+          disabled={retrying}
+          aria-busy={retrying || undefined}
+          className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-warning/50 px-3 py-1.5 text-xs font-medium text-warning hover:bg-warning/10 disabled:opacity-50"
         >
-          <RefreshCw className="h-3.5 w-3.5" /> Retry
+          <RefreshCw className={`h-3.5 w-3.5 ${retrying ? 'animate-spin' : ''}`} aria-hidden /> {retrying ? 'Retrying…' : 'Retry'}
         </button>
       </Card>
     )
@@ -115,14 +129,14 @@ export function AiReportPanel({ interviewId }: { interviewId: string }) {
 
   const ex = job.explanation
   return (
-    <Card className="p-6 space-y-4" data-testid="ai-report-ready">
+    <Card className="space-y-4 border-highlight/30" data-testid="ai-report-ready">
       {header}
       <p className="text-sm text-text leading-relaxed">{ex.overall_summary}</p>
       {ex.priorities.length > 0 && (
         <div className="space-y-2">
           <h4 className="text-sm font-semibold text-text">Priorities</h4>
           {ex.priorities.map((p, i) => (
-            <div key={i} className="rounded-lg border border-surface-light p-3">
+            <div key={i} className="rounded-lg border border-border p-3">
               <p className="text-sm font-semibold text-text">{i + 1}. {p.area}</p>
               <p className="text-xs text-text-secondary">{p.why}</p>
               <p className="text-xs text-primary mt-1">First step: {p.first_step}</p>
@@ -144,7 +158,7 @@ export function AiReportPanel({ interviewId }: { interviewId: string }) {
         )}
       </div>
       {ex.grounding && ex.grounding.dropped_items > 0 && (
-        <p className="text-[11px] text-text-secondary/70">{ex.grounding.dropped_items} ungrounded item(s) were removed automatically.</p>
+        <p className="text-[11px] text-text-secondary">{ex.grounding.dropped_items} ungrounded item(s) were removed automatically.</p>
       )}
     </Card>
   )

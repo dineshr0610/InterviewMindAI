@@ -25,8 +25,8 @@ export function CandidateCamera({
   return (
     <div
       className={cn(
-        'relative aspect-[4/3] w-full overflow-hidden rounded-lg border border-surface-light bg-background',
-        isActive ? '' : 'bg-black/60',
+        'relative aspect-[4/3] w-full overflow-hidden rounded-lg border border-border bg-background',
+        isActive ? '' : 'bg-surface',
         className
       )}
     >
