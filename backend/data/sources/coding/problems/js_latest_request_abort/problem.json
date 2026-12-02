@@ -1,0 +1,334 @@
+{
+  "id": "js_latest_request_abort",
+  "title": "Latest-Wins Requests With AbortController",
+  "kind": "function",
+  "statement": "A search box fires a request on every keystroke; only the newest response may update the UI. Implement `createLatestFetcher(fetchFn)` returning `{ request(url), cancel() }`.\n\n- `request(url)` aborts the previous request if it is still in flight, creates a new `AbortController` and calls `fetchFn(url, { signal })`. It returns a promise that\n  - fulfils with `fetchFn`'s value, or rejects with `fetchFn`'s error, if this request is still the current one when `fetchFn` settles;\n  - rejects with an error whose `name` is `\"AbortError\"` **at the moment** it is superseded by a newer `request` or cancelled by `cancel()`. This must happen even if `fetchFn` ignores the signal; a late result of a superseded request is discarded.\n- `cancel()` aborts the in-flight request, if any (its promise rejects with an `AbortError`).\n- A request that has already settled is not affected by later calls. If `fetchFn` throws synchronously, the returned promise rejects with that error.\n\nThe hidden driver supplies a fake `fetchFn` that resolves `\"data:<url>\"` after a delay on a fake clock, rejects with `Error(\"HTTP 500\")` for urls starting with `/fail`, and (for requests marked `ignore`) does not listen to the signal. It runs a script of timed actions and reports every settlement with its time, plus the order in which signals were aborted.",
+  "description": null,
+  "input_format": "script: list of actions `\"<time> req <url> <delay> [ignore]\"` or `\"<time> cancel\"`, times non-decreasing",
+  "output_format": "list of strings: settlements in the order they happened, then the list of aborted signals",
+  "constraints": "1 <= len(script) <= 1000; times and delays 0..10^5 ms",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "async_programming",
+  "topics": [
+    "async_programming",
+    "rest_api",
+    "ui_logic"
+  ],
+  "signature": {
+    "function": "drive_latest",
+    "params": [
+      {
+        "name": "script",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "javascript",
+    "typescript"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "0 req /s?q=a 50",
+          "10 req /s?q=ab 50",
+          "70 req /s?q=abc 10"
+        ]
+      ],
+      "expected": [
+        "/s?q=a AbortError@10",
+        "/s?q=ab ok data:/s?q=ab@60",
+        "/s?q=abc ok data:/s?q=abc@80",
+        "aborted signals: /s?q=a@10"
+      ],
+      "explanation": "`q=a` is aborted at 10 when `q=ab` starts; `q=ab` finishes at 60; `q=abc` finishes at 80."
+    },
+    {
+      "args": [
+        [
+          "0 req /slow 100 ignore",
+          "20 req /fast 10"
+        ]
+      ],
+      "expected": [
+        "/slow AbortError@20",
+        "/fast ok data:/fast@30",
+        "aborted signals: /slow@20"
+      ],
+      "explanation": "`/slow` ignores the signal, but its promise still rejects at 20 and its late value at 100 is discarded."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          "0 cancel",
+          "5 req /a 10",
+          "20 cancel"
+        ]
+      ],
+      "expected": [
+        "/a ok data:/a@15",
+        "aborted signals: "
+      ]
+    },
+    {
+      "args": [
+        [
+          "0 req /a 10",
+          "5 cancel",
+          "6 cancel",
+          "7 req /b 0"
+        ]
+      ],
+      "expected": [
+        "/a AbortError@5",
+        "/b ok data:/b@7",
+        "aborted signals: /a@5"
+      ]
+    },
+    {
+      "args": [
+        [
+          "0 req /fail 10",
+          "20 req /ok 5"
+        ]
+      ],
+      "expected": [
+        "/fail Error@10",
+        "/ok ok data:/ok@25",
+        "aborted signals: "
+      ]
+    },
+    {
+      "args": [
+        [
+          "0 req /fail 10",
+          "5 req /ok 20"
+        ]
+      ],
+      "expected": [
+        "/fail AbortError@5",
+        "/ok ok data:/ok@25",
+        "aborted signals: /fail@5"
+      ]
+    },
+    {
+      "args": [
+        [
+          "0 req /a 30 ignore",
+          "10 req /b 30 ignore",
+          "20 req /c 30 ignore",
+          "55 req /d 1"
+        ]
+      ],
+      "expected": [
+        "/a AbortError@10",
+        "/b AbortError@20",
+        "/c ok data:/c@50",
+        "/d ok data:/d@56",
+        "aborted signals: /a@10, /b@20"
+      ]
+    },
+    {
+      "args": [
+        [
+          "0 req /a 0",
+          "0 req /b 0"
+        ]
+      ],
+      "expected": [
+        "/a AbortError@0",
+        "/b ok data:/b@0",
+        "aborted signals: /a@0"
+      ]
+    },
+    {
+      "args": [
+        [
+          "0 req /x 10",
+          "10 req /y 10"
+        ]
+      ],
+      "expected": [
+        "/x AbortError@10",
+        "/y ok data:/y@20",
+        "aborted signals: /x@10"
+      ]
+    },
+    {
+      "args": [
+        [
+          "0 req /q0 2",
+          "3 req /q1 7",
+          "6 req /q2 7",
+          "9 req /q3 7",
+          "12 req /q4 7",
+          "15 req /q5 2",
+          "18 req /q6 7",
+          "21 req /q7 7",
+          "24 req /q8 7",
+          "27 req /q9 7",
+          "30 req /q10 2",
+          "33 req /q11 7",
+          "36 req /q12 7",
+          "39 req /q13 7",
+          "42 req /q14 7",
+          "45 req /q15 2",
+          "48 req /q16 7",
+          "51 req /q17 7",
+          "54 req /q18 7",
+          "57 req /q19 7",
+          "60 req /q20 2",
+          "63 req /q21 7",
+          "66 req /q22 7",
+          "69 req /q23 7",
+          "72 req /q24 7",
+          "75 req /q25 2",
+          "78 req /q26 7",
+          "81 req /q27 7",
+          "84 req /q28 7",
+          "87 req /q29 7",
+          "90 req /q30 2",
+          "93 req /q31 7",
+          "96 req /q32 7",
+          "99 req /q33 7",
+          "102 req /q34 7",
+          "105 req /q35 2",
+          "108 req /q36 7",
+          "111 req /q37 7",
+          "114 req /q38 7",
+          "117 req /q39 7",
+          "120 req /q40 2",
+          "123 req /q41 7",
+          "126 req /q42 7",
+          "129 req /q43 7",
+          "132 req /q44 7",
+          "135 req /q45 2",
+          "138 req /q46 7",
+          "141 req /q47 7",
+          "144 req /q48 7",
+          "147 req /q49 7",
+          "150 req /q50 2",
+          "153 req /q51 7",
+          "156 req /q52 7",
+          "159 req /q53 7",
+          "162 req /q54 7",
+          "165 req /q55 2",
+          "168 req /q56 7",
+          "171 req /q57 7",
+          "174 req /q58 7",
+          "177 req /q59 7"
+        ]
+      ],
+      "expected": [
+        "/q0 ok data:/q0@2",
+        "/q1 AbortError@6",
+        "/q2 AbortError@9",
+        "/q3 AbortError@12",
+        "/q4 AbortError@15",
+        "/q5 ok data:/q5@17",
+        "/q6 AbortError@21",
+        "/q7 AbortError@24",
+        "/q8 AbortError@27",
+        "/q9 AbortError@30",
+        "/q10 ok data:/q10@32",
+        "/q11 AbortError@36",
+        "/q12 AbortError@39",
+        "/q13 AbortError@42",
+        "/q14 AbortError@45",
+        "/q15 ok data:/q15@47",
+        "/q16 AbortError@51",
+        "/q17 AbortError@54",
+        "/q18 AbortError@57",
+        "/q19 AbortError@60",
+        "/q20 ok data:/q20@62",
+        "/q21 AbortError@66",
+        "/q22 AbortError@69",
+        "/q23 AbortError@72",
+        "/q24 AbortError@75",
+        "/q25 ok data:/q25@77",
+        "/q26 AbortError@81",
+        "/q27 AbortError@84",
+        "/q28 AbortError@87",
+        "/q29 AbortError@90",
+        "/q30 ok data:/q30@92",
+        "/q31 AbortError@96",
+        "/q32 AbortError@99",
+        "/q33 AbortError@102",
+        "/q34 AbortError@105",
+        "/q35 ok data:/q35@107",
+        "/q36 AbortError@111",
+        "/q37 AbortError@114",
+        "/q38 AbortError@117",
+        "/q39 AbortError@120",
+        "/q40 ok data:/q40@122",
+        "/q41 AbortError@126",
+        "/q42 AbortError@129",
+        "/q43 AbortError@132",
+        "/q44 AbortError@135",
+        "/q45 ok data:/q45@137",
+        "/q46 AbortError@141",
+        "/q47 AbortError@144",
+        "/q48 AbortError@147",
+        "/q49 AbortError@150",
+        "/q50 ok data:/q50@152",
+        "/q51 AbortError@156",
+        "/q52 AbortError@159",
+        "/q53 AbortError@162",
+        "/q54 AbortError@165",
+        "/q55 ok data:/q55@167",
+        "/q56 AbortError@171",
+        "/q57 AbortError@174",
+        "/q58 AbortError@177",
+        "/q59 ok data:/q59@184",
+        "aborted signals: /q1@6, /q2@9, /q3@12, /q4@15, /q6@21, /q7@24, /q8@27, /q9@30, /q11@36, /q12@39, /q13@42, /q14@45, /q16@51, /q17@54, /q18@57, /q19@60, /q21@66, /q22@69, /q23@72, /q24@75, /q26@81, /q27@84, /q28@87, /q29@90, /q31@96, /q32@99, /q33@102, /q34@105, /q36@111, /q37@114, /q38@117, /q39@120, /q41@126, /q42@129, /q43@132, /q44@135, /q46@141, /q47@144, /q48@147, /q49@150, /q51@156, /q52@159, /q53@162, /q54@165, /q56@171, /q57@174, /q58@177"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(1) per request",
+  "reference_space_complexity": "O(1) besides in-flight requests",
+  "optimal_approach": "Keep a reference to the current entry {controller, reject}. request() first aborts and rejects the current entry with a DOMException('...', 'AbortError'), then creates a new entry inside new Promise, stores it as current and calls fetchFn inside try/catch. When fetchFn settles, only forward the result if the entry is still current (identity check) and clear current. cancel() runs the same abort-and-reject path.",
+  "common_mistakes": [
+    "Only calling controller.abort() and relying on fetchFn to reject, which fails when fetchFn ignores the signal.",
+    "Resolving a superseded request with its late value.",
+    "Clearing `current` when an old request settles, which forgets the newest request.",
+    "Aborting requests that already completed.",
+    "Rejecting with a generic Error instead of an AbortError."
+  ],
+  "hints": [
+    "`new DOMException('Aborted', 'AbortError')` creates an error named AbortError.",
+    "Compare entry identity, not URLs, to know whether a response is still wanted."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "js_latest_request_abort"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Asynchronous JavaScript",
+    "Promises"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "drivers": {
+    "javascript": "async function driveLatest(script) {\n  let now = 0, seq = 0;\n  const timers = [];\n  const setT = (fn, ms) => { timers.push({ at: now + ms, seq: seq++, fn }); };\n  const flush = async () => { for (let i = 0; i < 4; i++) await new Promise((r) => setImmediate(r)); };\n  const out = [];\n  const aborted = [];\n  let ignoreNext = false;\n  const fetchFn = (url, init) => {\n    const signal = init && init.signal;\n    const ignore = ignoreNext;\n    const delay = currentDelay;\n    if (signal && typeof signal.addEventListener === \"function\") {\n      signal.addEventListener(\"abort\", () => aborted.push(url + \"@\" + now));\n    }\n    return new Promise((resolve, reject) => {\n      if (!ignore && signal) {\n        if (signal.aborted) return reject(signal.reason);\n        signal.addEventListener(\"abort\", () => reject(signal.reason));\n      }\n      setT(() => (url.startsWith(\"/fail\") ? reject(new Error(\"HTTP 500\")) : resolve(\"data:\" + url)), delay);\n    });\n  };\n  let currentDelay = 0;\n  const api = createLatestFetcher(fetchFn);\n  const actions = script.map((s) => s.split(\" \"));\n  let i = 0;\n  const runActionsUntil = async (t) => {\n    while (i < actions.length && Number(actions[i][0]) <= t) {\n      const a = actions[i++];\n      now = Number(a[0]);\n      if (a[1] === \"cancel\") {\n        api.cancel();\n      } else {\n        const url = a[2];\n        currentDelay = Number(a[3]);\n        ignoreNext = a[4] === \"ignore\";\n        let p;\n        try {\n          p = api.request(url);\n        } catch (e) {\n          out.push(url + \" threw synchronously\");\n          continue;\n        }\n        p.then((v) => out.push(url + \" ok \" + v + \"@\" + now), (e) => out.push(url + \" \" + (e && e.name) + \"@\" + now));\n      }\n      await flush();\n    }\n  };\n  while (i < actions.length || timers.length) {\n    timers.sort((a, b) => a.at - b.at || a.seq - b.seq);\n    const nextTimer = timers.length ? timers[0].at : Infinity;\n    const nextAction = i < actions.length ? Number(actions[i][0]) : Infinity;\n    if (nextAction <= nextTimer) {\n      await runActionsUntil(nextAction);\n    } else {\n      const t = timers.shift();\n      now = t.at;\n      t.fn();\n      await flush();\n    }\n  }\n  return [...out, \"aborted signals: \" + aborted.join(\", \")];\n}\n",
+    "typescript": "async function driveLatest(script) {\n  let now = 0, seq = 0;\n  const timers = [];\n  const setT = (fn, ms) => { timers.push({ at: now + ms, seq: seq++, fn }); };\n  const flush = async () => { for (let i = 0; i < 4; i++) await new Promise((r) => setImmediate(r)); };\n  const out = [];\n  const aborted = [];\n  let ignoreNext = false;\n  const fetchFn = (url, init) => {\n    const signal = init && init.signal;\n    const ignore = ignoreNext;\n    const delay = currentDelay;\n    if (signal && typeof signal.addEventListener === \"function\") {\n      signal.addEventListener(\"abort\", () => aborted.push(url + \"@\" + now));\n    }\n    return new Promise((resolve, reject) => {\n      if (!ignore && signal) {\n        if (signal.aborted) return reject(signal.reason);\n        signal.addEventListener(\"abort\", () => reject(signal.reason));\n      }\n      setT(() => (url.startsWith(\"/fail\") ? reject(new Error(\"HTTP 500\")) : resolve(\"data:\" + url)), delay);\n    });\n  };\n  let currentDelay = 0;\n  const api = createLatestFetcher(fetchFn);\n  const actions = script.map((s) => s.split(\" \"));\n  let i = 0;\n  const runActionsUntil = async (t) => {\n    while (i < actions.length && Number(actions[i][0]) <= t) {\n      const a = actions[i++];\n      now = Number(a[0]);\n      if (a[1] === \"cancel\") {\n        api.cancel();\n      } else {\n        const url = a[2];\n        currentDelay = Number(a[3]);\n        ignoreNext = a[4] === \"ignore\";\n        let p;\n        try {\n          p = api.request(url);\n        } catch (e) {\n          out.push(url + \" threw synchronously\");\n          continue;\n        }\n        p.then((v) => out.push(url + \" ok \" + v + \"@\" + now), (e) => out.push(url + \" \" + (e && e.name) + \"@\" + now));\n      }\n      await flush();\n    }\n  };\n  while (i < actions.length || timers.length) {\n    timers.sort((a, b) => a.at - b.at || a.seq - b.seq);\n    const nextTimer = timers.length ? timers[0].at : Infinity;\n    const nextAction = i < actions.length ? Number(actions[i][0]) : Infinity;\n    if (nextAction <= nextTimer) {\n      await runActionsUntil(nextAction);\n    } else {\n      const t = timers.shift();\n      now = t.at;\n      t.fn();\n      await flush();\n    }\n  }\n  return [...out, \"aborted signals: \" + aborted.join(\", \")];\n}\n"
+  },
+  "starter_overrides": {
+    "javascript": "/**\n * @param {(url: string, init: {signal: AbortSignal}) => Promise<any>} fetchFn\n * @returns {{request: (url: string) => Promise<any>, cancel: () => void}}\n */\nfunction createLatestFetcher(fetchFn) {\n  return {\n    request(url) {\n      // TODO\n    },\n    cancel() {\n      // TODO\n    },\n  };\n}\n",
+    "typescript": "type FetchFn<T> = (url: string, init: { signal: AbortSignal }) => Promise<T>;\n\nfunction createLatestFetcher<T>(fetchFn: FetchFn<T>): { request(url: string): Promise<T>; cancel(): void } {\n  return {\n    request(url: string): Promise<T> {\n      // TODO\n      return fetchFn(url, { signal: new AbortController().signal });\n    },\n    cancel(): void {\n      // TODO\n    },\n  };\n}\n"
+  }
+}

@@ -1,0 +1,352 @@
+{
+  "id": "bk_api_version_select",
+  "title": "Resolve the Requested API Version",
+  "kind": "function",
+  "statement": "A public API supports several versions at once and lets clients choose the version in three ways. Decide how to answer each request.\n\n`versions` lists the known versions as `\"N:status\"` where `status` is `current`, `deprecated`, `beta` or `retired`. `default_version` is used when the client does not ask for one.\n\nEach request is `[path, header, accept]`:\n- **path**: if the first non-empty segment of the path is `v` followed by one or more digits (e.g. `/v2/orders`), that is a requested version.\n- **header**: the value of the `Api-Version` header (empty if absent). If non-empty it must be one or more digits, otherwise answer `\"400 bad version\"`.\n- **accept**: the `Accept` header. If it contains a media type of the form `application/vnd.shop.v<digits>+json` (compare case-insensitively; media types are separated by commas and may carry `;` parameters), that is a requested version. Use the first such media type.\n\nVersions are compared as integers (`v02` and `2` both mean version 2). If two or more sources request different versions, answer `\"400 conflicting versions\"`. If no source requests a version, use `default_version`.\n\nThen, for the resolved version `N`:\n- unknown -> `\"404 unknown version\"`\n- `retired` -> `\"410 gone\"`\n- `current` -> `\"200 vN\"`; `deprecated` -> `\"200 vN deprecated\"`; `beta` -> `\"200 vN beta\"`",
+  "description": null,
+  "input_format": "versions: list of \"N:status\"; default_version: int; requests: list of [path, header, accept]",
+  "output_format": "list of response strings",
+  "constraints": "1 <= len(versions) <= 20; 0 <= len(requests) <= 2000; version numbers are below 10^6 (digit strings may have leading zeros and are at most 7 characters)",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 20,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "api_design",
+  "topics": [
+    "api_design",
+    "rest_api",
+    "strings"
+  ],
+  "signature": {
+    "function": "resolve_versions",
+    "params": [
+      {
+        "name": "versions",
+        "type": "string[]"
+      },
+      {
+        "name": "default_version",
+        "type": "int"
+      },
+      {
+        "name": "requests",
+        "type": "string[][]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "1:retired",
+          "2:deprecated",
+          "3:current",
+          "4:beta"
+        ],
+        3,
+        [
+          [
+            "/orders",
+            "",
+            "application/json"
+          ],
+          [
+            "/v2/orders",
+            "",
+            ""
+          ],
+          [
+            "/orders",
+            "4",
+            "application/vnd.shop.v4+json"
+          ]
+        ]
+      ],
+      "expected": [
+        "200 v3",
+        "200 v2 deprecated",
+        "200 v4 beta"
+      ],
+      "explanation": "No version requested -> default 3. The path asks for 2 (deprecated). Header and media type both ask for 4."
+    },
+    {
+      "args": [
+        [
+          "1:retired",
+          "2:deprecated",
+          "3:current",
+          "4:beta"
+        ],
+        3,
+        [
+          [
+            "/v1/orders",
+            "",
+            ""
+          ],
+          [
+            "/v3/orders",
+            "2",
+            ""
+          ],
+          [
+            "/orders",
+            "two",
+            ""
+          ]
+        ]
+      ],
+      "expected": [
+        "410 gone",
+        "400 conflicting versions",
+        "400 bad version"
+      ],
+      "explanation": "Version 1 is retired (410). The path and the header disagree. The header is not numeric."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          "1:retired",
+          "2:deprecated",
+          "3:current",
+          "4:beta"
+        ],
+        3,
+        []
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        [
+          "1:retired",
+          "2:deprecated",
+          "3:current",
+          "4:beta"
+        ],
+        3,
+        [
+          [
+            "/v9/x",
+            "",
+            ""
+          ],
+          [
+            "/orders/v2",
+            "",
+            ""
+          ],
+          [
+            "//v03//orders",
+            "",
+            ""
+          ],
+          [
+            "/V2/orders",
+            "",
+            ""
+          ]
+        ]
+      ],
+      "expected": [
+        "404 unknown version",
+        "200 v3",
+        "200 v3",
+        "200 v3"
+      ]
+    },
+    {
+      "args": [
+        [
+          "1:retired",
+          "2:deprecated",
+          "3:current",
+          "4:beta"
+        ],
+        3,
+        [
+          [
+            "/v",
+            "",
+            ""
+          ],
+          [
+            "/v2x/a",
+            "",
+            ""
+          ],
+          [
+            "/",
+            "0003",
+            ""
+          ],
+          [
+            "/v4",
+            "04",
+            "Application/Vnd.Shop.V004+JSON;charset=utf-8"
+          ]
+        ]
+      ],
+      "expected": [
+        "200 v3",
+        "200 v3",
+        "200 v3",
+        "200 v4 beta"
+      ]
+    },
+    {
+      "args": [
+        [
+          "1:retired",
+          "2:deprecated",
+          "3:current",
+          "4:beta"
+        ],
+        3,
+        [
+          [
+            "/a",
+            "",
+            "text/html, application/vnd.shop.v2+json;q=0.9, application/vnd.shop.v4+json"
+          ],
+          [
+            "/a",
+            "",
+            "application/vnd.shop.vx+json"
+          ],
+          [
+            "/a",
+            "",
+            "application/vnd.shop.v+json"
+          ]
+        ]
+      ],
+      "expected": [
+        "200 v2 deprecated",
+        "200 v3",
+        "200 v3"
+      ]
+    },
+    {
+      "args": [
+        [
+          "1:retired",
+          "2:deprecated",
+          "3:current",
+          "4:beta"
+        ],
+        3,
+        [
+          [
+            "/v2",
+            "",
+            "application/vnd.shop.v3+json"
+          ],
+          [
+            "/a",
+            "-1",
+            ""
+          ],
+          [
+            "/a",
+            " 2",
+            ""
+          ]
+        ]
+      ],
+      "expected": [
+        "400 conflicting versions",
+        "400 bad version",
+        "400 bad version"
+      ]
+    },
+    {
+      "args": [
+        [
+          "7:current"
+        ],
+        5,
+        [
+          [
+            "/a",
+            "",
+            ""
+          ],
+          [
+            "/v7/a",
+            "",
+            ""
+          ],
+          [
+            "/a",
+            "0",
+            ""
+          ]
+        ]
+      ],
+      "expected": [
+        "404 unknown version",
+        "200 v7",
+        "404 unknown version"
+      ]
+    },
+    {
+      "args": [
+        [
+          "1:retired",
+          "2:deprecated",
+          "3:current",
+          "4:beta"
+        ],
+        1,
+        [
+          [
+            "/a",
+            "",
+            ""
+          ],
+          [
+            "/v1/a",
+            "1",
+            "application/vnd.shop.v01+json"
+          ]
+        ]
+      ],
+      "expected": [
+        "410 gone",
+        "410 gone"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(total input length)",
+  "reference_space_complexity": "O(v)",
+  "optimal_approach": "Build a map version -> status. For each request extract up to three candidate versions (path prefix, header, vendor media type), reject a malformed header, compare the integer values for conflicts, fall back to the default, and translate the status into a response.",
+  "common_mistakes": [
+    "Comparing version strings instead of integers (v02 vs 2).",
+    "Letting the header silently override a different path version instead of reporting a conflict.",
+    "Matching v2 inside a later path segment such as /orders/v2.",
+    "Answering 404 for a retired version instead of 410 Gone."
+  ],
+  "hints": [],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "bk_api_version_select"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "API Design"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

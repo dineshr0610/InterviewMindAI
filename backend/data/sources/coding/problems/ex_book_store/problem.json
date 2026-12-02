@@ -1,0 +1,330 @@
+{
+  "id": "ex_book_store",
+  "title": "Book Series Discount",
+  "kind": "function",
+  "statement": "A shop sells a five-book series. One copy of any book costs 800 cents. Buying **different** titles together gives a\ndiscount on that group: 2 different books 5%, 3 different 10%, 4 different 20%, all 5 different 25%. A basket can be\nsplit into any number of groups of distinct titles; each book is in exactly one group.\n\nGiven the basket as a list of book numbers (1-5, repeats allowed), return the lowest possible total price in cents.\n\nNote that greedily forming the biggest groups is not always optimal: two groups of 4 (2 x 2560 = 5120) are cheaper than\na group of 5 plus a group of 3 (3000 + 2160 = 5160).",
+  "input_format": "basket: int[] (values 1..5)",
+  "output_format": "int: price in cents",
+  "constraints": "0 <= length of basket <= 60",
+  "difficulty": "medium",
+  "interview_level": "advanced",
+  "estimated_minutes": 35,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "dynamic_programming",
+  "topics": [
+    "dynamic_programming",
+    "greedy",
+    "hashing"
+  ],
+  "signature": {
+    "function": "total",
+    "params": [
+      {
+        "name": "basket",
+        "type": "int[]"
+      }
+    ],
+    "returns": "int"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          1
+        ]
+      ],
+      "expected": 800,
+      "explanation": "Only a single book."
+    },
+    {
+      "args": [
+        [
+          2,
+          2
+        ]
+      ],
+      "expected": 1600,
+      "explanation": "Two of the same book."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        []
+      ],
+      "expected": 0
+    },
+    {
+      "args": [
+        [
+          1,
+          2
+        ]
+      ],
+      "expected": 1520
+    },
+    {
+      "args": [
+        [
+          1,
+          2,
+          3
+        ]
+      ],
+      "expected": 2160
+    },
+    {
+      "args": [
+        [
+          1,
+          2,
+          3,
+          4
+        ]
+      ],
+      "expected": 2560
+    },
+    {
+      "args": [
+        [
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      ],
+      "expected": 3000
+    },
+    {
+      "args": [
+        [
+          1,
+          1,
+          2,
+          2,
+          3,
+          3,
+          4,
+          5
+        ]
+      ],
+      "expected": 5120
+    },
+    {
+      "args": [
+        [
+          1,
+          1,
+          2,
+          3,
+          4,
+          4,
+          5,
+          5
+        ]
+      ],
+      "expected": 5120
+    },
+    {
+      "args": [
+        [
+          1,
+          1,
+          2,
+          2,
+          3,
+          4
+        ]
+      ],
+      "expected": 4080
+    },
+    {
+      "args": [
+        [
+          1,
+          1,
+          2,
+          2,
+          3,
+          3,
+          4,
+          4,
+          5
+        ]
+      ],
+      "expected": 5560
+    },
+    {
+      "args": [
+        [
+          1,
+          1,
+          2,
+          2,
+          3,
+          3,
+          4,
+          4,
+          5,
+          5
+        ]
+      ],
+      "expected": 6000
+    },
+    {
+      "args": [
+        [
+          1,
+          1,
+          2,
+          2,
+          3,
+          3,
+          4,
+          4,
+          5,
+          5,
+          1
+        ]
+      ],
+      "expected": 6800
+    },
+    {
+      "args": [
+        [
+          1,
+          1,
+          2,
+          2,
+          3,
+          3,
+          4,
+          4,
+          5,
+          5,
+          1,
+          2
+        ]
+      ],
+      "expected": 7520
+    },
+    {
+      "args": [
+        [
+          1,
+          1,
+          2,
+          2,
+          3,
+          3,
+          4,
+          5,
+          1,
+          1,
+          2,
+          2,
+          3,
+          3,
+          4,
+          5
+        ]
+      ],
+      "expected": 10240
+    },
+    {
+      "args": [
+        [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          4,
+          4,
+          5,
+          5
+        ]
+      ],
+      "expected": 14560
+    },
+    {
+      "args": [
+        [
+          1,
+          1,
+          2,
+          3,
+          4
+        ]
+      ],
+      "expected": 3360
+    },
+    {
+      "args": [
+        [
+          1,
+          2,
+          2,
+          3,
+          3,
+          3,
+          4,
+          4,
+          4,
+          4,
+          5,
+          5,
+          5,
+          5,
+          5
+        ]
+      ],
+      "expected": 10000
+    }
+  ],
+  "reference_time_complexity": "O(S * 5) where S is the number of distinct sorted count states",
+  "reference_space_complexity": "O(S)",
+  "optimal_approach": "Only the multiset of per-title counts matters. Memoised search over the sorted count tuple: for each group size k, take one copy from each of the k titles with the most copies remaining (always optimal for a given k) and recurse. Alternatively, build greedy largest groups and then convert every (5, 3) pair of groups into (4, 4), which is the only improving exchange for these prices.",
+  "common_mistakes": [
+    "Pure greedy largest-group-first (fails 5+3 vs 4+4)",
+    "Using floating point for the discounts and rounding incorrectly",
+    "Taking books for a group from arbitrary titles instead of the ones with the most copies left",
+    "Not handling the empty basket"
+  ],
+  "hints": [
+    "Group prices in cents: 800, 1520, 2160, 2560, 3000.",
+    "Two groups of four beat a five and a three."
+  ],
+  "source": {
+    "id": "exercism_problem_specifications",
+    "url": "https://github.com/exercism/problem-specifications/tree/58a752d5d7678acddf1e8b11009319eaec364520/exercises/book-store",
+    "attribution": "Adapted from exercism/problem-specifications (book-store), Copyright (c) Exercism, MIT License.",
+    "original_id": "problem-specifications/book-store@58a752d5d7678acddf1e8b11009319eaec364520",
+    "license_url": "https://github.com/exercism/problem-specifications/blob/58a752d5d7678acddf1e8b11009319eaec364520/LICENSE"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Algorithms"
+  ],
+  "exercise_type": "dsa",
+  "content_type": "external",
+  "collected_on": "2026-12-01"
+}

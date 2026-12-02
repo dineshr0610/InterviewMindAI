@@ -1,0 +1,240 @@
+{
+  "id": "sql_customer_running_balance",
+  "title": "Customer Running Balance",
+  "kind": "sql",
+  "statement": "Finance wants a ledger view that shows, next to every payment, the customer's **running balance**: the sum of `amount_cents` of all that customer's payments up to and including this one. Payments are processed in order of `paid_on`, and payments on the same day in order of `payment_id`. Refunds have negative amounts.\n\nReturn the columns `payment_id`, `customer_id`, `paid_on`, `amount_cents`, `running_total_cents`, in that order. Row order does not matter.",
+  "description": null,
+  "input_format": "Table `payments(payment_id, customer_id, paid_on, amount_cents)`.",
+  "output_format": "Columns: payment_id, customer_id, paid_on, amount_cents, running_total_cents. Any row order.",
+  "constraints": "At most 20000 payments. |amount_cents| <= 10^7. payment_id values are unique but not necessarily in date order.",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 15,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "sql_window_functions",
+  "topics": [
+    "sql_window_functions",
+    "sql_aggregation"
+  ],
+  "sql": {
+    "schema": "CREATE TABLE payments (\n  payment_id INTEGER PRIMARY KEY,\n  customer_id INTEGER NOT NULL,\n  paid_on TEXT NOT NULL,          -- 'YYYY-MM-DD'\n  amount_cents INTEGER NOT NULL   -- negative for refunds\n);"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "sql_rows",
+    "order_matters": false
+  },
+  "examples": [
+    {
+      "data": "INSERT INTO payments (payment_id, customer_id, paid_on, amount_cents) VALUES\n  (1, 100, '2026-03-01', 5000),\n  (2, 100, '2026-03-04', 2500),\n  (3, 200, '2026-03-02', 1000),\n  (4, 100, '2026-03-05', -1500);",
+      "expected": {
+        "columns": [
+          "payment_id",
+          "customer_id",
+          "paid_on",
+          "amount_cents",
+          "running_total_cents"
+        ],
+        "rows": [
+          [
+            1,
+            100,
+            "2026-03-01",
+            5000,
+            5000
+          ],
+          [
+            2,
+            100,
+            "2026-03-04",
+            2500,
+            7500
+          ],
+          [
+            4,
+            100,
+            "2026-03-05",
+            -1500,
+            6000
+          ],
+          [
+            3,
+            200,
+            "2026-03-02",
+            1000,
+            1000
+          ]
+        ]
+      },
+      "explanation": "Customer 100: 5000, then 5000 + 2500 = 7500, then a refund brings it to 6000. Customer 200 has a single payment of 1000."
+    }
+  ],
+  "tests": [
+    {
+      "data": "INSERT INTO payments (payment_id, customer_id, paid_on, amount_cents) VALUES\n  (7, 1, '2026-01-10', 100),\n  (3, 1, '2026-01-10', 200),\n  (5, 1, '2026-01-09', 50);",
+      "expected": {
+        "columns": [
+          "payment_id",
+          "customer_id",
+          "paid_on",
+          "amount_cents",
+          "running_total_cents"
+        ],
+        "rows": [
+          [
+            5,
+            1,
+            "2026-01-09",
+            50,
+            50
+          ],
+          [
+            3,
+            1,
+            "2026-01-10",
+            200,
+            250
+          ],
+          [
+            7,
+            1,
+            "2026-01-10",
+            100,
+            350
+          ]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO payments (payment_id, customer_id, paid_on, amount_cents) VALUES\n  (1, 9, '2026-02-01', 300),\n  (2, 9, '2026-02-02', -300),\n  (3, 9, '2026-02-03', -100);",
+      "expected": {
+        "columns": [
+          "payment_id",
+          "customer_id",
+          "paid_on",
+          "amount_cents",
+          "running_total_cents"
+        ],
+        "rows": [
+          [
+            1,
+            9,
+            "2026-02-01",
+            300,
+            300
+          ],
+          [
+            2,
+            9,
+            "2026-02-02",
+            -300,
+            0
+          ],
+          [
+            3,
+            9,
+            "2026-02-03",
+            -100,
+            -100
+          ]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO payments (payment_id, customer_id, paid_on, amount_cents) VALUES\n  (10, 2, '2026-12-31', 999),\n  (11, 3, '2026-01-01', 1),\n  (12, 2, '2026-01-01', 1),\n  (13, 3, '2026-12-31', 2),\n  (14, 2, '2026-06-15', 10000000);",
+      "expected": {
+        "columns": [
+          "payment_id",
+          "customer_id",
+          "paid_on",
+          "amount_cents",
+          "running_total_cents"
+        ],
+        "rows": [
+          [
+            12,
+            2,
+            "2026-01-01",
+            1,
+            1
+          ],
+          [
+            14,
+            2,
+            "2026-06-15",
+            10000000,
+            10000001
+          ],
+          [
+            10,
+            2,
+            "2026-12-31",
+            999,
+            10001000
+          ],
+          [
+            11,
+            3,
+            "2026-01-01",
+            1,
+            1
+          ],
+          [
+            13,
+            3,
+            "2026-12-31",
+            2,
+            3
+          ]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO payments (payment_id, customer_id, paid_on, amount_cents) VALUES\n  (42, 77, '2026-05-05', 1234);",
+      "expected": {
+        "columns": [
+          "payment_id",
+          "customer_id",
+          "paid_on",
+          "amount_cents",
+          "running_total_cents"
+        ],
+        "rows": [
+          [
+            42,
+            77,
+            "2026-05-05",
+            1234,
+            1234
+          ]
+        ]
+      }
+    }
+  ],
+  "reference_time_complexity": "O(n log n) for the per-customer sort",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Use a windowed SUM: SUM(amount_cents) OVER (PARTITION BY customer_id ORDER BY paid_on, payment_id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW). The payment_id tie-breaker (or an explicit ROWS frame) matters: with the default RANGE frame and ORDER BY paid_on alone, all payments on the same day would receive the same total.",
+  "common_mistakes": [
+    "Ordering only by paid_on, so same-day payments share one running total under the default RANGE frame.",
+    "Forgetting PARTITION BY customer_id and accumulating across customers.",
+    "Ordering by payment_id only, which ignores that ids are not in date order.",
+    "Using a correlated subquery per row, which is O(n^2) on large ledgers."
+  ],
+  "hints": [
+    "What is the default window frame when ORDER BY is present, and how does it treat peers (equal sort keys)?"
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "sql_customer_running_balance"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "SQL"
+  ],
+  "exercise_type": "sql",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

@@ -1,0 +1,316 @@
+{
+  "id": "dv_ansible_inventory",
+  "title": "Ansible Inventory Host Pattern Selection",
+  "kind": "function",
+  "statement": "Implement the part of Ansible that decides which hosts a play targets: parse an INI inventory and evaluate host patterns such as `prod:&eu:!web02.example.com`. Nothing is executed on hosts.\n\n**Inventory** (`inventory`, lines separated by `\\n`, each trimmed): skip empty lines and lines starting with `#` or `;`. `[name]` starts a host section, `[name:children]` a section listing child group names (one per line), `[name:vars]` a variables section (ignored). In a host section only the first whitespace-separated token of a line matters (the rest are host variables); lines before any section belong to the implicit group `ungrouped`. A group mentioned in any header or as a child exists even if it is empty.\n\nA host token may contain one range `[start:end]` or `[start:end:step]`: numeric (`web[01:03]` gives `web01, web02, web03`; when `start` has more than one digit and a leading zero, numbers are zero-padded to the length of `start`, otherwise not padded) or single lower-case letters (`db-[a:c]`). Both ends are inclusive; step defaults to 1; if `start > end` the token expands to no hosts.\n\nA group's hosts are its own hosts plus, recursively, the hosts of its children. `all` contains every host. `ungrouped` contains the hosts that belong to no group other than `all` and `ungrouped`.\n\n**Patterns.** Split a pattern on `:` and `,` into terms (ignore empty terms). A term is `all` or `*` (every host), a group name, a host name, or a glob containing `*` (matches every host name **and** every group name other than `all`/`ungrouped`, contributing those groups' hosts). Unknown names match nothing. Like Ansible, apply terms in this order regardless of their position: first the union of all plain terms, then intersect with every `&term`, then remove every `!term`.\n\nReturn, for each pattern in `patterns`, the selected host names sorted ascending.",
+  "input_format": "inventory: string; patterns: list of strings.",
+  "output_format": "list of sorted host-name lists, one per pattern.",
+  "constraints": "Inventory <= 2000 lines; ranges expand to <= 1000 hosts each; no cycles in children; at most 100 patterns; host and group names contain no `:`, `,`, `?`, `!`, `&` or brackets (after expansion).",
+  "difficulty": "medium",
+  "interview_level": "advanced",
+  "estimated_minutes": 45,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "config_processing",
+  "topics": [
+    "config_processing",
+    "graphs",
+    "strings",
+    "hashing"
+  ],
+  "signature": {
+    "function": "select_hosts",
+    "params": [
+      {
+        "name": "inventory",
+        "type": "string"
+      },
+      {
+        "name": "patterns",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[][]"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "# production inventory\nbastion.example.com\n\n[web]\nweb[01:03].example.com http_port=8080\n\n[db]\ndb-[a:b].example.com\n\n[eu]\nweb01.example.com\ndb-a.example.com\n\n[prod:children]\nweb\ndb\n\n[prod:vars]\nntp=time.example.com\n",
+        [
+          "prod:&eu",
+          "web:!web02.example.com",
+          "ungrouped",
+          "db*"
+        ]
+      ],
+      "expected": [
+        [
+          "db-a.example.com",
+          "web01.example.com"
+        ],
+        [
+          "web01.example.com",
+          "web03.example.com"
+        ],
+        [
+          "bastion.example.com"
+        ],
+        [
+          "db-a.example.com",
+          "db-b.example.com"
+        ]
+      ],
+      "explanation": "prod = web + db. Intersected with eu gives web01 and db-a. The bastion is in no group, so it is ungrouped. `db*` matches the group db and the hosts starting with db."
+    },
+    {
+      "args": [
+        "# production inventory\nbastion.example.com\n\n[web]\nweb[01:03].example.com http_port=8080\n\n[db]\ndb-[a:b].example.com\n\n[eu]\nweb01.example.com\ndb-a.example.com\n\n[prod:children]\nweb\ndb\n\n[prod:vars]\nntp=time.example.com\n",
+        [
+          "!eu:all",
+          "*.example.com:&db:!db-b.example.com,nosuchgroup"
+        ]
+      ],
+      "expected": [
+        [
+          "bastion.example.com",
+          "db-b.example.com",
+          "web02.example.com",
+          "web03.example.com"
+        ],
+        [
+          "db-a.example.com"
+        ]
+      ],
+      "explanation": "Order does not matter: `all` minus eu. The second pattern is (every host) intersected with db, minus db-b."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "",
+        [
+          "all",
+          "ungrouped",
+          "web"
+        ]
+      ],
+      "expected": [
+        [],
+        [],
+        []
+      ]
+    },
+    {
+      "args": [
+        "[a]\nh1\nh2\n[b]\nh2\nh3\n[c:children]\na\nb\n[d:children]\nc\n[e]\n[x:children]\nmissing\n",
+        [
+          "d",
+          "e",
+          "x",
+          "missing",
+          "c:&b",
+          "a,b:!h2",
+          "&a",
+          "!a",
+          "all:!d",
+          "ungrouped"
+        ]
+      ],
+      "expected": [
+        [
+          "h1",
+          "h2",
+          "h3"
+        ],
+        [],
+        [],
+        [],
+        [
+          "h2",
+          "h3"
+        ],
+        [
+          "h1",
+          "h3"
+        ],
+        [],
+        [],
+        [],
+        []
+      ]
+    },
+    {
+      "args": [
+        "; comment\nloose1\nloose2 ansible_host=1.2.3.4\n[g]\nloose2\n[g2:vars]\nloose3=1\n",
+        [
+          "ungrouped",
+          "g2",
+          "all",
+          "loose3",
+          "*"
+        ]
+      ],
+      "expected": [
+        [
+          "loose1"
+        ],
+        [],
+        [
+          "loose1",
+          "loose2"
+        ],
+        [],
+        [
+          "loose1",
+          "loose2"
+        ]
+      ]
+    },
+    {
+      "args": [
+        "[n]\nn[1:10:3].dc\nm[08:11]\nz[0:2]\nq[c:a]\nr[a:e:2]\n",
+        [
+          "n",
+          "*1*",
+          "r*",
+          "q*"
+        ]
+      ],
+      "expected": [
+        [
+          "m08",
+          "m09",
+          "m10",
+          "m11",
+          "n1.dc",
+          "n10.dc",
+          "n4.dc",
+          "n7.dc",
+          "ra",
+          "rc",
+          "re",
+          "z0",
+          "z1",
+          "z2"
+        ],
+        [
+          "m10",
+          "m11",
+          "n1.dc",
+          "n10.dc",
+          "z1"
+        ],
+        [
+          "ra",
+          "rc",
+          "re"
+        ],
+        []
+      ]
+    },
+    {
+      "args": [
+        "[app]\napi-1\napi-2\n[api-canary]\napi-2\n[apis:children]\napp\n",
+        [
+          "api*",
+          "api*:!api-canary",
+          "app:&api-canary:&apis",
+          "apis:,:app"
+        ]
+      ],
+      "expected": [
+        [
+          "api-1",
+          "api-2"
+        ],
+        [
+          "api-1"
+        ],
+        [
+          "api-2"
+        ],
+        [
+          "api-1",
+          "api-2"
+        ]
+      ]
+    },
+    {
+      "args": [
+        "[big]\nnode[0001:1000].lab\n[odd]\nnode[0001:1000:2].lab\n",
+        [
+          "big:!odd:&node0002.lab",
+          "node000*",
+          "odd:&node0999.lab,node1000.lab"
+        ]
+      ],
+      "expected": [
+        [
+          "node0002.lab"
+        ],
+        [
+          "node0001.lab",
+          "node0002.lab",
+          "node0003.lab",
+          "node0004.lab",
+          "node0005.lab",
+          "node0006.lab",
+          "node0007.lab",
+          "node0008.lab",
+          "node0009.lab"
+        ],
+        [
+          "node0999.lab"
+        ]
+      ]
+    },
+    {
+      "args": [
+        "  [web]  \n  web1  \n\t#web2\n[web]\nweb3\n[db]\n",
+        [
+          "web",
+          "db",
+          "all:!web"
+        ]
+      ],
+      "expected": [
+        [
+          "web1",
+          "web3"
+        ],
+        [],
+        []
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(L + P * (H + G * H)) for L lines, P patterns, H hosts, G groups",
+  "reference_space_complexity": "O(G * H)",
+  "optimal_approach": "Parse sections into direct host sets and child lists, expanding ranges as hosts are read. Compute each group's transitive host set with a memoised DFS, derive `ungrouped` from the union of all real groups, then evaluate each pattern by classifying terms into union, intersection and exclusion lists and applying them in that fixed order with set operations.",
+  "common_mistakes": [
+    "Applying `&` and `!` left to right instead of union first, then intersection, then exclusion.",
+    "Forgetting to include hosts of child groups (and grandchildren).",
+    "Zero-padding `[1:10]` or not padding `[01:10]`.",
+    "Treating `[prod:vars]` lines as hosts.",
+    "Putting a host that also appears in another group into `ungrouped`."
+  ],
+  "hints": [
+    "Build transitive membership once, then every term is a set lookup.",
+    "Collect the three kinds of terms separately before combining them."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "dv_ansible_inventory"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Ansible"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

@@ -1,0 +1,1077 @@
+{
+  "id": "ex_py_mecha_munch_management",
+  "title": "Python Dict Methods: Grocery Cart",
+  "kind": "function",
+  "statement": "Build the shopping-cart logic of a grocery app with Python dictionaries and dict methods. Implement:\n\n1. `add_item(current_cart, items_to_add)` - for each item in the iterable, add 1 to its quantity (new items start at\n   1); return the cart.\n2. `read_notes(notes)` - create a cart from an iterable of item names, each with quantity 1.\n3. `update_recipes(ideas, recipe_updates)` - `ideas` maps recipe name -> ingredient dict; `recipe_updates` is an\n   iterable of `(recipe_name, ingredients)` pairs. Replace (or add) each updated recipe; return the ideas dict.\n4. `sort_entries(cart)` - return a new dict with the same entries sorted alphabetically by item name.\n5. `send_to_store(cart, aisle_mapping)` - `aisle_mapping` maps item -> `[aisle, needs_refrigeration]`. Return a\n   fulfillment cart mapping item -> `[quantity, aisle, needs_refrigeration]`, with items in **reverse** alphabetical\n   order.\n6. `update_store_inventory(fulfillment_cart, store_inventory)` - subtract each ordered quantity from the store\n   inventory (item -> `[count, aisle, refrigerated]`); a count that reaches 0 becomes the string `'Out of Stock'`.\n   Return the inventory.\n\nKey **order** matters for tasks 4 and 5 (the driver reads the items in order).",
+  "input_format": "Implement the functions described above in Python. A hidden test driver calls them with JSON-compatible arguments (tuples are passed as tuples where the statement says so).",
+  "output_format": "Return values as described for each function; the driver checks values, types and side effects (for example whether a list was mutated or copied).",
+  "constraints": "Carts and inventories have at most 100 items; quantities are positive integers.",
+  "difficulty": "easy",
+  "interview_level": "intermediate",
+  "estimated_minutes": 25,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "python",
+  "topics": [
+    "python",
+    "hashing",
+    "sorting"
+  ],
+  "signature": {
+    "function": "run_case",
+    "params": [
+      {
+        "name": "task",
+        "type": "string"
+      },
+      {
+        "name": "args",
+        "type": "json"
+      }
+    ],
+    "returns": "json"
+  },
+  "languages": [
+    "python"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "add_item",
+        [
+          {
+            "Apple": 1,
+            "Banana": 4
+          },
+          [
+            "Apple",
+            "Banana",
+            "Orange"
+          ]
+        ]
+      ],
+      "expected": {
+        "Apple": 2,
+        "Banana": 5,
+        "Orange": 1
+      },
+      "explanation": "Existing items gain one per repeat; new items start at 1."
+    },
+    {
+      "args": [
+        "read_notes",
+        [
+          [
+            "Apple",
+            "Banana"
+          ]
+        ]
+      ],
+      "expected": {
+        "Apple": 1,
+        "Banana": 1
+      },
+      "explanation": "Every noted item gets a quantity of 1."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "add_item",
+        [
+          {
+            "Broccoli": 1,
+            "Banana": 1
+          },
+          [
+            "Broccoli",
+            "Kiwi",
+            "Kiwi",
+            "Kiwi",
+            "Melon",
+            "Apple",
+            "Banana",
+            "Banana"
+          ]
+        ]
+      ],
+      "expected": {
+        "Broccoli": 2,
+        "Banana": 3,
+        "Kiwi": 3,
+        "Melon": 1,
+        "Apple": 1
+      }
+    },
+    {
+      "args": [
+        "add_item",
+        [
+          {
+            "Orange": 1,
+            "Raspberry": 1,
+            "Blueberries": 10
+          },
+          [
+            "Raspberry",
+            "Blueberries",
+            "Raspberry"
+          ]
+        ]
+      ],
+      "expected": {
+        "Orange": 1,
+        "Raspberry": 3,
+        "Blueberries": 11
+      }
+    },
+    {
+      "args": [
+        "read_notes",
+        [
+          [
+            "Orange",
+            "Raspberry",
+            "Blueberries"
+          ]
+        ]
+      ],
+      "expected": {
+        "Orange": 1,
+        "Raspberry": 1,
+        "Blueberries": 1
+      }
+    },
+    {
+      "args": [
+        "read_notes",
+        [
+          [
+            "Broccoli",
+            "Kiwi",
+            "Melon",
+            "Apple",
+            "Banana"
+          ]
+        ]
+      ],
+      "expected": {
+        "Broccoli": 1,
+        "Kiwi": 1,
+        "Melon": 1,
+        "Apple": 1,
+        "Banana": 1
+      }
+    },
+    {
+      "args": [
+        "update_recipes",
+        [
+          {
+            "Banana Bread": {
+              "Banana": 1,
+              "Apple": 1,
+              "Walnuts": 1,
+              "Flour": 1,
+              "Eggs": 2,
+              "Butter": 1
+            },
+            "Raspberry Pie": {
+              "Raspberry": 1,
+              "Orange": 1,
+              "Pie Crust": 1,
+              "Cream Custard": 1
+            }
+          },
+          [
+            [
+              "Banana Bread",
+              {
+                "Banana": 4,
+                "Walnuts": 2,
+                "Flour": 1,
+                "Butter": 1,
+                "Milk": 2,
+                "Eggs": 3
+              }
+            ]
+          ]
+        ]
+      ],
+      "expected": {
+        "Banana Bread": {
+          "Banana": 4,
+          "Walnuts": 2,
+          "Flour": 1,
+          "Butter": 1,
+          "Milk": 2,
+          "Eggs": 3
+        },
+        "Raspberry Pie": {
+          "Raspberry": 1,
+          "Orange": 1,
+          "Pie Crust": 1,
+          "Cream Custard": 1
+        }
+      }
+    },
+    {
+      "args": [
+        "update_recipes",
+        [
+          {
+            "Apple Pie": {
+              "Apple": 1,
+              "Pie Crust": 1,
+              "Cream Custard": 1
+            },
+            "Blueberry Pie": {
+              "Blueberries": 1,
+              "Pie Crust": 1,
+              "Cream Custard": 1
+            }
+          },
+          [
+            [
+              "Blueberry Pie",
+              {
+                "Blueberries": 2,
+                "Pie Crust": 1,
+                "Cream Custard": 1
+              }
+            ],
+            [
+              "Apple Pie",
+              {
+                "Apple": 1,
+                "Pie Crust": 1,
+                "Cream Custard": 1
+              }
+            ]
+          ]
+        ]
+      ],
+      "expected": {
+        "Apple Pie": {
+          "Apple": 1,
+          "Pie Crust": 1,
+          "Cream Custard": 1
+        },
+        "Blueberry Pie": {
+          "Blueberries": 2,
+          "Pie Crust": 1,
+          "Cream Custard": 1
+        }
+      }
+    },
+    {
+      "args": [
+        "update_recipes",
+        [
+          {
+            "Banana Bread": {
+              "Banana": 1,
+              "Apple": 1,
+              "Walnuts": 1,
+              "Flour": 1,
+              "Eggs": 2,
+              "Butter": 1
+            },
+            "Raspberry Pie": {
+              "Raspberry": 1,
+              "Orange": 1,
+              "Pie Crust": 1,
+              "Cream Custard": 1
+            },
+            "Pasta Primavera": {
+              "Eggs": 1,
+              "Carrots": 1,
+              "Spinach": 2,
+              "Tomatoes": 3,
+              "Parmesan": 2,
+              "Milk": 1,
+              "Onion": 1
+            }
+          },
+          [
+            [
+              "Raspberry Pie",
+              {
+                "Raspberry": 3,
+                "Orange": 1,
+                "Pie Crust": 1,
+                "Cream Custard": 1,
+                "Whipped Cream": 2
+              }
+            ],
+            [
+              "Pasta Primavera",
+              {
+                "Eggs": 1,
+                "Mixed Veggies": 2,
+                "Parmesan": 2,
+                "Milk": 1,
+                "Spinach": 1,
+                "Bread Crumbs": 1
+              }
+            ],
+            [
+              "Blueberry Crumble",
+              {
+                "Blueberries": 2,
+                "Whipped Creme": 2,
+                "Granola Topping": 2,
+                "Yogurt": 3
+              }
+            ]
+          ]
+        ]
+      ],
+      "expected": {
+        "Banana Bread": {
+          "Banana": 1,
+          "Apple": 1,
+          "Walnuts": 1,
+          "Flour": 1,
+          "Eggs": 2,
+          "Butter": 1
+        },
+        "Raspberry Pie": {
+          "Raspberry": 3,
+          "Orange": 1,
+          "Pie Crust": 1,
+          "Cream Custard": 1,
+          "Whipped Cream": 2
+        },
+        "Pasta Primavera": {
+          "Eggs": 1,
+          "Mixed Veggies": 2,
+          "Parmesan": 2,
+          "Milk": 1,
+          "Spinach": 1,
+          "Bread Crumbs": 1
+        },
+        "Blueberry Crumble": {
+          "Blueberries": 2,
+          "Whipped Creme": 2,
+          "Granola Topping": 2,
+          "Yogurt": 3
+        }
+      }
+    },
+    {
+      "args": [
+        "sort_entries",
+        [
+          {
+            "Banana": 4,
+            "Apple": 2,
+            "Orange": 1,
+            "Pear": 12
+          }
+        ]
+      ],
+      "expected": [
+        [
+          "Apple",
+          2
+        ],
+        [
+          "Banana",
+          4
+        ],
+        [
+          "Orange",
+          1
+        ],
+        [
+          "Pear",
+          12
+        ]
+      ]
+    },
+    {
+      "args": [
+        "sort_entries",
+        [
+          {
+            "Apple": 3,
+            "Orange": 5,
+            "Banana": 1,
+            "Avocado": 2
+          }
+        ]
+      ],
+      "expected": [
+        [
+          "Apple",
+          3
+        ],
+        [
+          "Avocado",
+          2
+        ],
+        [
+          "Banana",
+          1
+        ],
+        [
+          "Orange",
+          5
+        ]
+      ]
+    },
+    {
+      "args": [
+        "sort_entries",
+        [
+          {
+            "Orange": 3,
+            "Banana": 2,
+            "Apple": 1
+          }
+        ]
+      ],
+      "expected": [
+        [
+          "Apple",
+          1
+        ],
+        [
+          "Banana",
+          2
+        ],
+        [
+          "Orange",
+          3
+        ]
+      ]
+    },
+    {
+      "args": [
+        "sort_entries",
+        [
+          {
+            "Apple": 2,
+            "Raspberry": 2,
+            "Blueberries": 5,
+            "Broccoli": 2,
+            "Kiwi": 1,
+            "Melon": 4
+          }
+        ]
+      ],
+      "expected": [
+        [
+          "Apple",
+          2
+        ],
+        [
+          "Blueberries",
+          5
+        ],
+        [
+          "Broccoli",
+          2
+        ],
+        [
+          "Kiwi",
+          1
+        ],
+        [
+          "Melon",
+          4
+        ],
+        [
+          "Raspberry",
+          2
+        ]
+      ]
+    },
+    {
+      "args": [
+        "send_to_store",
+        [
+          {
+            "Banana": 3,
+            "Apple": 2,
+            "Orange": 1,
+            "Milk": 2
+          },
+          {
+            "Banana": [
+              "Aisle 5",
+              false
+            ],
+            "Apple": [
+              "Aisle 4",
+              false
+            ],
+            "Orange": [
+              "Aisle 4",
+              false
+            ],
+            "Milk": [
+              "Aisle 2",
+              true
+            ]
+          }
+        ]
+      ],
+      "expected": [
+        [
+          "Orange",
+          [
+            1,
+            "Aisle 4",
+            false
+          ]
+        ],
+        [
+          "Milk",
+          [
+            2,
+            "Aisle 2",
+            true
+          ]
+        ],
+        [
+          "Banana",
+          [
+            3,
+            "Aisle 5",
+            false
+          ]
+        ],
+        [
+          "Apple",
+          [
+            2,
+            "Aisle 4",
+            false
+          ]
+        ]
+      ]
+    },
+    {
+      "args": [
+        "send_to_store",
+        [
+          {
+            "Kiwi": 3,
+            "Juice": 5,
+            "Yoghurt": 2,
+            "Milk": 5
+          },
+          {
+            "Kiwi": [
+              "Aisle 6",
+              false
+            ],
+            "Juice": [
+              "Aisle 5",
+              false
+            ],
+            "Yoghurt": [
+              "Aisle 2",
+              true
+            ],
+            "Milk": [
+              "Aisle 2",
+              true
+            ]
+          }
+        ]
+      ],
+      "expected": [
+        [
+          "Yoghurt",
+          [
+            2,
+            "Aisle 2",
+            true
+          ]
+        ],
+        [
+          "Milk",
+          [
+            5,
+            "Aisle 2",
+            true
+          ]
+        ],
+        [
+          "Kiwi",
+          [
+            3,
+            "Aisle 6",
+            false
+          ]
+        ],
+        [
+          "Juice",
+          [
+            5,
+            "Aisle 5",
+            false
+          ]
+        ]
+      ]
+    },
+    {
+      "args": [
+        "send_to_store",
+        [
+          {
+            "Apple": 2,
+            "Raspberry": 2,
+            "Blueberries": 5,
+            "Broccoli": 2,
+            "Kiwi": 1,
+            "Melon": 4
+          },
+          {
+            "Apple": [
+              "Aisle 1",
+              false
+            ],
+            "Raspberry": [
+              "Aisle 6",
+              false
+            ],
+            "Blueberries": [
+              "Aisle 6",
+              false
+            ],
+            "Broccoli": [
+              "Aisle 3",
+              false
+            ],
+            "Kiwi": [
+              "Aisle 6",
+              false
+            ],
+            "Melon": [
+              "Aisle 6",
+              false
+            ]
+          }
+        ]
+      ],
+      "expected": [
+        [
+          "Raspberry",
+          [
+            2,
+            "Aisle 6",
+            false
+          ]
+        ],
+        [
+          "Melon",
+          [
+            4,
+            "Aisle 6",
+            false
+          ]
+        ],
+        [
+          "Kiwi",
+          [
+            1,
+            "Aisle 6",
+            false
+          ]
+        ],
+        [
+          "Broccoli",
+          [
+            2,
+            "Aisle 3",
+            false
+          ]
+        ],
+        [
+          "Blueberries",
+          [
+            5,
+            "Aisle 6",
+            false
+          ]
+        ],
+        [
+          "Apple",
+          [
+            2,
+            "Aisle 1",
+            false
+          ]
+        ]
+      ]
+    },
+    {
+      "args": [
+        "send_to_store",
+        [
+          {
+            "Orange": 1
+          },
+          {
+            "Banana": [
+              "Aisle 5",
+              false
+            ],
+            "Apple": [
+              "Aisle 4",
+              false
+            ],
+            "Orange": [
+              "Aisle 4",
+              false
+            ],
+            "Milk": [
+              "Aisle 2",
+              true
+            ]
+          }
+        ]
+      ],
+      "expected": [
+        [
+          "Orange",
+          [
+            1,
+            "Aisle 4",
+            false
+          ]
+        ]
+      ]
+    },
+    {
+      "args": [
+        "send_to_store",
+        [
+          {
+            "Banana": 3,
+            "Apple": 2,
+            "Orange": 1
+          },
+          {
+            "Banana": [
+              "Aisle 5",
+              false
+            ],
+            "Apple": [
+              "Aisle 4",
+              false
+            ],
+            "Orange": [
+              "Aisle 4",
+              false
+            ],
+            "Milk": [
+              "Aisle 2",
+              true
+            ]
+          }
+        ]
+      ],
+      "expected": [
+        [
+          "Orange",
+          [
+            1,
+            "Aisle 4",
+            false
+          ]
+        ],
+        [
+          "Banana",
+          [
+            3,
+            "Aisle 5",
+            false
+          ]
+        ],
+        [
+          "Apple",
+          [
+            2,
+            "Aisle 4",
+            false
+          ]
+        ]
+      ]
+    },
+    {
+      "args": [
+        "update_store_inventory",
+        [
+          {
+            "Orange": [
+              1,
+              "Aisle 4",
+              false
+            ],
+            "Milk": [
+              2,
+              "Aisle 2",
+              true
+            ],
+            "Banana": [
+              3,
+              "Aisle 5",
+              false
+            ],
+            "Apple": [
+              2,
+              "Aisle 4",
+              false
+            ]
+          },
+          {
+            "Banana": [
+              15,
+              "Aisle 5",
+              false
+            ],
+            "Apple": [
+              12,
+              "Aisle 4",
+              false
+            ],
+            "Orange": [
+              1,
+              "Aisle 4",
+              false
+            ],
+            "Milk": [
+              4,
+              "Aisle 2",
+              true
+            ]
+          }
+        ]
+      ],
+      "expected": {
+        "Banana": [
+          12,
+          "Aisle 5",
+          false
+        ],
+        "Apple": [
+          10,
+          "Aisle 4",
+          false
+        ],
+        "Orange": [
+          "Out of Stock",
+          "Aisle 4",
+          false
+        ],
+        "Milk": [
+          2,
+          "Aisle 2",
+          true
+        ]
+      }
+    },
+    {
+      "args": [
+        "update_store_inventory",
+        [
+          {
+            "Kiwi": [
+              3,
+              "Aisle 6",
+              false
+            ]
+          },
+          {
+            "Kiwi": [
+              3,
+              "Aisle 6",
+              false
+            ],
+            "Juice": [
+              5,
+              "Aisle 5",
+              false
+            ],
+            "Yoghurt": [
+              2,
+              "Aisle 2",
+              true
+            ],
+            "Milk": [
+              5,
+              "Aisle 2",
+              true
+            ]
+          }
+        ]
+      ],
+      "expected": {
+        "Juice": [
+          5,
+          "Aisle 5",
+          false
+        ],
+        "Yoghurt": [
+          2,
+          "Aisle 2",
+          true
+        ],
+        "Milk": [
+          5,
+          "Aisle 2",
+          true
+        ],
+        "Kiwi": [
+          "Out of Stock",
+          "Aisle 6",
+          false
+        ]
+      }
+    },
+    {
+      "args": [
+        "update_store_inventory",
+        [
+          {
+            "Kiwi": [
+              1,
+              "Aisle 6",
+              false
+            ],
+            "Melon": [
+              4,
+              "Aisle 6",
+              false
+            ],
+            "Apple": [
+              2,
+              "Aisle 1",
+              false
+            ],
+            "Raspberry": [
+              2,
+              "Aisle 6",
+              false
+            ],
+            "Blueberries": [
+              5,
+              "Aisle 6",
+              false
+            ],
+            "Broccoli": [
+              1,
+              "Aisle 3",
+              false
+            ]
+          },
+          {
+            "Apple": [
+              2,
+              "Aisle 1",
+              false
+            ],
+            "Raspberry": [
+              5,
+              "Aisle 6",
+              false
+            ],
+            "Blueberries": [
+              10,
+              "Aisle 6",
+              false
+            ],
+            "Broccoli": [
+              4,
+              "Aisle 3",
+              false
+            ],
+            "Kiwi": [
+              1,
+              "Aisle 6",
+              false
+            ],
+            "Melon": [
+              8,
+              "Aisle 6",
+              false
+            ]
+          }
+        ]
+      ],
+      "expected": {
+        "Kiwi": [
+          "Out of Stock",
+          "Aisle 6",
+          false
+        ],
+        "Melon": [
+          4,
+          "Aisle 6",
+          false
+        ],
+        "Apple": [
+          "Out of Stock",
+          "Aisle 1",
+          false
+        ],
+        "Raspberry": [
+          3,
+          "Aisle 6",
+          false
+        ],
+        "Blueberries": [
+          5,
+          "Aisle 6",
+          false
+        ],
+        "Broccoli": [
+          3,
+          "Aisle 3",
+          false
+        ]
+      }
+    }
+  ],
+  "reference_time_complexity": "O(n log n) for the sorting tasks, O(n) otherwise",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Use dict.get/setdefault for counting, dict.fromkeys(notes, 1) for the notes, dict.update(recipe_updates) to merge (it accepts an iterable of pairs), dict(sorted(cart.items())) for alphabetical order, a comprehension over sorted(cart, reverse=True) to build the fulfillment cart, and in-place subtraction for the store inventory.",
+  "common_mistakes": [
+    "Relying on set ordering or unsorted dict order for tasks 4/5",
+    "Sorting ascending instead of reverse for the fulfillment cart",
+    "Leaving 0 instead of 'Out of Stock'",
+    "Assuming items_to_add is a list (tuples are passed too)"
+  ],
+  "hints": [
+    "dict.update accepts any iterable of key/value pairs.",
+    "Dicts preserve insertion order."
+  ],
+  "source": {
+    "id": "exercism_python",
+    "url": "https://github.com/exercism/python/tree/479f11b44b02337b0413e805b948491c2179615a/exercises/concept/mecha-munch-management",
+    "attribution": "Adapted from exercism/python (mecha-munch-management), Copyright (c) Exercism, MIT License.",
+    "original_id": "python/mecha-munch-management@479f11b44b02337b0413e805b948491c2179615a",
+    "license_url": "https://github.com/exercism/python/blob/479f11b44b02337b0413e805b948491c2179615a/LICENSE"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Python"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "external",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "python": "def add_item(current_cart, items_to_add):\n    pass\n\n\ndef read_notes(notes):\n    pass\n\n\ndef update_recipes(ideas, recipe_updates):\n    pass\n\n\ndef sort_entries(cart):\n    pass\n\n\ndef send_to_store(cart, aisle_mapping):\n    pass\n\n\ndef update_store_inventory(fulfillment_cart, store_inventory):\n    pass\n"
+  },
+  "drivers": {
+    "python": "def run_case(task, args):\n    if task == \"add_item\":\n        return add_item(args[0], tuple(args[1]))\n    if task == \"read_notes\":\n        return read_notes(tuple(args[0]))\n    if task == \"update_recipes\":\n        return update_recipes(args[0], tuple((name, ing) for name, ing in args[1]))\n    if task == \"sort_entries\":\n        return [[k, v] for k, v in sort_entries(args[0]).items()]\n    if task == \"send_to_store\":\n        return [[k, list(v)] for k, v in send_to_store(args[0], args[1]).items()]\n    if task == \"update_store_inventory\":\n        return {k: list(v) for k, v in update_store_inventory(args[0], args[1]).items()}\n    raise ValueError(task)\n"
+  }
+}

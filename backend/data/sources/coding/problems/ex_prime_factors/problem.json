@@ -1,0 +1,119 @@
+{
+  "id": "ex_prime_factors",
+  "title": "Prime Factorization",
+  "kind": "function",
+  "statement": "Return the prime factors of `value` in non-decreasing order, repeating each factor as many times as it divides the number. Return an empty list for 1.",
+  "input_format": "value: long",
+  "output_format": "long[] of prime factors, ascending",
+  "constraints": "1 <= value <= 10^12",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 12,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "math",
+  "topics": ["math"],
+  "signature": {
+    "function": "prime_factors",
+    "params": [
+      {
+        "name": "value",
+        "type": "long"
+      }
+    ],
+    "returns": "long[]"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [12],
+      "expected": [2, 2, 3],
+      "explanation": "12 = 2 * 2 * 3."
+    },
+    {
+      "args": [901255],
+      "expected": [5, 17, 23, 461],
+      "explanation": "901255 = 5 * 17 * 23 * 461."
+    }
+  ],
+  "tests": [
+    {
+      "args": [1],
+      "expected": []
+    },
+    {
+      "args": [2],
+      "expected": [2]
+    },
+    {
+      "args": [3],
+      "expected": [3]
+    },
+    {
+      "args": [9],
+      "expected": [3, 3]
+    },
+    {
+      "args": [4],
+      "expected": [2, 2]
+    },
+    {
+      "args": [8],
+      "expected": [2, 2, 2]
+    },
+    {
+      "args": [27],
+      "expected": [3, 3, 3]
+    },
+    {
+      "args": [625],
+      "expected": [5, 5, 5, 5]
+    },
+    {
+      "args": [6],
+      "expected": [2, 3]
+    },
+    {
+      "args": [93819012551],
+      "expected": [11, 9539, 894119]
+    },
+    {
+      "args": [999999999989],
+      "expected": [999999999989]
+    },
+    {
+      "args": [999966000289],
+      "expected": [999983, 999983]
+    },
+    {
+      "args": [1000000000000],
+      "expected": [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5]
+    },
+    {
+      "args": [999999999958],
+      "expected": [2, 499999999979]
+    },
+    {
+      "args": [999962000357],
+      "expected": [999979, 999983]
+    }
+  ],
+  "reference_time_complexity": "O(sqrt(n))",
+  "reference_space_complexity": "O(log n)",
+  "optimal_approach": "Trial-divide by candidate d starting at 2: while d * d <= n, divide n by d as long as it divides, recording d each time, then increment d. Whatever remains above 1 is itself prime and is appended last. Only O(sqrt(n)) candidates are ever tested.",
+  "common_mistakes": ["Looping d up to n instead of sqrt(n), which times out for large primes", "Forgetting the remaining prime factor after the loop", "Using 32-bit integers for inputs above 2^31", "Returning [1] for the input 1"],
+  "source": {
+    "id": "exercism_problem_specifications",
+    "url": "https://github.com/exercism/problem-specifications/tree/main/exercises/prime-factors",
+    "attribution": "Adapted from exercism/problem-specifications (prime-factors), Copyright (c) 2014, 2019, 2021 Exercism, MIT License.",
+    "original_id": "prime-factors@58a752d5d7678acddf1e8b11009319eaec364520 (fetched 2026-12-01)",
+    "license_url": "https://github.com/exercism/problem-specifications/blob/main/LICENSE"
+  },
+  "version": "1.0.1",
+  "skills": ["Algorithms"],
+  "exercise_type": "dsa",
+  "content_type": "external",
+  "collected_on": "2026-12-01"
+}

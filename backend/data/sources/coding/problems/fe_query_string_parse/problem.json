@@ -1,0 +1,194 @@
+{
+  "id": "fe_query_string_parse",
+  "title": "Parse a URL Query String",
+  "kind": "function",
+  "statement": "Parse a URL query string into an object, the way a router does before handing parameters to a page.\n\nRules:\n- Ignore one leading `?`. Split the rest on `&` and skip empty segments.\n- A segment is split at its first `=` into key and value; a segment without `=` has the value `\"\"`.\n- Decode keys and values: first replace every `+` with a space, then replace each `%XX` (two hex digits, any case) with that byte. The resulting bytes are UTF-8. A `%` that is not followed by two hex digits stays as a literal `%`.\n- If a decoded key ends with `[]`, strip the `[]`; that key is then always an array (it refers to the same key as the name without `[]`).\n- Skip a segment whose decoded key (after stripping `[]`) is empty.\n- A key seen once maps to its string value; a key seen more than once, or marked with `[]`, maps to the list of its values in order of appearance.",
+  "description": null,
+  "input_format": "query: string",
+  "output_format": "object mapping each key to a string or a list of strings",
+  "constraints": "0 <= len(query) <= 10^4; percent-encoded bytes always form valid UTF-8",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 25,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "javascript",
+  "topics": [
+    "javascript",
+    "strings",
+    "ui_logic"
+  ],
+  "signature": {
+    "function": "parse_query",
+    "params": [
+      {
+        "name": "query",
+        "type": "string"
+      }
+    ],
+    "returns": "json"
+  },
+  "languages": [
+    "python",
+    "javascript",
+    "typescript"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "?q=hello+world&tag=a&tag=b&debug"
+      ],
+      "expected": {
+        "q": "hello world",
+        "tag": [
+          "a",
+          "b"
+        ],
+        "debug": ""
+      },
+      "explanation": "`+` decodes to a space, `tag` appears twice so it becomes a list, and `debug` has no `=` so its value is the empty string."
+    },
+    {
+      "args": [
+        "colors[]=red&size=%3E10"
+      ],
+      "expected": {
+        "colors": [
+          "red"
+        ],
+        "size": ">10"
+      },
+      "explanation": "`colors[]` forces an array even with one value; `%3E` decodes to `>`."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        ""
+      ],
+      "expected": {}
+    },
+    {
+      "args": [
+        "?"
+      ],
+      "expected": {}
+    },
+    {
+      "args": [
+        "a=1&&b=2&"
+      ],
+      "expected": {
+        "a": "1",
+        "b": "2"
+      }
+    },
+    {
+      "args": [
+        "ids[]=7"
+      ],
+      "expected": {
+        "ids": [
+          "7"
+        ]
+      }
+    },
+    {
+      "args": [
+        "x=%41%42c%zz%4"
+      ],
+      "expected": {
+        "x": "ABc%zz%4"
+      }
+    },
+    {
+      "args": [
+        "name=Jos%C3%A9&city=S%C3%A3o+Paulo"
+      ],
+      "expected": {
+        "name": "José",
+        "city": "São Paulo"
+      }
+    },
+    {
+      "args": [
+        "a=1=2&=orphan&b"
+      ],
+      "expected": {
+        "a": "1=2",
+        "b": ""
+      }
+    },
+    {
+      "args": [
+        "tag=a&tag[]=b&tag=c"
+      ],
+      "expected": {
+        "tag": [
+          "a",
+          "b",
+          "c"
+        ]
+      }
+    },
+    {
+      "args": [
+        "q=%2B1+555&plus=a%2Bb"
+      ],
+      "expected": {
+        "q": "+1 555",
+        "plus": "a+b"
+      }
+    },
+    {
+      "args": [
+        "emoji=%F0%9F%98%80&raw=😀"
+      ],
+      "expected": {
+        "emoji": "😀",
+        "raw": "😀"
+      }
+    },
+    {
+      "args": [
+        "%5B%5D=x&k%5B%5D=1&k=2"
+      ],
+      "expected": {
+        "k": [
+          "1",
+          "2"
+        ]
+      }
+    }
+  ],
+  "reference_time_complexity": "O(n)",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Split once on `&`, split each segment at the first `=`, and decode both halves with a small scanner that turns `+` into spaces and collects `%XX` escapes as raw bytes before decoding the byte buffer as UTF-8. Keep an insertion-ordered map from key to list of values plus a set of keys that used `[]`; at the end collapse single-value lists to plain strings unless the key was forced to be an array.",
+  "common_mistakes": [
+    "Decoding `%2B` to `+` and then turning it into a space (the `+` replacement must happen first).",
+    "Decoding each `%XX` as a separate character instead of collecting bytes, which breaks multi-byte UTF-8.",
+    "Throwing on a malformed escape such as `%zz` instead of keeping it literally.",
+    "Splitting on every `=` so values containing `=` are truncated.",
+    "Overwriting repeated keys instead of collecting them into a list."
+  ],
+  "hints": [
+    "Decode into a byte buffer, then decode the whole buffer as UTF-8.",
+    "Collect every value into a list first and decide string-vs-list at the end."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "fe_query_string_parse"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "HTTP"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

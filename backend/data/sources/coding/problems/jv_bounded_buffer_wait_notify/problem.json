@@ -1,0 +1,206 @@
+{
+  "id": "jv_bounded_buffer_wait_notify",
+  "title": "Blocking Bounded Buffer for Producers and Consumers",
+  "kind": "function",
+  "statement": "Build the classic producer/consumer hand-off yourself — with `synchronized` + `wait`/`notifyAll` or with `ReentrantLock` + `Condition` — instead of using a ready-made `BlockingQueue` (declare top-level types without `public`):\n\n`class BoundedBuffer<T>`\n- `BoundedBuffer(int capacity)` — `capacity < 1` throws `IllegalArgumentException`.\n- `void put(T item) throws InterruptedException` — blocks while the buffer is full.\n- `T take() throws InterruptedException` — blocks while it is empty; items leave in FIFO order.\n- `boolean offer(T item)` — adds without blocking; `false` if full.\n- `T poll()` — removes without blocking; `null` if empty.\n- `int size()` — never larger than the capacity, even while other threads are working.\n\nA hidden driver starts `producers` threads, producer `p` putting `p * 1000000 + i` for `i = 0..items_per_producer-1` (and checking `size()` after every `put`), and `consumers` threads that together take every item (consumer `c` takes `total / consumers` items, plus one if `c < total % consumers`), recording what they took. It joins them with a timeout (a deadlock or lost wake-up prints `[\"timeout\"]`) and returns:\n`\"taken=<count>\"`, `\"sum=<sum of taken items>\"`, `\"fifo=<b>\"` (every consumer saw each producer's items in increasing order), `\"sizeOk=<b>\"` (no `size()` above capacity), and, on a fresh buffer of capacity 2, `\"offers=<offer(a),offer(b),offer(c)>\"` and `\"polls=<poll(),poll(),poll()>\"`. For an invalid capacity the result is `[\"invalid capacity\"]`.\n\nSandbox note: the judge forbids `ExecutorService.shutdown()` and `new ForkJoinPool(...)`; plain threads are fine.",
+  "description": null,
+  "input_format": "capacity, producers, consumers, items_per_producer: ints",
+  "output_format": "list of 6 strings as described",
+  "constraints": "-1 <= capacity <= 64; 1 <= producers, consumers <= 6; 0 <= items_per_producer <= 20000",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 35,
+  "time_limit_ms": 6000,
+  "memory_limit_mb": 256,
+  "primary_topic": "concurrency",
+  "topics": [
+    "concurrency",
+    "java",
+    "queues"
+  ],
+  "signature": {
+    "function": "produce_consume",
+    "params": [
+      {
+        "name": "capacity",
+        "type": "int"
+      },
+      {
+        "name": "producers",
+        "type": "int"
+      },
+      {
+        "name": "consumers",
+        "type": "int"
+      },
+      {
+        "name": "items_per_producer",
+        "type": "int"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "java"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        2,
+        2,
+        1,
+        5
+      ],
+      "expected": [
+        "taken=10",
+        "sum=5000020",
+        "fifo=true",
+        "sizeOk=true",
+        "offers=true,true,false",
+        "polls=a,b,null"
+      ],
+      "explanation": "Two producers put 0..4 and 1000000..1000004 through a buffer of capacity 2; the single consumer takes all 10 items in per-producer order."
+    },
+    {
+      "args": [
+        0,
+        1,
+        1,
+        1
+      ],
+      "expected": [
+        "invalid capacity"
+      ],
+      "explanation": "A capacity below 1 is rejected."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        1,
+        1,
+        1,
+        0
+      ],
+      "expected": [
+        "taken=0",
+        "sum=0",
+        "fifo=true",
+        "sizeOk=true",
+        "offers=true,true,false",
+        "polls=a,b,null"
+      ]
+    },
+    {
+      "args": [
+        1,
+        4,
+        4,
+        5000
+      ],
+      "expected": [
+        "taken=20000",
+        "sum=30049990000",
+        "fifo=true",
+        "sizeOk=true",
+        "offers=true,true,false",
+        "polls=a,b,null"
+      ]
+    },
+    {
+      "args": [
+        64,
+        6,
+        2,
+        20000
+      ],
+      "expected": [
+        "taken=120000",
+        "sum=301199940000",
+        "fifo=true",
+        "sizeOk=true",
+        "offers=true,true,false",
+        "polls=a,b,null"
+      ]
+    },
+    {
+      "args": [
+        3,
+        1,
+        5,
+        7
+      ],
+      "expected": [
+        "taken=7",
+        "sum=21",
+        "fifo=true",
+        "sizeOk=true",
+        "offers=true,true,false",
+        "polls=a,b,null"
+      ]
+    },
+    {
+      "args": [
+        8,
+        3,
+        6,
+        9999
+      ],
+      "expected": [
+        "taken=29997",
+        "sum=30146955003",
+        "fifo=true",
+        "sizeOk=true",
+        "offers=true,true,false",
+        "polls=a,b,null"
+      ]
+    },
+    {
+      "args": [
+        -1,
+        1,
+        1,
+        1
+      ],
+      "expected": [
+        "invalid capacity"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(1) per operation (excluding waiting)",
+  "reference_space_complexity": "O(capacity)",
+  "optimal_approach": "Guard an ArrayDeque (or a circular array) with one lock. put: while (size == capacity) notFull.await() (or wait()), add, notEmpty.signal() (or notifyAll()). take: while (empty) notEmpty.await(), remove first, notFull.signal(). Always wait in a while loop to handle spurious wake-ups and competing threads. offer/poll/size take the same lock but never wait. With intrinsic locks, use notifyAll because producers and consumers wait on the same monitor.",
+  "common_mistakes": [
+    "Waiting with if instead of while, so a woken thread proceeds although another thread took the slot.",
+    "Using notify() with a single monitor: a producer can wake another producer and every thread ends up waiting (deadlock).",
+    "Reading size() without the lock, or checking capacity outside the lock (check-then-act).",
+    "Swallowing InterruptedException inside put/take instead of propagating it."
+  ],
+  "hints": [
+    "Two Conditions (notFull, notEmpty) of one ReentrantLock let you wake only the right kind of thread."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "jv_bounded_buffer_wait_notify"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Java",
+    "Multithreading",
+    "Concurrency"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "java": "import java.util.*;\nimport java.util.concurrent.locks.*;\n\nclass BoundedBuffer<T> {\n    BoundedBuffer(int capacity) {\n        // TODO\n    }\n\n    void put(T item) throws InterruptedException {\n        // TODO\n    }\n\n    T take() throws InterruptedException {\n        return null;\n    }\n\n    boolean offer(T item) { return false; }\n\n    T poll() { return null; }\n\n    int size() { return 0; }\n}\n"
+  },
+  "drivers": {
+    "java": "class Driver {\n  static String[] produceConsume(int capacity, int producers, int consumers, int n) {\n    BoundedBuffer<Long> buf;\n    try { buf = new BoundedBuffer<>(capacity); } catch (IllegalArgumentException e) { return new String[] {\"invalid capacity\"}; }\n    java.util.concurrent.atomic.AtomicBoolean sizeOk = new java.util.concurrent.atomic.AtomicBoolean(true);\n    long total = (long) producers * n;\n    java.util.List<java.util.List<Long>> got = new java.util.ArrayList<>();\n    java.util.List<Thread> ts = new java.util.ArrayList<>();\n    for (int c = 0; c < consumers; c++) {\n      long quota = total / consumers + (c < total % consumers ? 1 : 0);\n      java.util.List<Long> mine = new java.util.ArrayList<>();\n      got.add(mine);\n      ts.add(new Thread(() -> {\n        try { for (long i = 0; i < quota; i++) mine.add(buf.take()); } catch (InterruptedException e) { }\n      }));\n    }\n    for (int p = 0; p < producers; p++) {\n      final long base = p * 1000000L;\n      ts.add(new Thread(() -> {\n        try {\n          for (int i = 0; i < n; i++) { buf.put(base + i); if (buf.size() > capacity) sizeOk.set(false); }\n        } catch (InterruptedException e) { }\n      }));\n    }\n    for (Thread t : ts) { t.setDaemon(true); t.start(); }\n    try {\n      long deadline = System.currentTimeMillis() + 8000;\n      for (Thread t : ts) { t.join(Math.max(1, deadline - System.currentTimeMillis())); if (t.isAlive()) return new String[] {\"timeout\"}; }\n    } catch (InterruptedException e) { return new String[] {\"interrupted\"}; }\n    long count = 0, sum = 0;\n    boolean fifo = true;\n    for (java.util.List<Long> mine : got) {\n      java.util.Map<Long, Long> lastByProducer = new java.util.HashMap<>();\n      for (long v : mine) {\n        count++; sum += v;\n        Long prev = lastByProducer.put(v / 1000000L, v);\n        if (prev != null && prev >= v) fifo = false;\n      }\n    }\n    BoundedBuffer<String> small = new BoundedBuffer<>(2);\n    String offers = small.offer(\"a\") + \",\" + small.offer(\"b\") + \",\" + small.offer(\"c\");\n    String polls = small.poll() + \",\" + small.poll() + \",\" + small.poll();\n    return new String[] {\"taken=\" + count, \"sum=\" + sum, \"fifo=\" + fifo, \"sizeOk=\" + sizeOk.get(), \"offers=\" + offers, \"polls=\" + polls};\n  }\n}\n"
+  }
+}

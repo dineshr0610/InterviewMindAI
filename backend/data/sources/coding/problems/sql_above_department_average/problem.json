@@ -1,0 +1,170 @@
+{
+  "id": "sql_above_department_average",
+  "title": "Paid Above Their Department Average",
+  "kind": "sql",
+  "statement": "Return every employee whose salary is **strictly greater than the average salary of their own department** (the average includes the employee themself).\n\nReturn the columns `employee_id`, `full_name`, `department`, `salary`, in that order. Row order does not matter.",
+  "description": null,
+  "input_format": "Table `employees(employee_id, full_name, department, salary)`.",
+  "output_format": "Columns: employee_id, full_name, department, salary. Any row order.",
+  "constraints": "At most 5000 employees, at most 200 departments. Salaries are positive integers.",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 15,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "sql_subqueries",
+  "topics": [
+    "sql_subqueries",
+    "sql_aggregation",
+    "sql_window_functions"
+  ],
+  "sql": {
+    "schema": "CREATE TABLE employees (\n  employee_id INTEGER PRIMARY KEY,\n  full_name TEXT NOT NULL,\n  department TEXT NOT NULL,\n  salary INTEGER NOT NULL\n);"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "sql_rows",
+    "order_matters": false
+  },
+  "examples": [
+    {
+      "data": "INSERT INTO employees (employee_id, full_name, department, salary) VALUES\n  (1, 'Aiko', 'eng', 130),\n  (2, 'Bram', 'eng', 100),\n  (3, 'Cleo', 'eng', 115),\n  (4, 'Dev', 'sales', 80),\n  (5, 'Ema', 'sales', 60);",
+      "expected": {
+        "columns": [
+          "employee_id",
+          "full_name",
+          "department",
+          "salary"
+        ],
+        "rows": [
+          [
+            1,
+            "Aiko",
+            "eng",
+            130
+          ],
+          [
+            4,
+            "Dev",
+            "sales",
+            80
+          ]
+        ]
+      },
+      "explanation": "The eng average is 115, so only Aiko (130) is above it; Cleo equals it. The sales average is 70, so Dev (80) is returned."
+    }
+  ],
+  "tests": [
+    {
+      "data": "INSERT INTO employees (employee_id, full_name, department, salary) VALUES\n  (1, 'Solo', 'legal', 99);",
+      "expected": {
+        "columns": [
+          "employee_id",
+          "full_name",
+          "department",
+          "salary"
+        ],
+        "rows": []
+      }
+    },
+    {
+      "data": "INSERT INTO employees (employee_id, full_name, department, salary) VALUES\n  (1, 'A', 'ops', 50),\n  (2, 'B', 'ops', 50),\n  (3, 'C', 'ops', 50);",
+      "expected": {
+        "columns": [
+          "employee_id",
+          "full_name",
+          "department",
+          "salary"
+        ],
+        "rows": []
+      }
+    },
+    {
+      "data": "INSERT INTO employees (employee_id, full_name, department, salary) VALUES\n  (1, 'P', 'x', 1),\n  (2, 'Q', 'x', 2),\n  (3, 'R', 'y', 10),\n  (4, 'S', 'y', 11),\n  (5, 'T', 'y', 11),\n  (6, 'U', 'z', 7),\n  (7, 'V', 'z', 8);",
+      "expected": {
+        "columns": [
+          "employee_id",
+          "full_name",
+          "department",
+          "salary"
+        ],
+        "rows": [
+          [
+            2,
+            "Q",
+            "x",
+            2
+          ],
+          [
+            4,
+            "S",
+            "y",
+            11
+          ],
+          [
+            5,
+            "T",
+            "y",
+            11
+          ],
+          [
+            7,
+            "V",
+            "z",
+            8
+          ]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO employees (employee_id, full_name, department, salary) VALUES\n  (1, 'W', 'data', 100),\n  (2, 'X', 'data', 100),\n  (3, 'Y', 'data', 101),\n  (4, 'Z', 'qa', 300),\n  (5, 'AA', 'qa', 100);",
+      "expected": {
+        "columns": [
+          "employee_id",
+          "full_name",
+          "department",
+          "salary"
+        ],
+        "rows": [
+          [
+            3,
+            "Y",
+            "data",
+            101
+          ],
+          [
+            4,
+            "Z",
+            "qa",
+            300
+          ]
+        ]
+      }
+    }
+  ],
+  "reference_time_complexity": "O(n) with a pre-aggregated CTE or window; O(n * k) for a naive correlated subquery",
+  "reference_space_complexity": "O(d) for d departments",
+  "optimal_approach": "Compare each row with an aggregate over its own group. A correlated subquery `salary > (SELECT AVG(salary) FROM employees x WHERE x.department = e.department)` states it directly; an equivalent and usually faster form computes AVG(salary) OVER (PARTITION BY department) once in a CTE, or joins to a GROUP BY department subquery. Compare against the unrounded average.",
+  "common_mistakes": [
+    "Comparing with the company-wide average instead of the department average.",
+    "Using >= and returning employees paid exactly the average (e.g. everyone in a one-person department).",
+    "Integer division: computing the average as SUM/COUNT on integers truncates in many SQL dialects.",
+    "Rounding the average before comparing."
+  ],
+  "hints": [
+    "The inner query can reference the department of the outer row."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "sql_above_department_average"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "SQL"
+  ],
+  "exercise_type": "sql",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

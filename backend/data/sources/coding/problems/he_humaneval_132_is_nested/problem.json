@@ -1,0 +1,161 @@
+{
+  "id": "he_humaneval_132_is_nested",
+  "title": "Nested Bracket Subsequence",
+  "kind": "function",
+  "supersedes": [
+    "he_humaneval_132_is_nested"
+  ],
+  "statement": "You are given a string `brackets` containing only the characters `[` and `]`. Return true if some subsequence of the string (characters taken in order, not necessarily adjacent) forms a valid bracket sequence in which at least one pair is nested inside another, i.e. if `[[]]` is a subsequence of `brackets`. Otherwise return false.",
+  "input_format": "brackets: string over '[' and ']'",
+  "output_format": "bool",
+  "constraints": "0 <= len(brackets) <= 10^5",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 15,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "strings",
+  "topics": [
+    "strings",
+    "stacks",
+    "two_pointers"
+  ],
+  "signature": {
+    "function": "is_nested",
+    "params": [
+      {
+        "name": "brackets",
+        "type": "string"
+      }
+    ],
+    "returns": "bool"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "[[]]"
+      ],
+      "expected": true,
+      "explanation": "The whole string is a nested pair."
+    },
+    {
+      "args": [
+        "[]]]]]]][[[[[]"
+      ],
+      "expected": false,
+      "explanation": "After the second '[' (index 8) only one ']' remains, so '[[]]' cannot be formed."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "[][]"
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        "[]"
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        "[[[[]]]]"
+      ],
+      "expected": true
+    },
+    {
+      "args": [
+        "[]]]]]]]]]]"
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        "[][][[]]"
+      ],
+      "expected": true
+    },
+    {
+      "args": [
+        "[[]"
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        "[]]"
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        "[[]][["
+      ],
+      "expected": true
+    },
+    {
+      "args": [
+        "[[][]]"
+      ],
+      "expected": true
+    },
+    {
+      "args": [
+        ""
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        "]][[[]]"
+      ],
+      "expected": true
+    },
+    {
+      "args": [
+        "]][["
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        "[[]]]]"
+      ],
+      "expected": true
+    },
+    {
+      "args": [
+        "[]["
+      ],
+      "expected": false
+    }
+  ],
+  "reference_time_complexity": "O(n)",
+  "reference_space_complexity": "O(1)",
+  "optimal_approach": "'[[]]' is a subsequence exactly when the second '[' from the left comes before the second ']' from the right. Scan from the left to find the index of the second '[', scan from the right to find the index of the second-to-last ']', and compare them; both scans are linear and use constant space.",
+  "common_mistakes": [
+    "Requiring the whole string to be balanced instead of looking for a subsequence",
+    "Checking for the contiguous substring '[[' followed by ']]' only",
+    "Using a stack and reporting depth >= 2 at any point, which fails on '[[' with no closing brackets",
+    "Returning true for '[][]', where no pair is nested"
+  ],
+  "source": {
+    "id": "openai_humaneval",
+    "url": "https://huggingface.co/datasets/openai/openai_humaneval",
+    "attribution": "Adapted from OpenAI HumanEval (MIT License, https://github.com/openai/human-eval).",
+    "original_id": "he_humaneval_132_is_nested",
+    "license_url": "https://github.com/openai/human-eval/blob/master/LICENSE"
+  },
+  "version": "2.1.0",
+  "skills": [
+    "Algorithms"
+  ],
+  "exercise_type": "dsa",
+  "content_type": "external",
+  "collected_on": "2026-12-01"
+}

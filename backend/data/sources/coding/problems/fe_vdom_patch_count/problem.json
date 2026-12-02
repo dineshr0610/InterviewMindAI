@@ -1,0 +1,950 @@
+{
+  "id": "fe_vdom_patch_count",
+  "title": "Count Virtual DOM Patches",
+  "kind": "function",
+  "statement": "A tiny virtual DOM represents a text node as a string and an element as `{\"tag\": string, \"props\": {string: string}, \"children\": [nodes]}` (`props` and `children` may be missing, meaning empty). Diff an old tree against a new tree and count the patch operations a simple index-based reconciler would emit.\n\n`diff(a, b)`:\n- Both text: one `text` patch if the strings differ.\n- One text and one element, or two elements with different tags: one `replace` patch; do not look inside them.\n- Same tag: one `props` patch for every prop key that was added, removed or whose value changed. Then diff children pairwise by index; each extra child in the new list is one `insert`, each extra child in the old list is one `remove`.\n\nReturn `{\"replace\": r, \"text\": t, \"props\": p, \"insert\": i, \"remove\": m}`.",
+  "description": null,
+  "input_format": "old: node, new: node (node = string or element object)",
+  "output_format": "object with the five integer counters",
+  "constraints": "each tree has at most 10^4 nodes and depth <= 100",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 25,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "dom",
+  "topics": [
+    "dom",
+    "react",
+    "trees"
+  ],
+  "signature": {
+    "function": "count_patches",
+    "params": [
+      {
+        "name": "old",
+        "type": "json"
+      },
+      {
+        "name": "new",
+        "type": "json"
+      }
+    ],
+    "returns": "json"
+  },
+  "languages": [
+    "python",
+    "javascript",
+    "typescript"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        {
+          "tag": "ul",
+          "props": {
+            "class": "list"
+          },
+          "children": [
+            {
+              "tag": "li",
+              "children": [
+                "a"
+              ]
+            },
+            {
+              "tag": "li",
+              "children": [
+                "b"
+              ]
+            }
+          ]
+        },
+        {
+          "tag": "ul",
+          "props": {
+            "class": "list dark"
+          },
+          "children": [
+            {
+              "tag": "li",
+              "children": [
+                "a"
+              ]
+            },
+            {
+              "tag": "li",
+              "children": [
+                "c"
+              ]
+            },
+            {
+              "tag": "li",
+              "children": [
+                "d"
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "replace": 0,
+        "text": 1,
+        "props": 1,
+        "insert": 1,
+        "remove": 0
+      },
+      "explanation": "The class value changed (1 props), the second li's text changed (1 text) and a third li was added (1 insert)."
+    },
+    {
+      "args": [
+        {
+          "tag": "div",
+          "props": {
+            "id": "x",
+            "hidden": "true"
+          },
+          "children": [
+            "hi",
+            {
+              "tag": "span"
+            }
+          ]
+        },
+        {
+          "tag": "div",
+          "props": {
+            "id": "x",
+            "title": "t"
+          },
+          "children": [
+            {
+              "tag": "p",
+              "children": [
+                "hi"
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "replace": 1,
+        "text": 0,
+        "props": 2,
+        "insert": 0,
+        "remove": 1
+      },
+      "explanation": "`hidden` removed and `title` added (2 props); text vs element is a replace; the old span is removed."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "same",
+        "same"
+      ],
+      "expected": {
+        "replace": 0,
+        "text": 0,
+        "props": 0,
+        "insert": 0,
+        "remove": 0
+      }
+    },
+    {
+      "args": [
+        "a",
+        "b"
+      ],
+      "expected": {
+        "replace": 0,
+        "text": 1,
+        "props": 0,
+        "insert": 0,
+        "remove": 0
+      }
+    },
+    {
+      "args": [
+        "text",
+        {
+          "tag": "b",
+          "children": [
+            "text"
+          ]
+        }
+      ],
+      "expected": {
+        "replace": 1,
+        "text": 0,
+        "props": 0,
+        "insert": 0,
+        "remove": 0
+      }
+    },
+    {
+      "args": [
+        {
+          "tag": "section"
+        },
+        {
+          "tag": "article",
+          "props": {
+            "id": "a"
+          },
+          "children": [
+            "x"
+          ]
+        }
+      ],
+      "expected": {
+        "replace": 1,
+        "text": 0,
+        "props": 0,
+        "insert": 0,
+        "remove": 0
+      }
+    },
+    {
+      "args": [
+        {
+          "tag": "div",
+          "props": {},
+          "children": []
+        },
+        {
+          "tag": "div"
+        }
+      ],
+      "expected": {
+        "replace": 0,
+        "text": 0,
+        "props": 0,
+        "insert": 0,
+        "remove": 0
+      }
+    },
+    {
+      "args": [
+        {
+          "tag": "div",
+          "children": [
+            "a",
+            "b",
+            "c",
+            "d"
+          ]
+        },
+        {
+          "tag": "div",
+          "children": [
+            "a"
+          ]
+        }
+      ],
+      "expected": {
+        "replace": 0,
+        "text": 0,
+        "props": 0,
+        "insert": 0,
+        "remove": 3
+      }
+    },
+    {
+      "args": [
+        {
+          "tag": "form",
+          "props": {
+            "method": "post",
+            "action": "/a"
+          },
+          "children": [
+            {
+              "tag": "input",
+              "props": {
+                "name": "q",
+                "value": "1"
+              }
+            },
+            {
+              "tag": "button",
+              "children": [
+                "Go"
+              ]
+            }
+          ]
+        },
+        {
+          "tag": "form",
+          "props": {
+            "action": "/b",
+            "method": "post"
+          },
+          "children": [
+            {
+              "tag": "input",
+              "props": {
+                "name": "q",
+                "value": "2",
+                "required": ""
+              }
+            },
+            {
+              "tag": "button",
+              "children": [
+                "Go!"
+              ]
+            },
+            "note"
+          ]
+        }
+      ],
+      "expected": {
+        "replace": 0,
+        "text": 1,
+        "props": 3,
+        "insert": 1,
+        "remove": 0
+      }
+    },
+    {
+      "args": [
+        {
+          "tag": "ul",
+          "children": [
+            {
+              "tag": "li",
+              "props": {
+                "key": "0"
+              },
+              "children": [
+                "0"
+              ]
+            },
+            {
+              "tag": "li",
+              "props": {
+                "key": "1"
+              },
+              "children": [
+                "1"
+              ]
+            },
+            {
+              "tag": "li",
+              "props": {
+                "key": "2"
+              },
+              "children": [
+                "2"
+              ]
+            },
+            {
+              "tag": "li",
+              "props": {
+                "key": "3"
+              },
+              "children": [
+                "3"
+              ]
+            },
+            {
+              "tag": "li",
+              "props": {
+                "key": "4"
+              },
+              "children": [
+                "4"
+              ]
+            },
+            {
+              "tag": "li",
+              "props": {
+                "key": "5"
+              },
+              "children": [
+                "5"
+              ]
+            },
+            {
+              "tag": "li",
+              "props": {
+                "key": "6"
+              },
+              "children": [
+                "6"
+              ]
+            },
+            {
+              "tag": "li",
+              "props": {
+                "key": "7"
+              },
+              "children": [
+                "7"
+              ]
+            },
+            {
+              "tag": "li",
+              "props": {
+                "key": "8"
+              },
+              "children": [
+                "8"
+              ]
+            },
+            {
+              "tag": "li",
+              "props": {
+                "key": "9"
+              },
+              "children": [
+                "9"
+              ]
+            },
+            {
+              "tag": "li",
+              "props": {
+                "key": "10"
+              },
+              "children": [
+                "10"
+              ]
+            },
+            {
+              "tag": "li",
+              "props": {
+                "key": "11"
+              },
+              "children": [
+                "11"
+              ]
+            },
+            {
+              "tag": "li",
+              "props": {
+                "key": "12"
+              },
+              "children": [
+                "12"
+              ]
+            },
+            {
+              "tag": "li",
+              "props": {
+                "key": "13"
+              },
+              "children": [
+                "13"
+              ]
+            },
+            {
+              "tag": "li",
+              "props": {
+                "key": "14"
+              },
+              "children": [
+                "14"
+              ]
+            },
+            {
+              "tag": "li",
+              "props": {
+                "key": "15"
+              },
+              "children": [
+                "15"
+              ]
+            },
+            {
+              "tag": "li",
+              "props": {
+                "key": "16"
+              },
+              "children": [
+                "16"
+              ]
+            },
+            {
+              "tag": "li",
+              "props": {
+                "key": "17"
+              },
+              "children": [
+                "17"
+              ]
+            },
+            {
+              "tag": "li",
+              "props": {
+                "key": "18"
+              },
+              "children": [
+                "18"
+              ]
+            },
+            {
+              "tag": "li",
+              "props": {
+                "key": "19"
+              },
+              "children": [
+                "19"
+              ]
+            },
+            {
+              "tag": "li",
+              "props": {
+                "key": "20"
+              },
+              "children": [
+                "20"
+              ]
+            },
+            {
+              "tag": "li",
+              "props": {
+                "key": "21"
+              },
+              "children": [
+                "21"
+              ]
+            },
+            {
+              "tag": "li",
+              "props": {
+                "key": "22"
+              },
+              "children": [
+                "22"
+              ]
+            },
+            {
+              "tag": "li",
+              "props": {
+                "key": "23"
+              },
+              "children": [
+                "23"
+              ]
+            },
+            {
+              "tag": "li",
+              "props": {
+                "key": "24"
+              },
+              "children": [
+                "24"
+              ]
+            },
+            {
+              "tag": "li",
+              "props": {
+                "key": "25"
+              },
+              "children": [
+                "25"
+              ]
+            },
+            {
+              "tag": "li",
+              "props": {
+                "key": "26"
+              },
+              "children": [
+                "26"
+              ]
+            },
+            {
+              "tag": "li",
+              "props": {
+                "key": "27"
+              },
+              "children": [
+                "27"
+              ]
+            },
+            {
+              "tag": "li",
+              "props": {
+                "key": "28"
+              },
+              "children": [
+                "28"
+              ]
+            },
+            {
+              "tag": "li",
+              "props": {
+                "key": "29"
+              },
+              "children": [
+                "29"
+              ]
+            }
+          ]
+        },
+        {
+          "tag": "ul",
+          "children": [
+            {
+              "tag": "li",
+              "props": {
+                "key": "1"
+              },
+              "children": [
+                "1"
+              ]
+            },
+            {
+              "tag": "li",
+              "props": {
+                "key": "2"
+              },
+              "children": [
+                "2"
+              ]
+            },
+            {
+              "tag": "li",
+              "props": {
+                "key": "3"
+              },
+              "children": [
+                "3"
+              ]
+            },
+            {
+              "tag": "li",
+              "props": {
+                "key": "4"
+              },
+              "children": [
+                "4"
+              ]
+            },
+            {
+              "tag": "li",
+              "props": {
+                "key": "5"
+              },
+              "children": [
+                "5"
+              ]
+            },
+            {
+              "tag": "li",
+              "props": {
+                "key": "6"
+              },
+              "children": [
+                "6"
+              ]
+            },
+            {
+              "tag": "li",
+              "props": {
+                "key": "7"
+              },
+              "children": [
+                "7"
+              ]
+            },
+            {
+              "tag": "li",
+              "props": {
+                "key": "8"
+              },
+              "children": [
+                "8"
+              ]
+            },
+            {
+              "tag": "li",
+              "props": {
+                "key": "9"
+              },
+              "children": [
+                "9"
+              ]
+            },
+            {
+              "tag": "li",
+              "props": {
+                "key": "10"
+              },
+              "children": [
+                "10"
+              ]
+            },
+            {
+              "tag": "li",
+              "props": {
+                "key": "11"
+              },
+              "children": [
+                "11"
+              ]
+            },
+            {
+              "tag": "li",
+              "props": {
+                "key": "12"
+              },
+              "children": [
+                "12"
+              ]
+            },
+            {
+              "tag": "li",
+              "props": {
+                "key": "13"
+              },
+              "children": [
+                "13"
+              ]
+            },
+            {
+              "tag": "li",
+              "props": {
+                "key": "14"
+              },
+              "children": [
+                "14"
+              ]
+            },
+            {
+              "tag": "li",
+              "props": {
+                "key": "15"
+              },
+              "children": [
+                "15"
+              ]
+            },
+            {
+              "tag": "li",
+              "props": {
+                "key": "16"
+              },
+              "children": [
+                "16"
+              ]
+            },
+            {
+              "tag": "li",
+              "props": {
+                "key": "17"
+              },
+              "children": [
+                "17"
+              ]
+            },
+            {
+              "tag": "li",
+              "props": {
+                "key": "18"
+              },
+              "children": [
+                "18"
+              ]
+            },
+            {
+              "tag": "li",
+              "props": {
+                "key": "19"
+              },
+              "children": [
+                "19"
+              ]
+            },
+            {
+              "tag": "li",
+              "props": {
+                "key": "20"
+              },
+              "children": [
+                "20"
+              ]
+            },
+            {
+              "tag": "li",
+              "props": {
+                "key": "21"
+              },
+              "children": [
+                "21"
+              ]
+            },
+            {
+              "tag": "li",
+              "props": {
+                "key": "22"
+              },
+              "children": [
+                "22"
+              ]
+            },
+            {
+              "tag": "li",
+              "props": {
+                "key": "23"
+              },
+              "children": [
+                "23"
+              ]
+            },
+            {
+              "tag": "li",
+              "props": {
+                "key": "24"
+              },
+              "children": [
+                "24"
+              ]
+            },
+            {
+              "tag": "li",
+              "props": {
+                "key": "25"
+              },
+              "children": [
+                "25"
+              ]
+            },
+            {
+              "tag": "li",
+              "props": {
+                "key": "26"
+              },
+              "children": [
+                "26"
+              ]
+            },
+            {
+              "tag": "li",
+              "props": {
+                "key": "27"
+              },
+              "children": [
+                "27"
+              ]
+            },
+            {
+              "tag": "li",
+              "props": {
+                "key": "28"
+              },
+              "children": [
+                "28"
+              ]
+            },
+            {
+              "tag": "li",
+              "props": {
+                "key": "29"
+              },
+              "children": [
+                "29"
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "replace": 0,
+        "text": 29,
+        "props": 29,
+        "insert": 0,
+        "remove": 1
+      }
+    },
+    {
+      "args": [
+        {
+          "tag": "main",
+          "children": [
+            {
+              "tag": "div",
+              "children": [
+                {
+                  "tag": "div",
+                  "children": [
+                    {
+                      "tag": "span",
+                      "props": {
+                        "a": "1"
+                      },
+                      "children": [
+                        "deep"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "tag": "main",
+          "children": [
+            {
+              "tag": "div",
+              "children": [
+                {
+                  "tag": "div",
+                  "children": [
+                    {
+                      "tag": "em",
+                      "props": {
+                        "a": "1"
+                      },
+                      "children": [
+                        "deep"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "replace": 1,
+        "text": 0,
+        "props": 0,
+        "insert": 0,
+        "remove": 0
+      }
+    }
+  ],
+  "reference_time_complexity": "O(n) over the nodes of both trees",
+  "reference_space_complexity": "O(depth) recursion",
+  "optimal_approach": "Recursively diff the two trees in lock-step. Classify the pair first (text/text, mismatched kinds or tags, same tag); only same-tag elements are explored further. Compare the union of prop keys, recurse into the common prefix of the children lists and count the length difference as inserts or removes.",
+  "common_mistakes": [
+    "Recursing into children after a replace, which double-counts.",
+    "Counting a changed prop as both a removal and an addition.",
+    "Not treating a missing `props`/`children` as empty.",
+    "Comparing children by key or content instead of by index (this reconciler is index-based)."
+  ],
+  "hints": [
+    "Handle the three cases for a pair of nodes in a fixed order: both text, kind/tag mismatch, same tag."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "fe_vdom_patch_count"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "React"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

@@ -1,0 +1,184 @@
+{
+  "id": "jv_jdbc_row_mapper",
+  "title": "JDBC-Style Row Mapping of a One-to-Many Join",
+  "kind": "function",
+  "statement": "A DAO runs `SELECT o.id, o.customer, o.created, l.sku, l.qty, l.price FROM orders o LEFT JOIN order_lines l ...` and must turn the flat rows into `Order` aggregates. Write the mapping layer the way you would with plain JDBC (no ORM). Declare top-level types without `public`.\n\nProvided by the judge (do not declare it) — a read-only row with **JDBC semantics**:\n```java\nfinal class Row {\n    String getString(String column);   // null for SQL NULL\n    long getLong(String column);       // 0 for SQL NULL - check wasNull()!\n    boolean wasNull();                 // whether the last value read was SQL NULL\n}\n```\nColumns: `order_id`, `customer`, `created` (ISO date text), `line_sku`, `line_qty`, `line_price`.\n\nImplement:\n- `interface RowMapper<T> { T mapRow(Row row, int rowNum); }` and `final class Rows` with `static <T> List<T> mapAll(List<Row> rows, RowMapper<? extends T> mapper)` (row numbers start at 0).\n- `record OrderLine(String sku, int qty, long priceCents)` and `record Order(long id, String customer, LocalDate created, List<OrderLine> lines)`.\n- `class OrderExtractor` with `List<Order> extract(List<Row> rows)`:\n  - rows of the same `order_id` form one order (orders in order of first appearance, lines in row order; rows need not be adjacent);\n  - a row whose `line_sku` is NULL contributes no line (an order without lines from the LEFT JOIN);\n  - a NULL `customer` throws `IllegalStateException(\"customer is null for order <id>\")`; a line with a NULL `line_qty` or `line_price` throws `IllegalStateException(\"incomplete line in order <id>\")`;\n  - a quantity that does not fit in an `int` must not be silently truncated: throw `ArithmeticException` (`Math.toIntExact`).\n\nA hidden driver builds rows from `\"order_id|customer|created|sku|qty|price\"` (`~` = NULL) and prints, per order, `\"<id> <customer> <created> lines=<sku x qty @ price, ...> total=<sum of qty * price>\"` (`lines=-` if none), or `\"error: <SimpleClassName>: <message>\"` if `extract` throws (just `\"error: ArithmeticException\"` for an `ArithmeticException`); then `\"rows=<mapAll(rows, (r, n) -> n + \\\":\\\" + r.getString(\\\"customer\\\")) joined by ,>\"`.",
+  "description": null,
+  "input_format": "rows: list of \"order_id|customer|created|sku|qty|price\" with ~ for NULL",
+  "output_format": "one line per order (or an error line), then the rows= line",
+  "constraints": "0 <= len(rows) <= 2000; ids and prices fit in a long",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 35,
+  "time_limit_ms": 4000,
+  "memory_limit_mb": 256,
+  "primary_topic": "java",
+  "topics": [
+    "java",
+    "backend_logic",
+    "collections"
+  ],
+  "signature": {
+    "function": "map_rows",
+    "params": [
+      {
+        "name": "rows",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "java"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "7|ann|2026-11-30|A1|2|450",
+          "8|bob|2026-12-01|~|~|~",
+          "7|ann|2026-11-30|B2|1|1000"
+        ]
+      ],
+      "expected": [
+        "7 ann 2026-11-30 lines=A1 x 2 @ 450, B2 x 1 @ 1000 total=1900",
+        "8 bob 2026-12-01 lines=- total=0",
+        "rows=0:ann,1:bob,2:ann"
+      ],
+      "explanation": "Rows of order 7 are not adjacent but form one order with two lines; order 8 has no lines (LEFT JOIN with NULL line columns)."
+    },
+    {
+      "args": [
+        [
+          "9|cy|2026-12-01|C3|~|500"
+        ]
+      ],
+      "expected": [
+        "error: IllegalStateException: incomplete line in order 9",
+        "rows=0:cy"
+      ],
+      "explanation": "getLong returns 0 for the NULL quantity, but wasNull() reveals it: the line is incomplete."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        []
+      ],
+      "expected": [
+        "rows="
+      ]
+    },
+    {
+      "args": [
+        [
+          "1|~|2026-01-01|~|~|~"
+        ]
+      ],
+      "expected": [
+        "error: IllegalStateException: customer is null for order 1",
+        "rows=0:null"
+      ]
+    },
+    {
+      "args": [
+        [
+          "1|a|2026-01-01|X|3000000000|1"
+        ]
+      ],
+      "expected": [
+        "error: ArithmeticException",
+        "rows=0:a"
+      ]
+    },
+    {
+      "args": [
+        [
+          "1|a|2026-01-01|X|0|0",
+          "2|b|2026-01-02|Y|-1|5",
+          "1|a|2026-01-01|Z|2|~"
+        ]
+      ],
+      "expected": [
+        "error: IllegalStateException: incomplete line in order 1",
+        "rows=0:a,1:b,2:a"
+      ]
+    },
+    {
+      "args": [
+        [
+          "5|e|2024-02-29|S|2147483647|2",
+          "4|d|2026-12-31|~|~|~",
+          "5|e|2024-02-29|T|1|1"
+        ]
+      ],
+      "expected": [
+        "5 e 2024-02-29 lines=S x 2147483647 @ 2, T x 1 @ 1 total=4294967295",
+        "4 d 2026-12-31 lines=- total=0",
+        "rows=0:e,1:d,2:e"
+      ]
+    },
+    {
+      "args": [
+        [
+          "3|c|2026-06-06|K|1|9223372036854775807"
+        ]
+      ],
+      "expected": [
+        "3 c 2026-06-06 lines=K x 1 @ 9223372036854775807 total=9223372036854775807",
+        "rows=0:c"
+      ]
+    },
+    {
+      "args": [
+        [
+          "10|x|2026-01-01|~|~|~",
+          "10|x|2026-01-01|~|~|~",
+          "11|y|2026-01-01|Q|1|1",
+          "10|x|2026-01-01|R|2|3"
+        ]
+      ],
+      "expected": [
+        "10 x 2026-01-01 lines=R x 2 @ 3 total=6",
+        "11 y 2026-01-01 lines=Q x 1 @ 1 total=1",
+        "rows=0:x,1:x,2:y,3:x"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(r) for r rows",
+  "reference_space_complexity": "O(r)",
+  "optimal_approach": "Keep a LinkedHashMap<Long, OrderBuilder> (or id -> mutable line list plus header fields). For each row read order_id with getLong, then customer (fail if null), created via LocalDate.parse, then line_sku: if null skip the line; otherwise read qty with getLong and immediately check wasNull(), same for price, and convert qty with Math.toIntExact. Finally build immutable Order records with List.copyOf(lines). mapAll is a loop with an index counter.",
+  "common_mistakes": [
+    "Treating getLong's 0 as a real value instead of checking wasNull() right after the call.",
+    "Creating one Order per row instead of grouping the joined rows.",
+    "Adding a phantom line with sku null for orders without lines.",
+    "Casting the quantity with (int), silently truncating large values.",
+    "Assuming the rows of an order are adjacent."
+  ],
+  "hints": [
+    "wasNull() refers to the last column read, so call it immediately after getLong."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "jv_jdbc_row_mapper"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Java",
+    "Backend Development"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "java": "import java.time.LocalDate;\nimport java.util.*;\n\n// Row is provided by the judge.\n\ninterface RowMapper<T> {\n    T mapRow(Row row, int rowNum);\n}\n\nfinal class Rows {\n    private Rows() {}\n\n    static <T> List<T> mapAll(List<Row> rows, RowMapper<? extends T> mapper) {\n        return new ArrayList<>();\n    }\n}\n\nrecord OrderLine(String sku, int qty, long priceCents) {}\n\nrecord Order(long id, String customer, LocalDate created, List<OrderLine> lines) {}\n\nclass OrderExtractor {\n    List<Order> extract(List<Row> rows) {\n        return new ArrayList<>();\n    }\n}\n"
+  },
+  "drivers": {
+    "java": "final class Row {\n  private final java.util.Map<String, String> values = new java.util.HashMap<>();\n  private boolean lastNull = false;\n  Row(String spec) {\n    String[] p = spec.split(\"\\\\|\", -1);\n    String[] cols = {\"order_id\", \"customer\", \"created\", \"line_sku\", \"line_qty\", \"line_price\"};\n    for (int i = 0; i < cols.length; i++) values.put(cols[i], p[i].equals(\"~\") ? null : p[i]);\n  }\n  private String raw(String c) {\n    if (!values.containsKey(c)) throw new IllegalArgumentException(\"no column \" + c);\n    String v = values.get(c);\n    lastNull = v == null;\n    return v;\n  }\n  String getString(String c) { return raw(c); }\n  long getLong(String c) { String v = raw(c); return v == null ? 0L : Long.parseLong(v); }\n  boolean wasNull() { return lastNull; }\n}\n\nclass Driver {\n  static String[] mapRows(String[] specs) {\n    java.util.List<Row> rows = new java.util.ArrayList<>();\n    for (String s : specs) rows.add(new Row(s));\n    java.util.List<String> out = new java.util.ArrayList<>();\n    try {\n      for (Order o : new OrderExtractor().extract(rows)) {\n        java.util.StringJoiner j = new java.util.StringJoiner(\", \");\n        long total = 0;\n        for (OrderLine l : o.lines()) { j.add(l.sku() + \" x \" + l.qty() + \" @ \" + l.priceCents()); total += l.qty() * l.priceCents(); }\n        out.add(o.id() + \" \" + o.customer() + \" \" + o.created() + \" lines=\" + (o.lines().isEmpty() ? \"-\" : j.toString()) + \" total=\" + total);\n      }\n    } catch (ArithmeticException e) {\n      out.add(\"error: ArithmeticException\");\n    } catch (RuntimeException e) {\n      out.add(\"error: \" + e.getClass().getSimpleName() + \": \" + e.getMessage());\n    }\n    RowMapper<String> m = (r, n) -> n + \":\" + r.getString(\"customer\");\n    java.util.List<CharSequence> mapped = Rows.mapAll(rows, m);\n    out.add(\"rows=\" + String.join(\",\", mapped));\n    return out.toArray(new String[0]);\n  }\n}\n"
+  }
+}

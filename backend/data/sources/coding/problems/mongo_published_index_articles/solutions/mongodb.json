@@ -1,0 +1,14 @@
+{
+  "collection": "articles",
+  "find": {
+    "published": true,
+    "tags": "databases",
+    "title": {
+      "$regex": "index",
+      "$options": "i"
+    }
+  },
+  "projection": {
+    "title": 1
+  }
+}

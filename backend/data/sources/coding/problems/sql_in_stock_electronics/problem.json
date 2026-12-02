@@ -1,0 +1,171 @@
+{
+  "id": "sql_in_stock_electronics",
+  "title": "In-Stock Electronics Listing",
+  "kind": "sql",
+  "statement": "Build the product listing for the electronics storefront. Return the products that satisfy **all** of:\n\n- `category = 'electronics'`\n- `is_active = 1`\n- `stock > 0` (a `NULL` stock is unknown and must be excluded)\n- `price <= 1000`\n\nReturn the columns `product_id`, `name`, `price`, sorted by `price` **descending**, then `name` ascending.",
+  "description": null,
+  "input_format": "Table `products(product_id, name, category, price, stock, is_active)`.",
+  "output_format": "Columns: product_id, name, price. Ordered by price DESC, name ASC.",
+  "constraints": "At most 1000 products. Names are unique.",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 5,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "sql_basics",
+  "topics": [
+    "sql_basics"
+  ],
+  "sql": {
+    "schema": "CREATE TABLE products (\n  product_id INTEGER PRIMARY KEY,\n  name TEXT NOT NULL,\n  category TEXT NOT NULL,       -- always lower case\n  price REAL NOT NULL,\n  stock INTEGER,                -- NULL when the warehouse count is unknown\n  is_active INTEGER NOT NULL    -- 1 = listed, 0 = delisted\n);"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "sql_rows",
+    "order_matters": true
+  },
+  "examples": [
+    {
+      "data": "INSERT INTO products (product_id, name, category, price, stock, is_active) VALUES\n  (1, 'USB-C Hub', 'electronics', 39.0, 12, 1),\n  (2, 'Desk Lamp', 'home', 25.0, 4, 1),\n  (3, 'Noise-Cancelling Headset', 'electronics', 249.0, 0, 1),\n  (4, 'Webcam HD', 'electronics', 89.5, 30, 1),\n  (5, 'Smart Speaker', 'electronics', 89.5, 7, 1),\n  (6, 'Old Tablet', 'electronics', 120.0, 3, 0);",
+      "expected": {
+        "columns": [
+          "product_id",
+          "name",
+          "price"
+        ],
+        "rows": [
+          [
+            5,
+            "Smart Speaker",
+            89.5
+          ],
+          [
+            4,
+            "Webcam HD",
+            89.5
+          ],
+          [
+            1,
+            "USB-C Hub",
+            39.0
+          ]
+        ]
+      },
+      "explanation": "Headset is out of stock, the lamp is not electronics and the tablet is delisted. Smart Speaker and Webcam HD tie at 89.50 and are ordered by name; USB-C Hub is cheapest."
+    }
+  ],
+  "tests": [
+    {
+      "data": "INSERT INTO products (product_id, name, category, price, stock, is_active) VALUES\n  (1, 'Monitor 27', 'electronics', 1000.0, 5, 1),\n  (2, 'Laptop Pro', 'electronics', 1000.01, 5, 1),\n  (3, 'Mouse', 'electronics', 19.99, NULL, 1),\n  (4, 'Keyboard', 'electronics', 49.0, 1, 1);",
+      "expected": {
+        "columns": [
+          "product_id",
+          "name",
+          "price"
+        ],
+        "rows": [
+          [
+            1,
+            "Monitor 27",
+            1000.0
+          ],
+          [
+            4,
+            "Keyboard",
+            49.0
+          ]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO products (product_id, name, category, price, stock, is_active) VALUES\n  (1, 'Kettle', 'home', 30.0, 10, 1),\n  (2, 'Router', 'electronics', 75.0, 0, 1);",
+      "expected": {
+        "columns": [
+          "product_id",
+          "name",
+          "price"
+        ],
+        "rows": []
+      }
+    },
+    {
+      "data": "INSERT INTO products (product_id, name, category, price, stock, is_active) VALUES\n  (1, 'Cable B', 'electronics', 5.0, 100, 1),\n  (2, 'Cable A', 'electronics', 5.0, 50, 1),\n  (3, 'Cable C', 'electronics', 5.0, 2, 1),\n  (4, 'Charger', 'electronics', 15.0, 9, 1);",
+      "expected": {
+        "columns": [
+          "product_id",
+          "name",
+          "price"
+        ],
+        "rows": [
+          [
+            4,
+            "Charger",
+            15.0
+          ],
+          [
+            2,
+            "Cable A",
+            5.0
+          ],
+          [
+            1,
+            "Cable B",
+            5.0
+          ],
+          [
+            3,
+            "Cable C",
+            5.0
+          ]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO products (product_id, name, category, price, stock, is_active) VALUES\n  (1, 'Drone', 'electronics', 650.0, 2, 1),\n  (2, 'E-Reader', 'electronics', 140.0, -1, 1),\n  (3, 'Gimbal', 'electronics', 199.0, 8, 0),\n  (4, 'Action Cam', 'electronics', 310.0, 4, 1);",
+      "expected": {
+        "columns": [
+          "product_id",
+          "name",
+          "price"
+        ],
+        "rows": [
+          [
+            1,
+            "Drone",
+            650.0
+          ],
+          [
+            4,
+            "Action Cam",
+            310.0
+          ]
+        ]
+      }
+    }
+  ],
+  "reference_time_complexity": "O(n log n) for the sort",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "A single SELECT with the four predicates combined by AND in the WHERE clause and an ORDER BY price DESC, name ASC. `stock > 0` is UNKNOWN for NULL stock, so those rows are excluded automatically; the secondary sort key makes the order deterministic when prices tie. An index on (category, is_active, price) would serve this query in production.",
+  "common_mistakes": [
+    "Forgetting the secondary sort key, so ties on price come back in an arbitrary order.",
+    "Using `stock >= 0` or `stock <> 0`, which lets out-of-stock items through.",
+    "Using `price < 1000`, which drops items priced exactly 1000.",
+    "Writing `stock != NULL` style checks, which are always UNKNOWN."
+  ],
+  "hints": [
+    "How does a comparison with NULL behave inside WHERE?"
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "sql_in_stock_electronics"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "SQL"
+  ],
+  "exercise_type": "sql",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

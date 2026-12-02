@@ -1,0 +1,145 @@
+{
+  "id": "ex_isogram",
+  "title": "Isogram Check",
+  "kind": "function",
+  "statement": "Return true if `phrase` is an isogram: no letter appears more than once, ignoring letter case. Spaces and hyphens may repeat freely and do not count as letters.",
+  "description": "An isogram (a \"non-pattern word\") is a word or phrase without a repeating letter, for example \"lumberjacks\" or \"six-year-old\".",
+  "input_format": "phrase: string of ASCII letters, spaces and hyphens",
+  "output_format": "bool",
+  "constraints": "0 <= len(phrase) <= 1000; phrase contains only ASCII letters, spaces and hyphens",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 8,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "hashing",
+  "topics": [
+    "hashing",
+    "strings"
+  ],
+  "signature": {
+    "function": "is_isogram",
+    "params": [
+      {
+        "name": "phrase",
+        "type": "string"
+      }
+    ],
+    "returns": "bool"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "isogram"
+      ],
+      "expected": true,
+      "explanation": "Every letter in \"isogram\" appears exactly once."
+    },
+    {
+      "args": [
+        "eleven"
+      ],
+      "expected": false,
+      "explanation": "The letter 'e' appears three times."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        ""
+      ],
+      "expected": true
+    },
+    {
+      "args": [
+        "zzyzx"
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        "subdermatoglyphic"
+      ],
+      "expected": true
+    },
+    {
+      "args": [
+        "Alphabet"
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        "alphAbet"
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        "thumbscrew-japingly"
+      ],
+      "expected": true
+    },
+    {
+      "args": [
+        "thumbscrew-jappingly"
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        "six-year-old"
+      ],
+      "expected": true
+    },
+    {
+      "args": [
+        "Emily Jung Schwartzkopf"
+      ],
+      "expected": true
+    },
+    {
+      "args": [
+        "accentor"
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        "angola"
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        "up-to-date"
+      ],
+      "expected": false
+    }
+  ],
+  "reference_time_complexity": "O(n)",
+  "reference_space_complexity": "O(1)",
+  "optimal_approach": "Scan the phrase once, lower-casing each letter and skipping spaces and hyphens. Keep a set (or a 26-entry boolean array / bitmask) of letters seen; if a letter is already present return false. Because the alphabet is fixed, the extra space is constant.",
+  "common_mistakes": [
+    "Treating 'A' and 'a' as different letters",
+    "Counting repeated spaces or hyphens as duplicates",
+    "Returning false for the empty string (it is an isogram)"
+  ],
+  "source": {
+    "id": "exercism_problem_specifications",
+    "url": "https://github.com/exercism/problem-specifications/tree/main/exercises/isogram",
+    "attribution": "Adapted from exercism/problem-specifications (isogram), Copyright (c) 2014, 2019, 2021 Exercism, MIT License.",
+    "original_id": "isogram@58a752d5d7678acddf1e8b11009319eaec364520 (fetched 2026-12-01)",
+    "license_url": "https://github.com/exercism/problem-specifications/blob/main/LICENSE"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Data Structures"
+  ],
+  "exercise_type": "practical",
+  "content_type": "external",
+  "collected_on": "2026-12-01"
+}

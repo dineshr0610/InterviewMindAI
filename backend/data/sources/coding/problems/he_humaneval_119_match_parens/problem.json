@@ -1,0 +1,108 @@
+{
+  "id": "he_humaneval_119_match_parens",
+  "title": "Concatenate to Balanced Parentheses",
+  "kind": "function",
+  "supersedes": ["he_humaneval_119_match_parens"],
+  "statement": "You are given a list `lst` of exactly two strings, each consisting only of the characters `(` and `)`. Decide whether the two strings can be concatenated in some order (`lst[0] + lst[1]` or `lst[1] + lst[0]`) so that the result is balanced: every `(` has a matching `)` after it and no prefix contains more `)` than `(`. For example `(())()` is balanced while `())` is not.\n\nReturn `\"Yes\"` if such an order exists, otherwise `\"No\"`.",
+  "input_format": "lst: list of exactly two strings over the characters '(' and ')'",
+  "output_format": "string: \"Yes\" or \"No\"",
+  "constraints": "len(lst) == 2; 0 <= len(lst[i]) <= 10^4",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 10,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "stacks",
+  "topics": ["stacks", "strings", "greedy"],
+  "signature": {
+    "function": "match_parens",
+    "params": [
+      {
+        "name": "lst",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [["()(", ")"]],
+      "expected": "Yes",
+      "explanation": "\"()(\" + \")\" = \"()()\", which is balanced."
+    },
+    {
+      "args": [[")", ")"]],
+      "expected": "No",
+      "explanation": "Both orders give \"))\", which can never be balanced."
+    }
+  ],
+  "tests": [
+    {
+      "args": [["(()(())", "())())"]],
+      "expected": "No"
+    },
+    {
+      "args": [[")())", "(()()("]],
+      "expected": "Yes"
+    },
+    {
+      "args": [["(())))", "(()())(("]],
+      "expected": "Yes"
+    },
+    {
+      "args": [["()", "())"]],
+      "expected": "No"
+    },
+    {
+      "args": [["(()(", "()))()"]],
+      "expected": "Yes"
+    },
+    {
+      "args": [["((((", "((())"]],
+      "expected": "No"
+    },
+    {
+      "args": [[")(()", "(()("]],
+      "expected": "No"
+    },
+    {
+      "args": [[")(", ")("]],
+      "expected": "No"
+    },
+    {
+      "args": [["(", ")"]],
+      "expected": "Yes"
+    },
+    {
+      "args": [[")", "("]],
+      "expected": "Yes"
+    },
+    {
+      "args": [["", ""]],
+      "expected": "Yes"
+    },
+    {
+      "args": [["", "()"]],
+      "expected": "Yes"
+    }
+  ],
+  "reference_time_complexity": "O(n)",
+  "reference_space_complexity": "O(1) beyond the concatenated string",
+  "optimal_approach": "There are only two possible orders, so test both. A string is balanced if a running depth counter (+1 for '(', -1 for ')') never goes negative and ends at zero; no explicit stack is needed. Return \"Yes\" if either concatenation passes.",
+  "common_mistakes": ["Only checking that the total counts of '(' and ')' are equal, ignoring prefixes that dip below zero", "Trying only lst[0] + lst[1] and forgetting the reverse order", "Returning \"YES\"/\"NO\" or booleans instead of the exact strings \"Yes\"/\"No\"", "Forgetting that empty strings concatenate to a balanced (empty) string"],
+  "source": {
+    "id": "openai_humaneval",
+    "url": "https://huggingface.co/datasets/openai/openai_humaneval",
+    "attribution": "Adapted from OpenAI HumanEval (MIT License, https://github.com/openai/human-eval).",
+    "original_id": "he_humaneval_119_match_parens",
+    "license_url": "https://github.com/openai/human-eval/blob/master/LICENSE"
+  },
+  "version": "2.1.1",
+  "skills": ["Algorithms"],
+  "exercise_type": "dsa",
+  "content_type": "external",
+  "collected_on": "2026-12-01"
+}

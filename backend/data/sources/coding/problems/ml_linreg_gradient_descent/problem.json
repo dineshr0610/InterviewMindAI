@@ -1,0 +1,761 @@
+{
+  "id": "ml_linreg_gradient_descent",
+  "title": "Batch Gradient Descent for Linear Regression",
+  "kind": "function",
+  "statement": "Train a multivariate linear regression model `y_hat = w . x + b` with **full-batch gradient descent** on the\nmean squared error\n\n`L(w, b) = (1/n) * sum_i (y_hat_i - y_i)^2`\n\nStart from the given `weights` and `bias`. Each epoch:\n\n1. compute every prediction with the *current* parameters;\n2. compute the gradients `dL/dw_j = (2/n) * sum_i (y_hat_i - y_i) * x_ij` and `dL/db = (2/n) * sum_i (y_hat_i - y_i)`;\n3. update all parameters **simultaneously**: `w_j -= learning_rate * dL/dw_j`, `b -= learning_rate * dL/db`.\n\nRun exactly `epochs` epochs and return the final weights followed by the bias: `[w_0, ..., w_{d-1}, b]`.\nWith no training rows (n = 0) the parameters never change. Implement it in plain code (no ML libraries).",
+  "description": null,
+  "input_format": "features: float[][] (n x d); targets: float[] (n); weights: float[] (d); bias: float; learning_rate: float; epochs: int.",
+  "output_format": "float[] of length d + 1 (weights then bias); absolute tolerance 1e-6.",
+  "constraints": "0 <= n <= 200; 1 <= d <= 8; 0 <= epochs <= 500; 0 < learning_rate <= 0.1; |values| <= 100. Inputs are chosen so training does not diverge.",
+  "difficulty": "easy",
+  "interview_level": "intermediate",
+  "estimated_minutes": 20,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "ml_algorithms",
+  "topics": [
+    "ml_algorithms",
+    "linear_algebra"
+  ],
+  "signature": {
+    "function": "linreg_gradient_descent",
+    "params": [
+      {
+        "name": "features",
+        "type": "float[][]"
+      },
+      {
+        "name": "targets",
+        "type": "float[]"
+      },
+      {
+        "name": "weights",
+        "type": "float[]"
+      },
+      {
+        "name": "bias",
+        "type": "float"
+      },
+      {
+        "name": "learning_rate",
+        "type": "float"
+      },
+      {
+        "name": "epochs",
+        "type": "int"
+      }
+    ],
+    "returns": "float[]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact",
+    "abs_tol": 1e-06
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          [
+            1.0
+          ],
+          [
+            2.0
+          ]
+        ],
+        [
+          2.0,
+          4.0
+        ],
+        [
+          0.0
+        ],
+        0.0,
+        0.1,
+        1
+      ],
+      "expected": [
+        1.0,
+        0.6000000000000001
+      ],
+      "explanation": "Predictions are 0, 0; residuals -2, -4. dw = (2/2)(-2*1 + -4*2) = -10, db = (2/2)(-6) = -6, so w = 1.0 and b = 0.6."
+    },
+    {
+      "args": [
+        [
+          [
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            1.0
+          ]
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        0.0,
+        0.05,
+        3
+      ],
+      "expected": [
+        1.0,
+        1.0,
+        0.0
+      ],
+      "explanation": "The model already predicts both targets exactly, so every gradient is zero and nothing changes."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [],
+        [],
+        [
+          0.5,
+          -1.0
+        ],
+        2.0,
+        0.1,
+        10
+      ],
+      "expected": [
+        0.5,
+        -1.0,
+        2.0
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            3.0
+          ]
+        ],
+        [
+          7.0
+        ],
+        [
+          0.0
+        ],
+        0.0,
+        0.05,
+        0
+      ],
+      "expected": [
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            3.0
+          ]
+        ],
+        [
+          7.0
+        ],
+        [
+          0.0
+        ],
+        0.0,
+        0.05,
+        25
+      ],
+      "expected": [
+        2.1,
+        0.7000000000000001
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            1.0,
+            2.0
+          ],
+          [
+            2.0,
+            1.0
+          ],
+          [
+            -1.0,
+            0.5
+          ],
+          [
+            0.0,
+            -2.0
+          ]
+        ],
+        [
+          5.0,
+          4.0,
+          -0.5,
+          -3.0
+        ],
+        [
+          0.0,
+          0.0
+        ],
+        0.0,
+        0.05,
+        200
+      ],
+      "expected": [
+        1.247386502366736,
+        1.6411150479172192,
+        0.1358888153801969
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            -2.0
+          ],
+          [
+            -1.0
+          ],
+          [
+            0.0
+          ],
+          [
+            1.0
+          ],
+          [
+            2.0
+          ]
+        ],
+        [
+          -3.0,
+          -1.0,
+          1.0,
+          3.0,
+          5.0
+        ],
+        [
+          10.0
+        ],
+        -10.0,
+        0.1,
+        100
+      ],
+      "expected": [
+        2.0000000000000004,
+        0.9999999977592604
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            1.0,
+            1.0
+          ],
+          [
+            1.0,
+            1.0
+          ]
+        ],
+        [
+          2.0,
+          4.0
+        ],
+        [
+          0.0,
+          0.0
+        ],
+        0.0,
+        0.1,
+        50
+      ],
+      "expected": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            -2.0,
+            -3.0,
+            -4.0,
+            -4.0
+          ],
+          [
+            -2.0,
+            -3.0,
+            0.0,
+            -5.0
+          ],
+          [
+            2.0,
+            -3.0,
+            4.0,
+            5.0
+          ],
+          [
+            -4.0,
+            -1.0,
+            -3.0,
+            3.0
+          ],
+          [
+            4.0,
+            3.0,
+            5.0,
+            0.0
+          ],
+          [
+            4.0,
+            3.0,
+            -1.0,
+            1.0
+          ],
+          [
+            2.0,
+            4.0,
+            4.0,
+            4.0
+          ],
+          [
+            -4.0,
+            3.0,
+            0.0,
+            3.0
+          ],
+          [
+            2.0,
+            -5.0,
+            -1.0,
+            -1.0
+          ],
+          [
+            -3.0,
+            1.0,
+            -5.0,
+            1.0
+          ],
+          [
+            4.0,
+            0.0,
+            -3.0,
+            -1.0
+          ],
+          [
+            2.0,
+            -4.0,
+            -3.0,
+            3.0
+          ],
+          [
+            1.0,
+            5.0,
+            0.0,
+            5.0
+          ],
+          [
+            5.0,
+            1.0,
+            -3.0,
+            -2.0
+          ],
+          [
+            3.0,
+            -3.0,
+            5.0,
+            -1.0
+          ],
+          [
+            5.0,
+            1.0,
+            1.0,
+            -2.0
+          ],
+          [
+            3.0,
+            4.0,
+            -3.0,
+            3.0
+          ],
+          [
+            -1.0,
+            2.0,
+            -5.0,
+            -2.0
+          ],
+          [
+            0.0,
+            -4.0,
+            4.0,
+            -4.0
+          ],
+          [
+            3.0,
+            5.0,
+            4.0,
+            0.0
+          ],
+          [
+            3.0,
+            -2.0,
+            0.0,
+            -4.0
+          ],
+          [
+            0.0,
+            2.0,
+            4.0,
+            -4.0
+          ],
+          [
+            2.0,
+            -2.0,
+            -1.0,
+            3.0
+          ],
+          [
+            4.0,
+            2.0,
+            -2.0,
+            2.0
+          ],
+          [
+            -2.0,
+            -1.0,
+            -4.0,
+            -3.0
+          ],
+          [
+            4.0,
+            -2.0,
+            -4.0,
+            2.0
+          ],
+          [
+            -5.0,
+            5.0,
+            -2.0,
+            1.0
+          ],
+          [
+            -4.0,
+            5.0,
+            4.0,
+            -4.0
+          ],
+          [
+            0.0,
+            0.0,
+            5.0,
+            2.0
+          ],
+          [
+            4.0,
+            2.0,
+            0.0,
+            -3.0
+          ],
+          [
+            4.0,
+            -3.0,
+            -2.0,
+            -4.0
+          ],
+          [
+            -4.0,
+            -1.0,
+            -4.0,
+            3.0
+          ],
+          [
+            2.0,
+            -1.0,
+            -5.0,
+            2.0
+          ],
+          [
+            3.0,
+            3.0,
+            2.0,
+            3.0
+          ],
+          [
+            3.0,
+            2.0,
+            -5.0,
+            1.0
+          ],
+          [
+            -2.0,
+            1.0,
+            -2.0,
+            -2.0
+          ],
+          [
+            1.0,
+            5.0,
+            0.0,
+            -2.0
+          ],
+          [
+            3.0,
+            0.0,
+            -3.0,
+            0.0
+          ],
+          [
+            -1.0,
+            -4.0,
+            -2.0,
+            0.0
+          ],
+          [
+            -5.0,
+            -1.0,
+            -5.0,
+            3.0
+          ],
+          [
+            -1.0,
+            -1.0,
+            0.0,
+            1.0
+          ],
+          [
+            -3.0,
+            -1.0,
+            5.0,
+            -1.0
+          ],
+          [
+            2.0,
+            -5.0,
+            -4.0,
+            -2.0
+          ],
+          [
+            1.0,
+            -4.0,
+            0.0,
+            3.0
+          ],
+          [
+            0.0,
+            -1.0,
+            2.0,
+            3.0
+          ],
+          [
+            1.0,
+            4.0,
+            -1.0,
+            1.0
+          ],
+          [
+            2.0,
+            4.0,
+            3.0,
+            4.0
+          ],
+          [
+            1.0,
+            2.0,
+            1.0,
+            4.0
+          ],
+          [
+            -3.0,
+            -4.0,
+            -5.0,
+            -4.0
+          ],
+          [
+            3.0,
+            -5.0,
+            0.0,
+            2.0
+          ],
+          [
+            5.0,
+            5.0,
+            -1.0,
+            3.0
+          ],
+          [
+            -4.0,
+            3.0,
+            -3.0,
+            3.0
+          ],
+          [
+            1.0,
+            2.0,
+            0.0,
+            4.0
+          ],
+          [
+            1.0,
+            -2.0,
+            0.0,
+            -3.0
+          ],
+          [
+            -3.0,
+            -4.0,
+            -4.0,
+            -4.0
+          ],
+          [
+            3.0,
+            4.0,
+            0.0,
+            2.0
+          ],
+          [
+            4.0,
+            1.0,
+            2.0,
+            2.0
+          ],
+          [
+            3.0,
+            3.0,
+            -2.0,
+            3.0
+          ],
+          [
+            -1.0,
+            -3.0,
+            0.0,
+            3.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            -5.0
+          ]
+        ],
+        [
+          28.56,
+          21.73,
+          -13.78,
+          12.74,
+          -22.78,
+          -11.17,
+          -25.2,
+          -1.38,
+          11.28,
+          13.43,
+          2.52,
+          5.49,
+          -19.62,
+          0.68,
+          -5.79,
+          -7.7,
+          -11.46,
+          13.58,
+          10.15,
+          -21.38,
+          8.97,
+          -2.1,
+          -2.88,
+          -10.87,
+          21.09,
+          1.39,
+          3.65,
+          -0.73,
+          -11.82,
+          -3.24,
+          12.25,
+          14.28,
+          6.4,
+          -19.78,
+          -0.47,
+          11.35,
+          -6.75,
+          1.68,
+          16.2,
+          17.29,
+          4.82,
+          2.18,
+          19.27,
+          1.17,
+          -6.54,
+          -8.72,
+          -23.75,
+          -13.02,
+          34.99,
+          1.62,
+          -21.25,
+          3.0,
+          -11.97,
+          10.69,
+          32.61,
+          -15.28,
+          -15.91,
+          -12.44,
+          4.24,
+          11.89
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        0.0,
+        0.01,
+        300
+      ],
+      "expected": [
+        -1.9726966138558648,
+        -1.992723952270855,
+        -1.9788579881361146,
+        -2.0108560488073244,
+        2.0072147460642262
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(epochs * n * d)",
+  "reference_space_complexity": "O(d)",
+  "optimal_approach": "Keep the parameter vector and, per epoch, compute all residuals with the current parameters before touching any weight. Accumulate the residual-weighted feature sums for the gradient, scale by 2/n and apply one simultaneous update. Guard n = 0 to avoid dividing by zero.",
+  "common_mistakes": [
+    "Updating weights one sample at a time (stochastic instead of batch descent).",
+    "Updating w_j in place and then using the half-updated vector for the next gradient component.",
+    "Dropping the factor 2 or dividing by n twice.",
+    "Forgetting the bias gradient or regularising the bias.",
+    "Dividing by zero when there are no rows."
+  ],
+  "hints": [
+    "Compute the residual vector r = y_hat - y once per epoch.",
+    "The gradient for w_j is (2/n) * sum(r_i * x_ij)."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "ml_linreg_gradient_descent"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Machine Learning",
+    "Model Training",
+    "Regression",
+    "Supervised Learning"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

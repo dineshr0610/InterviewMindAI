@@ -1,0 +1,159 @@
+{
+  "id": "ops_ini_flatten",
+  "title": "Flatten an INI Config File",
+  "kind": "function",
+  "statement": "Parse an INI-style configuration file into flat `key=value` entries.\n\nProcess the text line by line (split on `\\n`; trim spaces, tabs and `\\r` from both ends of each line):\n- Skip empty lines and lines starting with `;` or `#`.\n- A line starting with `[` and ending with `]` sets the current section to the trimmed text between the brackets (an empty name means top level). Other lines starting with `[` are ignored.\n- Otherwise the line must contain `=`; split at the first `=`. The trimmed left side is the key (skip the line if it is empty or there is no `=`).\n- In the value, an inline comment starts at a `;` or `#` that is outside double quotes and is either the first character of the value or preceded by a space or tab; remove it and everything after it. Then trim the value. If it is at least two characters long and starts and ends with `\"`, remove those two quotes.\n- The full key is `section.key`, or just `key` at top level. A later assignment overwrites an earlier one.\n\nReturn `full_key=value` strings sorted by full key (ascending character order).",
+  "description": null,
+  "input_format": "text: string (the whole file)",
+  "output_format": "list of strings",
+  "constraints": "len(text) <= 10^5; ASCII only",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 25,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "config_processing",
+  "topics": [
+    "config_processing",
+    "text_processing",
+    "strings"
+  ],
+  "signature": {
+    "function": "parse_ini",
+    "params": [
+      {
+        "name": "text",
+        "type": "string"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "env = prod\n[server]\nport = 8080 ; default\nhost=\"0.0.0.0\"\n\n# comment\n[db]\nurl = pg://x#1\n"
+      ],
+      "expected": [
+        "db.url=pg://x#1",
+        "env=prod",
+        "server.host=0.0.0.0",
+        "server.port=8080"
+      ],
+      "explanation": "`; default` is an inline comment; quotes around the host are removed; `#1` is part of the value because no space precedes it."
+    },
+    {
+      "args": [
+        "[app]\nname = \"a ; b\"  # real comment\nname = second\n[ ]\ntop = yes\n"
+      ],
+      "expected": [
+        "app.name=second",
+        "top=yes"
+      ],
+      "explanation": "The `;` inside quotes is kept but the quoted value is then replaced by the later assignment. `[ ]` returns to the top level."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        ""
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        "\n\n  ; only comments\n# here\n"
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        "a=1\r\nb = 2\r\n[s]\r\nc=3\r\n"
+      ],
+      "expected": [
+        "a=1",
+        "b=2",
+        "s.c=3"
+      ]
+    },
+    {
+      "args": [
+        "novalue\n= orphan\n[broken\nk=v\n[s.t]\nk = v2\n"
+      ],
+      "expected": [
+        "k=v",
+        "s.t.k=v2"
+      ]
+    },
+    {
+      "args": [
+        "[x]\nempty =\nquote = \"\"\nhalf = \"open\nsemi = ;starts\ntab =\tval\t# c\n"
+      ],
+      "expected": [
+        "x.empty=",
+        "x.half=\"open",
+        "x.quote=",
+        "x.semi=",
+        "x.tab=val"
+      ]
+    },
+    {
+      "args": [
+        "[a]\nb=1\n[a.b]\nc=2\n[]\na=0\n"
+      ],
+      "expected": [
+        "a=0",
+        "a.b=1",
+        "a.b.c=2"
+      ]
+    },
+    {
+      "args": [
+        "[k]\nv = \"x\" \"y\"\nw = say \"hi;there\" ;c\nz = a ;b ;c\n"
+      ],
+      "expected": [
+        "k.v=x\" \"y",
+        "k.w=say \"hi;there\"",
+        "k.z=a"
+      ]
+    },
+    {
+      "args": [
+        "[Mixed Case]\nKey = Value\nkey = value\n"
+      ],
+      "expected": [
+        "Mixed Case.Key=Value",
+        "Mixed Case.key=value"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(n log n) for sorting n entries (O(len(text)) parsing)",
+  "reference_space_complexity": "O(len(text))",
+  "optimal_approach": "Scan line by line with a current-section variable. Classify each trimmed line (blank/comment, section header, assignment), split assignments at the first `=`, and strip inline comments with a small scanner that tracks whether it is inside double quotes. Store values in a map keyed by the full dotted key so later assignments win, then sort the keys.",
+  "common_mistakes": [
+    "Splitting at every `=` so values containing `=` are truncated.",
+    "Removing `;` or `#` inside quotes or in the middle of a token like `x#1`.",
+    "Stripping quotes before removing the inline comment.",
+    "Sorting the output strings instead of the keys (`a.b=..` vs `a=..` order differs).",
+    "Not handling Windows line endings."
+  ],
+  "hints": [
+    "An inline comment needs a preceding space or tab (or to start the value) and must be outside quotes."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "ops_ini_flatten"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Backend Development"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

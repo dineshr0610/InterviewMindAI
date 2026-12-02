@@ -1,0 +1,85 @@
+{
+  "id": "ml_gaussian_nb_predict",
+  "title": "Gaussian Naive Bayes From Scratch",
+  "kind": "function",
+  "statement": "Fit a Gaussian naive Bayes classifier on the training data and predict a label for every query.\n\n**Fit.** For each class `c` (every distinct training label): prior `P(c) = count_c / n`; for each feature `j`\nthe class mean `mu_cj` and the **population** variance `var_cj` (divide by `count_c`). To avoid zero variances\nadd `eps = 1e-9 * V` to every `var_cj`, where `V` is the largest population variance of any feature over the\n**whole** training set; if `V` is 0 use `eps = 1e-9`.\n\n**Predict.** For a query `x` the score of class `c` is\n\n`ln P(c) + sum_j [ -0.5 * ln(2 * pi * var_cj) - (x_j - mu_cj)^2 / (2 * var_cj) ]`\n\nPredict the class with the highest score; on an exact tie choose the lexicographically smallest label.\nReturn the predictions in query order.",
+  "description": null,
+  "input_format": "train_points: float[][] (n x d); train_labels: string[] (n); queries: float[][] (q x d).",
+  "output_format": "string[] of length q.",
+  "constraints": "1 <= n <= 2000; 1 <= d <= 20; 0 <= q <= 500; |values| <= 10^4.",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 25,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "ml_algorithms",
+  "topics": [
+    "ml_algorithms",
+    "statistics"
+  ],
+  "signature": {
+    "function": "gaussian_nb_predict",
+    "params": [
+      {
+        "name": "train_points",
+        "type": "float[][]"
+      },
+      {
+        "name": "train_labels",
+        "type": "string[]"
+      },
+      {
+        "name": "queries",
+        "type": "float[][]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact",
+    "abs_tol": 1e-06
+  },
+  "examples": [
+    {"args":[[[0.0],[2.0],[10.0],[12.0]],["a","a","b","b"],[[1.0],[11.0]]],"expected":["a","b"],"explanation":"Class a has mean 1 and variance 1, class b mean 11 and variance 1, equal priors: 1.0 is closest to a and 11.0 to b."},
+    {"args":[[[1.0],[1.0],[1.0],[5.0]],["x","x","x","y"],[[1.0],[5.0]]],"expected":["x","y"],"explanation":"Class x is constant at 1 and class y constant at 5, so their variances are just eps. Each query matches exactly one class mean and wins by a huge margin."}
+  ],
+  "tests": [
+    {"args":[[[3.0,3.0]],["solo"],[[0.0,0.0],[3.0,3.0]]],"expected":["solo","solo"]},
+    {"args":[[[0.0],[0.0],[0.0],[0.0]],["b","a","b","a"],[[0.0],[7.0]]],"expected":["a","a"]},
+    {"args":[[[0.0],[1.0],[0.0],[1.0],[0.5]],["a","a","b","b","b"],[[0.5],[3.0]]],"expected":["b","a"]},
+    {"args":[[[0.0,5.0],[1.0,5.0],[0.0,-5.0],[1.0,-5.0]],["up","up","down","down"],[[0.5,4.0],[0.5,-0.1],[0.5,0.1]]],"expected":["up","down","up"]},
+    {"args":[[[0.0],[4.0],[1.0],[3.0],[2.0]],["wide","wide","narrow","narrow","narrow"],[[2.0],[-1.0],[5.0]]],"expected":["narrow","wide","wide"]},
+    {"args":[[[1.0],[2.0]],["A","b"],[]],"expected":[]},
+    {"args":[[[-2.57,0.97],[-0.91,0.8],[1.71,0.67],[-2.13,-0.7],[-0.95,-1.47],[0.03,-0.08],[-1.22,0.32],[2.03,-0.38],[-0.1,-1.24],[0.5,-1.7],[1.2,-0.75],[-0.97,-0.73],[-1.2,-0.09],[-0.19,-0.43],[2.36,0.38],[-0.04,-0.1],[0.7,0.82],[0.41,0.32],[0.43,-0.51],[0.86,-1.35],[0.92,0.78],[-0.53,-0.13],[-0.66,0.24],[-0.18,0.63],[-0.77,-0.03],[2.49,1.39],[4.9,-0.17],[2.75,0.68],[3.25,-0.98],[7.41,0.28],[4.27,0.63],[3.99,-0.34],[3.42,1.13],[4.13,2.17],[4.34,0.37],[5.5,1.72],[4.13,0.4],[3.83,0.66],[6.81,1.21],[2.48,1.83],[4.55,0.93],[5.24,0.28],[4.26,2.15],[0.56,1.76],[3.96,1.74],[2.96,2.33],[3.53,-0.16],[3.94,0.57],[3.7,2.45],[3.45,0.79],[9.43,4.01],[10.67,2.72],[8.32,3.66],[10.07,3.91],[9.4,2.4],[8.92,3.8],[8.9,2.61],[9.03,2.81],[8.9,3.11],[6.78,2.67],[8.46,4.55],[9.14,2.69],[5.54,3.17],[7.88,4.51],[6.62,2.45],[8.67,3.33],[7.57,3.27],[8.99,2.94],[8.64,2.54],[8.12,2.82],[8.22,3.14],[8.24,2.72],[7.95,3.14],[8.59,2.19],[6.51,3.7]],["low","low","low","low","low","low","low","low","low","low","low","low","low","low","low","low","low","low","low","low","low","low","low","low","low","mid","mid","mid","mid","mid","mid","mid","mid","mid","mid","mid","mid","mid","mid","mid","mid","mid","mid","mid","mid","mid","mid","mid","mid","mid","high","high","high","high","high","high","high","high","high","high","high","high","high","high","high","high","high","high","high","high","high","high","high","high","high"],[[9.31,-0.89],[9.1,1.79],[2.86,1.14],[4.17,-1.46],[9.01,2.51],[4.32,4.29],[9.06,1.96],[-0.32,4.24],[3.83,4.64],[7.61,3.29],[3.63,2.41],[8.47,2.51],[3.96,-0.2],[5.9,-1.03],[0.22,3.39],[8.19,-1.54],[-1.49,4.76],[6.1,-0.42],[0.01,-1.41],[2.67,2.48],[3.05,0.16],[6.98,-0.94],[9.97,0.96],[-0.3,1.62],[2.41,3.8],[-1.97,4.14],[1.99,-0.7],[8.7,0.08],[0.08,2.75],[-1.83,0.13]]],"expected":["mid","high","mid","mid","high","mid","high","mid","mid","high","mid","high","mid","mid","mid","mid","mid","mid","low","mid","mid","mid","high","low","mid","mid","low","mid","mid","low"]}
+  ],
+  "reference_time_complexity": "O((n + q * k) * d) for k classes",
+  "reference_space_complexity": "O(k * d)",
+  "optimal_approach": "Group rows by label in one pass accumulating counts, sums and sums of squares (or two passes for a stable variance). Compute eps from the global per-feature variances, add it, and score each query in log space for every class, keeping the best score with the stated tie rule.",
+  "common_mistakes": [
+    "Multiplying raw densities instead of adding logs, underflowing to zero.",
+    "Using the sample variance (n - 1) instead of the population variance.",
+    "Computing eps per class instead of from the whole training set.",
+    "Forgetting the log prior.",
+    "Dividing by zero for a feature that is constant inside a class."
+  ],
+  "hints": [
+    "Work with log-likelihoods; the constant -0.5 * ln(2 * pi * var) matters because variances differ by class."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "ml_gaussian_nb_predict"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Machine Learning",
+    "Classification",
+    "Supervised Learning",
+    "Model Training"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

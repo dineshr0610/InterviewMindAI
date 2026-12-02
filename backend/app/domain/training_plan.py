@@ -101,7 +101,7 @@ def build_stage_scores(
         "communication": _stage(communication_performance * 10 if communication_performance is not None else None,
                                 "stage2_communication_analysis", "Clarity, structure and fluency indicators"),
         "coding": _stage(coding_score * 10 if isinstance(coding_score, (int, float)) else None, "stage3_sandbox",
-                         (f"{coding.get('passed')}/{coding.get('total')} tests passed" if coding else "Coding test not taken")),
+                         (_coding_detail(coding) if coding else "Coding test not taken")),
     }
     measured = {k: v["score"] for k, v in stages.items() if v["measured"]}
     weight_total = sum(STAGE_WEIGHTS[k] for k in measured)
@@ -113,6 +113,14 @@ def build_stage_scores(
         "weights": STAGE_WEIGHTS,
         "complete": len(measured) == len(STAGE_WEIGHTS),
     }
+
+
+def _coding_detail(coding: Dict[str, Any]) -> str:
+    rnd = coding.get("coding_round")
+    if rnd:
+        return (f"{rnd.get('problems_completed')}/{len(rnd.get('problems') or [])} problems submitted, "
+                f"{coding.get('passed')}/{coding.get('total')} tests passed")
+    return f"{coding.get('passed')}/{coding.get('total')} tests passed"
 
 
 def build_training_plan(
@@ -127,7 +135,8 @@ def build_training_plan(
     """Prioritised focus areas, each linked to the evidence that produced it, spread over ``weeks``."""
     candidates: List[Dict[str, Any]] = []
 
-    def add(label: str, reason: str, priority: int) -> None:
+    def add(label: str, reason: str, priority: int, *, practice: Optional[List[str]] = None,
+            target: Optional[str] = None) -> None:
         if not label:
             return
         key = label.strip().lower()
@@ -141,27 +150,62 @@ def build_training_plan(
             "priority": priority,
             "topic_id": topic["id"] if topic else None,
             "resources": (topic or {}).get("resources", []),
-            "practice": (topic or {}).get("practice", []) or [f"Write and explain a small example that uses {label.strip()}."],
+            "practice": practice or (topic or {}).get("practice", [])
+                        or [f"Write and explain a small example that uses {label.strip()}."],
+            # A measurable goal for the next attempt, so progress can be checked rather than assumed.
+            "target": target,
         })
 
+    rnd = (coding or {}).get("coding_round")
+    recommended = (rnd or {}).get("recommended_practice") or []
+
+    def coding_problems_for(area: str) -> List[str]:
+        return [f"Solve \"{p['title']}\" ({p.get('difficulty', '?')})" for p in recommended
+                if area in (p.get("topics") or [])][:3]
+
     for item in sorted(weak_topics, key=lambda w: w.get("score", 10)):
-        add(item["topic"], f"Scored {item['score']}/10 in the technical interview", 1)
+        add(item["topic"], f"Scored {item['score']}/10 in the technical interview", 1,
+            target=f"Score at least 7/10 on {item['topic']} questions in the next mock interview (now {item['score']}/10)")
     for m in misconceptions[:4]:
         topic = match_topic(m)
-        add(topic["id"].replace("_", " ") if topic else m[:80], f"Misconception detected: {m[:160]}", 1)
-    if coding and coding.get("total"):
+        claim = m.strip().rstrip(".")[:160]
+        add(topic["id"].replace("_", " ") if topic else f"Misconception: {claim[:80]}",
+            f"Misconception detected: {claim}", 1,
+            practice=[f"Explain why this is wrong: \"{claim}\". State the correct behaviour and give a concrete example."]
+                     + ((topic or {}).get("practice") or [])[:1],
+            target="Answer a follow-up on this point correctly in the next mock interview")
+    if rnd:
+        perf = rnd.get("skill_performance") or {}
+        for area in rnd.get("weak_areas") or []:
+            score = perf.get(area, {}).get("score")
+            add(area, f"Coding round: {score}/100 on {area} problems", 1,
+                practice=coding_problems_for(area) or None,
+                target=f"Score at least 70/100 on two {area} coding problems (now {score}/100)")
+        cu = rnd.get("complexity_understanding") or {}
+        if cu.get("rate") is not None and cu["rate"] < 0.6:
+            add("algorithms and complexity", f"Only {cu['met_expected']}/{cu['assessed']} solutions met the expected complexity", 2,
+                target="Meet the expected time complexity on at least 60% of submitted solutions in the next coding round")
+    elif coding and coding.get("total"):
         if coding.get("passed", 0) < coding.get("total", 0):
             add(coding.get("coding_topic") or "algorithms",
-                f"Coding test: {coding.get('passed')}/{coding.get('total')} tests passed", 1)
+                f"Coding test: {coding.get('passed')}/{coding.get('total')} tests passed", 1,
+                target="Pass all hidden tests of a problem on this topic")
         elif coding.get("complexity_score", 10) < 10:
-            add("algorithms and complexity", "Coding solution was correct but less efficient than the reference", 2)
+            add("algorithms and complexity", "Coding solution was correct but less efficient than the reference", 2,
+                target="Match the reference complexity on the next coding problem")
     for skill in (skill_gaps.get("missing_skills") or [])[:6]:
-        add(skill, "Required for the selected role but not evidenced on the resume", 2)
+        add(skill, "Required for the selected role but not evidenced on the resume", 2,
+            target=f"Build one small project or task that uses {skill} and describe it on the resume")
     for concept in (skill_gaps.get("weak_concepts") or [])[:4]:
-        add(concept, "Concept the evaluator reported as missing or weak", 3)
+        # The evaluator phrases gaps as "Missing trade-offs" / "Lacks error handling": keep only the concept.
+        name = re.sub(r"^(missing|lacks?|no|weak|limited|insufficient)\s+", "", str(concept).strip(), flags=re.I)
+        add(name, f"The evaluator reported this as missing or weak in your answers: {concept}", 3,
+            practice=[f"Prepare a short spoken answer that covers {name}, with one concrete example."],
+            target=f"Cover {name} unprompted in your next mock interview answers")
     comm = (stage_scores.get("stages") or {}).get("communication", {})
     if comm.get("measured") and comm.get("score") is not None and comm["score"] < 60:
-        add("communication", f"Communication indicator {comm['score']}/100", 2)
+        add("communication", f"Communication indicator {comm['score']}/100", 2,
+            target="Reach a communication indicator of at least 60/100")
 
     candidates.sort(key=lambda c: c["priority"])
     focus = candidates[:8]
@@ -178,6 +222,9 @@ def build_training_plan(
         })
     for c in focus:
         c.pop("key", None)
+    if recommended:
+        for c in focus:
+            c["coding_practice"] = [p["title"] for p in recommended if c["focus"] in (p.get("topics") or [])][:3]
     return {
         "focus_areas": focus,
         "schedule": schedule,

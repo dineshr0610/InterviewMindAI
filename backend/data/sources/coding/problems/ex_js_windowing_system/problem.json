@@ -1,0 +1,351 @@
+{
+  "id": "ex_js_windowing_system",
+  "title": "JavaScript Classes: Windowing System",
+  "kind": "function",
+  "statement": "Simulate windows on an 800 x 600 screen using JavaScript prototypes and classes. Position (0, 0) is the upper-left\ncorner; x grows to the right and y downwards.\n\n1. `Size` - a constructor function (prototype syntax encouraged) with fields `width` and `height` (defaults 80 and 60)\n   and a method `resize(newWidth, newHeight)`.\n2. `Position` - a constructor function with fields `x` and `y` (defaults 0 and 0) and a method `move(newX, newY)`.\n3. `ProgramWindow` - a class whose constructor takes **no parameters** and sets `screenSize` to `new Size(800, 600)`,\n   `size` to a default `Size` and `position` to a default `Position`.\n4. `ProgramWindow.prototype.resize(newSize)` - take a `Size`; clip width and height to at least 1 and at most the space\n   left between the window position and the screen edge (`screenSize.width - position.x`, likewise for height).\n5. `ProgramWindow.prototype.move(newPosition)` - take a `Position`; clip x and y to at least 0 and at most\n   `screenSize.width - size.width` (likewise for y).\n6. `changeWindow(programWindow)` - resize the given window to 400 x 300, move it to (100, 150) and return the **same**\n   window instance.",
+  "input_format": "Implement the functions/classes described above in JavaScript (plain script, no import/export). A hidden test driver calls them; values that are undefined are reported as null.",
+  "output_format": "Return values as described; the driver checks values, object identity, thrown error classes and side effects.",
+  "constraints": "All sizes and positions are integers in [-10^4, 10^4].",
+  "difficulty": "easy",
+  "interview_level": "intermediate",
+  "estimated_minutes": 25,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "javascript",
+  "topics": [
+    "javascript",
+    "oop"
+  ],
+  "signature": {
+    "function": "run_case",
+    "params": [
+      {
+        "name": "task",
+        "type": "string"
+      },
+      {
+        "name": "args",
+        "type": "json"
+      }
+    ],
+    "returns": "json"
+  },
+  "languages": [
+    "javascript"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "size_new",
+        [
+          110,
+          220
+        ]
+      ],
+      "expected": [
+        110,
+        220
+      ],
+      "explanation": "new Size(110, 220) stores width 110 and height 220."
+    },
+    {
+      "args": [
+        "ops",
+        [
+          [
+            "move",
+            710,
+            525
+          ],
+          [
+            "resize",
+            1000,
+            1000
+          ]
+        ]
+      ],
+      "expected": {
+        "size": [
+          90,
+          75
+        ],
+        "position": [
+          710,
+          525
+        ]
+      },
+      "explanation": "At (710, 525) only 90 x 75 pixels remain before the screen edge, so the resize is clipped."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "size_new",
+        []
+      ],
+      "expected": [
+        80,
+        60
+      ]
+    },
+    {
+      "args": [
+        "size_resize",
+        [
+          110,
+          220,
+          120,
+          330
+        ]
+      ],
+      "expected": [
+        120,
+        330
+      ]
+    },
+    {
+      "args": [
+        "position_new",
+        [
+          10,
+          20
+        ]
+      ],
+      "expected": [
+        10,
+        20
+      ]
+    },
+    {
+      "args": [
+        "position_new",
+        []
+      ],
+      "expected": [
+        0,
+        0
+      ]
+    },
+    {
+      "args": [
+        "position_move",
+        [
+          10,
+          20,
+          30,
+          40
+        ]
+      ],
+      "expected": [
+        30,
+        40
+      ]
+    },
+    {
+      "args": [
+        "window_new",
+        []
+      ],
+      "expected": {
+        "sizeIsSize": true,
+        "positionIsPosition": true,
+        "screen": [
+          800,
+          600
+        ],
+        "size": [
+          80,
+          60
+        ],
+        "position": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "args": [
+        "window_ignores_params",
+        []
+      ],
+      "expected": {
+        "size": [
+          80,
+          60
+        ],
+        "position": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "args": [
+        "ops",
+        [
+          [
+            "resize",
+            300,
+            200
+          ]
+        ]
+      ],
+      "expected": {
+        "size": [
+          300,
+          200
+        ],
+        "position": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "args": [
+        "ops",
+        [
+          [
+            "resize",
+            0,
+            -10
+          ]
+        ]
+      ],
+      "expected": {
+        "size": [
+          1,
+          1
+        ],
+        "position": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "args": [
+        "ops",
+        [
+          [
+            "move",
+            525,
+            450
+          ]
+        ]
+      ],
+      "expected": {
+        "size": [
+          80,
+          60
+        ],
+        "position": [
+          525,
+          450
+        ]
+      }
+    },
+    {
+      "args": [
+        "ops",
+        [
+          [
+            "move",
+            -20,
+            -10
+          ]
+        ]
+      ],
+      "expected": {
+        "size": [
+          80,
+          60
+        ],
+        "position": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "args": [
+        "ops",
+        [
+          [
+            "resize",
+            100,
+            100
+          ],
+          [
+            "move",
+            750,
+            650
+          ]
+        ]
+      ],
+      "expected": {
+        "size": [
+          100,
+          100
+        ],
+        "position": [
+          700,
+          500
+        ]
+      }
+    },
+    {
+      "args": [
+        "change",
+        []
+      ],
+      "expected": {
+        "sameInstance": true,
+        "size": [
+          400,
+          300
+        ],
+        "position": [
+          100,
+          150
+        ]
+      }
+    }
+  ],
+  "reference_time_complexity": "O(1) per call",
+  "reference_space_complexity": "O(1)",
+  "optimal_approach": "Define Size and Position as functions that assign fields from parameters with default values, and add resize/move on their prototypes. ProgramWindow creates fresh Size/Position instances in its constructor. resize and move clamp each coordinate with Math.max/Math.min against the screen size and the other property. changeWindow calls both methods and returns its argument.",
+  "common_mistakes": [
+    "Using the arguments passed to new ProgramWindow(...) (the constructor takes none)",
+    "Clamping resize against the screen size only, ignoring the current position",
+    "Sharing one default Size object between windows",
+    "Returning a new window from changeWindow instead of the same instance"
+  ],
+  "hints": [
+    "Math.min(Math.max(value, low), high) clamps a value."
+  ],
+  "source": {
+    "id": "exercism_javascript",
+    "url": "https://github.com/exercism/javascript/tree/e9f371a689e9393d0903b944da8a2d3deb4a7841/exercises/concept/windowing-system",
+    "attribution": "Adapted from exercism/javascript (windowing-system), Copyright (c) Exercism, MIT License.",
+    "original_id": "javascript/windowing-system@e9f371a689e9393d0903b944da8a2d3deb4a7841",
+    "license_url": "https://github.com/exercism/javascript/blob/e9f371a689e9393d0903b944da8a2d3deb4a7841/LICENSE"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "JavaScript",
+    "Object Oriented Programming"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "external",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "javascript": "function Size(width = 80, height = 60) {\n  // define the fields and add resize on Size.prototype\n}\n\nfunction Position(x = 0, y = 0) {\n  // define the fields and add move on Position.prototype\n}\n\nclass ProgramWindow {\n  constructor() {}\n}\n\nfunction changeWindow(programWindow) {\n  throw new Error(\"Implement the changeWindow function\");\n}\n"
+  },
+  "drivers": {
+    "javascript": "function snapshot(w) {\n  return { size: [w.size.width, w.size.height], position: [w.position.x, w.position.y] };\n}\n\nfunction runCase(task, args) {\n  switch (task) {\n    case \"size_new\": { const s = args.length ? new Size(...args) : new Size(); return [s.width, s.height]; }\n    case \"size_resize\": { const s = new Size(args[0], args[1]); s.resize(args[2], args[3]); return [s.width, s.height]; }\n    case \"position_new\": { const p = args.length ? new Position(...args) : new Position(); return [p.x, p.y]; }\n    case \"position_move\": { const p = new Position(args[0], args[1]); p.move(args[2], args[3]); return [p.x, p.y]; }\n    case \"window_new\": {\n      const w = new ProgramWindow();\n      return { sizeIsSize: w.size instanceof Size, positionIsPosition: w.position instanceof Position,\n               screen: [w.screenSize.width, w.screenSize.height], ...snapshot(w) };\n    }\n    case \"window_ignores_params\": { const w = new ProgramWindow(new Size(500, 400), new Position(25, 15)); return snapshot(w); }\n    case \"ops\": {\n      const w = new ProgramWindow();\n      for (const [op, a, b] of args) {\n        if (op === \"resize\") w.resize(new Size(a, b)); else w.move(new Position(a, b));\n      }\n      return snapshot(w);\n    }\n    case \"change\": {\n      const w = new ProgramWindow();\n      const r = changeWindow(w);\n      return { sameInstance: Object.is(r, w), ...snapshot(r) };\n    }\n  }\n  throw new Error(\"unknown task \" + task);\n}\n"
+  }
+}

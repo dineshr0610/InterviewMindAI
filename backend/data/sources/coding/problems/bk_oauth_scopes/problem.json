@@ -1,0 +1,338 @@
+{
+  "id": "bk_oauth_scopes",
+  "title": "OAuth Scope Checks for API Endpoints",
+  "kind": "function",
+  "statement": "A resource server protects its endpoints with OAuth 2.0 access-token scopes. Decide for each request whether the token's scopes are sufficient.\n\n`endpoints` maps routes to required scopes: each entry is `\"METHOD /path scope1 scope2 ...\"` (all listed scopes are required; an endpoint may list none). Paths are matched exactly.\n\nA token carries a space-separated scope string. Scopes **imply** others:\n- `<resource>:write` implies `<resource>:read` (e.g. `orders:write` grants `orders:read`);\n- `<resource>:admin` implies `<resource>:write` and `<resource>:read`;\n- `admin` implies every scope.\n\nEach request is `[method_path, token_scopes, token_state]` where `token_state` is `valid`, `expired` or `missing`. Answer:\n- `\"404\"` if no endpoint has this method and path;\n- `\"401 invalid_token\"` if the token is `missing` or `expired`;\n- `\"403 insufficient_scope <s1> <s2> ...\"` listing the required scopes that are not granted (in the order the endpoint lists them);\n- `\"200\"` otherwise.\n\nScope strings may contain repeated spaces; empty items are ignored. Scopes are case-sensitive.",
+  "description": null,
+  "input_format": "endpoints: list of \"METHOD /path scopes...\"; requests: list of [method_path, token_scopes, token_state]",
+  "output_format": "list of answers, one per request",
+  "constraints": "0 <= len(endpoints) <= 200 (unique method+path); 0 <= len(requests) <= 5000; at most 30 scopes per token; scopes match [a-z_]+(:[a-z_]+)?",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 15,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "authentication",
+  "topics": [
+    "authentication",
+    "rest_api",
+    "hashing"
+  ],
+  "signature": {
+    "function": "check_scopes",
+    "params": [
+      {
+        "name": "endpoints",
+        "type": "string[]"
+      },
+      {
+        "name": "requests",
+        "type": "string[][]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "GET /orders orders:read",
+          "POST /orders orders:write",
+          "POST /refunds orders:write payments:write",
+          "GET /health",
+          "DELETE /users users:admin"
+        ],
+        [
+          [
+            "GET /orders",
+            "orders:write",
+            "valid"
+          ],
+          [
+            "POST /refunds",
+            "orders:admin payments:read",
+            "valid"
+          ],
+          [
+            "GET /orders",
+            "",
+            "missing"
+          ],
+          [
+            "PUT /orders",
+            "admin",
+            "valid"
+          ]
+        ]
+      ],
+      "expected": [
+        "200",
+        "403 insufficient_scope payments:write",
+        "401 invalid_token",
+        "404"
+      ],
+      "explanation": "orders:write implies orders:read. orders:admin covers orders:write but payments:read does not cover payments:write. A missing token is 401. PUT /orders is not a route."
+    },
+    {
+      "args": [
+        [
+          "GET /orders orders:read",
+          "POST /orders orders:write",
+          "POST /refunds orders:write payments:write",
+          "GET /health",
+          "DELETE /users users:admin"
+        ],
+        [
+          [
+            "GET /health",
+            "",
+            "valid"
+          ],
+          [
+            "DELETE /users",
+            "admin",
+            "valid"
+          ],
+          [
+            "DELETE /users",
+            "users:write",
+            "valid"
+          ],
+          [
+            "POST /orders",
+            "orders:write",
+            "expired"
+          ]
+        ]
+      ],
+      "expected": [
+        "200",
+        "200",
+        "403 insufficient_scope users:admin",
+        "401 invalid_token"
+      ],
+      "explanation": "An endpoint without scopes only needs a valid token. admin grants everything. users:write does not imply users:admin. Expired tokens are rejected before scopes are checked."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          "GET /orders orders:read",
+          "POST /orders orders:write",
+          "POST /refunds orders:write payments:write",
+          "GET /health",
+          "DELETE /users users:admin"
+        ],
+        []
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        [],
+        [
+          [
+            "GET /x",
+            "admin",
+            "valid"
+          ]
+        ]
+      ],
+      "expected": [
+        "404"
+      ]
+    },
+    {
+      "args": [
+        [
+          "GET /orders orders:read",
+          "POST /orders orders:write",
+          "POST /refunds orders:write payments:write",
+          "GET /health",
+          "DELETE /users users:admin"
+        ],
+        [
+          [
+            "POST /refunds",
+            "",
+            "valid"
+          ],
+          [
+            "POST /refunds",
+            "payments:write",
+            "valid"
+          ],
+          [
+            "POST /refunds",
+            "  orders:write   payments:admin ",
+            "valid"
+          ]
+        ]
+      ],
+      "expected": [
+        "403 insufficient_scope orders:write payments:write",
+        "403 insufficient_scope orders:write",
+        "200"
+      ]
+    },
+    {
+      "args": [
+        [
+          "GET /orders orders:read",
+          "POST /orders orders:write",
+          "POST /refunds orders:write payments:write",
+          "GET /health",
+          "DELETE /users users:admin"
+        ],
+        [
+          [
+            "GET /orders",
+            "orders:readonly",
+            "valid"
+          ],
+          [
+            "GET /orders",
+            "reorders:read",
+            "valid"
+          ],
+          [
+            "GET /orders",
+            "ORDERS:READ",
+            "valid"
+          ],
+          [
+            "GET /orders",
+            "orders",
+            "valid"
+          ]
+        ]
+      ],
+      "expected": [
+        "403 insufficient_scope orders:read",
+        "403 insufficient_scope orders:read",
+        "403 insufficient_scope orders:read",
+        "403 insufficient_scope orders:read"
+      ]
+    },
+    {
+      "args": [
+        [
+          "GET /orders orders:read",
+          "POST /orders orders:write",
+          "POST /refunds orders:write payments:write",
+          "GET /health",
+          "DELETE /users users:admin"
+        ],
+        [
+          [
+            "GET /orders/",
+            "orders:read",
+            "valid"
+          ],
+          [
+            "get /orders",
+            "orders:read",
+            "valid"
+          ],
+          [
+            "GET /health",
+            "",
+            "expired"
+          ]
+        ]
+      ],
+      "expected": [
+        "404",
+        "404",
+        "401 invalid_token"
+      ]
+    },
+    {
+      "args": [
+        [
+          "GET /report reports:read audit:read billing:read"
+        ],
+        [
+          [
+            "GET /report",
+            "audit:admin",
+            "valid"
+          ],
+          [
+            "GET /report",
+            "billing:write reports:write audit:write",
+            "valid"
+          ],
+          [
+            "GET /report",
+            "admins",
+            "valid"
+          ]
+        ]
+      ],
+      "expected": [
+        "403 insufficient_scope reports:read billing:read",
+        "200",
+        "403 insufficient_scope reports:read audit:read billing:read"
+      ]
+    },
+    {
+      "args": [
+        [
+          "PUT /cfg cfg:admin cfg:read"
+        ],
+        [
+          [
+            "PUT /cfg",
+            "cfg:write",
+            "valid"
+          ],
+          [
+            "PUT /cfg",
+            "cfg:admin",
+            "valid"
+          ],
+          [
+            "PUT /cfg",
+            "cfg:read cfg:read",
+            "valid"
+          ]
+        ]
+      ],
+      "expected": [
+        "403 insufficient_scope cfg:admin",
+        "200",
+        "403 insufficient_scope cfg:admin"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(requests * scopes)",
+  "reference_space_complexity": "O(endpoints + scopes)",
+  "optimal_approach": "Index endpoints by \"METHOD /path\". For a request, expand the token scopes into the set of granted scopes (adding the implied read/write scopes, and a global flag for admin), then list the required scopes that are not granted in endpoint order. Check 404, then 401, then 403.",
+  "common_mistakes": [
+    "Checking scopes before rejecting an expired or missing token (401 must come first).",
+    "Treating orders:read as implying orders:write.",
+    "Using substring checks so that orders:read also matches orders:readonly or reorders:read.",
+    "Reporting only the first missing scope.",
+    "Splitting the scope string on single spaces and keeping empty scopes."
+  ],
+  "hints": [],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "bk_oauth_scopes"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Authorization"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

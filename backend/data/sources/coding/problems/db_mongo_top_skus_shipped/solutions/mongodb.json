@@ -1,0 +1,57 @@
+{
+  "collection": "orders",
+  "aggregate": [
+    {
+      "$match": {
+        "status": {
+          "$in": [
+            "shipped",
+            "delivered"
+          ]
+        }
+      }
+    },
+    {
+      "$unwind": "$items"
+    },
+    {
+      "$group": {
+        "_id": "$items.sku",
+        "units": {
+          "$sum": "$items.qty"
+        },
+        "revenue": {
+          "$sum": {
+            "$multiply": [
+              "$items.qty",
+              "$items.unit_price"
+            ]
+          }
+        },
+        "order_ids": {
+          "$addToSet": "$_id"
+        }
+      }
+    },
+    {
+      "$project": {
+        "_id": 0,
+        "sku": "$_id",
+        "units": 1,
+        "revenue": 1,
+        "orders": {
+          "$size": "$order_ids"
+        }
+      }
+    },
+    {
+      "$sort": {
+        "revenue": -1,
+        "sku": 1
+      }
+    },
+    {
+      "$limit": 3
+    }
+  ]
+}

@@ -20,7 +20,10 @@ REQUIRED = {"id", "title", "roles", "difficulty", "language", "function_name", "
 def _reference(problem):
     source = problem["reference_solution_code"]
     namespace: dict = {}
-    exec(compile(source, f"<reference:{problem['id']}>", "exec"), namespace)  # trusted project code
+    exec(compile(source, f"<reference:{problem['id']}>", "exec", dont_inherit=True), namespace)  # no __future__ leak  # trusted project code
+    driver = (problem.get("drivers") or {}).get("python")
+    if driver:  # language-specific problems: the hidden driver defines the judged function
+        exec(compile(driver, f"<driver:{problem['id']}>", "exec", dont_inherit=True), namespace)
     return namespace[problem["function_name"]], source
 
 
@@ -41,12 +44,21 @@ def test_every_catalogue_role_has_problems():
         assert sum(role_id in p["roles"] for p in coding.CODING_PROBLEMS) >= 2, role_id
 
 
-@pytest.mark.parametrize("problem", coding.CODING_PROBLEMS, ids=lambda p: p["id"])
+# Python function problems whose primary reference is Python. Every other reference (SQL, MongoDB, Java, C++,
+# JavaScript, Bash ...) is executed in the real sandbox by scripts/coding_dataset.py verify and asserted in
+# tests/test_coding_dataset_v2.py.
+PYTHON_FUNCTION_PROBLEMS = [p for p in coding.CODING_PROBLEMS
+                            if p.get("kind", "function") == "function" and p.get("language") == "python"]
+
+
+@pytest.mark.parametrize("problem", PYTHON_FUNCTION_PROBLEMS, ids=lambda p: p["id"])
 def test_reference_solution_passes_all_tests_in_process(problem):
+    from app.execution.judge import outputs_match
+
     fn, _ = _reference(problem)
     for test in problem["examples"] + problem["hidden_tests"]:
         actual = json.loads(json.dumps(fn(*test["args"])))
-        assert values_equal(actual, test["expected"]), (problem["id"], test, actual)
+        assert outputs_match(actual, test["expected"], problem.get("comparison")), (problem["id"], test, actual)
 
 
 @pytest.mark.parametrize("problem_id", ["two_sum", "lru_cache", "most_similar"])

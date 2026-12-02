@@ -1,0 +1,259 @@
+{
+  "id": "ex_killer_sudoku_helper",
+  "title": "Killer Sudoku Cage Combinations",
+  "kind": "function",
+  "statement": "In Killer Sudoku a cage of `size` cells must contain distinct digits 1-9 that add up to `total`. Some digits may already\nbe known to be impossible for this cage (`exclude`).\n\nReturn every possible combination of digits as a list of digit lists. Each combination is sorted ascending and the list\nof combinations is sorted lexicographically. Digits in `exclude` must not appear. Return an empty list if there is no\ncombination.",
+  "input_format": "total: int, size: int, exclude: int[] (distinct digits 1..9)",
+  "output_format": "int[][]",
+  "constraints": "1 <= size <= 9; 1 <= total <= 45",
+  "difficulty": "easy",
+  "interview_level": "intermediate",
+  "estimated_minutes": 20,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "backtracking",
+  "topics": [
+    "backtracking",
+    "recursion"
+  ],
+  "signature": {
+    "function": "combinations",
+    "params": [
+      {
+        "name": "total",
+        "type": "int"
+      },
+      {
+        "name": "size",
+        "type": "int"
+      },
+      {
+        "name": "exclude",
+        "type": "int[]"
+      }
+    ],
+    "returns": "int[][]"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        1,
+        1,
+        []
+      ],
+      "expected": [
+        [
+          1
+        ]
+      ],
+      "explanation": "1."
+    },
+    {
+      "args": [
+        2,
+        1,
+        []
+      ],
+      "expected": [
+        [
+          2
+        ]
+      ],
+      "explanation": "2."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        3,
+        1,
+        []
+      ],
+      "expected": [
+        [
+          3
+        ]
+      ]
+    },
+    {
+      "args": [
+        4,
+        1,
+        []
+      ],
+      "expected": [
+        [
+          4
+        ]
+      ]
+    },
+    {
+      "args": [
+        5,
+        1,
+        []
+      ],
+      "expected": [
+        [
+          5
+        ]
+      ]
+    },
+    {
+      "args": [
+        6,
+        1,
+        []
+      ],
+      "expected": [
+        [
+          6
+        ]
+      ]
+    },
+    {
+      "args": [
+        7,
+        1,
+        []
+      ],
+      "expected": [
+        [
+          7
+        ]
+      ]
+    },
+    {
+      "args": [
+        8,
+        1,
+        []
+      ],
+      "expected": [
+        [
+          8
+        ]
+      ]
+    },
+    {
+      "args": [
+        9,
+        1,
+        []
+      ],
+      "expected": [
+        [
+          9
+        ]
+      ]
+    },
+    {
+      "args": [
+        45,
+        9,
+        []
+      ],
+      "expected": [
+        [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ]
+      ]
+    },
+    {
+      "args": [
+        7,
+        3,
+        []
+      ],
+      "expected": [
+        [
+          1,
+          2,
+          4
+        ]
+      ]
+    },
+    {
+      "args": [
+        10,
+        2,
+        []
+      ],
+      "expected": [
+        [
+          1,
+          9
+        ],
+        [
+          2,
+          8
+        ],
+        [
+          3,
+          7
+        ],
+        [
+          4,
+          6
+        ]
+      ]
+    },
+    {
+      "args": [
+        10,
+        2,
+        [
+          1,
+          4
+        ]
+      ],
+      "expected": [
+        [
+          2,
+          8
+        ],
+        [
+          3,
+          7
+        ]
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(C(9, size))",
+  "reference_space_complexity": "O(size)",
+  "optimal_approach": "Backtrack over digits in increasing order, choosing each allowed digit at most once and pruning when the running sum exceeds the total or not enough digits remain. Generating in increasing order yields sorted combinations in lexicographic order automatically. A bitmask loop over all 512 subsets also works.",
+  "common_mistakes": [
+    "Allowing the same digit twice",
+    "Producing permutations instead of combinations",
+    "Ignoring the excluded digits",
+    "Wrong output order"
+  ],
+  "hints": [
+    "Only 2^9 = 512 subsets of digits exist."
+  ],
+  "source": {
+    "id": "exercism_problem_specifications",
+    "url": "https://github.com/exercism/problem-specifications/tree/58a752d5d7678acddf1e8b11009319eaec364520/exercises/killer-sudoku-helper",
+    "attribution": "Adapted from exercism/problem-specifications (killer-sudoku-helper), Copyright (c) Exercism, MIT License.",
+    "original_id": "problem-specifications/killer-sudoku-helper@58a752d5d7678acddf1e8b11009319eaec364520",
+    "license_url": "https://github.com/exercism/problem-specifications/blob/58a752d5d7678acddf1e8b11009319eaec364520/LICENSE"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Algorithms"
+  ],
+  "exercise_type": "dsa",
+  "content_type": "external",
+  "collected_on": "2026-12-01"
+}

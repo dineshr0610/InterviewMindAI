@@ -1,0 +1,1632 @@
+{
+ "id": "js_selector_engine",
+ "title": "CSS Selector Matching Over an Element Tree",
+ "kind": "function",
+ "statement": "Implement `querySelectorAll(root, selector)` for a document tree given as data (there is no browser DOM in the sandbox). Return the **pre-order indices** of all matching elements in document order (the root has index 0; its first child 1, and so on depth-first). The root itself can match.\n\nElement: `{ tag, attrs?: { name: value }, children?: [elements] }`. Tags are lower-case; type selectors match case-insensitively. Attribute names and values are case-sensitive. `id` and `class` are ordinary attributes; `class` holds space-separated class names.\n\nSupported selector syntax:\n- simple selectors: `*`, type (`li`), `#id`, `.class`, `[attr]`, `[attr=value]`, `[attr^=value]`, `[attr$=value]`, `[attr*=value]` (value unquoted or in double quotes; `^=`/`$=`/`*=` with an empty value never match), `:first-child`, `:last-child`, `:nth-child(n)` (n is a positive integer; children are counted from 1 among the parent's element children; the root is neither first nor last child), `:not(<compound>)` (a compound without combinators, may not contain `:not`).\n- compound selectors: a sequence of simple selectors without spaces, e.g. `li.item.active[data-id=\"7\"]:not(.hidden)`.\n- combinators between compounds: descendant (whitespace), child `>`, next sibling `+`, subsequent sibling `~` (with or without surrounding spaces).\n- selector lists separated by `,`; an element matches the list if it matches any selector (each element appears once).\n\nA selector that cannot be parsed with these rules (for example an empty compound, `>>`, an unknown pseudo-class or an unclosed bracket) throws `SyntaxError` with any message; the hidden tests report only the error name.",
+ "description": null,
+ "input_format": "root: the root element; selectors: list of selector strings to evaluate against it",
+ "output_format": "list with one entry per selector: the list of matching pre-order indices as a string like `\"[1,4,5]\"`, or `\"SyntaxError\"`",
+ "constraints": "at most 3000 elements, depth at most 100; selectors at most 200 characters; at most 40 selectors per test",
+ "difficulty": "hard",
+ "interview_level": "advanced",
+ "estimated_minutes": 60,
+ "time_limit_ms": 2000,
+ "memory_limit_mb": 256,
+ "primary_topic": "dom",
+ "topics": [
+  "dom",
+  "trees",
+  "strings"
+ ],
+ "signature": {
+  "function": "run_selectors",
+  "params": [
+   {
+    "name": "root",
+    "type": "json"
+   },
+   {
+    "name": "selectors",
+    "type": "string[]"
+   }
+  ],
+  "returns": "string[]"
+ },
+ "languages": [
+  "javascript",
+  "typescript"
+ ],
+ "comparison": {
+  "mode": "exact"
+ },
+ "examples": [
+  {
+   "args": [
+    {
+     "tag": "html",
+     "children": [
+      {
+       "tag": "body",
+       "attrs": {
+        "class": "page"
+       },
+       "children": [
+        {
+         "tag": "nav",
+         "attrs": {
+          "id": "top"
+         },
+         "children": [
+          {
+           "tag": "a",
+           "attrs": {
+            "href": "/",
+            "class": "brand"
+           }
+          },
+          {
+           "tag": "ul",
+           "attrs": {
+            "class": "menu"
+           },
+           "children": [
+            {
+             "tag": "li",
+             "attrs": {
+              "class": "item active"
+             },
+             "children": [
+              {
+               "tag": "a",
+               "attrs": {
+                "href": "/home"
+               }
+              }
+             ]
+            },
+            {
+             "tag": "li",
+             "attrs": {
+              "class": "item"
+             },
+             "children": [
+              {
+               "tag": "a",
+               "attrs": {
+                "href": "https://x.org",
+                "target": "_blank"
+               }
+              }
+             ]
+            },
+            {
+             "tag": "li",
+             "attrs": {
+              "class": "item hidden",
+              "data-id": "7"
+             }
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "main",
+         "children": [
+          {
+           "tag": "h1"
+          },
+          {
+           "tag": "p",
+           "attrs": {
+            "class": "lead"
+           }
+          },
+          {
+           "tag": "p"
+          },
+          {
+           "tag": "div",
+           "attrs": {
+            "class": "card"
+           },
+           "children": [
+            {
+             "tag": "p",
+             "attrs": {
+              "class": "lead note"
+             }
+            },
+            {
+             "tag": "span"
+            }
+           ]
+          },
+          {
+           "tag": "p",
+           "attrs": {
+            "class": "item-x"
+           }
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    [
+     "li",
+     "ul > li.item:not(.hidden) a",
+     "#top a[href^=\"/\"]"
+    ]
+   ],
+   "expected": [
+    "[5,7,9]",
+    "[6,8]",
+    "[3,6]"
+   ],
+   "explanation": "Indices are pre-order positions: html 0, body 1, nav 2, a 3, ul 4, li 5, a 6, li 7, a 8, li 9, main 10, h1 11, p 12, p 13, div 14, p 15, span 16, p 17."
+  },
+  {
+   "args": [
+    {
+     "tag": "html",
+     "children": [
+      {
+       "tag": "body",
+       "attrs": {
+        "class": "page"
+       },
+       "children": [
+        {
+         "tag": "nav",
+         "attrs": {
+          "id": "top"
+         },
+         "children": [
+          {
+           "tag": "a",
+           "attrs": {
+            "href": "/",
+            "class": "brand"
+           }
+          },
+          {
+           "tag": "ul",
+           "attrs": {
+            "class": "menu"
+           },
+           "children": [
+            {
+             "tag": "li",
+             "attrs": {
+              "class": "item active"
+             },
+             "children": [
+              {
+               "tag": "a",
+               "attrs": {
+                "href": "/home"
+               }
+              }
+             ]
+            },
+            {
+             "tag": "li",
+             "attrs": {
+              "class": "item"
+             },
+             "children": [
+              {
+               "tag": "a",
+               "attrs": {
+                "href": "https://x.org",
+                "target": "_blank"
+               }
+              }
+             ]
+            },
+            {
+             "tag": "li",
+             "attrs": {
+              "class": "item hidden",
+              "data-id": "7"
+             }
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "main",
+         "children": [
+          {
+           "tag": "h1"
+          },
+          {
+           "tag": "p",
+           "attrs": {
+            "class": "lead"
+           }
+          },
+          {
+           "tag": "p"
+          },
+          {
+           "tag": "div",
+           "attrs": {
+            "class": "card"
+           },
+           "children": [
+            {
+             "tag": "p",
+             "attrs": {
+              "class": "lead note"
+             }
+            },
+            {
+             "tag": "span"
+            }
+           ]
+          },
+          {
+           "tag": "p",
+           "attrs": {
+            "class": "item-x"
+           }
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    [
+     "h1 + p",
+     "h1 ~ p",
+     "main > p",
+     "p.lead",
+     ".item"
+    ]
+   ],
+   "expected": [
+    "[12]",
+    "[12,13,17]",
+    "[12,13,17]",
+    "[12,15]",
+    "[5,7,9]"
+   ],
+   "explanation": "`h1 + p` is only the paragraph right after the heading; `~` takes every later sibling paragraph; `.item` must not match the class `item-x`."
+  }
+ ],
+ "tests": [
+  {
+   "args": [
+    {
+     "tag": "html",
+     "children": [
+      {
+       "tag": "body",
+       "attrs": {
+        "class": "page"
+       },
+       "children": [
+        {
+         "tag": "nav",
+         "attrs": {
+          "id": "top"
+         },
+         "children": [
+          {
+           "tag": "a",
+           "attrs": {
+            "href": "/",
+            "class": "brand"
+           }
+          },
+          {
+           "tag": "ul",
+           "attrs": {
+            "class": "menu"
+           },
+           "children": [
+            {
+             "tag": "li",
+             "attrs": {
+              "class": "item active"
+             },
+             "children": [
+              {
+               "tag": "a",
+               "attrs": {
+                "href": "/home"
+               }
+              }
+             ]
+            },
+            {
+             "tag": "li",
+             "attrs": {
+              "class": "item"
+             },
+             "children": [
+              {
+               "tag": "a",
+               "attrs": {
+                "href": "https://x.org",
+                "target": "_blank"
+               }
+              }
+             ]
+            },
+            {
+             "tag": "li",
+             "attrs": {
+              "class": "item hidden",
+              "data-id": "7"
+             }
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "main",
+         "children": [
+          {
+           "tag": "h1"
+          },
+          {
+           "tag": "p",
+           "attrs": {
+            "class": "lead"
+           }
+          },
+          {
+           "tag": "p"
+          },
+          {
+           "tag": "div",
+           "attrs": {
+            "class": "card"
+           },
+           "children": [
+            {
+             "tag": "p",
+             "attrs": {
+              "class": "lead note"
+             }
+            },
+            {
+             "tag": "span"
+            }
+           ]
+          },
+          {
+           "tag": "p",
+           "attrs": {
+            "class": "item-x"
+           }
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    [
+     "*",
+     "HTML",
+     "body.page",
+     "[target]",
+     "[target=_blank]",
+     "a[href$=\".org\"]",
+     "a[href*=\"ome\"]",
+     "[href^=\"\"]"
+    ]
+   ],
+   "expected": [
+    "[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17]",
+    "[0]",
+    "[1]",
+    "[8]",
+    "[8]",
+    "[8]",
+    "[6]",
+    "[]"
+   ]
+  },
+  {
+   "args": [
+    {
+     "tag": "html",
+     "children": [
+      {
+       "tag": "body",
+       "attrs": {
+        "class": "page"
+       },
+       "children": [
+        {
+         "tag": "nav",
+         "attrs": {
+          "id": "top"
+         },
+         "children": [
+          {
+           "tag": "a",
+           "attrs": {
+            "href": "/",
+            "class": "brand"
+           }
+          },
+          {
+           "tag": "ul",
+           "attrs": {
+            "class": "menu"
+           },
+           "children": [
+            {
+             "tag": "li",
+             "attrs": {
+              "class": "item active"
+             },
+             "children": [
+              {
+               "tag": "a",
+               "attrs": {
+                "href": "/home"
+               }
+              }
+             ]
+            },
+            {
+             "tag": "li",
+             "attrs": {
+              "class": "item"
+             },
+             "children": [
+              {
+               "tag": "a",
+               "attrs": {
+                "href": "https://x.org",
+                "target": "_blank"
+               }
+              }
+             ]
+            },
+            {
+             "tag": "li",
+             "attrs": {
+              "class": "item hidden",
+              "data-id": "7"
+             }
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "main",
+         "children": [
+          {
+           "tag": "h1"
+          },
+          {
+           "tag": "p",
+           "attrs": {
+            "class": "lead"
+           }
+          },
+          {
+           "tag": "p"
+          },
+          {
+           "tag": "div",
+           "attrs": {
+            "class": "card"
+           },
+           "children": [
+            {
+             "tag": "p",
+             "attrs": {
+              "class": "lead note"
+             }
+            },
+            {
+             "tag": "span"
+            }
+           ]
+          },
+          {
+           "tag": "p",
+           "attrs": {
+            "class": "item-x"
+           }
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    [
+     "li:first-child",
+     "li:last-child",
+     "li:nth-child(2)",
+     "main > :nth-child(5)",
+     ":first-child",
+     "html:first-child"
+    ]
+   ],
+   "expected": [
+    "[5]",
+    "[9]",
+    "[7]",
+    "[17]",
+    "[1,2,3,5,6,8,11,15]",
+    "[]"
+   ]
+  },
+  {
+   "args": [
+    {
+     "tag": "html",
+     "children": [
+      {
+       "tag": "body",
+       "attrs": {
+        "class": "page"
+       },
+       "children": [
+        {
+         "tag": "nav",
+         "attrs": {
+          "id": "top"
+         },
+         "children": [
+          {
+           "tag": "a",
+           "attrs": {
+            "href": "/",
+            "class": "brand"
+           }
+          },
+          {
+           "tag": "ul",
+           "attrs": {
+            "class": "menu"
+           },
+           "children": [
+            {
+             "tag": "li",
+             "attrs": {
+              "class": "item active"
+             },
+             "children": [
+              {
+               "tag": "a",
+               "attrs": {
+                "href": "/home"
+               }
+              }
+             ]
+            },
+            {
+             "tag": "li",
+             "attrs": {
+              "class": "item"
+             },
+             "children": [
+              {
+               "tag": "a",
+               "attrs": {
+                "href": "https://x.org",
+                "target": "_blank"
+               }
+              }
+             ]
+            },
+            {
+             "tag": "li",
+             "attrs": {
+              "class": "item hidden",
+              "data-id": "7"
+             }
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "main",
+         "children": [
+          {
+           "tag": "h1"
+          },
+          {
+           "tag": "p",
+           "attrs": {
+            "class": "lead"
+           }
+          },
+          {
+           "tag": "p"
+          },
+          {
+           "tag": "div",
+           "attrs": {
+            "class": "card"
+           },
+           "children": [
+            {
+             "tag": "p",
+             "attrs": {
+              "class": "lead note"
+             }
+            },
+            {
+             "tag": "span"
+            }
+           ]
+          },
+          {
+           "tag": "p",
+           "attrs": {
+            "class": "item-x"
+           }
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    [
+     "nav a, main p, nav a",
+     "div p",
+     "body > p",
+     "nav ~ main h1",
+     "nav+main",
+     "a ~ ul li"
+    ]
+   ],
+   "expected": [
+    "[3,6,8,12,13,15,17]",
+    "[15]",
+    "[]",
+    "[11]",
+    "[10]",
+    "[5,7,9]"
+   ]
+  },
+  {
+   "args": [
+    {
+     "tag": "html",
+     "children": [
+      {
+       "tag": "body",
+       "attrs": {
+        "class": "page"
+       },
+       "children": [
+        {
+         "tag": "nav",
+         "attrs": {
+          "id": "top"
+         },
+         "children": [
+          {
+           "tag": "a",
+           "attrs": {
+            "href": "/",
+            "class": "brand"
+           }
+          },
+          {
+           "tag": "ul",
+           "attrs": {
+            "class": "menu"
+           },
+           "children": [
+            {
+             "tag": "li",
+             "attrs": {
+              "class": "item active"
+             },
+             "children": [
+              {
+               "tag": "a",
+               "attrs": {
+                "href": "/home"
+               }
+              }
+             ]
+            },
+            {
+             "tag": "li",
+             "attrs": {
+              "class": "item"
+             },
+             "children": [
+              {
+               "tag": "a",
+               "attrs": {
+                "href": "https://x.org",
+                "target": "_blank"
+               }
+              }
+             ]
+            },
+            {
+             "tag": "li",
+             "attrs": {
+              "class": "item hidden",
+              "data-id": "7"
+             }
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "main",
+         "children": [
+          {
+           "tag": "h1"
+          },
+          {
+           "tag": "p",
+           "attrs": {
+            "class": "lead"
+           }
+          },
+          {
+           "tag": "p"
+          },
+          {
+           "tag": "div",
+           "attrs": {
+            "class": "card"
+           },
+           "children": [
+            {
+             "tag": "p",
+             "attrs": {
+              "class": "lead note"
+             }
+            },
+            {
+             "tag": "span"
+            }
+           ]
+          },
+          {
+           "tag": "p",
+           "attrs": {
+            "class": "item-x"
+           }
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    [
+     ":not(p)",
+     "p:not(.lead)",
+     "li:not(.item)",
+     ".item.active",
+     ".active.item a",
+     "[data-id=\"7\"]"
+    ]
+   ],
+   "expected": [
+    "[0,1,2,3,4,5,6,7,8,9,10,11,14,16]",
+    "[13,17]",
+    "[]",
+    "[5]",
+    "[6]",
+    "[9]"
+   ]
+  },
+  {
+   "args": [
+    {
+     "tag": "html",
+     "children": [
+      {
+       "tag": "body",
+       "attrs": {
+        "class": "page"
+       },
+       "children": [
+        {
+         "tag": "nav",
+         "attrs": {
+          "id": "top"
+         },
+         "children": [
+          {
+           "tag": "a",
+           "attrs": {
+            "href": "/",
+            "class": "brand"
+           }
+          },
+          {
+           "tag": "ul",
+           "attrs": {
+            "class": "menu"
+           },
+           "children": [
+            {
+             "tag": "li",
+             "attrs": {
+              "class": "item active"
+             },
+             "children": [
+              {
+               "tag": "a",
+               "attrs": {
+                "href": "/home"
+               }
+              }
+             ]
+            },
+            {
+             "tag": "li",
+             "attrs": {
+              "class": "item"
+             },
+             "children": [
+              {
+               "tag": "a",
+               "attrs": {
+                "href": "https://x.org",
+                "target": "_blank"
+               }
+              }
+             ]
+            },
+            {
+             "tag": "li",
+             "attrs": {
+              "class": "item hidden",
+              "data-id": "7"
+             }
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "main",
+         "children": [
+          {
+           "tag": "h1"
+          },
+          {
+           "tag": "p",
+           "attrs": {
+            "class": "lead"
+           }
+          },
+          {
+           "tag": "p"
+          },
+          {
+           "tag": "div",
+           "attrs": {
+            "class": "card"
+           },
+           "children": [
+            {
+             "tag": "p",
+             "attrs": {
+              "class": "lead note"
+             }
+            },
+            {
+             "tag": "span"
+            }
+           ]
+          },
+          {
+           "tag": "p",
+           "attrs": {
+            "class": "item-x"
+           }
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    [
+     "",
+     "ul >",
+     "> li",
+     "li >> a",
+     "li:hover",
+     "[href",
+     "p:not(:not(p))",
+     ".",
+     "a,"
+    ]
+   ],
+   "expected": [
+    "SyntaxError",
+    "SyntaxError",
+    "SyntaxError",
+    "SyntaxError",
+    "SyntaxError",
+    "SyntaxError",
+    "SyntaxError",
+    "SyntaxError",
+    "SyntaxError"
+   ]
+  },
+  {
+   "args": [
+    {
+     "tag": "ul"
+    },
+    [
+     "li",
+     "ul",
+     "ul:first-child",
+     "*"
+    ]
+   ],
+   "expected": [
+    "[]",
+    "[0]",
+    "[]",
+    "[0]"
+   ]
+  },
+  {
+   "args": [
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "lvl",
+      "data-n": "29"
+     },
+     "children": [
+      {
+       "tag": "span",
+       "attrs": {
+        "class": "s2"
+       }
+      },
+      {
+       "tag": "div",
+       "attrs": {
+        "class": "lvl",
+        "data-n": "28"
+       },
+       "children": [
+        {
+         "tag": "span",
+         "attrs": {
+          "class": "s1"
+         }
+        },
+        {
+         "tag": "div",
+         "attrs": {
+          "class": "lvl",
+          "data-n": "27"
+         },
+         "children": [
+          {
+           "tag": "span",
+           "attrs": {
+            "class": "s0"
+           }
+          },
+          {
+           "tag": "div",
+           "attrs": {
+            "class": "lvl",
+            "data-n": "26"
+           },
+           "children": [
+            {
+             "tag": "span",
+             "attrs": {
+              "class": "s2"
+             }
+            },
+            {
+             "tag": "div",
+             "attrs": {
+              "class": "lvl",
+              "data-n": "25"
+             },
+             "children": [
+              {
+               "tag": "span",
+               "attrs": {
+                "class": "s1"
+               }
+              },
+              {
+               "tag": "div",
+               "attrs": {
+                "class": "lvl",
+                "data-n": "24"
+               },
+               "children": [
+                {
+                 "tag": "span",
+                 "attrs": {
+                  "class": "s0"
+                 }
+                },
+                {
+                 "tag": "div",
+                 "attrs": {
+                  "class": "lvl",
+                  "data-n": "23"
+                 },
+                 "children": [
+                  {
+                   "tag": "span",
+                   "attrs": {
+                    "class": "s2"
+                   }
+                  },
+                  {
+                   "tag": "div",
+                   "attrs": {
+                    "class": "lvl",
+                    "data-n": "22"
+                   },
+                   "children": [
+                    {
+                     "tag": "span",
+                     "attrs": {
+                      "class": "s1"
+                     }
+                    },
+                    {
+                     "tag": "div",
+                     "attrs": {
+                      "class": "lvl",
+                      "data-n": "21"
+                     },
+                     "children": [
+                      {
+                       "tag": "span",
+                       "attrs": {
+                        "class": "s0"
+                       }
+                      },
+                      {
+                       "tag": "div",
+                       "attrs": {
+                        "class": "lvl",
+                        "data-n": "20"
+                       },
+                       "children": [
+                        {
+                         "tag": "span",
+                         "attrs": {
+                          "class": "s2"
+                         }
+                        },
+                        {
+                         "tag": "div",
+                         "attrs": {
+                          "class": "lvl",
+                          "data-n": "19"
+                         },
+                         "children": [
+                          {
+                           "tag": "span",
+                           "attrs": {
+                            "class": "s1"
+                           }
+                          },
+                          {
+                           "tag": "div",
+                           "attrs": {
+                            "class": "lvl",
+                            "data-n": "18"
+                           },
+                           "children": [
+                            {
+                             "tag": "span",
+                             "attrs": {
+                              "class": "s0"
+                             }
+                            },
+                            {
+                             "tag": "div",
+                             "attrs": {
+                              "class": "lvl",
+                              "data-n": "17"
+                             },
+                             "children": [
+                              {
+                               "tag": "span",
+                               "attrs": {
+                                "class": "s2"
+                               }
+                              },
+                              {
+                               "tag": "div",
+                               "attrs": {
+                                "class": "lvl",
+                                "data-n": "16"
+                               },
+                               "children": [
+                                {
+                                 "tag": "span",
+                                 "attrs": {
+                                  "class": "s1"
+                                 }
+                                },
+                                {
+                                 "tag": "div",
+                                 "attrs": {
+                                  "class": "lvl",
+                                  "data-n": "15"
+                                 },
+                                 "children": [
+                                  {
+                                   "tag": "span",
+                                   "attrs": {
+                                    "class": "s0"
+                                   }
+                                  },
+                                  {
+                                   "tag": "div",
+                                   "attrs": {
+                                    "class": "lvl",
+                                    "data-n": "14"
+                                   },
+                                   "children": [
+                                    {
+                                     "tag": "span",
+                                     "attrs": {
+                                      "class": "s2"
+                                     }
+                                    },
+                                    {
+                                     "tag": "div",
+                                     "attrs": {
+                                      "class": "lvl",
+                                      "data-n": "13"
+                                     },
+                                     "children": [
+                                      {
+                                       "tag": "span",
+                                       "attrs": {
+                                        "class": "s1"
+                                       }
+                                      },
+                                      {
+                                       "tag": "div",
+                                       "attrs": {
+                                        "class": "lvl",
+                                        "data-n": "12"
+                                       },
+                                       "children": [
+                                        {
+                                         "tag": "span",
+                                         "attrs": {
+                                          "class": "s0"
+                                         }
+                                        },
+                                        {
+                                         "tag": "div",
+                                         "attrs": {
+                                          "class": "lvl",
+                                          "data-n": "11"
+                                         },
+                                         "children": [
+                                          {
+                                           "tag": "span",
+                                           "attrs": {
+                                            "class": "s2"
+                                           }
+                                          },
+                                          {
+                                           "tag": "div",
+                                           "attrs": {
+                                            "class": "lvl",
+                                            "data-n": "10"
+                                           },
+                                           "children": [
+                                            {
+                                             "tag": "span",
+                                             "attrs": {
+                                              "class": "s1"
+                                             }
+                                            },
+                                            {
+                                             "tag": "div",
+                                             "attrs": {
+                                              "class": "lvl",
+                                              "data-n": "9"
+                                             },
+                                             "children": [
+                                              {
+                                               "tag": "span",
+                                               "attrs": {
+                                                "class": "s0"
+                                               }
+                                              },
+                                              {
+                                               "tag": "div",
+                                               "attrs": {
+                                                "class": "lvl",
+                                                "data-n": "8"
+                                               },
+                                               "children": [
+                                                {
+                                                 "tag": "span",
+                                                 "attrs": {
+                                                  "class": "s2"
+                                                 }
+                                                },
+                                                {
+                                                 "tag": "div",
+                                                 "attrs": {
+                                                  "class": "lvl",
+                                                  "data-n": "7"
+                                                 },
+                                                 "children": [
+                                                  {
+                                                   "tag": "span",
+                                                   "attrs": {
+                                                    "class": "s1"
+                                                   }
+                                                  },
+                                                  {
+                                                   "tag": "div",
+                                                   "attrs": {
+                                                    "class": "lvl",
+                                                    "data-n": "6"
+                                                   },
+                                                   "children": [
+                                                    {
+                                                     "tag": "span",
+                                                     "attrs": {
+                                                      "class": "s0"
+                                                     }
+                                                    },
+                                                    {
+                                                     "tag": "div",
+                                                     "attrs": {
+                                                      "class": "lvl",
+                                                      "data-n": "5"
+                                                     },
+                                                     "children": [
+                                                      {
+                                                       "tag": "span",
+                                                       "attrs": {
+                                                        "class": "s2"
+                                                       }
+                                                      },
+                                                      {
+                                                       "tag": "div",
+                                                       "attrs": {
+                                                        "class": "lvl",
+                                                        "data-n": "4"
+                                                       },
+                                                       "children": [
+                                                        {
+                                                         "tag": "span",
+                                                         "attrs": {
+                                                          "class": "s1"
+                                                         }
+                                                        },
+                                                        {
+                                                         "tag": "div",
+                                                         "attrs": {
+                                                          "class": "lvl",
+                                                          "data-n": "3"
+                                                         },
+                                                         "children": [
+                                                          {
+                                                           "tag": "span",
+                                                           "attrs": {
+                                                            "class": "s0"
+                                                           }
+                                                          },
+                                                          {
+                                                           "tag": "div",
+                                                           "attrs": {
+                                                            "class": "lvl",
+                                                            "data-n": "2"
+                                                           },
+                                                           "children": [
+                                                            {
+                                                             "tag": "span",
+                                                             "attrs": {
+                                                              "class": "s2"
+                                                             }
+                                                            },
+                                                            {
+                                                             "tag": "div",
+                                                             "attrs": {
+                                                              "class": "lvl",
+                                                              "data-n": "1"
+                                                             },
+                                                             "children": [
+                                                              {
+                                                               "tag": "span",
+                                                               "attrs": {
+                                                                "class": "s1"
+                                                               }
+                                                              },
+                                                              {
+                                                               "tag": "div",
+                                                               "attrs": {
+                                                                "class": "lvl",
+                                                                "data-n": "0"
+                                                               },
+                                                               "children": [
+                                                                {
+                                                                 "tag": "span",
+                                                                 "attrs": {
+                                                                  "class": "s0"
+                                                                 }
+                                                                },
+                                                                {
+                                                                 "tag": "div",
+                                                                 "attrs": {
+                                                                  "class": "lvl"
+                                                                 }
+                                                                }
+                                                               ]
+                                                              }
+                                                             ]
+                                                            }
+                                                           ]
+                                                          }
+                                                         ]
+                                                        }
+                                                       ]
+                                                      }
+                                                     ]
+                                                    }
+                                                   ]
+                                                  }
+                                                 ]
+                                                }
+                                               ]
+                                              }
+                                             ]
+                                            }
+                                           ]
+                                          }
+                                         ]
+                                        }
+                                       ]
+                                      }
+                                     ]
+                                    }
+                                   ]
+                                  }
+                                 ]
+                                }
+                               ]
+                              }
+                             ]
+                            }
+                           ]
+                          }
+                         ]
+                        }
+                       ]
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    [
+     "div div div span.s0",
+     ".lvl > span.s2 + *",
+     "[data-n=\"29\"] > div > span",
+     "div:not([data-n]) ",
+     "span ~ div",
+     "div > div:last-child"
+    ]
+   ],
+   "expected": [
+    "[5,11,17,23,29,35,41,47,53,59]",
+    "[2,8,14,20,26,32,38,44,50,56]",
+    "[3]",
+    "[60]",
+    "[2,4,6,8,10,12,14,16,18,20,22,24,26,28,30,32,34,36,38,40,42,44,46,48,50,52,54,56,58,60]",
+    "[2,4,6,8,10,12,14,16,18,20,22,24,26,28,30,32,34,36,38,40,42,44,46,48,50,52,54,56,58,60]"
+   ]
+  },
+  {
+   "args": [
+    {
+     "tag": "html",
+     "children": [
+      {
+       "tag": "body",
+       "attrs": {
+        "class": "page"
+       },
+       "children": [
+        {
+         "tag": "nav",
+         "attrs": {
+          "id": "top"
+         },
+         "children": [
+          {
+           "tag": "a",
+           "attrs": {
+            "href": "/",
+            "class": "brand"
+           }
+          },
+          {
+           "tag": "ul",
+           "attrs": {
+            "class": "menu"
+           },
+           "children": [
+            {
+             "tag": "li",
+             "attrs": {
+              "class": "item active"
+             },
+             "children": [
+              {
+               "tag": "a",
+               "attrs": {
+                "href": "/home"
+               }
+              }
+             ]
+            },
+            {
+             "tag": "li",
+             "attrs": {
+              "class": "item"
+             },
+             "children": [
+              {
+               "tag": "a",
+               "attrs": {
+                "href": "https://x.org",
+                "target": "_blank"
+               }
+              }
+             ]
+            },
+            {
+             "tag": "li",
+             "attrs": {
+              "class": "item hidden",
+              "data-id": "7"
+             }
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "main",
+         "children": [
+          {
+           "tag": "h1"
+          },
+          {
+           "tag": "p",
+           "attrs": {
+            "class": "lead"
+           }
+          },
+          {
+           "tag": "p"
+          },
+          {
+           "tag": "div",
+           "attrs": {
+            "class": "card"
+           },
+           "children": [
+            {
+             "tag": "p",
+             "attrs": {
+              "class": "lead note"
+             }
+            },
+            {
+             "tag": "span"
+            }
+           ]
+          },
+          {
+           "tag": "p",
+           "attrs": {
+            "class": "item-x"
+           }
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    [
+     "main>p+p",
+     "main >p~ div > span",
+     "ul li a[target=\"_blank\"]",
+     "nav > a.brand + ul > li.item:nth-child(3)"
+    ]
+   ],
+   "expected": [
+    "[13]",
+    "[16]",
+    "[8]",
+    "[9]"
+   ]
+  }
+ ],
+ "reference_time_complexity": "O(n * s * d) for n elements, s selector length and ancestor depth d (right-to-left matching)",
+ "reference_space_complexity": "O(n)",
+ "optimal_approach": "Index the tree once (pre-order index, parent, element-children list and position for every element). Tokenise each selector into compounds and combinators and parse each compound into a list of simple tests. Match right to left: an element must match the last compound; then for a descendant combinator search ancestors, for child check the parent, for + check the previous sibling, for ~ search earlier siblings, recursing (with backtracking) through the remaining compounds.",
+ "common_mistakes": [
+  "Matching left to right without backtracking, which fails for selectors like `div p` when the first div ancestor is the wrong one.",
+  "Counting text or all nodes instead of the parent's element children for :nth-child.",
+  "Treating `.a.b` as `.a .b`.",
+  "Matching class names as substrings (`.item` matching `item-x`).",
+  "Returning duplicates for selector lists or results out of document order."
+ ],
+ "hints": [
+  "Parse once into [compound, combinator, compound, ...], then match from the rightmost compound."
+ ],
+ "source": {
+  "id": "interviewmind_curated",
+  "url": null,
+  "attribution": "Original problem written for InterviewMind.",
+  "original_id": "js_selector_engine"
+ },
+ "version": "1.0.0",
+ "skills": [
+  "CSS",
+  "DOM"
+ ],
+ "exercise_type": "practical",
+ "content_type": "original",
+ "collected_on": "2026-12-01",
+ "drivers": {
+  "javascript": "function runSelectors(root, selectors) {\n  return selectors.map((s) => {\n    try {\n      const r = querySelectorAll(root, s);\n      if (!Array.isArray(r)) return \"not an array\";\n      return JSON.stringify(r);\n    } catch (e) {\n      return e instanceof SyntaxError ? \"SyntaxError\" : \"error \" + (e && e.name) + \": \" + (e && e.message);\n    }\n  });\n}\n",
+  "typescript": "function runSelectors(root, selectors) {\n  return selectors.map((s) => {\n    try {\n      const r = querySelectorAll(root, s);\n      if (!Array.isArray(r)) return \"not an array\";\n      return JSON.stringify(r);\n    } catch (e) {\n      return e instanceof SyntaxError ? \"SyntaxError\" : \"error \" + (e && e.name) + \": \" + (e && e.message);\n    }\n  });\n}\n"
+ },
+ "starter_overrides": {
+  "javascript": "/**\n * @param {{tag: string, attrs?: Record<string, string>, children?: object[]}} root\n * @param {string} selector\n * @returns {number[]} pre-order indices of matching elements, in document order\n */\nfunction querySelectorAll(root, selector) {\n  // TODO\n  return [];\n}\n",
+  "typescript": "interface El {\n  tag: string;\n  attrs?: Record<string, string>;\n  children?: El[];\n}\n\nfunction querySelectorAll(root: El, selector: string): number[] {\n  // TODO: return pre-order indices of matching elements, in document order\n  return [];\n}\n"
+ }
+}

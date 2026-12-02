@@ -1,0 +1,627 @@
+{
+  "id": "be_status_code",
+  "title": "Choose the HTTP Status Code",
+  "kind": "function",
+  "statement": "An API gateway must answer each request with the right HTTP status code.\n\nEach endpoint is `[method, path, auth, body]` where `auth` is `public`, `user` or `admin` and `body` is `json` (the endpoint requires a JSON body) or `none`. Each request is `[method, path, credential, content_type, body, resource]` where `credential` is `none`, `expired`, `user` or `admin`; `body` is `empty`, `malformed`, `invalid` or `valid`; and `resource` is `found` or `missing`.\n\nApply the first rule that matches:\n1. No endpoint has this path -> `404`.\n2. The path exists but not with this method -> `405`.\n3. `auth` is not `public` and the credential is `none` or `expired` -> `401`.\n4. `auth` is `admin` and the credential is not `admin` -> `403`.\n5. If the endpoint requires JSON: the media type (the part of `content_type` before any `;`, trimmed, case-insensitive) is not `application/json` -> `415`; body `empty` or `malformed` -> `400`; body `invalid` -> `422`. Endpoints with body `none` ignore content type and body.\n6. `resource` is `missing` -> `404`.\n7. Success: `201` for POST, `204` for DELETE, `200` otherwise.\n\nPaths are compared exactly. Return one status code per request.",
+  "description": null,
+  "input_format": "endpoints: list of 4-string rows; requests: list of 6-string rows",
+  "output_format": "list of integers",
+  "constraints": "1 <= len(endpoints) <= 500 (unique method+path); 0 <= len(requests) <= 10^4",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 20,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "rest_api",
+  "topics": [
+    "rest_api",
+    "api_design",
+    "input_validation"
+  ],
+  "signature": {
+    "function": "status_codes",
+    "params": [
+      {
+        "name": "endpoints",
+        "type": "string[][]"
+      },
+      {
+        "name": "requests",
+        "type": "string[][]"
+      }
+    ],
+    "returns": "int[]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          [
+            "GET",
+            "/products",
+            "public",
+            "none"
+          ],
+          [
+            "POST",
+            "/products",
+            "admin",
+            "json"
+          ],
+          [
+            "GET",
+            "/orders",
+            "user",
+            "none"
+          ],
+          [
+            "POST",
+            "/orders",
+            "user",
+            "json"
+          ],
+          [
+            "DELETE",
+            "/orders",
+            "user",
+            "none"
+          ],
+          [
+            "PUT",
+            "/profile",
+            "user",
+            "json"
+          ]
+        ],
+        [
+          [
+            "POST",
+            "/orders",
+            "user",
+            "application/json",
+            "valid",
+            "found"
+          ],
+          [
+            "POST",
+            "/products",
+            "user",
+            "application/json",
+            "valid",
+            "found"
+          ],
+          [
+            "PATCH",
+            "/orders",
+            "user",
+            "",
+            "empty",
+            "found"
+          ]
+        ]
+      ],
+      "expected": [
+        201,
+        403,
+        405
+      ],
+      "explanation": "The first request passes every rule and is a POST (201). A user calling an admin endpoint gets 403. PATCH is not defined for /orders (405)."
+    },
+    {
+      "args": [
+        [
+          [
+            "GET",
+            "/products",
+            "public",
+            "none"
+          ],
+          [
+            "POST",
+            "/products",
+            "admin",
+            "json"
+          ],
+          [
+            "GET",
+            "/orders",
+            "user",
+            "none"
+          ],
+          [
+            "POST",
+            "/orders",
+            "user",
+            "json"
+          ],
+          [
+            "DELETE",
+            "/orders",
+            "user",
+            "none"
+          ],
+          [
+            "PUT",
+            "/profile",
+            "user",
+            "json"
+          ]
+        ],
+        [
+          [
+            "PUT",
+            "/profile",
+            "user",
+            "Application/JSON; charset=utf-8",
+            "invalid",
+            "found"
+          ],
+          [
+            "GET",
+            "/orders",
+            "expired",
+            "",
+            "empty",
+            "missing"
+          ]
+        ]
+      ],
+      "expected": [
+        422,
+        401
+      ],
+      "explanation": "The media type matches case-insensitively, so the invalid body gives 422. The expired credential is checked before the missing resource (401)."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          [
+            "GET",
+            "/products",
+            "public",
+            "none"
+          ],
+          [
+            "POST",
+            "/products",
+            "admin",
+            "json"
+          ],
+          [
+            "GET",
+            "/orders",
+            "user",
+            "none"
+          ],
+          [
+            "POST",
+            "/orders",
+            "user",
+            "json"
+          ],
+          [
+            "DELETE",
+            "/orders",
+            "user",
+            "none"
+          ],
+          [
+            "PUT",
+            "/profile",
+            "user",
+            "json"
+          ]
+        ],
+        []
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        [
+          [
+            "GET",
+            "/products",
+            "public",
+            "none"
+          ],
+          [
+            "POST",
+            "/products",
+            "admin",
+            "json"
+          ],
+          [
+            "GET",
+            "/orders",
+            "user",
+            "none"
+          ],
+          [
+            "POST",
+            "/orders",
+            "user",
+            "json"
+          ],
+          [
+            "DELETE",
+            "/orders",
+            "user",
+            "none"
+          ],
+          [
+            "PUT",
+            "/profile",
+            "user",
+            "json"
+          ]
+        ],
+        [
+          [
+            "GET",
+            "/nothing",
+            "none",
+            "",
+            "empty",
+            "found"
+          ],
+          [
+            "GET",
+            "/products",
+            "none",
+            "",
+            "malformed",
+            "found"
+          ],
+          [
+            "GET",
+            "/products",
+            "none",
+            "",
+            "empty",
+            "missing"
+          ]
+        ]
+      ],
+      "expected": [
+        404,
+        200,
+        404
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            "GET",
+            "/products",
+            "public",
+            "none"
+          ],
+          [
+            "POST",
+            "/products",
+            "admin",
+            "json"
+          ],
+          [
+            "GET",
+            "/orders",
+            "user",
+            "none"
+          ],
+          [
+            "POST",
+            "/orders",
+            "user",
+            "json"
+          ],
+          [
+            "DELETE",
+            "/orders",
+            "user",
+            "none"
+          ],
+          [
+            "PUT",
+            "/profile",
+            "user",
+            "json"
+          ]
+        ],
+        [
+          [
+            "POST",
+            "/products",
+            "admin",
+            "text/plain",
+            "valid",
+            "found"
+          ],
+          [
+            "POST",
+            "/products",
+            "admin",
+            "application/json",
+            "malformed",
+            "found"
+          ],
+          [
+            "POST",
+            "/products",
+            "admin",
+            "application/json",
+            "empty",
+            "found"
+          ],
+          [
+            "POST",
+            "/products",
+            "admin",
+            " application/json ",
+            "valid",
+            "missing"
+          ]
+        ]
+      ],
+      "expected": [
+        415,
+        400,
+        400,
+        404
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            "GET",
+            "/products",
+            "public",
+            "none"
+          ],
+          [
+            "POST",
+            "/products",
+            "admin",
+            "json"
+          ],
+          [
+            "GET",
+            "/orders",
+            "user",
+            "none"
+          ],
+          [
+            "POST",
+            "/orders",
+            "user",
+            "json"
+          ],
+          [
+            "DELETE",
+            "/orders",
+            "user",
+            "none"
+          ],
+          [
+            "PUT",
+            "/profile",
+            "user",
+            "json"
+          ]
+        ],
+        [
+          [
+            "DELETE",
+            "/orders",
+            "user",
+            "",
+            "empty",
+            "found"
+          ],
+          [
+            "DELETE",
+            "/orders",
+            "admin",
+            "",
+            "empty",
+            "missing"
+          ],
+          [
+            "DELETE",
+            "/products",
+            "admin",
+            "",
+            "empty",
+            "found"
+          ]
+        ]
+      ],
+      "expected": [
+        204,
+        404,
+        405
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            "GET",
+            "/products",
+            "public",
+            "none"
+          ],
+          [
+            "POST",
+            "/products",
+            "admin",
+            "json"
+          ],
+          [
+            "GET",
+            "/orders",
+            "user",
+            "none"
+          ],
+          [
+            "POST",
+            "/orders",
+            "user",
+            "json"
+          ],
+          [
+            "DELETE",
+            "/orders",
+            "user",
+            "none"
+          ],
+          [
+            "PUT",
+            "/profile",
+            "user",
+            "json"
+          ]
+        ],
+        [
+          [
+            "POST",
+            "/products",
+            "none",
+            "text/plain",
+            "malformed",
+            "missing"
+          ],
+          [
+            "POST",
+            "/products",
+            "expired",
+            "",
+            "empty",
+            "found"
+          ],
+          [
+            "POST",
+            "/orders",
+            "admin",
+            "application/jsonx",
+            "valid",
+            "found"
+          ]
+        ]
+      ],
+      "expected": [
+        401,
+        401,
+        415
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            "GET",
+            "/products",
+            "public",
+            "none"
+          ],
+          [
+            "POST",
+            "/products",
+            "admin",
+            "json"
+          ],
+          [
+            "GET",
+            "/orders",
+            "user",
+            "none"
+          ],
+          [
+            "POST",
+            "/orders",
+            "user",
+            "json"
+          ],
+          [
+            "DELETE",
+            "/orders",
+            "user",
+            "none"
+          ],
+          [
+            "PUT",
+            "/profile",
+            "user",
+            "json"
+          ]
+        ],
+        [
+          [
+            "PUT",
+            "/profile",
+            "user",
+            "application/json;v=2",
+            "valid",
+            "found"
+          ],
+          [
+            "get",
+            "/products",
+            "none",
+            "",
+            "empty",
+            "found"
+          ],
+          [
+            "GET",
+            "/products/",
+            "none",
+            "",
+            "empty",
+            "found"
+          ]
+        ]
+      ],
+      "expected": [
+        200,
+        405,
+        404
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(e + q)",
+  "reference_space_complexity": "O(e)",
+  "optimal_approach": "Index endpoints in a map from path to a map from method to (auth, body). For each request apply the rules in order as an if/else chain so the first failing check decides the status: routing (404/405), authentication (401), authorisation (403), content negotiation and body validation (415/400/422), resource lookup (404), then the success code by method.",
+  "common_mistakes": [
+    "Checking authorisation (403) before authentication (401).",
+    "Returning 404 for a known path with an unsupported method instead of 405.",
+    "Comparing the full Content-Type header including parameters such as `charset`.",
+    "Validating the body of endpoints that take no body.",
+    "Returning 200 for every successful request instead of 201/204."
+  ],
+  "hints": [
+    "The order of the checks is the whole problem; write them as one if/else chain."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "be_status_code"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "HTTP",
+    "REST API"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

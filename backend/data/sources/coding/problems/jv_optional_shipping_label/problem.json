@@ -1,0 +1,229 @@
+{
+  "id": "jv_optional_shipping_label",
+  "title": "Shipping Labels With Optional Chaining",
+  "kind": "function",
+  "statement": "User profiles are incomplete: a user may have no address, an address may have no city, a city name may be missing or blank. Replace nested `null` checks with `Optional` chaining (`map`, `flatMap`, `filter`, `or`, `orElse`, `Optional::stream`). Declare top-level types without `public`.\n\n```java\nrecord City(String name, String countryCode) {}          // fields may be null\nrecord Address(String street, City city) {}             // city may be null\nrecord User(String id, Address address) {}              // address may be null\ninterface UserDirectory { Optional<User> find(String id); }\n```\n(all given in the starter)\n\n`class ShippingLabels` with constructor `ShippingLabels(UserDirectory directory)` and:\n- `Optional<String> cityName(String userId)` — the **trimmed** city name if the user exists, has an address with a city, and the name is not `null`/blank.\n- `String label(String userId)` — `\"UNKNOWN USER\"` if the user does not exist; `\"NO CITY\"` if `cityName` is empty; otherwise the upper-cased city name followed by `\", \"` and the upper-cased trimmed country code, or just the city name if the code is `null`/blank (for example `\"LYON, FR\"`).\n- `String countryOr(String userId, String fallback)` — the upper-cased trimmed country code if present along the whole chain and not blank, otherwise `fallback`.\n- `Optional<String> firstWithCity(List<String> userIds)` — the first id in the list whose `cityName` is present.\n\nA hidden driver builds the directory from `users` entries `\"id\"` (no address), `\"id|street\"` (address without city) or `\"id|street|cityName|countryCode\"` where `~` stands for `null`, and returns one line per query `\"<id>: city=<name or (none)> label=<label> country=<countryOr(id, \\\"n/a\\\")>\"`, then `\"first=<firstWithCity(queries) or none>\"`.",
+  "description": null,
+  "input_format": "users: list of user specs (see statement); queries: list of user ids",
+  "output_format": "one line per query plus a final \"first=...\" line",
+  "constraints": "0 <= len(users) <= 1000 (ids unique); 0 <= len(queries) <= 1000",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 20,
+  "time_limit_ms": 4000,
+  "memory_limit_mb": 256,
+  "primary_topic": "java",
+  "topics": [
+    "java",
+    "functional",
+    "oop"
+  ],
+  "signature": {
+    "function": "shipping_labels",
+    "params": [
+      {
+        "name": "users",
+        "type": "string[]"
+      },
+      {
+        "name": "queries",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "java"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "u1|1 Rue Neuve| Lyon |fr",
+          "u2",
+          "u3|Main St"
+        ],
+        [
+          "u1",
+          "u2",
+          "u3",
+          "u9"
+        ]
+      ],
+      "expected": [
+        "u1: city=Lyon label=LYON, FR country=FR",
+        "u2: city=(none) label=NO CITY country=n/a",
+        "u3: city=(none) label=NO CITY country=n/a",
+        "u9: city=(none) label=UNKNOWN USER country=n/a",
+        "first=u1"
+      ],
+      "explanation": "u1's name and code are trimmed and upper-cased; u2 has no address, u3 no city, u9 does not exist."
+    },
+    {
+      "args": [
+        [
+          "a|S|  |DE",
+          "b|S|Oslo|~",
+          "c|S|~|NO"
+        ],
+        [
+          "a",
+          "c",
+          "b"
+        ]
+      ],
+      "expected": [
+        "a: city=(none) label=NO CITY country=DE",
+        "c: city=(none) label=NO CITY country=NO",
+        "b: city=Oslo label=OSLO country=n/a",
+        "first=b"
+      ],
+      "explanation": "A blank or null city name means no city; a null country code gives just the city name; b is the first id with a city."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [],
+        []
+      ],
+      "expected": [
+        "first=none"
+      ]
+    },
+    {
+      "args": [
+        [],
+        [
+          "x"
+        ]
+      ],
+      "expected": [
+        "x: city=(none) label=UNKNOWN USER country=n/a",
+        "first=none"
+      ]
+    },
+    {
+      "args": [
+        [
+          "p|S|Pune| in "
+        ],
+        [
+          "p"
+        ]
+      ],
+      "expected": [
+        "p: city=Pune label=PUNE, IN country=IN",
+        "first=p"
+      ]
+    },
+    {
+      "args": [
+        [
+          "p|S|Pune|   "
+        ],
+        [
+          "p",
+          "p"
+        ]
+      ],
+      "expected": [
+        "p: city=Pune label=PUNE country=n/a",
+        "p: city=Pune label=PUNE country=n/a",
+        "first=p"
+      ]
+    },
+    {
+      "args": [
+        [
+          "k|S|kraków|pl",
+          "z|S|Zürich|ch"
+        ],
+        [
+          "z",
+          "k"
+        ]
+      ],
+      "expected": [
+        "z: city=Zürich label=ZÜRICH, CH country=CH",
+        "k: city=kraków label=KRAKÓW, PL country=PL",
+        "first=z"
+      ]
+    },
+    {
+      "args": [
+        [
+          "a",
+          "b|S",
+          "c|S|~|~",
+          "d|S|Rome|it"
+        ],
+        [
+          "a",
+          "b",
+          "c",
+          "d",
+          "e"
+        ]
+      ],
+      "expected": [
+        "a: city=(none) label=NO CITY country=n/a",
+        "b: city=(none) label=NO CITY country=n/a",
+        "c: city=(none) label=NO CITY country=n/a",
+        "d: city=Rome label=ROME, IT country=IT",
+        "e: city=(none) label=UNKNOWN USER country=n/a",
+        "first=d"
+      ]
+    },
+    {
+      "args": [
+        [
+          "x|~|Lima|pe"
+        ],
+        [
+          "y",
+          "x"
+        ]
+      ],
+      "expected": [
+        "y: city=(none) label=UNKNOWN USER country=n/a",
+        "x: city=Lima label=LIMA, PE country=PE",
+        "first=x"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(1) per query (directory lookup)",
+  "reference_space_complexity": "O(1)",
+  "optimal_approach": "cityName: directory.find(id).map(User::address).map(Address::city).map(City::name).map(String::trim).filter(s -> !s.isEmpty()) - map turns a null result into an empty Optional. label: first check directory.find(id).isEmpty(), then combine cityName with an Optional of the country code. countryOr follows the same chain ending in orElse(fallback). firstWithCity: ids.stream().flatMap(id -> cityName(id).map(c -> id).stream()).findFirst().",
+  "common_mistakes": [
+    "Calling Optional.get() or Optional.of(value) on values that may be null.",
+    "Checking isBlank before trimming in a way that keeps names like \"  \" as present.",
+    "Returning \"NO CITY\" for unknown users.",
+    "Upper-casing the country code but not trimming it."
+  ],
+  "hints": [
+    "Optional.map returns an empty Optional when the mapping function returns null."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "jv_optional_shipping_label"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Java"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "java": "import java.util.*;\n\nrecord City(String name, String countryCode) {}\n\nrecord Address(String street, City city) {}\n\nrecord User(String id, Address address) {}\n\ninterface UserDirectory {\n    Optional<User> find(String id);\n}\n\nclass ShippingLabels {\n    ShippingLabels(UserDirectory directory) {\n        // TODO\n    }\n\n    Optional<String> cityName(String userId) { return Optional.empty(); }\n\n    String label(String userId) { return null; }\n\n    String countryOr(String userId, String fallback) { return fallback; }\n\n    Optional<String> firstWithCity(List<String> userIds) { return Optional.empty(); }\n}\n"
+  },
+  "drivers": {
+    "java": "class Driver {\n  static String v(String s) { return s.equals(\"~\") ? null : s; }\n\n  static String[] shippingLabels(String[] users, String[] queries) {\n    java.util.Map<String, User> m = new java.util.HashMap<>();\n    for (String u : users) {\n      String[] p = u.split(\"\\\\|\", -1);\n      Address a = null;\n      if (p.length >= 2) {\n        City c = p.length >= 4 ? new City(v(p[2]), v(p[3])) : null;\n        a = new Address(p[1], c);\n      }\n      m.put(p[0], new User(p[0], a));\n    }\n    ShippingLabels sl = new ShippingLabels(id -> java.util.Optional.ofNullable(m.get(id)));\n    java.util.List<String> out = new java.util.ArrayList<>();\n    for (String q : queries) {\n      out.add(q + \": city=\" + sl.cityName(q).orElse(\"(none)\") + \" label=\" + sl.label(q) + \" country=\" + sl.countryOr(q, \"n/a\"));\n    }\n    out.add(\"first=\" + sl.firstWithCity(java.util.Arrays.asList(queries)).orElse(\"none\"));\n    return out.toArray(new String[0]);\n  }\n}\n"
+  }
+}

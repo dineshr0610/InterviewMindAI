@@ -1,0 +1,284 @@
+{
+  "id": "jv_fluent_table_renderer",
+  "title": "Fluent Text Table Renderer With StringBuilder",
+  "kind": "function",
+  "statement": "A CLI tool prints reports as Markdown-style tables. Build the renderer as a small fluent Java API (declare top-level types without `public`):\n\n- `enum Align { LEFT, RIGHT, CENTER }`\n- `class TableRenderer`\n  - `TableRenderer column(String header, Align align)` — adds a column and returns `this`. Throws `IllegalStateException` once at least one row has been added.\n  - `TableRenderer row(String... cells)` — adds a row and returns `this`. Throws `IllegalArgumentException` if there are no columns or `cells.length` differs from the number of columns. A `null` cell is treated as `\"\"`.\n  - `String render()` — the table, lines joined with `\"\\n\"` (no trailing newline); `\"\"` if there are no columns.\n\nRendering rules (build the text with `StringBuilder`):\n- Cell text is sanitised first: every `|` becomes `\\|` and every `\\n` becomes a single space. Widths are measured on the sanitised text with `String.length()`.\n- The width `w` of a column is the maximum length of its header and its cells.\n- A content line (header or row) is `\"| \" + c1 + \" | \" + c2 + ... + \" |\"`, where each cell is padded to `w` with spaces: LEFT pads on the right, RIGHT pads on the left, CENTER puts `floor((w - len) / 2)` spaces on the left and the rest on the right.\n- The separator line after the header is `\"|\" + s1 + \"|\" + s2 + ... + \"|\"`, where each `s` has `w + 2` characters: LEFT `\":\" + \"-\" * (w + 1)`, RIGHT `\"-\" * (w + 1) + \":\"`, CENTER `\":\" + \"-\" * w + \":\"`.\n\nA hidden driver declares every column `\"<ALIGN>:<header>\"` (split at the first `:`), adds every row (counting rows rejected with `IllegalArgumentException`), and returns the lines of `render()` followed by `\"rejected=<k>\"` and finally `\"late=rejected\"` or `\"late=accepted\"` after trying to add one more column.",
+  "description": null,
+  "input_format": "columns: list of \"LEFT|RIGHT|CENTER:<header>\"; rows: list of string lists (the driver passes a cell equal to \"<null>\" as null)",
+  "output_format": "rendered lines, then \"rejected=<k>\", then \"late=...\"",
+  "constraints": "0 <= columns <= 20; 0 <= rows <= 200; cells have at most 100 characters (Basic Multilingual Plane only)",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 4000,
+  "memory_limit_mb": 256,
+  "primary_topic": "java",
+  "topics": [
+    "java",
+    "text_processing",
+    "strings"
+  ],
+  "signature": {
+    "function": "render_table",
+    "params": [
+      {
+        "name": "columns",
+        "type": "string[]"
+      },
+      {
+        "name": "rows",
+        "type": "string[][]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "java"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "LEFT:Service",
+          "RIGHT:p95 ms",
+          "CENTER:OK"
+        ],
+        [
+          [
+            "auth",
+            "41",
+            "yes"
+          ],
+          [
+            "billing",
+            "1290",
+            "no"
+          ]
+        ]
+      ],
+      "expected": [
+        "| Service | p95 ms | OK  |",
+        "|:--------|-------:|:---:|",
+        "| auth    |     41 | yes |",
+        "| billing |   1290 | no  |",
+        "rejected=0",
+        "late=rejected"
+      ],
+      "explanation": "Widths are 7, 6 and 3; numbers are right-aligned and the separator marks each alignment with ':'."
+    },
+    {
+      "args": [
+        [
+          "LEFT:Key",
+          "LEFT:Value"
+        ],
+        [
+          [
+            "a|b",
+            "x\ny"
+          ],
+          [
+            "only one"
+          ]
+        ]
+      ],
+      "expected": [
+        "| Key  | Value |",
+        "|:-----|:------|",
+        "| a\\|b | x y   |",
+        "rejected=1",
+        "late=rejected"
+      ],
+      "explanation": "| is escaped to \\| before measuring, the newline becomes a space, and the one-cell row is rejected."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [],
+        []
+      ],
+      "expected": [
+        "rejected=0",
+        "late=accepted"
+      ]
+    },
+    {
+      "args": [
+        [],
+        [
+          [
+            "a"
+          ]
+        ]
+      ],
+      "expected": [
+        "rejected=1",
+        "late=accepted"
+      ]
+    },
+    {
+      "args": [
+        [
+          "CENTER:x"
+        ],
+        []
+      ],
+      "expected": [
+        "| x |",
+        "|:-:|",
+        "rejected=0",
+        "late=accepted"
+      ]
+    },
+    {
+      "args": [
+        [
+          "CENTER:ab",
+          "CENTER:"
+        ],
+        [
+          [
+            "abcde",
+            "z"
+          ],
+          [
+            "",
+            ""
+          ]
+        ]
+      ],
+      "expected": [
+        "|  ab   |   |",
+        "|:-----:|:-:|",
+        "| abcde | z |",
+        "|       |   |",
+        "rejected=0",
+        "late=rejected"
+      ]
+    },
+    {
+      "args": [
+        [
+          "RIGHT:Qty",
+          "LEFT:Item"
+        ],
+        [
+          [
+            "<null>",
+            "café"
+          ],
+          [
+            "12",
+            "<null>"
+          ],
+          [
+            "1",
+            "2",
+            "3"
+          ],
+          []
+        ]
+      ],
+      "expected": [
+        "| Qty | Item |",
+        "|----:|:-----|",
+        "|     | café |",
+        "|  12 |      |",
+        "rejected=2",
+        "late=rejected"
+      ]
+    },
+    {
+      "args": [
+        [
+          "LEFT:a",
+          "RIGHT:b",
+          "CENTER:c"
+        ],
+        [
+          [
+            "|",
+            "||",
+            "|||"
+          ],
+          [
+            "long cell value",
+            "",
+            "mid"
+          ]
+        ]
+      ],
+      "expected": [
+        "| a               |    b |   c    |",
+        "|:----------------|-----:|:------:|",
+        "| \\|              | \\|\\| | \\|\\|\\| |",
+        "| long cell value |      |  mid   |",
+        "rejected=0",
+        "late=rejected"
+      ]
+    },
+    {
+      "args": [
+        [
+          "CENTER:Name"
+        ],
+        [
+          [
+            "Bo"
+          ],
+          [
+            "Alexandra"
+          ],
+          [
+            "Eve"
+          ]
+        ]
+      ],
+      "expected": [
+        "|   Name    |",
+        "|:---------:|",
+        "|    Bo     |",
+        "| Alexandra |",
+        "|    Eve    |",
+        "rejected=0",
+        "late=rejected"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(total characters)",
+  "reference_space_complexity": "O(total characters)",
+  "optimal_approach": "Store headers, alignments and sanitised rows in lists. render computes widths in one pass and appends every line to a single StringBuilder, using a helper pad(StringBuilder, text, width, align) that appends the spaces with repeat-free loops or String.repeat, and a separator builder per column. Return this from column and row to make the API fluent; guard column with an IllegalStateException when rows exist.",
+  "common_mistakes": [
+    "Measuring widths before escaping |, which misaligns the columns.",
+    "Putting the extra space on the left for CENTER when the padding is odd.",
+    "Adding a trailing newline after the last line.",
+    "Accepting rows with the wrong number of cells or rejecting null cells instead of treating them as empty.",
+    "Concatenating strings in nested loops instead of using one StringBuilder."
+  ],
+  "hints": [
+    "Varargs parameters arrive as an array: check cells.length against the column count."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "jv_fluent_table_renderer"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Java"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "java": "import java.util.*;\n\nenum Align { LEFT, RIGHT, CENTER }\n\nclass TableRenderer {\n    TableRenderer column(String header, Align align) {\n        // TODO\n        return this;\n    }\n\n    TableRenderer row(String... cells) {\n        // TODO\n        return this;\n    }\n\n    String render() {\n        // TODO: use StringBuilder\n        return \"\";\n    }\n}\n"
+  },
+  "drivers": {
+    "java": "class Driver {\n  static String[] renderTable(String[] columns, String[][] rows) {\n    TableRenderer t = new TableRenderer();\n    for (String c : columns) {\n      int k = c.indexOf(':');\n      t.column(c.substring(k + 1), Align.valueOf(c.substring(0, k)));\n    }\n    int rejected = 0;\n    for (String[] r : rows) {\n      String[] cells = r.clone();\n      for (int i = 0; i < cells.length; i++) if (cells[i].equals(\"<null>\")) cells[i] = null;\n      try { t.row(cells); } catch (IllegalArgumentException e) { rejected++; }\n    }\n    java.util.List<String> out = new java.util.ArrayList<>();\n    String r = t.render();\n    if (!r.isEmpty()) out.addAll(java.util.Arrays.asList(r.split(\"\\n\", -1)));\n    out.add(\"rejected=\" + rejected);\n    try { t.column(\"late\", Align.LEFT); out.add(\"late=accepted\"); } catch (IllegalStateException e) { out.add(\"late=rejected\"); }\n    return out.toArray(new String[0]);\n  }\n}\n"
+  }
+}

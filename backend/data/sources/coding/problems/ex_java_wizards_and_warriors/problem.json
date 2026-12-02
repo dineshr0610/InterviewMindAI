@@ -1,0 +1,181 @@
+{
+  "id": "ex_java_wizards_and_warriors",
+  "title": "Java Inheritance: Wizards and Warriors",
+  "kind": "function",
+  "statement": "A role-playing game has fighters. The starter contains the base class `Fighter` (do not change it):\n\n```java\nclass Fighter {\n    boolean isVulnerable() { return true; }\n    int getDamagePoints(Fighter fighter) { return 1; }\n}\n```\n\nCreate two subclasses using **inheritance** and method overriding:\n\n1. `Warrior extends Fighter`: `toString()` returns `\"Fighter is a Warrior\"`; a warrior is never vulnerable; its damage\n   is 10 against a vulnerable target and 6 otherwise.\n2. `Wizard extends Fighter`: `toString()` returns `\"Fighter is a Wizard\"`; it has a method `prepareSpell()` (only the\n   wizard has it, not `Fighter`). A wizard is vulnerable unless it has prepared a spell. Its damage is 12 after preparing\n   a spell and 3 otherwise.\n\n`toString()` must be public; `isVulnerable()` returns `boolean` and `getDamagePoints(Fighter)` returns `int`.",
+  "input_format": "Implement the classes/methods described above in Java 17 (top-level types must not be public). A hidden test driver (class Driver) calls them; all observations are returned to the judge as strings.",
+  "output_format": "Behave as described; the driver checks return values, thrown exception types/messages and type relationships.",
+  "constraints": "No input sizes; each scenario creates fresh objects.",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 20,
+  "time_limit_ms": 3000,
+  "memory_limit_mb": 256,
+  "primary_topic": "java",
+  "topics": [
+    "java",
+    "oop"
+  ],
+  "signature": {
+    "function": "run_case",
+    "params": [
+      {
+        "name": "task",
+        "type": "string"
+      },
+      {
+        "name": "args",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "java"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "warrior_damage",
+        [
+          "vulnerable"
+        ]
+      ],
+      "expected": [
+        "10"
+      ],
+      "explanation": "A warrior deals 10 damage to a vulnerable target."
+    },
+    {
+      "args": [
+        "wizard",
+        [
+          "spell"
+        ]
+      ],
+      "expected": [
+        "false",
+        "12"
+      ],
+      "explanation": "After prepareSpell() the wizard is no longer vulnerable and deals 12 damage."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "hierarchy",
+        []
+      ],
+      "expected": [
+        "true",
+        "true"
+      ]
+    },
+    {
+      "args": [
+        "warrior_to_string",
+        []
+      ],
+      "expected": [
+        "Fighter is a Warrior"
+      ]
+    },
+    {
+      "args": [
+        "warrior_vulnerable",
+        []
+      ],
+      "expected": [
+        "false"
+      ]
+    },
+    {
+      "args": [
+        "warrior_damage",
+        [
+          "invulnerable"
+        ]
+      ],
+      "expected": [
+        "6"
+      ]
+    },
+    {
+      "args": [
+        "wizard_to_string",
+        []
+      ],
+      "expected": [
+        "Fighter is a Wizard"
+      ]
+    },
+    {
+      "args": [
+        "fighter_has_prepare_spell",
+        []
+      ],
+      "expected": [
+        "false"
+      ]
+    },
+    {
+      "args": [
+        "wizard",
+        [
+          "none"
+        ]
+      ],
+      "expected": [
+        "true",
+        "3"
+      ]
+    },
+    {
+      "args": [
+        "duel",
+        []
+      ],
+      "expected": [
+        "10",
+        "6",
+        "12"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(1)",
+  "reference_space_complexity": "O(1)",
+  "optimal_approach": "Extend Fighter and override isVulnerable, getDamagePoints and toString (annotated with @Override). Warrior asks the target fighter whether it is vulnerable (dynamic dispatch calls the target's override). Wizard keeps a private boolean field set by prepareSpell and uses it for both vulnerability and damage.",
+  "common_mistakes": [
+    "Adding prepareSpell to Fighter instead of Wizard",
+    "Checking this.isVulnerable() instead of the target's isVulnerable() for warrior damage",
+    "Reducing visibility of toString (it must stay public)",
+    "Overloading instead of overriding (wrong parameter type), so the base method is still called"
+  ],
+  "hints": [
+    "Use @Override so the compiler catches signature mistakes."
+  ],
+  "source": {
+    "id": "exercism_java",
+    "url": "https://github.com/exercism/java/tree/e3b3258aae5cad75345f47f39d4c4840b6936170/exercises/concept/wizards-and-warriors",
+    "attribution": "Adapted from exercism/java (wizards-and-warriors), Copyright (c) Exercism, MIT License.",
+    "original_id": "java/wizards-and-warriors@e3b3258aae5cad75345f47f39d4c4840b6936170",
+    "license_url": "https://github.com/exercism/java/blob/e3b3258aae5cad75345f47f39d4c4840b6936170/LICENSE"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Java",
+    "Object Oriented Programming"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "external",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "java": "class Fighter {\n\n    boolean isVulnerable() {\n        return true;\n    }\n\n    int getDamagePoints(Fighter fighter) {\n        return 1;\n    }\n}\n\n// TODO: define the Warrior class\n\n// TODO: define the Wizard class\n"
+  },
+  "drivers": {
+    "java": "class Driver {\n    static class VulnerableFighter extends Fighter {\n        @Override\n        boolean isVulnerable() { return true; }\n    }\n\n    static class InvulnerableFighter extends Fighter {\n        @Override\n        boolean isVulnerable() { return false; }\n    }\n\n    static String[] runCase(String task, String[] args) {\n        switch (task) {\n            case \"hierarchy\":\n                return new String[] {String.valueOf(Fighter.class.isAssignableFrom(Warrior.class)),\n                                     String.valueOf(Fighter.class.isAssignableFrom(Wizard.class))};\n            case \"fighter_has_prepare_spell\": {\n                boolean found = false;\n                for (java.lang.reflect.Method m : Fighter.class.getDeclaredMethods()) if (m.getName().equals(\"prepareSpell\")) found = true;\n                return new String[] {String.valueOf(found)};\n            }\n            case \"warrior_to_string\": { Fighter f = new Warrior(); return new String[] {f.toString()}; }\n            case \"wizard_to_string\": { Fighter f = new Wizard(); return new String[] {f.toString()}; }\n            case \"warrior_vulnerable\": { Fighter f = new Warrior(); return new String[] {String.valueOf(f.isVulnerable())}; }\n            case \"warrior_damage\": {\n                Fighter target = args[0].equals(\"vulnerable\") ? new VulnerableFighter() : new InvulnerableFighter();\n                Fighter f = new Warrior();\n                return new String[] {String.valueOf(f.getDamagePoints(target))};\n            }\n            case \"wizard\": {\n                Wizard w = new Wizard();\n                if (args[0].equals(\"spell\")) w.prepareSpell();\n                Fighter f = w;\n                return new String[] {String.valueOf(f.isVulnerable()), String.valueOf(f.getDamagePoints(new Fighter()))};\n            }\n            case \"duel\": {\n                Wizard w = new Wizard();\n                Fighter warrior = new Warrior();\n                String before = String.valueOf(warrior.getDamagePoints(w));\n                w.prepareSpell();\n                return new String[] {before, String.valueOf(warrior.getDamagePoints(w)), String.valueOf(w.getDamagePoints(warrior))};\n            }\n        }\n        throw new IllegalArgumentException(task);\n    }\n}\n"
+  }
+}

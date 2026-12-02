@@ -1,0 +1,204 @@
+{
+  "id": "sec_sql_injection_lint",
+  "title": "Flag SQL-Injection-Prone Query Construction",
+  "kind": "function",
+  "statement": "Write a lightweight static check that flags source lines building SQL from dynamic data.\n\n**Skip** lines whose first non-whitespace characters are `#` or `//`.\n\n**String literals.** Scan each line left to right. A literal starts at `'`, `\"` or a backtick and ends at the next unescaped occurrence of the same quote (a backslash escapes the next character) or at the end of the line. Up to two letters from `fFrRbBuU` directly before the quote form its prefix, unless the character before those letters is an ASCII letter, digit or `_` (then there is no prefix). The literal's body is the text between the quotes. Scanning continues after the literal.\n\n**SQL literal.** A body looks like SQL if (case-insensitively) it matches any of the regular expressions `\\bselect\\b.*\\bfrom\\b`, `\\binsert\\s+into\\b`, `\\bupdate\\b.*\\bset\\b`, `\\bdelete\\s+from\\b`, `\\bwhere\\b`, `\\border\\s+by\\b`.\n\n**Unsafe.** A SQL literal is unsafe if any of these hold (\"skip spaces\" means skip space characters only):\n1. Its prefix contains `f` or `F` and its body contains `{`.\n2. It is a backtick literal whose body contains `${`.\n3. After the literal (skip spaces) comes `%`, or `.format(`, or `+` followed (skip spaces) by anything other than the start of another literal (end of line included). The start of a literal is a quote character optionally preceded by up to two prefix letters.\n4. Before the literal's prefix (skip spaces backwards) comes `+`, and the character before that `+` (skip spaces) is not a quote character or does not exist.\n\nReturn the 1-based numbers of lines containing at least one unsafe SQL literal, ascending.",
+  "description": null,
+  "input_format": "lines: list of strings (source code lines, any language)",
+  "output_format": "list of ints",
+  "constraints": "0 <= len(lines) <= 10^4; each line has <= 500 ASCII characters",
+  "difficulty": "hard",
+  "interview_level": "advanced",
+  "estimated_minutes": 45,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "secure_coding",
+  "topics": [
+    "secure_coding",
+    "strings",
+    "text_processing"
+  ],
+  "signature": {
+    "function": "find_sqli_lines",
+    "params": [
+      {
+        "name": "lines",
+        "type": "string[]"
+      }
+    ],
+    "returns": "int[]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "query = \"SELECT * FROM users WHERE id = \" + user_id",
+          "cursor.execute(\"SELECT * FROM users WHERE id = %s\", (user_id,))",
+          "sql = f\"DELETE FROM orders WHERE id = {order_id}\"",
+          "const q = `SELECT name FROM t WHERE x = ${req.query.x}`;"
+        ]
+      ],
+      "expected": [
+        1,
+        3,
+        4
+      ],
+      "explanation": "Line 1 concatenates a variable, line 3 interpolates with an f-string and line 4 with a template literal. Line 2 passes parameters separately, which is safe."
+    },
+    {
+      "args": [
+        [
+          "String q = \"SELECT a \" + \"FROM b\";",
+          "# sql = \"SELECT * FROM t WHERE a = \" + x",
+          "q = \"UPDATE accounts SET balance = %d\" % amount",
+          "msg = \"Hello \" + name"
+        ]
+      ],
+      "expected": [
+        3
+      ],
+      "explanation": "Concatenating two literals is constant; the commented line is skipped; `%` formatting is unsafe; line 4 is not SQL."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        []
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        [
+          "db.query(\"INSERT INTO logs VALUES (?, ?)\", [a, b])"
+        ]
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        [
+          "sql = \"select id from users where name = '{}'\".format(name)"
+        ]
+      ],
+      "expected": [
+        1
+      ]
+    },
+    {
+      "args": [
+        [
+          "s = base + \" WHERE id = 1\"",
+          "s = \"x\" + \" WHERE id = 1\"",
+          "s += \" WHERE id = 1\""
+        ]
+      ],
+      "expected": [
+        1
+      ]
+    },
+    {
+      "args": [
+        [
+          "q = \"ORDER BY \" + col + \" DESC\"",
+          "q = \"order  by created\""
+        ]
+      ],
+      "expected": [
+        1
+      ]
+    },
+    {
+      "args": [
+        [
+          "q = rf\"SELECT * FROM t WHERE a = {x}\"",
+          "q = r\"SELECT * FROM t WHERE a = {x}\"",
+          "q = buf\"SELECT * FROM t WHERE a = {x}\""
+        ]
+      ],
+      "expected": [
+        1
+      ]
+    },
+    {
+      "args": [
+        [
+          "    // \"SELECT * FROM t WHERE \" + x",
+          "  q = 'it\\'s WHERE ' + x",
+          "q = \"WHERE \" +"
+        ]
+      ],
+      "expected": [
+        2,
+        3
+      ]
+    },
+    {
+      "args": [
+        [
+          "q = \"SELECT 1\" + x",
+          "q = \"DELETE  FROM t\" + f\"WHERE id = {i}\"",
+          "q = \"DELETE FROM t \" + f\"LIMIT {n}\""
+        ]
+      ],
+      "expected": [
+        2
+      ]
+    },
+    {
+      "args": [
+        [
+          "log(`deleting from ${table}`)",
+          "run(`DELETE FROM ${table}`)",
+          "run(`DELETE FROM t`)"
+        ]
+      ],
+      "expected": [
+        2
+      ]
+    },
+    {
+      "args": [
+        [
+          "x = \"UPDATE t SET a = 1 WHERE b = \" + str(b) + \";\"",
+          "y = \"selected\" + z",
+          "w = \"select it from the list\" + item"
+        ]
+      ],
+      "expected": [
+        1,
+        3
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(total characters * pattern count)",
+  "reference_space_complexity": "O(line length)",
+  "optimal_approach": "Process each line independently with a hand-written literal scanner that records each literal's prefix, quote, body and boundaries. Only literals whose body matches a SQL pattern are inspected; for those, look at the literal's own form (f-string or template interpolation) and at its immediate neighbours (formatting operators, concatenation with a non-literal operand) by skipping spaces outward from the literal boundaries.",
+  "common_mistakes": [
+    "Flagging parameterised queries that pass values separately (`execute(sql, params)`).",
+    "Flagging concatenation of two constant literals.",
+    "Ending a literal at an escaped quote.",
+    "Treating the last letters of an identifier (`buf\"...\"`) as a string prefix.",
+    "Searching the whole line for SQL keywords instead of literal bodies."
+  ],
+  "hints": [
+    "Write the literal scanner first and test it alone; the safety rules are local checks around each literal."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "sec_sql_injection_lint"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Security"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

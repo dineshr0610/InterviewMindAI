@@ -1,0 +1,96 @@
+{
+  "id": "dv_sh_df_alerts",
+  "title": "Fleet Disk Usage Alerts From df Snapshots",
+  "kind": "stdio",
+  "statement": "A monitoring job concatenates the output of `df -P -k` from several hosts and you must turn it into disk-space alerts. This is a text-processing task on captured command output; no real file systems are inspected.\n\nThe first input line is `<warn> <crit>`: two integer percentages. The remaining lines are host sections. A line of exactly three fields `== <host> ==` starts the section for `<host>`. Inside a section:\n\n- skip blank lines and the header line (first field `Filesystem`);\n- every other line with at least six whitespace-separated fields is `<filesystem> <blocks> <used> <available> <capacity> <mount point>`. The mount point is fields 6 to the end joined with single spaces (it may contain spaces). Lines with fewer than six fields, and lines before the first section header, are ignored.\n\nRules:\n\n1. Ignore pseudo file systems whose filesystem field is exactly `tmpfs`, `devtmpfs`, `overlay`, `shm` or `udev`, and any line where `used + available` is 0.\n2. Within one host the same filesystem can be mounted several times (bind mounts). Only its first remaining occurrence in that host's section counts.\n3. Do not trust the `capacity` column (collectors sometimes round it). Compute usage like GNU `df` does: `pct = ceil(100 * used / (used + available))`, using integer arithmetic.\n4. The level is `CRIT` if `pct >= crit`, otherwise `WARN` if `pct >= warn`, otherwise no alert.\n\nPrint one line per alert: `<LEVEL> <host> <mount point> <pct>%`. Order: all `CRIT` before all `WARN`; within a level by `pct` descending, then host, then mount point (both compared as plain byte strings, ascending). If there are no alerts print the single line `OK`.",
+  "input_format": "Line 1: `<warn> <crit>`. Then host sections: `== <host> ==` followed by `df -P -k` style lines.",
+  "output_format": "Alert lines `<LEVEL> <host> <mount point> <pct>%` in the required order, or `OK`.",
+  "constraints": "1 <= warn < crit <= 100; at most 2000 lines; block counts are integers in [0, 10^12]; host names contain no spaces; mount points never contain two consecutive spaces.",
+  "difficulty": "easy",
+  "interview_level": "intermediate",
+  "estimated_minutes": 20,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "automation_scripting",
+  "topics": [
+    "automation_scripting",
+    "text_processing",
+    "log_processing",
+    "sorting"
+  ],
+  "languages": [
+    "bash"
+  ],
+  "comparison": {
+    "mode": "text"
+  },
+  "examples": [
+    {
+      "stdin": "80 90\n== web-1 ==\nFilesystem     1024-blocks      Used Available Capacity Mounted on\n/dev/sda1 1000 850 150 85% /\ntmpfs 500 499 1 100% /run\n/dev/sdb1 2000 1990 10 100% /var/lib/docker\n/dev/sda1 1000 850 150 85% /srv/bind\n",
+      "expected": "CRIT web-1 /var/lib/docker 100%\nWARN web-1 / 85%\n",
+      "explanation": "`/var/lib/docker` is at ceil(99.5) = 100% (CRIT) and `/` is at 85% (WARN). tmpfs is ignored and the second `/dev/sda1` line is a bind mount of the same filesystem."
+    },
+    {
+      "stdin": "70 95\n== db-2 ==\nFilesystem     1024-blocks      Used Available Capacity Mounted on\n/dev/nvme0n1p1 10000 5000 5000 50% /\n/dev/nvme1n1 100 69 31 69% /data\n== db-1 ==\nFilesystem     1024-blocks      Used Available Capacity Mounted on\n/dev/nvme1n1 3 2 1 67% /mnt/My Backups\n",
+      "expected": "OK\n",
+      "explanation": "db-2 `/data` is 69%, below warn. db-1 `/mnt/My Backups` is ceil(66.67) = 67%, also below 70, so the output is `OK`."
+    }
+  ],
+  "tests": [
+    {
+      "stdin": "80 90\n",
+      "expected": "OK\n"
+    },
+    {
+      "stdin": "80 90\n== h1 ==\nFilesystem     1024-blocks      Used Available Capacity Mounted on\n/dev/sda1 100 80 20 80% /\n/dev/sda2 100 90 10 90% /var\n/dev/sda3 100 79 21 79% /home\n",
+      "expected": "CRIT h1 /var 90%\nWARN h1 / 80%\n"
+    },
+    {
+      "stdin": "50 60\n== a ==\nFilesystem     1024-blocks      Used Available Capacity Mounted on\n/dev/x 1000 501 499 51% /data\n== b ==\nFilesystem     1024-blocks      Used Available Capacity Mounted on\n/dev/x 1000 501 499 51% /data\n/dev/y 1000 500 500 50% /logs\n",
+      "expected": "WARN a /data 51%\nWARN b /data 51%\nWARN b /logs 50%\n"
+    },
+    {
+      "stdin": "10 20\n/dev/orphan 100 99 1 99% /ignored\n== n1 ==\nFilesystem     1024-blocks      Used Available Capacity Mounted on\nproc 0 0 0 - /proc\n/dev/z 0 0 0 - /empty\noverlay 100 99 1 99% /var/lib/docker/overlay2/x/merged\nshm 64 64 0 100% /dev/shm\nudev 10 10 0 100% /dev\n/dev/sdc1 1000 101 899 11% /opt/My App\n",
+      "expected": "WARN n1 /opt/My App 11%\n"
+    },
+    {
+      "stdin": "95 99\n== big ==\nFilesystem     1024-blocks      Used Available Capacity Mounted on\n/dev/md0 1000000000000 999999999999 1 100% /archive\n/dev/md1 1000000000000 989999999999 10000000001 99% /cold\n/dev/md2 1000000000000 949999999999 50000000001 95% /warm\n/dev/md3 1000000000000 949999999998 50000000002 94% /cool\n",
+      "expected": "CRIT big /archive 100%\nCRIT big /cold 99%\nWARN big /cool 95%\nWARN big /warm 95%\n"
+    },
+    {
+      "stdin": "70 80\n== b ==\nFilesystem     1024-blocks      Used Available Capacity Mounted on\n/dev/a 100 75 25 75% /z\n/dev/b 100 75 25 75% /a\n== a ==\nFilesystem     1024-blocks      Used Available Capacity Mounted on\n/dev/c 100 75 25 75% /z\n/dev/d 100 85 15 85% /q\n/dev/e 100 81 19 81% /r\n\n",
+      "expected": "CRIT a /q 85%\nCRIT a /r 81%\nWARN a /z 75%\nWARN b /a 75%\nWARN b /z 75%\n"
+    },
+    {
+      "stdin": "1 100\n== solo ==\nFilesystem     1024-blocks      Used Available Capacity Mounted on\n/dev/full 10 10 0 100% /full\n/dev/one 1000 1 999 1% /tiny\n/dev/none 1000 0 1000 0% /zero\n",
+      "expected": "CRIT solo /full 100%\nWARN solo /tiny 1%\n"
+    }
+  ],
+  "reference_time_complexity": "O(n log n)",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "One awk pass tracks the current host, skips headers, pseudo file systems and repeated (host, filesystem) pairs, and computes the rounded-up percentage with integer arithmetic `(used*100 + total - 1) / total`. Emit tab-separated sort keys (level rank, pct, host, mount) and sort them under `LC_ALL=C` with `-k1,1n -k2,2nr -k3,3 -k4,4`, then print the formatted lines (or `OK` when nothing was printed).",
+  "common_mistakes": [
+    "Using the capacity column instead of recomputing the rounded-up percentage.",
+    "Rounding to nearest (or truncating) instead of rounding up, so 79.2% becomes 79 instead of 80.",
+    "Keeping only the sixth field as the mount point, truncating paths that contain spaces.",
+    "De-duplicating bind mounts across hosts instead of per host.",
+    "Sorting with whitespace as separator, which breaks on mount points containing spaces."
+  ],
+  "hints": [
+    "Ceiling division with integers: (a + b - 1) / b.",
+    "Use a tab as the sort field separator so spaces inside mount points do not shift the keys."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "dv_sh_df_alerts"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Bash"
+  ],
+  "exercise_type": "scripting",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

@@ -1,0 +1,189 @@
+{
+  "id": "ex_isbn_verifier",
+  "title": "ISBN-10 Validator",
+  "kind": "function",
+  "statement": "Return true if `isbn` is a valid ISBN-10. Hyphens may appear anywhere and are ignored. After removing them there must be exactly 10 characters: nine digits followed by a check character that is a digit or 'X' (meaning 10). The number is valid when d1*10 + d2*9 + ... + d9*2 + d10*1 is divisible by 11.",
+  "description": "ISBN-10 codes are usually written with hyphens, like 3-598-21508-8, but may also be written without them.",
+  "input_format": "isbn: string",
+  "output_format": "bool",
+  "constraints": "0 <= len(isbn) <= 100; printable ASCII",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 12,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "input_validation",
+  "topics": [
+    "input_validation",
+    "strings",
+    "math"
+  ],
+  "signature": {
+    "function": "is_valid_isbn",
+    "params": [
+      {
+        "name": "isbn",
+        "type": "string"
+      }
+    ],
+    "returns": "bool"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "3-598-21508-8"
+      ],
+      "expected": true,
+      "explanation": "(3*10 + 5*9 + 9*8 + 8*7 + 2*6 + 1*5 + 5*4 + 0*3 + 8*2 + 8*1) = 264, divisible by 11."
+    },
+    {
+      "args": [
+        "3-598-21507-X"
+      ],
+      "expected": true,
+      "explanation": "The check character X stands for 10 and the weighted sum is divisible by 11."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "3-598-21508-9"
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        "3-598-21507-A"
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        "4-598-21507-B"
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        "3-598-P1581-X"
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        "3-598-2X507-9"
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        "3-598-21508-96"
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        "3-598-2X507-5"
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        "3598215088"
+      ],
+      "expected": true
+    },
+    {
+      "args": [
+        "359821507X"
+      ],
+      "expected": true
+    },
+    {
+      "args": [
+        "359821507"
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        "3598215078X"
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        "00"
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        "3-598-21507"
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        "3-598-21515-X"
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        ""
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        "134456729"
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        "3132P34035"
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        "3598P215088"
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        "98245726788"
+      ],
+      "expected": false
+    }
+  ],
+  "reference_time_complexity": "O(n)",
+  "reference_space_complexity": "O(1)",
+  "optimal_approach": "Iterate over the characters skipping hyphens, counting positions. Digits contribute digit * (10 - position); an 'X' is accepted only at the last (tenth) position and contributes 10; anything else is invalid. At the end require exactly 10 counted characters and a weighted sum divisible by 11.",
+  "common_mistakes": [
+    "Accepting 'X' in a position other than the last",
+    "Not rejecting inputs with 9 or 11 characters",
+    "Accepting lower-case 'x' or other letters",
+    "Converting the whole string to an integer and overflowing"
+  ],
+  "source": {
+    "id": "exercism_problem_specifications",
+    "url": "https://github.com/exercism/problem-specifications/tree/main/exercises/isbn-verifier",
+    "attribution": "Adapted from exercism/problem-specifications (isbn-verifier), Copyright (c) 2014, 2019, 2021 Exercism, MIT License.",
+    "original_id": "isbn-verifier@58a752d5d7678acddf1e8b11009319eaec364520 (fetched 2026-12-01)",
+    "license_url": "https://github.com/exercism/problem-specifications/blob/main/LICENSE"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Algorithms"
+  ],
+  "exercise_type": "practical",
+  "content_type": "external",
+  "collected_on": "2026-12-01"
+}

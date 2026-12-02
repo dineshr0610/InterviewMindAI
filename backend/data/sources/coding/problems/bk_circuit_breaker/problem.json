@@ -1,0 +1,1960 @@
+{
+  "id": "bk_circuit_breaker",
+  "title": "Circuit Breaker State Machine",
+  "kind": "function",
+  "statement": "A service calls a flaky downstream dependency through a **circuit breaker**. Simulate the breaker.\n\nParameters: `window` (number of most recent recorded calls considered), `min_calls`, `threshold` (failure percentage), `open_ms` and `probes`.\n\nStates:\n- **closed**: every call goes through (`\"pass\"`) and its outcome is recorded in a sliding window of the last `window` outcomes. After recording, if the window holds at least `min_calls` outcomes and `100 * failures >= threshold * size`, the breaker **opens** at the call's time.\n- **open**: calls are rejected without reaching the dependency (`\"reject\"`, outcome ignored) until `open_ms` milliseconds have passed since opening; the first call at `t >= opened_at + open_ms` finds the breaker **half-open**.\n- **half-open**: calls go through as probes (`\"probe\"`). A failed probe re-opens the breaker at that time. When `probes` consecutive probes have succeeded, the breaker **closes** with an empty window.\n\nEach call is `[t, outcome]` (`ok` or `fail`, non-decreasing `t`). For each call return `\"<decision> <state after the call>\"`, e.g. `\"pass closed\"`, `\"pass open\"`, `\"reject open\"`, `\"probe half-open\"`, `\"probe closed\"`.",
+  "description": null,
+  "input_format": "window, min_calls, threshold, open_ms, probes: ints; calls: list of [t, outcome]",
+  "output_format": "list of \"<decision> <state>\" strings",
+  "constraints": "1 <= min_calls <= window <= 1000; 1 <= threshold <= 100; 1 <= open_ms <= 10^9; 1 <= probes <= 100; 0 <= len(calls) <= 10^5; 0 <= t <= 10^12",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "backend_logic",
+  "topics": [
+    "backend_logic",
+    "queues",
+    "rate_limiting"
+  ],
+  "signature": {
+    "function": "breaker",
+    "params": [
+      {
+        "name": "window",
+        "type": "int"
+      },
+      {
+        "name": "min_calls",
+        "type": "int"
+      },
+      {
+        "name": "threshold",
+        "type": "int"
+      },
+      {
+        "name": "open_ms",
+        "type": "int"
+      },
+      {
+        "name": "probes",
+        "type": "int"
+      },
+      {
+        "name": "calls",
+        "type": "string[][]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        4,
+        3,
+        50,
+        1000,
+        2,
+        [
+          [
+            "0",
+            "ok"
+          ],
+          [
+            "10",
+            "fail"
+          ],
+          [
+            "20",
+            "fail"
+          ],
+          [
+            "30",
+            "ok"
+          ],
+          [
+            "1019",
+            "ok"
+          ],
+          [
+            "1020",
+            "ok"
+          ],
+          [
+            "1030",
+            "ok"
+          ],
+          [
+            "1040",
+            "fail"
+          ]
+        ]
+      ],
+      "expected": [
+        "pass closed",
+        "pass closed",
+        "pass open",
+        "reject open",
+        "reject open",
+        "probe half-open",
+        "probe closed",
+        "pass closed"
+      ],
+      "explanation": "After 3 calls 2 of 3 failed (>= 50%), so the breaker opens at 20. The call at 30 is rejected, the one at 1019 too (1019 < 20 + 1000). From 1020 the breaker is half-open; two successful probes close it with an empty window, so a single failure does not re-open it (min_calls = 3)."
+    },
+    {
+      "args": [
+        2,
+        1,
+        100,
+        50,
+        1,
+        [
+          [
+            "0",
+            "fail"
+          ],
+          [
+            "50",
+            "fail"
+          ],
+          [
+            "99",
+            "ok"
+          ],
+          [
+            "100",
+            "ok"
+          ],
+          [
+            "101",
+            "fail"
+          ]
+        ]
+      ],
+      "expected": [
+        "pass open",
+        "probe open",
+        "reject open",
+        "probe closed",
+        "pass open"
+      ],
+      "explanation": "One failure out of one opens the breaker. The probe at 50 fails and re-opens it until 100. The probe at 100 succeeds and closes it; the failure at 101 opens it again."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        3,
+        3,
+        50,
+        10,
+        1,
+        []
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        3,
+        3,
+        50,
+        10,
+        1,
+        [
+          [
+            "0",
+            "fail"
+          ],
+          [
+            "1",
+            "fail"
+          ],
+          [
+            "2",
+            "ok"
+          ]
+        ]
+      ],
+      "expected": [
+        "pass closed",
+        "pass closed",
+        "pass open"
+      ]
+    },
+    {
+      "args": [
+        3,
+        3,
+        67,
+        10,
+        1,
+        [
+          [
+            "0",
+            "ok"
+          ],
+          [
+            "1",
+            "fail"
+          ],
+          [
+            "2",
+            "fail"
+          ],
+          [
+            "3",
+            "fail"
+          ]
+        ]
+      ],
+      "expected": [
+        "pass closed",
+        "pass closed",
+        "pass closed",
+        "pass open"
+      ]
+    },
+    {
+      "args": [
+        3,
+        3,
+        67,
+        10,
+        1,
+        [
+          [
+            "0",
+            "fail"
+          ],
+          [
+            "1",
+            "fail"
+          ],
+          [
+            "2",
+            "ok"
+          ],
+          [
+            "3",
+            "ok"
+          ],
+          [
+            "4",
+            "fail"
+          ],
+          [
+            "5",
+            "fail"
+          ]
+        ]
+      ],
+      "expected": [
+        "pass closed",
+        "pass closed",
+        "pass closed",
+        "pass closed",
+        "pass closed",
+        "pass closed"
+      ]
+    },
+    {
+      "args": [
+        5,
+        2,
+        40,
+        100,
+        3,
+        [
+          [
+            "0",
+            "ok"
+          ],
+          [
+            "0",
+            "fail"
+          ],
+          [
+            "99",
+            "ok"
+          ],
+          [
+            "100",
+            "ok"
+          ],
+          [
+            "100",
+            "ok"
+          ],
+          [
+            "150",
+            "fail"
+          ],
+          [
+            "250",
+            "ok"
+          ],
+          [
+            "251",
+            "ok"
+          ],
+          [
+            "252",
+            "ok"
+          ],
+          [
+            "253",
+            "fail"
+          ],
+          [
+            "254",
+            "fail"
+          ]
+        ]
+      ],
+      "expected": [
+        "pass closed",
+        "pass open",
+        "reject open",
+        "probe half-open",
+        "probe half-open",
+        "probe open",
+        "probe half-open",
+        "probe half-open",
+        "probe closed",
+        "pass closed",
+        "pass open"
+      ]
+    },
+    {
+      "args": [
+        10,
+        10,
+        100,
+        5,
+        2,
+        [
+          [
+            "0",
+            "fail"
+          ],
+          [
+            "1",
+            "fail"
+          ],
+          [
+            "2",
+            "fail"
+          ],
+          [
+            "3",
+            "fail"
+          ],
+          [
+            "4",
+            "fail"
+          ],
+          [
+            "5",
+            "fail"
+          ],
+          [
+            "6",
+            "fail"
+          ],
+          [
+            "7",
+            "fail"
+          ],
+          [
+            "8",
+            "fail"
+          ],
+          [
+            "9",
+            "fail"
+          ],
+          [
+            "10",
+            "fail"
+          ],
+          [
+            "11",
+            "fail"
+          ],
+          [
+            "15",
+            "ok"
+          ],
+          [
+            "16",
+            "ok"
+          ],
+          [
+            "17",
+            "fail"
+          ]
+        ]
+      ],
+      "expected": [
+        "pass closed",
+        "pass closed",
+        "pass closed",
+        "pass closed",
+        "pass closed",
+        "pass closed",
+        "pass closed",
+        "pass closed",
+        "pass closed",
+        "pass open",
+        "reject open",
+        "reject open",
+        "probe half-open",
+        "probe closed",
+        "pass closed"
+      ]
+    },
+    {
+      "args": [
+        100,
+        20,
+        25,
+        1000,
+        5,
+        [
+          [
+            "0",
+            "fail"
+          ],
+          [
+            "10",
+            "ok"
+          ],
+          [
+            "20",
+            "ok"
+          ],
+          [
+            "30",
+            "fail"
+          ],
+          [
+            "40",
+            "ok"
+          ],
+          [
+            "50",
+            "ok"
+          ],
+          [
+            "60",
+            "fail"
+          ],
+          [
+            "70",
+            "ok"
+          ],
+          [
+            "80",
+            "ok"
+          ],
+          [
+            "90",
+            "fail"
+          ],
+          [
+            "100",
+            "ok"
+          ],
+          [
+            "110",
+            "ok"
+          ],
+          [
+            "120",
+            "fail"
+          ],
+          [
+            "130",
+            "ok"
+          ],
+          [
+            "140",
+            "ok"
+          ],
+          [
+            "150",
+            "fail"
+          ],
+          [
+            "160",
+            "ok"
+          ],
+          [
+            "170",
+            "ok"
+          ],
+          [
+            "180",
+            "fail"
+          ],
+          [
+            "190",
+            "ok"
+          ],
+          [
+            "200",
+            "ok"
+          ],
+          [
+            "210",
+            "fail"
+          ],
+          [
+            "220",
+            "ok"
+          ],
+          [
+            "230",
+            "ok"
+          ],
+          [
+            "240",
+            "fail"
+          ],
+          [
+            "250",
+            "ok"
+          ],
+          [
+            "260",
+            "ok"
+          ],
+          [
+            "270",
+            "fail"
+          ],
+          [
+            "280",
+            "ok"
+          ],
+          [
+            "290",
+            "ok"
+          ],
+          [
+            "300",
+            "fail"
+          ],
+          [
+            "310",
+            "ok"
+          ],
+          [
+            "320",
+            "ok"
+          ],
+          [
+            "330",
+            "fail"
+          ],
+          [
+            "340",
+            "ok"
+          ],
+          [
+            "350",
+            "ok"
+          ],
+          [
+            "360",
+            "fail"
+          ],
+          [
+            "370",
+            "ok"
+          ],
+          [
+            "380",
+            "ok"
+          ],
+          [
+            "390",
+            "fail"
+          ],
+          [
+            "400",
+            "ok"
+          ],
+          [
+            "410",
+            "ok"
+          ],
+          [
+            "420",
+            "fail"
+          ],
+          [
+            "430",
+            "ok"
+          ],
+          [
+            "440",
+            "ok"
+          ],
+          [
+            "450",
+            "fail"
+          ],
+          [
+            "460",
+            "ok"
+          ],
+          [
+            "470",
+            "ok"
+          ],
+          [
+            "480",
+            "fail"
+          ],
+          [
+            "490",
+            "ok"
+          ],
+          [
+            "500",
+            "ok"
+          ],
+          [
+            "510",
+            "fail"
+          ],
+          [
+            "520",
+            "ok"
+          ],
+          [
+            "530",
+            "ok"
+          ],
+          [
+            "540",
+            "fail"
+          ],
+          [
+            "550",
+            "ok"
+          ],
+          [
+            "560",
+            "ok"
+          ],
+          [
+            "570",
+            "fail"
+          ],
+          [
+            "580",
+            "ok"
+          ],
+          [
+            "590",
+            "ok"
+          ],
+          [
+            "600",
+            "fail"
+          ],
+          [
+            "610",
+            "ok"
+          ],
+          [
+            "620",
+            "ok"
+          ],
+          [
+            "630",
+            "fail"
+          ],
+          [
+            "640",
+            "ok"
+          ],
+          [
+            "650",
+            "ok"
+          ],
+          [
+            "660",
+            "fail"
+          ],
+          [
+            "670",
+            "ok"
+          ],
+          [
+            "680",
+            "ok"
+          ],
+          [
+            "690",
+            "fail"
+          ],
+          [
+            "700",
+            "ok"
+          ],
+          [
+            "710",
+            "ok"
+          ],
+          [
+            "720",
+            "fail"
+          ],
+          [
+            "730",
+            "ok"
+          ],
+          [
+            "740",
+            "ok"
+          ],
+          [
+            "750",
+            "fail"
+          ],
+          [
+            "760",
+            "ok"
+          ],
+          [
+            "770",
+            "ok"
+          ],
+          [
+            "780",
+            "fail"
+          ],
+          [
+            "790",
+            "ok"
+          ],
+          [
+            "800",
+            "ok"
+          ],
+          [
+            "810",
+            "fail"
+          ],
+          [
+            "820",
+            "ok"
+          ],
+          [
+            "830",
+            "ok"
+          ],
+          [
+            "840",
+            "fail"
+          ],
+          [
+            "850",
+            "ok"
+          ],
+          [
+            "860",
+            "ok"
+          ],
+          [
+            "870",
+            "fail"
+          ],
+          [
+            "880",
+            "ok"
+          ],
+          [
+            "890",
+            "ok"
+          ],
+          [
+            "900",
+            "fail"
+          ],
+          [
+            "910",
+            "ok"
+          ],
+          [
+            "920",
+            "ok"
+          ],
+          [
+            "930",
+            "fail"
+          ],
+          [
+            "940",
+            "ok"
+          ],
+          [
+            "950",
+            "ok"
+          ],
+          [
+            "960",
+            "fail"
+          ],
+          [
+            "970",
+            "ok"
+          ],
+          [
+            "980",
+            "ok"
+          ],
+          [
+            "990",
+            "fail"
+          ],
+          [
+            "1000",
+            "ok"
+          ],
+          [
+            "1010",
+            "ok"
+          ],
+          [
+            "1020",
+            "fail"
+          ],
+          [
+            "1030",
+            "ok"
+          ],
+          [
+            "1040",
+            "ok"
+          ],
+          [
+            "1050",
+            "fail"
+          ],
+          [
+            "1060",
+            "ok"
+          ],
+          [
+            "1070",
+            "ok"
+          ],
+          [
+            "1080",
+            "fail"
+          ],
+          [
+            "1090",
+            "ok"
+          ],
+          [
+            "1100",
+            "ok"
+          ],
+          [
+            "1110",
+            "fail"
+          ],
+          [
+            "1120",
+            "ok"
+          ],
+          [
+            "1130",
+            "ok"
+          ],
+          [
+            "1140",
+            "fail"
+          ],
+          [
+            "1150",
+            "ok"
+          ],
+          [
+            "1160",
+            "ok"
+          ],
+          [
+            "1170",
+            "fail"
+          ],
+          [
+            "1180",
+            "ok"
+          ],
+          [
+            "1190",
+            "ok"
+          ],
+          [
+            "1200",
+            "fail"
+          ],
+          [
+            "1210",
+            "ok"
+          ],
+          [
+            "1220",
+            "ok"
+          ],
+          [
+            "1230",
+            "fail"
+          ],
+          [
+            "1240",
+            "ok"
+          ],
+          [
+            "1250",
+            "ok"
+          ],
+          [
+            "1260",
+            "fail"
+          ],
+          [
+            "1270",
+            "ok"
+          ],
+          [
+            "1280",
+            "ok"
+          ],
+          [
+            "1290",
+            "fail"
+          ],
+          [
+            "1300",
+            "ok"
+          ],
+          [
+            "1310",
+            "ok"
+          ],
+          [
+            "1320",
+            "fail"
+          ],
+          [
+            "1330",
+            "ok"
+          ],
+          [
+            "1340",
+            "ok"
+          ],
+          [
+            "1350",
+            "fail"
+          ],
+          [
+            "1360",
+            "ok"
+          ],
+          [
+            "1370",
+            "ok"
+          ],
+          [
+            "1380",
+            "fail"
+          ],
+          [
+            "1390",
+            "ok"
+          ],
+          [
+            "1400",
+            "ok"
+          ],
+          [
+            "1410",
+            "fail"
+          ],
+          [
+            "1420",
+            "ok"
+          ],
+          [
+            "1430",
+            "ok"
+          ],
+          [
+            "1440",
+            "fail"
+          ],
+          [
+            "1450",
+            "ok"
+          ],
+          [
+            "1460",
+            "ok"
+          ],
+          [
+            "1470",
+            "fail"
+          ],
+          [
+            "1480",
+            "ok"
+          ],
+          [
+            "1490",
+            "ok"
+          ],
+          [
+            "1500",
+            "fail"
+          ],
+          [
+            "1510",
+            "ok"
+          ],
+          [
+            "1520",
+            "ok"
+          ],
+          [
+            "1530",
+            "fail"
+          ],
+          [
+            "1540",
+            "ok"
+          ],
+          [
+            "1550",
+            "ok"
+          ],
+          [
+            "1560",
+            "fail"
+          ],
+          [
+            "1570",
+            "ok"
+          ],
+          [
+            "1580",
+            "ok"
+          ],
+          [
+            "1590",
+            "fail"
+          ],
+          [
+            "1600",
+            "ok"
+          ],
+          [
+            "1610",
+            "ok"
+          ],
+          [
+            "1620",
+            "fail"
+          ],
+          [
+            "1630",
+            "ok"
+          ],
+          [
+            "1640",
+            "ok"
+          ],
+          [
+            "1650",
+            "fail"
+          ],
+          [
+            "1660",
+            "ok"
+          ],
+          [
+            "1670",
+            "ok"
+          ],
+          [
+            "1680",
+            "fail"
+          ],
+          [
+            "1690",
+            "ok"
+          ],
+          [
+            "1700",
+            "ok"
+          ],
+          [
+            "1710",
+            "fail"
+          ],
+          [
+            "1720",
+            "ok"
+          ],
+          [
+            "1730",
+            "ok"
+          ],
+          [
+            "1740",
+            "fail"
+          ],
+          [
+            "1750",
+            "ok"
+          ],
+          [
+            "1760",
+            "ok"
+          ],
+          [
+            "1770",
+            "fail"
+          ],
+          [
+            "1780",
+            "ok"
+          ],
+          [
+            "1790",
+            "ok"
+          ],
+          [
+            "1800",
+            "fail"
+          ],
+          [
+            "1810",
+            "ok"
+          ],
+          [
+            "1820",
+            "ok"
+          ],
+          [
+            "1830",
+            "fail"
+          ],
+          [
+            "1840",
+            "ok"
+          ],
+          [
+            "1850",
+            "ok"
+          ],
+          [
+            "1860",
+            "fail"
+          ],
+          [
+            "1870",
+            "ok"
+          ],
+          [
+            "1880",
+            "ok"
+          ],
+          [
+            "1890",
+            "fail"
+          ],
+          [
+            "1900",
+            "ok"
+          ],
+          [
+            "1910",
+            "ok"
+          ],
+          [
+            "1920",
+            "fail"
+          ],
+          [
+            "1930",
+            "ok"
+          ],
+          [
+            "1940",
+            "ok"
+          ],
+          [
+            "1950",
+            "fail"
+          ],
+          [
+            "1960",
+            "ok"
+          ],
+          [
+            "1970",
+            "ok"
+          ],
+          [
+            "1980",
+            "fail"
+          ],
+          [
+            "1990",
+            "ok"
+          ],
+          [
+            "2000",
+            "ok"
+          ],
+          [
+            "2010",
+            "fail"
+          ],
+          [
+            "2020",
+            "ok"
+          ],
+          [
+            "2030",
+            "ok"
+          ],
+          [
+            "2040",
+            "fail"
+          ],
+          [
+            "2050",
+            "ok"
+          ],
+          [
+            "2060",
+            "ok"
+          ],
+          [
+            "2070",
+            "fail"
+          ],
+          [
+            "2080",
+            "ok"
+          ],
+          [
+            "2090",
+            "ok"
+          ],
+          [
+            "2100",
+            "fail"
+          ],
+          [
+            "2110",
+            "ok"
+          ],
+          [
+            "2120",
+            "ok"
+          ],
+          [
+            "2130",
+            "fail"
+          ],
+          [
+            "2140",
+            "ok"
+          ],
+          [
+            "2150",
+            "ok"
+          ],
+          [
+            "2160",
+            "fail"
+          ],
+          [
+            "2170",
+            "ok"
+          ],
+          [
+            "2180",
+            "ok"
+          ],
+          [
+            "2190",
+            "fail"
+          ],
+          [
+            "2200",
+            "ok"
+          ],
+          [
+            "2210",
+            "ok"
+          ],
+          [
+            "2220",
+            "fail"
+          ],
+          [
+            "2230",
+            "ok"
+          ],
+          [
+            "2240",
+            "ok"
+          ],
+          [
+            "2250",
+            "fail"
+          ],
+          [
+            "2260",
+            "ok"
+          ],
+          [
+            "2270",
+            "ok"
+          ],
+          [
+            "2280",
+            "fail"
+          ],
+          [
+            "2290",
+            "ok"
+          ],
+          [
+            "2300",
+            "ok"
+          ],
+          [
+            "2310",
+            "fail"
+          ],
+          [
+            "2320",
+            "ok"
+          ],
+          [
+            "2330",
+            "ok"
+          ],
+          [
+            "2340",
+            "fail"
+          ],
+          [
+            "2350",
+            "ok"
+          ],
+          [
+            "2360",
+            "ok"
+          ],
+          [
+            "2370",
+            "fail"
+          ],
+          [
+            "2380",
+            "ok"
+          ],
+          [
+            "2390",
+            "ok"
+          ],
+          [
+            "2400",
+            "fail"
+          ],
+          [
+            "2410",
+            "ok"
+          ],
+          [
+            "2420",
+            "ok"
+          ],
+          [
+            "2430",
+            "fail"
+          ],
+          [
+            "2440",
+            "ok"
+          ],
+          [
+            "2450",
+            "ok"
+          ],
+          [
+            "2460",
+            "fail"
+          ],
+          [
+            "2470",
+            "ok"
+          ],
+          [
+            "2480",
+            "ok"
+          ],
+          [
+            "2490",
+            "fail"
+          ],
+          [
+            "2500",
+            "ok"
+          ],
+          [
+            "2510",
+            "ok"
+          ],
+          [
+            "2520",
+            "fail"
+          ],
+          [
+            "2530",
+            "ok"
+          ],
+          [
+            "2540",
+            "ok"
+          ],
+          [
+            "2550",
+            "fail"
+          ],
+          [
+            "2560",
+            "ok"
+          ],
+          [
+            "2570",
+            "ok"
+          ],
+          [
+            "2580",
+            "fail"
+          ],
+          [
+            "2590",
+            "ok"
+          ],
+          [
+            "2600",
+            "ok"
+          ],
+          [
+            "2610",
+            "fail"
+          ],
+          [
+            "2620",
+            "ok"
+          ],
+          [
+            "2630",
+            "ok"
+          ],
+          [
+            "2640",
+            "fail"
+          ],
+          [
+            "2650",
+            "ok"
+          ],
+          [
+            "2660",
+            "ok"
+          ],
+          [
+            "2670",
+            "fail"
+          ],
+          [
+            "2680",
+            "ok"
+          ],
+          [
+            "2690",
+            "ok"
+          ],
+          [
+            "2700",
+            "fail"
+          ],
+          [
+            "2710",
+            "ok"
+          ],
+          [
+            "2720",
+            "ok"
+          ],
+          [
+            "2730",
+            "fail"
+          ],
+          [
+            "2740",
+            "ok"
+          ],
+          [
+            "2750",
+            "ok"
+          ],
+          [
+            "2760",
+            "fail"
+          ],
+          [
+            "2770",
+            "ok"
+          ],
+          [
+            "2780",
+            "ok"
+          ],
+          [
+            "2790",
+            "fail"
+          ],
+          [
+            "2800",
+            "ok"
+          ],
+          [
+            "2810",
+            "ok"
+          ],
+          [
+            "2820",
+            "fail"
+          ],
+          [
+            "2830",
+            "ok"
+          ],
+          [
+            "2840",
+            "ok"
+          ],
+          [
+            "2850",
+            "fail"
+          ],
+          [
+            "2860",
+            "ok"
+          ],
+          [
+            "2870",
+            "ok"
+          ],
+          [
+            "2880",
+            "fail"
+          ],
+          [
+            "2890",
+            "ok"
+          ],
+          [
+            "2900",
+            "ok"
+          ],
+          [
+            "2910",
+            "fail"
+          ],
+          [
+            "2920",
+            "ok"
+          ],
+          [
+            "2930",
+            "ok"
+          ],
+          [
+            "2940",
+            "fail"
+          ],
+          [
+            "2950",
+            "ok"
+          ],
+          [
+            "2960",
+            "ok"
+          ],
+          [
+            "2970",
+            "fail"
+          ],
+          [
+            "2980",
+            "ok"
+          ],
+          [
+            "2990",
+            "ok"
+          ]
+        ]
+      ],
+      "expected": [
+        "pass closed",
+        "pass closed",
+        "pass closed",
+        "pass closed",
+        "pass closed",
+        "pass closed",
+        "pass closed",
+        "pass closed",
+        "pass closed",
+        "pass closed",
+        "pass closed",
+        "pass closed",
+        "pass closed",
+        "pass closed",
+        "pass closed",
+        "pass closed",
+        "pass closed",
+        "pass closed",
+        "pass closed",
+        "pass open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "probe half-open",
+        "probe open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "probe half-open",
+        "probe half-open",
+        "probe open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open",
+        "reject open"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(1) per call",
+  "reference_space_complexity": "O(window)",
+  "optimal_approach": "Keep the state, a deque of the last window outcomes with a running failure count, the opening time and the count of successful probes. Before handling a call in the open state, switch to half-open once open_ms has elapsed. Closed records and evaluates the threshold with integer arithmetic; half-open counts consecutive successful probes and re-opens on the first failure.",
+  "common_mistakes": [
+    "Opening before min_calls outcomes have been recorded.",
+    "Comparing failure rates with floating point division instead of 100 * failures >= threshold * size.",
+    "Keeping the old window after closing from half-open, so the breaker re-opens immediately.",
+    "Recording outcomes of rejected calls.",
+    "Not resetting the open timer when a probe fails."
+  ],
+  "hints": [],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "bk_circuit_breaker"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Microservices"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

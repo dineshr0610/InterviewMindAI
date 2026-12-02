@@ -1,0 +1,279 @@
+{
+  "id": "data_confusion_matrix",
+  "title": "Multi-Class Confusion Matrix",
+  "kind": "function",
+  "statement": "Given the true labels `y_true`, the predicted labels `y_pred` (same length) and the list `classes` that fixes the row/column order, return the confusion matrix as a `len(classes) x len(classes)` integer matrix where cell `[i][j]` counts the samples whose true label is `classes[i]` and whose predicted label is `classes[j]`.\n\nPairs where either label is not in `classes` are ignored. Solve it in plain code: no numpy, pandas or scikit-learn are available.",
+  "description": null,
+  "input_format": "y_true: string[], y_pred: string[] of equal length; classes: string[] of distinct labels.",
+  "output_format": "int[][] of size k x k (rows = true class, columns = predicted class, in the order of classes).",
+  "constraints": "0 <= n <= 10^5; 1 <= k <= 100; labels are non-empty strings of at most 20 characters.",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 10,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "ml_metrics",
+  "topics": [
+    "ml_metrics",
+    "hashing",
+    "matrices"
+  ],
+  "signature": {
+    "function": "confusion_matrix",
+    "params": [
+      {
+        "name": "y_true",
+        "type": "string[]"
+      },
+      {
+        "name": "y_pred",
+        "type": "string[]"
+      },
+      {
+        "name": "classes",
+        "type": "string[]"
+      }
+    ],
+    "returns": "int[][]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "cat",
+          "dog",
+          "cat",
+          "bird"
+        ],
+        [
+          "cat",
+          "cat",
+          "cat",
+          "bird"
+        ],
+        [
+          "bird",
+          "cat",
+          "dog"
+        ]
+      ],
+      "expected": [
+        [
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          2,
+          0
+        ],
+        [
+          0,
+          1,
+          0
+        ]
+      ],
+      "explanation": "Row order is bird, cat, dog. The bird was predicted bird; both cats were predicted cat; the dog was predicted cat, so row 'dog' has a 1 in column 'cat'."
+    },
+    {
+      "args": [
+        [
+          "spam",
+          "ham"
+        ],
+        [
+          "ham",
+          "ham"
+        ],
+        [
+          "ham",
+          "spam"
+        ]
+      ],
+      "expected": [
+        [
+          1,
+          0
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "explanation": "The spam email was predicted ham (row spam, column ham) and the ham email was predicted ham."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [],
+        [],
+        [
+          "a",
+          "b"
+        ]
+      ],
+      "expected": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ]
+    },
+    {
+      "args": [
+        [
+          "a",
+          "x",
+          "b",
+          "a"
+        ],
+        [
+          "a",
+          "a",
+          "y",
+          "b"
+        ],
+        [
+          "a",
+          "b"
+        ]
+      ],
+      "expected": [
+        [
+          1,
+          1
+        ],
+        [
+          0,
+          0
+        ]
+      ]
+    },
+    {
+      "args": [
+        [
+          "p",
+          "p",
+          "p"
+        ],
+        [
+          "q",
+          "q",
+          "q"
+        ],
+        [
+          "p",
+          "q"
+        ]
+      ],
+      "expected": [
+        [
+          0,
+          3
+        ],
+        [
+          0,
+          0
+        ]
+      ]
+    },
+    {
+      "args": [
+        [
+          "n1",
+          "n2",
+          "n3",
+          "n1",
+          "n2",
+          "n3",
+          "n3"
+        ],
+        [
+          "n3",
+          "n2",
+          "n1",
+          "n1",
+          "n3",
+          "n3",
+          "n3"
+        ],
+        [
+          "n3",
+          "n2",
+          "n1"
+        ]
+      ],
+      "expected": [
+        [
+          2,
+          0,
+          1
+        ],
+        [
+          1,
+          1,
+          0
+        ],
+        [
+          1,
+          0,
+          1
+        ]
+      ]
+    },
+    {
+      "args": [
+        [
+          "solo"
+        ],
+        [
+          "solo"
+        ],
+        [
+          "solo"
+        ]
+      ],
+      "expected": [
+        [
+          1
+        ]
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(n + k^2)",
+  "reference_space_complexity": "O(k^2)",
+  "optimal_approach": "Map each class label to its index with a hash map, allocate a k x k zero matrix and make one pass over the pairs, incrementing matrix[index[true]][index[pred]] when both labels are known. Looking labels up with a linear search instead of a map would make it O(n * k).",
+  "common_mistakes": [
+    "Swapping rows and columns (rows must be the true class).",
+    "Crashing on labels that are not in classes instead of ignoring the pair.",
+    "Ordering rows by sorted label or first appearance instead of the given classes order.",
+    "Returning a shared row object for every row (aliasing), so one increment changes all rows."
+  ],
+  "hints": [
+    "Build a label -> index map first."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "data_confusion_matrix"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Model Evaluation",
+    "Classification"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

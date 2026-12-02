@@ -1,0 +1,858 @@
+{
+  "id": "db_mongo_daily_active_by_event",
+  "title": "Distinct Users per Event Type for One Day",
+  "kind": "mongo",
+  "statement": "Write the answer in MongoDB query syntax (supported subset; see the description): submit one JSON document (a find query or an aggregation pipeline).\n\nThe `events` collection logs product events with an epoch-seconds timestamp `ts`, an event `type` and the `user_id` of the signed-in user (absent or `null` for anonymous visitors). For **2026-01-01 UTC**, i.e. `1767225600 <= ts < 1767312000`, and ignoring anonymous events entirely, compute per event type:\n\n- `type`\n- `events`: number of events\n- `users`: number of distinct `user_id` values (compared by value and type: `7` and `\"7\"` differ)\n\nReturn exactly these three fields, sorted by `users` descending, then `type` ascending. Types without qualifying events do not appear.",
+  "description": "Submit one JSON document in MongoDB query syntax (supported subset): either a find query `{\"collection\": ..., \"find\": {...}, \"projection\": {...}, \"sort\": {...}, \"skip\": n, \"limit\": n}` or an aggregation `{\"collection\": ..., \"aggregate\": [stages...]}`. The query runs against an in-sandbox MongoDB-compatible engine that supports a documented subset: query operators $eq $ne $gt $gte $lt $lte $in $nin $and $or $nor $not $exists $size $all $elemMatch $regex (with $options), dotted paths, inclusion or exclusion projections, sort/skip/limit, and the stages $match $project $addFields/$set $group ($sum $avg $min $max $first $last $push $addToSet $count) $sort $skip $limit $unwind $count, with field references and the expressions $add $subtract $multiply $divide $concat $toUpper $toLower $size $cond $ifNull $round and comparison expressions. $lookup, $expr and $facet are not available.",
+  "input_format": "Collection `events`: `{_id: int, type: string, ts: int, user_id?: string|int|null}`.",
+  "output_format": "Array of `{type, events, users}` documents.",
+  "constraints": "0 <= number of events <= 20000; at most 50 types.",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 15,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "data_manipulation",
+  "topics": [
+    "data_manipulation",
+    "query_optimization"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "data": {
+        "events": [
+          {
+            "_id": 1,
+            "type": "page_view",
+            "ts": 1767225610,
+            "user_id": "u1"
+          },
+          {
+            "_id": 2,
+            "type": "page_view",
+            "ts": 1767225650,
+            "user_id": "u1"
+          },
+          {
+            "_id": 3,
+            "type": "page_view",
+            "ts": 1767225690,
+            "user_id": "u2"
+          },
+          {
+            "_id": 4,
+            "type": "signup",
+            "ts": 1767225700,
+            "user_id": "u2"
+          },
+          {
+            "_id": 5,
+            "type": "page_view",
+            "ts": 1767225720
+          },
+          {
+            "_id": 6,
+            "type": "signup",
+            "ts": 1767312000,
+            "user_id": "u3"
+          },
+          {
+            "_id": 7,
+            "type": "purchase",
+            "ts": 1767225599,
+            "user_id": "u1"
+          },
+          {
+            "_id": 8,
+            "type": "purchase",
+            "ts": 1767311999,
+            "user_id": "u4"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "type": "page_view",
+          "events": 3,
+          "users": 2
+        },
+        {
+          "type": "purchase",
+          "events": 1,
+          "users": 1
+        },
+        {
+          "type": "signup",
+          "events": 1,
+          "users": 1
+        }
+      ],
+      "explanation": "page_view has 3 events from 2 distinct users (event 5 is anonymous and ignored). signup and purchase each have 1 user in the window: event 6 is exactly at the end of the day (excluded) and event 7 is one second before it starts. Ties on users are ordered by type."
+    },
+    {
+      "data": {
+        "events": [
+          {
+            "_id": 1,
+            "type": "click",
+            "ts": 1767225600,
+            "user_id": null
+          },
+          {
+            "_id": 2,
+            "type": "click",
+            "ts": 1767225605,
+            "user_id": 7
+          },
+          {
+            "_id": 3,
+            "type": "click",
+            "ts": 1767225606,
+            "user_id": "7"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "type": "click",
+          "events": 2,
+          "users": 2
+        }
+      ],
+      "explanation": "user_id null counts as anonymous. The number 7 and the string \"7\" are different user ids, so click has 2 events from 2 users."
+    }
+  ],
+  "tests": [
+    {
+      "data": {
+        "events": []
+      },
+      "expected": []
+    },
+    {
+      "data": {
+        "events": [
+          {
+            "_id": 1,
+            "type": "a",
+            "ts": 1767312005,
+            "user_id": "x"
+          },
+          {
+            "_id": 2,
+            "type": "b",
+            "ts": 1767225500,
+            "user_id": "y"
+          },
+          {
+            "_id": 3,
+            "type": "c",
+            "ts": 1767225601
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "data": {
+        "events": [
+          {
+            "_id": 1,
+            "type": "cart",
+            "ts": 1767223777,
+            "user_id": "u1"
+          },
+          {
+            "_id": 2,
+            "type": "buy",
+            "ts": 1767225554,
+            "user_id": "u2"
+          },
+          {
+            "_id": 3,
+            "type": "search",
+            "ts": 1767227331,
+            "user_id": "u3"
+          },
+          {
+            "_id": 4,
+            "type": "view",
+            "ts": 1767229108,
+            "user_id": "u4"
+          },
+          {
+            "_id": 5,
+            "type": "cart",
+            "ts": 1767230885,
+            "user_id": "u5"
+          },
+          {
+            "_id": 6,
+            "type": "buy",
+            "ts": 1767232662,
+            "user_id": "u6"
+          },
+          {
+            "_id": 7,
+            "type": "search",
+            "ts": 1767234439
+          },
+          {
+            "_id": 8,
+            "type": "view",
+            "ts": 1767236216,
+            "user_id": "u8"
+          },
+          {
+            "_id": 9,
+            "type": "cart",
+            "ts": 1767237993,
+            "user_id": "u0"
+          },
+          {
+            "_id": 10,
+            "type": "buy",
+            "ts": 1767239770,
+            "user_id": "u1"
+          },
+          {
+            "_id": 11,
+            "type": "search",
+            "ts": 1767241547,
+            "user_id": "u2"
+          },
+          {
+            "_id": 12,
+            "type": "view",
+            "ts": 1767243324,
+            "user_id": "u3"
+          },
+          {
+            "_id": 13,
+            "type": "cart",
+            "ts": 1767245101,
+            "user_id": "u4"
+          },
+          {
+            "_id": 14,
+            "type": "buy",
+            "ts": 1767246878
+          },
+          {
+            "_id": 15,
+            "type": "search",
+            "ts": 1767248655,
+            "user_id": "u6"
+          },
+          {
+            "_id": 16,
+            "type": "view",
+            "ts": 1767250432,
+            "user_id": "u7"
+          },
+          {
+            "_id": 17,
+            "type": "cart",
+            "ts": 1767252209,
+            "user_id": "u8"
+          },
+          {
+            "_id": 18,
+            "type": "buy",
+            "ts": 1767253986,
+            "user_id": "u0"
+          },
+          {
+            "_id": 19,
+            "type": "search",
+            "ts": 1767255763,
+            "user_id": "u1"
+          },
+          {
+            "_id": 20,
+            "type": "view",
+            "ts": 1767257540,
+            "user_id": "u2"
+          },
+          {
+            "_id": 21,
+            "type": "cart",
+            "ts": 1767259317
+          },
+          {
+            "_id": 22,
+            "type": "buy",
+            "ts": 1767261094,
+            "user_id": "u4"
+          },
+          {
+            "_id": 23,
+            "type": "search",
+            "ts": 1767262871,
+            "user_id": "u5"
+          },
+          {
+            "_id": 24,
+            "type": "view",
+            "ts": 1767264648,
+            "user_id": "u6"
+          },
+          {
+            "_id": 25,
+            "type": "cart",
+            "ts": 1767266425,
+            "user_id": "u7"
+          },
+          {
+            "_id": 26,
+            "type": "buy",
+            "ts": 1767268202,
+            "user_id": "u8"
+          },
+          {
+            "_id": 27,
+            "type": "search",
+            "ts": 1767269979,
+            "user_id": "u0"
+          },
+          {
+            "_id": 28,
+            "type": "view",
+            "ts": 1767271756
+          },
+          {
+            "_id": 29,
+            "type": "cart",
+            "ts": 1767273533,
+            "user_id": "u2"
+          },
+          {
+            "_id": 30,
+            "type": "buy",
+            "ts": 1767275310,
+            "user_id": "u3"
+          },
+          {
+            "_id": 31,
+            "type": "search",
+            "ts": 1767277087,
+            "user_id": "u4"
+          },
+          {
+            "_id": 32,
+            "type": "view",
+            "ts": 1767278864,
+            "user_id": "u5"
+          },
+          {
+            "_id": 33,
+            "type": "cart",
+            "ts": 1767280641,
+            "user_id": "u6"
+          },
+          {
+            "_id": 34,
+            "type": "buy",
+            "ts": 1767282418,
+            "user_id": "u7"
+          },
+          {
+            "_id": 35,
+            "type": "search",
+            "ts": 1767284195
+          },
+          {
+            "_id": 36,
+            "type": "view",
+            "ts": 1767285972,
+            "user_id": "u0"
+          },
+          {
+            "_id": 37,
+            "type": "cart",
+            "ts": 1767287749,
+            "user_id": "u1"
+          },
+          {
+            "_id": 38,
+            "type": "buy",
+            "ts": 1767289526,
+            "user_id": "u2"
+          },
+          {
+            "_id": 39,
+            "type": "search",
+            "ts": 1767291303,
+            "user_id": "u3"
+          },
+          {
+            "_id": 40,
+            "type": "view",
+            "ts": 1767293080,
+            "user_id": "u4"
+          },
+          {
+            "_id": 41,
+            "type": "cart",
+            "ts": 1767294857,
+            "user_id": "u5"
+          },
+          {
+            "_id": 42,
+            "type": "buy",
+            "ts": 1767296634
+          },
+          {
+            "_id": 43,
+            "type": "search",
+            "ts": 1767298411,
+            "user_id": "u7"
+          },
+          {
+            "_id": 44,
+            "type": "view",
+            "ts": 1767300188,
+            "user_id": "u8"
+          },
+          {
+            "_id": 45,
+            "type": "cart",
+            "ts": 1767301965,
+            "user_id": "u0"
+          },
+          {
+            "_id": 46,
+            "type": "buy",
+            "ts": 1767303742,
+            "user_id": "u1"
+          },
+          {
+            "_id": 47,
+            "type": "search",
+            "ts": 1767305519,
+            "user_id": "u2"
+          },
+          {
+            "_id": 48,
+            "type": "view",
+            "ts": 1767307296,
+            "user_id": "u3"
+          },
+          {
+            "_id": 49,
+            "type": "cart",
+            "ts": 1767309073
+          },
+          {
+            "_id": 50,
+            "type": "buy",
+            "ts": 1767310850,
+            "user_id": "u5"
+          },
+          {
+            "_id": 51,
+            "type": "search",
+            "ts": 1767312627,
+            "user_id": "u6"
+          },
+          {
+            "_id": 52,
+            "type": "view",
+            "ts": 1767314404,
+            "user_id": "u7"
+          },
+          {
+            "_id": 53,
+            "type": "cart",
+            "ts": 1767316181,
+            "user_id": "u8"
+          },
+          {
+            "_id": 54,
+            "type": "buy",
+            "ts": 1767317958,
+            "user_id": "u0"
+          },
+          {
+            "_id": 55,
+            "type": "search",
+            "ts": 1767319735,
+            "user_id": "u1"
+          },
+          {
+            "_id": 56,
+            "type": "view",
+            "ts": 1767321512
+          },
+          {
+            "_id": 57,
+            "type": "cart",
+            "ts": 1767323289,
+            "user_id": "u3"
+          },
+          {
+            "_id": 58,
+            "type": "buy",
+            "ts": 1767325066,
+            "user_id": "u4"
+          },
+          {
+            "_id": 59,
+            "type": "search",
+            "ts": 1767326843,
+            "user_id": "u5"
+          },
+          {
+            "_id": 60,
+            "type": "view",
+            "ts": 1767328620,
+            "user_id": "u6"
+          },
+          {
+            "_id": 61,
+            "type": "cart",
+            "ts": 1767330397,
+            "user_id": "u7"
+          },
+          {
+            "_id": 62,
+            "type": "buy",
+            "ts": 1767332174,
+            "user_id": "u8"
+          },
+          {
+            "_id": 63,
+            "type": "search",
+            "ts": 1767333951
+          },
+          {
+            "_id": 64,
+            "type": "view",
+            "ts": 1767335728,
+            "user_id": "u1"
+          },
+          {
+            "_id": 65,
+            "type": "cart",
+            "ts": 1767337505,
+            "user_id": "u2"
+          },
+          {
+            "_id": 66,
+            "type": "buy",
+            "ts": 1767339282,
+            "user_id": "u3"
+          },
+          {
+            "_id": 67,
+            "type": "search",
+            "ts": 1767341059,
+            "user_id": "u4"
+          },
+          {
+            "_id": 68,
+            "type": "view",
+            "ts": 1767342836,
+            "user_id": "u5"
+          },
+          {
+            "_id": 69,
+            "type": "cart",
+            "ts": 1767344613,
+            "user_id": "u6"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "type": "buy",
+          "events": 10,
+          "users": 9
+        },
+        {
+          "type": "cart",
+          "events": 10,
+          "users": 8
+        },
+        {
+          "type": "search",
+          "events": 10,
+          "users": 8
+        },
+        {
+          "type": "view",
+          "events": 11,
+          "users": 8
+        }
+      ]
+    },
+    {
+      "data": {
+        "events": [
+          {
+            "_id": 1,
+            "type": "z",
+            "ts": 1767225600,
+            "user_id": "u1"
+          },
+          {
+            "_id": 2,
+            "type": "y",
+            "ts": 1767225600,
+            "user_id": "u1"
+          },
+          {
+            "_id": 3,
+            "type": "x",
+            "ts": 1767225600,
+            "user_id": "u2"
+          },
+          {
+            "_id": 4,
+            "type": "x",
+            "ts": 1767225600,
+            "user_id": "u2"
+          },
+          {
+            "_id": 5,
+            "type": "y",
+            "ts": 1767225600,
+            "user_id": "u3"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "type": "y",
+          "events": 2,
+          "users": 2
+        },
+        {
+          "type": "x",
+          "events": 2,
+          "users": 1
+        },
+        {
+          "type": "z",
+          "events": 1,
+          "users": 1
+        }
+      ]
+    },
+    {
+      "data": {
+        "events": [
+          {
+            "_id": 1,
+            "type": "heartbeat",
+            "ts": 1767225601,
+            "user_id": "same"
+          },
+          {
+            "_id": 2,
+            "type": "heartbeat",
+            "ts": 1767225602,
+            "user_id": "same"
+          },
+          {
+            "_id": 3,
+            "type": "heartbeat",
+            "ts": 1767225603,
+            "user_id": "same"
+          },
+          {
+            "_id": 4,
+            "type": "heartbeat",
+            "ts": 1767225604,
+            "user_id": "same"
+          },
+          {
+            "_id": 5,
+            "type": "heartbeat",
+            "ts": 1767225605,
+            "user_id": "same"
+          },
+          {
+            "_id": 6,
+            "type": "heartbeat",
+            "ts": 1767225606,
+            "user_id": "same"
+          },
+          {
+            "_id": 7,
+            "type": "heartbeat",
+            "ts": 1767225607,
+            "user_id": "same"
+          },
+          {
+            "_id": 8,
+            "type": "heartbeat",
+            "ts": 1767225608,
+            "user_id": "same"
+          },
+          {
+            "_id": 9,
+            "type": "heartbeat",
+            "ts": 1767225609,
+            "user_id": "same"
+          },
+          {
+            "_id": 10,
+            "type": "heartbeat",
+            "ts": 1767225610,
+            "user_id": "same"
+          },
+          {
+            "_id": 11,
+            "type": "heartbeat",
+            "ts": 1767225611,
+            "user_id": "same"
+          },
+          {
+            "_id": 12,
+            "type": "heartbeat",
+            "ts": 1767225612,
+            "user_id": "same"
+          },
+          {
+            "_id": 13,
+            "type": "heartbeat",
+            "ts": 1767225613,
+            "user_id": "same"
+          },
+          {
+            "_id": 14,
+            "type": "heartbeat",
+            "ts": 1767225614,
+            "user_id": "same"
+          },
+          {
+            "_id": 15,
+            "type": "heartbeat",
+            "ts": 1767225615,
+            "user_id": "same"
+          },
+          {
+            "_id": 16,
+            "type": "heartbeat",
+            "ts": 1767225616,
+            "user_id": "same"
+          },
+          {
+            "_id": 17,
+            "type": "heartbeat",
+            "ts": 1767225617,
+            "user_id": "same"
+          },
+          {
+            "_id": 18,
+            "type": "heartbeat",
+            "ts": 1767225618,
+            "user_id": "same"
+          },
+          {
+            "_id": 19,
+            "type": "heartbeat",
+            "ts": 1767225619,
+            "user_id": "same"
+          },
+          {
+            "_id": 20,
+            "type": "heartbeat",
+            "ts": 1767225620,
+            "user_id": "same"
+          },
+          {
+            "_id": 21,
+            "type": "heartbeat",
+            "ts": 1767225621,
+            "user_id": "same"
+          },
+          {
+            "_id": 22,
+            "type": "heartbeat",
+            "ts": 1767225622,
+            "user_id": "same"
+          },
+          {
+            "_id": 23,
+            "type": "heartbeat",
+            "ts": 1767225623,
+            "user_id": "same"
+          },
+          {
+            "_id": 24,
+            "type": "heartbeat",
+            "ts": 1767225624,
+            "user_id": "same"
+          },
+          {
+            "_id": 25,
+            "type": "heartbeat",
+            "ts": 1767225625,
+            "user_id": "same"
+          },
+          {
+            "_id": 26,
+            "type": "heartbeat",
+            "ts": 1767225626,
+            "user_id": "same"
+          },
+          {
+            "_id": 27,
+            "type": "heartbeat",
+            "ts": 1767225627,
+            "user_id": "same"
+          },
+          {
+            "_id": 28,
+            "type": "heartbeat",
+            "ts": 1767225628,
+            "user_id": "same"
+          },
+          {
+            "_id": 29,
+            "type": "heartbeat",
+            "ts": 1767225629,
+            "user_id": "same"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "type": "heartbeat",
+          "events": 29,
+          "users": 1
+        }
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(n + t log t)",
+  "reference_space_complexity": "O(distinct users)",
+  "optimal_approach": "`$match` the half-open time window with `$gte`/`$lt` and drop anonymous events with `user_id: {$exists: true, $ne: null}` (filter first so an index on ts can be used). `$group` by type with `{$sum: 1}` and `$addToSet` of the user ids, `$project` the set size with `$size`, then `$sort`.",
+  "common_mistakes": [
+    "Using `$lte` for the end of the day, which includes midnight of the next day.",
+    "Counting events instead of distinct users.",
+    "Keeping anonymous events (null user) as one extra 'user'.",
+    "Sorting by users only, leaving ties in arbitrary order."
+  ],
+  "hints": [
+    "`$addToSet` + `$size` = count distinct."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "db_mongo_daily_active_by_event"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "MongoDB"
+  ],
+  "exercise_type": "mongodb",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

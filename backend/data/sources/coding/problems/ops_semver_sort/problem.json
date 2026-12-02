@@ -1,0 +1,230 @@
+{
+  "id": "ops_semver_sort",
+  "title": "Sort Release Versions by SemVer Precedence",
+  "kind": "function",
+  "statement": "A release pipeline must order version tags by Semantic Versioning 2.0 precedence.\n\nA valid version is `MAJOR.MINOR.PATCH`, optionally prefixed with a lower-case `v`, optionally followed by `-PRERELEASE` and then optionally by `+BUILD`:\n- MAJOR, MINOR and PATCH are non-negative decimal integers without leading zeros (`0` is fine, `01` is not).\n- PRERELEASE and BUILD are non-empty dot-separated identifiers made of `[0-9A-Za-z-]`; numeric pre-release identifiers must not have leading zeros. Everything after the first `+` is BUILD; within the rest, everything after the first `-` is PRERELEASE.\n\nPrecedence: compare MAJOR, MINOR, PATCH numerically. If equal, a version without a pre-release ranks higher than one with a pre-release. Two pre-releases are compared identifier by identifier: numeric identifiers compare numerically, alphanumeric ones compare in ASCII order, and a numeric identifier ranks lower than an alphanumeric one; if all compared identifiers are equal, the shorter list ranks lower. BUILD and the `v` prefix are ignored for precedence.\n\nDrop invalid versions and return the valid ones (as originally written) in ascending precedence. Versions of equal precedence keep their input order.",
+  "description": null,
+  "input_format": "versions: list of strings",
+  "output_format": "list of strings",
+  "constraints": "0 <= len(versions) <= 10^4; each version has <= 100 characters; numbers have <= 18 digits",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "versioning",
+  "topics": [
+    "versioning",
+    "sorting",
+    "strings"
+  ],
+  "signature": {
+    "function": "sort_versions",
+    "params": [
+      {
+        "name": "versions",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "1.10.0",
+          "1.2.0",
+          "v1.2.0-rc.1",
+          "1.2.0-beta",
+          "1.2.0-rc.10",
+          "1.2.0-rc.2"
+        ]
+      ],
+      "expected": [
+        "1.2.0-beta",
+        "v1.2.0-rc.1",
+        "1.2.0-rc.2",
+        "1.2.0-rc.10",
+        "1.2.0",
+        "1.10.0"
+      ],
+      "explanation": "Numbers compare numerically (10 > 2). `beta` < `rc` alphabetically, `rc.2` < `rc.10` numerically, and every pre-release ranks below the release `1.2.0`."
+    },
+    {
+      "args": [
+        [
+          "2.0.0+build.7",
+          "01.0.0",
+          "2.0",
+          "1.0.0-alpha",
+          "1.0.0-alpha.1",
+          "2.0.0"
+        ]
+      ],
+      "expected": [
+        "1.0.0-alpha",
+        "1.0.0-alpha.1",
+        "2.0.0+build.7",
+        "2.0.0"
+      ],
+      "explanation": "`01.0.0` and `2.0` are invalid. `alpha` ranks below `alpha.1` (shorter list). Build metadata is ignored, so the two 2.0.0 versions tie and keep their input order."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        []
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        [
+          "1.0.0"
+        ]
+      ],
+      "expected": [
+        "1.0.0"
+      ]
+    },
+    {
+      "args": [
+        [
+          "1.0.0",
+          "1.0.0-rc.1",
+          "1.0.0-beta.11",
+          "1.0.0-beta.2",
+          "1.0.0-beta",
+          "1.0.0-alpha.beta",
+          "1.0.0-alpha.1",
+          "1.0.0-alpha"
+        ]
+      ],
+      "expected": [
+        "1.0.0-alpha",
+        "1.0.0-alpha.1",
+        "1.0.0-alpha.beta",
+        "1.0.0-beta",
+        "1.0.0-beta.2",
+        "1.0.0-beta.11",
+        "1.0.0-rc.1",
+        "1.0.0"
+      ]
+    },
+    {
+      "args": [
+        [
+          "1.0.0-1",
+          "1.0.0-a",
+          "1.0.0-0",
+          "1.0.0-A",
+          "1.0.0--"
+        ]
+      ],
+      "expected": [
+        "1.0.0-0",
+        "1.0.0-1",
+        "1.0.0--",
+        "1.0.0-A",
+        "1.0.0-a"
+      ]
+    },
+    {
+      "args": [
+        [
+          "1.0.0-01",
+          "1.0.0-",
+          "1.0.0+",
+          "1.0.0+a..b",
+          "V1.0.0",
+          "1.0.0.0",
+          "1.0.0-a_b",
+          " 1.0.0",
+          "1.0.0-0a"
+        ]
+      ],
+      "expected": [
+        "1.0.0-0a"
+      ]
+    },
+    {
+      "args": [
+        [
+          "10.0.0",
+          "9.99.999",
+          "123456789012345678.0.0",
+          "123456789012345677.9.9"
+        ]
+      ],
+      "expected": [
+        "9.99.999",
+        "10.0.0",
+        "123456789012345677.9.9",
+        "123456789012345678.0.0"
+      ]
+    },
+    {
+      "args": [
+        [
+          "v0.0.1",
+          "0.0.1+x",
+          "0.0.1",
+          "v0.0.1+y"
+        ]
+      ],
+      "expected": [
+        "v0.0.1",
+        "0.0.1+x",
+        "0.0.1",
+        "v0.0.1+y"
+      ]
+    },
+    {
+      "args": [
+        [
+          "3.1.4-x-y-z.--",
+          "3.1.4-x-y-z.-",
+          "3.1.4-x-y",
+          "3.1.4-x"
+        ]
+      ],
+      "expected": [
+        "3.1.4-x",
+        "3.1.4-x-y",
+        "3.1.4-x-y-z.-",
+        "3.1.4-x-y-z.--"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(n log n * L) for n versions of length L",
+  "reference_space_complexity": "O(n * L)",
+  "optimal_approach": "Parse each version once into (core numbers, pre-release identifiers), rejecting anything that breaks the grammar, then sort with a stable comparator that implements the SemVer rules. Comparing numeric strings by length first and then lexicographically avoids overflow for huge numbers (valid because leading zeros are forbidden).",
+  "common_mistakes": [
+    "Comparing versions as plain strings (`1.10.0` < `1.2.0`).",
+    "Ranking a release below its pre-releases.",
+    "Comparing numeric pre-release identifiers as strings (`rc.10` < `rc.2`).",
+    "Letting build metadata influence the order.",
+    "Splitting on every `-` so pre-releases containing hyphens break.",
+    "Using an unstable sort so equal versions change order."
+  ],
+  "hints": [
+    "Split off BUILD at the first `+` before splitting off PRERELEASE at the first `-`."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "ops_semver_sort"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "CI/CD"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

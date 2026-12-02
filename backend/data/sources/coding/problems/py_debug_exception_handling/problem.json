@@ -1,0 +1,522 @@
+{
+  "id": "py_debug_exception_handling",
+  "title": "Debug: Swallowed Exceptions in a Batch Importer",
+  "kind": "function",
+  "statement": "A nightly importer reports success even when the database write failed, and sometimes skips records it should have\ncrashed on. The starter code is the current implementation; **find and fix the bugs**.\n\nIntended behaviour of `import_batch(records, sink)`:\n\n- Call `sink.open()` first, and `sink.close()` **exactly once** at the end, whatever happens after a successful open.\n  (If `open()` itself raises, propagate that error and do not call `close()`.)\n- Parse each record with `parse_record(record)` (given, correct). Records that raise **`ValueError`** are skipped and\n  counted; any **other** exception (for example `TypeError` for a `None` record) is a programming error and must\n  propagate (after closing the sink).\n- Write the parsed values with `sink.write(values)` once. If `write` raises, the exception must propagate (after closing).\n- On success return `{\"written\": <number of values>, \"skipped\": <number of skipped records>}`.\n\nThe hidden checker's fake sink logs `open`, `write <n>` and `close` and can be told to fail on open or on write\n(`ConnectionError`). It reports the result or the propagated exception class, and the sink log.\n",
+  "description": null,
+  "input_format": "records: list of JSON values; fail: \"\", \"open\" or \"write\"",
+  "output_format": "object {\"result\": result object or \"raised <ExceptionName>\", \"log\": list of strings}",
+  "constraints": "0 <= len(records) <= 1000",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 20,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "python",
+  "topics": [
+    "python",
+    "data_pipelines"
+  ],
+  "signature": {
+    "function": "run_import",
+    "params": [
+      {
+        "name": "records",
+        "type": "json"
+      },
+      {
+        "name": "fail",
+        "type": "string"
+      }
+    ],
+    "returns": "json"
+  },
+  "languages": [
+    "python"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "1",
+          " 2 ",
+          "x",
+          "4"
+        ],
+        ""
+      ],
+      "expected": {
+        "result": {
+          "written": 3,
+          "skipped": 1
+        },
+        "log": [
+          "open",
+          "write 3",
+          "close"
+        ]
+      },
+      "explanation": "'x' is malformed and skipped; three values are written; the sink is opened and closed once."
+    },
+    {
+      "args": [
+        [
+          "1",
+          "2"
+        ],
+        "write"
+      ],
+      "expected": {
+        "result": "raised ConnectionError",
+        "log": [
+          "open",
+          "write 2",
+          "close"
+        ]
+      },
+      "explanation": "The write fails: the sink is closed exactly once and the ConnectionError propagates instead of a fake success."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [],
+        ""
+      ],
+      "expected": {
+        "result": {
+          "written": 0,
+          "skipped": 0
+        },
+        "log": [
+          "open",
+          "write 0",
+          "close"
+        ]
+      }
+    },
+    {
+      "args": [
+        [
+          "7",
+          null,
+          "8"
+        ],
+        ""
+      ],
+      "expected": {
+        "result": "raised TypeError",
+        "log": [
+          "open",
+          "close"
+        ]
+      }
+    },
+    {
+      "args": [
+        [
+          "1"
+        ],
+        "open"
+      ],
+      "expected": {
+        "result": "raised ConnectionError",
+        "log": [
+          "open"
+        ]
+      }
+    },
+    {
+      "args": [
+        [
+          "a",
+          "b",
+          "-3",
+          "+4",
+          "5.0"
+        ],
+        ""
+      ],
+      "expected": {
+        "result": {
+          "written": 2,
+          "skipped": 3
+        },
+        "log": [
+          "open",
+          "write 2",
+          "close"
+        ]
+      }
+    },
+    {
+      "args": [
+        [
+          "9",
+          10
+        ],
+        "write"
+      ],
+      "expected": {
+        "result": "raised TypeError",
+        "log": [
+          "open",
+          "close"
+        ]
+      }
+    },
+    {
+      "args": [
+        [
+          "n/a",
+          "1",
+          "2",
+          "n/a",
+          "4",
+          "5",
+          "n/a",
+          "7",
+          "8",
+          "n/a",
+          "10",
+          "11",
+          "n/a",
+          "13",
+          "14",
+          "n/a",
+          "16",
+          "17",
+          "n/a",
+          "19",
+          "20",
+          "n/a",
+          "22",
+          "23",
+          "n/a",
+          "25",
+          "26",
+          "n/a",
+          "28",
+          "29",
+          "n/a",
+          "31",
+          "32",
+          "n/a",
+          "34",
+          "35",
+          "n/a",
+          "37",
+          "38",
+          "n/a",
+          "40",
+          "41",
+          "n/a",
+          "43",
+          "44",
+          "n/a",
+          "46",
+          "47",
+          "n/a",
+          "49",
+          "50",
+          "n/a",
+          "52",
+          "53",
+          "n/a",
+          "55",
+          "56",
+          "n/a",
+          "58",
+          "59",
+          "n/a",
+          "61",
+          "62",
+          "n/a",
+          "64",
+          "65",
+          "n/a",
+          "67",
+          "68",
+          "n/a",
+          "70",
+          "71",
+          "n/a",
+          "73",
+          "74",
+          "n/a",
+          "76",
+          "77",
+          "n/a",
+          "79",
+          "80",
+          "n/a",
+          "82",
+          "83",
+          "n/a",
+          "85",
+          "86",
+          "n/a",
+          "88",
+          "89",
+          "n/a",
+          "91",
+          "92",
+          "n/a",
+          "94",
+          "95",
+          "n/a",
+          "97",
+          "98",
+          "n/a",
+          "100",
+          "101",
+          "n/a",
+          "103",
+          "104",
+          "n/a",
+          "106",
+          "107",
+          "n/a",
+          "109",
+          "110",
+          "n/a",
+          "112",
+          "113",
+          "n/a",
+          "115",
+          "116",
+          "n/a",
+          "118",
+          "119",
+          "n/a",
+          "121",
+          "122",
+          "n/a",
+          "124",
+          "125",
+          "n/a",
+          "127",
+          "128",
+          "n/a",
+          "130",
+          "131",
+          "n/a",
+          "133",
+          "134",
+          "n/a",
+          "136",
+          "137",
+          "n/a",
+          "139",
+          "140",
+          "n/a",
+          "142",
+          "143",
+          "n/a",
+          "145",
+          "146",
+          "n/a",
+          "148",
+          "149",
+          "n/a",
+          "151",
+          "152",
+          "n/a",
+          "154",
+          "155",
+          "n/a",
+          "157",
+          "158",
+          "n/a",
+          "160",
+          "161",
+          "n/a",
+          "163",
+          "164",
+          "n/a",
+          "166",
+          "167",
+          "n/a",
+          "169",
+          "170",
+          "n/a",
+          "172",
+          "173",
+          "n/a",
+          "175",
+          "176",
+          "n/a",
+          "178",
+          "179",
+          "n/a",
+          "181",
+          "182",
+          "n/a",
+          "184",
+          "185",
+          "n/a",
+          "187",
+          "188",
+          "n/a",
+          "190",
+          "191",
+          "n/a",
+          "193",
+          "194",
+          "n/a",
+          "196",
+          "197",
+          "n/a",
+          "199",
+          "200",
+          "n/a",
+          "202",
+          "203",
+          "n/a",
+          "205",
+          "206",
+          "n/a",
+          "208",
+          "209",
+          "n/a",
+          "211",
+          "212",
+          "n/a",
+          "214",
+          "215",
+          "n/a",
+          "217",
+          "218",
+          "n/a",
+          "220",
+          "221",
+          "n/a",
+          "223",
+          "224",
+          "n/a",
+          "226",
+          "227",
+          "n/a",
+          "229",
+          "230",
+          "n/a",
+          "232",
+          "233",
+          "n/a",
+          "235",
+          "236",
+          "n/a",
+          "238",
+          "239",
+          "n/a",
+          "241",
+          "242",
+          "n/a",
+          "244",
+          "245",
+          "n/a",
+          "247",
+          "248",
+          "n/a",
+          "250",
+          "251",
+          "n/a",
+          "253",
+          "254",
+          "n/a",
+          "256",
+          "257",
+          "n/a",
+          "259",
+          "260",
+          "n/a",
+          "262",
+          "263",
+          "n/a",
+          "265",
+          "266",
+          "n/a",
+          "268",
+          "269",
+          "n/a",
+          "271",
+          "272",
+          "n/a",
+          "274",
+          "275",
+          "n/a",
+          "277",
+          "278",
+          "n/a",
+          "280",
+          "281",
+          "n/a",
+          "283",
+          "284",
+          "n/a",
+          "286",
+          "287",
+          "n/a",
+          "289",
+          "290",
+          "n/a",
+          "292",
+          "293",
+          "n/a",
+          "295",
+          "296",
+          "n/a",
+          "298",
+          "299"
+        ],
+        ""
+      ],
+      "expected": {
+        "result": {
+          "written": 200,
+          "skipped": 100
+        },
+        "log": [
+          "open",
+          "write 200",
+          "close"
+        ]
+      }
+    }
+  ],
+  "reference_time_complexity": "O(n)",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Open the sink before the try block so a failed open is not followed by close. Inside try: parse each record with `except ValueError` only (never a bare except or `except Exception`), collect values, write once, and return the summary. Put sink.close() in finally — and never `return` from finally, because a return there discards the in-flight exception.",
+  "common_mistakes": [
+    "Bare `except:` or `except Exception:` around parsing, hiding TypeErrors.",
+    "`return` inside `finally`, which silently swallows the write error.",
+    "Calling close() both in an except block and in finally (closing twice).",
+    "Putting open() inside the try, so close() is called on a sink that never opened."
+  ],
+  "hints": [
+    "What happens to an exception when the finally block executes `return`?"
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "py_debug_exception_handling"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Python",
+    "Debugging"
+  ],
+  "exercise_type": "debugging",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "python": "def parse_record(record):\n    \"\"\"Given and correct: returns an int, raises ValueError for malformed text, TypeError for non-strings.\"\"\"\n    if not isinstance(record, str):\n        raise TypeError(f\"record must be a string, got {type(record).__name__}\")\n    return int(record.strip())\n\n\ndef import_batch(records, sink):\n    values = []\n    skipped = 0\n    try:\n        sink.open()\n        for record in records:\n            try:\n                values.append(parse_record(record))\n            except:\n                skipped += 1\n        sink.write(values)\n    except ConnectionError:\n        sink.close()\n        raise\n    finally:\n        sink.close()\n        return {\"written\": len(values), \"skipped\": skipped}\n"
+  },
+  "drivers": {
+    "python": "class _Sink:\n    def __init__(self, fail):\n        self.fail, self.log = fail, []\n\n    def open(self):\n        self.log.append(\"open\")\n        if self.fail == \"open\":\n            raise ConnectionError(\"cannot connect\")\n\n    def write(self, values):\n        self.log.append(\"write %d\" % len(values))\n        if self.fail == \"write\":\n            raise ConnectionError(\"write failed\")\n\n    def close(self):\n        self.log.append(\"close\")\n\n\ndef run_import(records, fail):\n    sink = _Sink(fail)\n    try:\n        result = import_batch(records, sink)\n    except Exception as exc:\n        result = \"raised \" + type(exc).__name__\n    return {\"result\": result, \"log\": sink.log}\n"
+  }
+}

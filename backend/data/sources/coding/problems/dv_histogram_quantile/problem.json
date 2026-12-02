@@ -1,0 +1,136 @@
+{
+  "id": "dv_histogram_quantile",
+  "title": "Latency Percentiles From Prometheus Histogram Buckets",
+  "kind": "function",
+  "statement": "Compute what `histogram_quantile(phi, increase(http_request_duration_seconds_bucket[5m]))` returns in Prometheus, given two scrapes of the cumulative bucket counters. (Only the arithmetic is reproduced; no Prometheus server is involved.)\n\n`start` and `end` are lists of `[le, count]` where `le` is the bucket's upper bound as text (`\"0.25\"`, `\"1\"`, `\"+Inf\"`) and `count` the cumulative counter value. The lists may be in any order and `start` may lack buckets that appear in `end` (treat a missing start value as 0).\n\n1. **Increase per bucket series**: `end - start`, except when `end < start` - the counter was reset (process restart) and the increase is `end`.\n2. Sort buckets by `le` (numerically, `+Inf` last). If a bucket's increase is smaller than the previous bucket's (possible after resets), raise it to the previous value (cumulative counts must be monotonic).\n3. The result for each `phi` is `null` if there are fewer than 2 buckets, the last bucket is not `+Inf`, or the `+Inf` increase (the total) is 0.\n4. Otherwise `rank = phi * total`; find the first bucket whose count is `>= rank`.\n   - If it is the `+Inf` bucket, return the upper bound of the highest finite bucket.\n   - If it is the first bucket and its upper bound is `<= 0`, return that upper bound.\n   - Otherwise interpolate linearly inside the bucket: with lower bound `lo` (the previous bucket's `le`, or 0 for the first bucket), upper bound `hi`, count below `below` and bucket count `c`, return `lo + (hi - lo) * (rank - below) / (c - below)`.\n\nReturn one value per `phi`.",
+  "input_format": "start, end: lists of [le string, count]; quantiles: list of floats in (0, 1].",
+  "output_format": "list of floats (or null), compared with a small tolerance.",
+  "constraints": "At most 100 buckets; counts are integers in [0, 10^12]; at most 20 quantiles, each in (0, 1].",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "statistics",
+  "topics": ["statistics", "log_processing", "searching"],
+  "signature": {
+    "function": "histogram_quantiles",
+    "params": [
+      {
+        "name": "start",
+        "type": "json"
+      },
+      {
+        "name": "end",
+        "type": "json"
+      },
+      {
+        "name": "quantiles",
+        "type": "float[]"
+      }
+    ],
+    "returns": "json"
+  },
+  "languages": ["python", "javascript", "typescript"],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [["0.05", 100], ["0.1", 300], ["0.25", 700], ["0.5", 900], ["1", 990], ["+Inf", 1000]],
+        [["0.05", 150], ["0.1", 500], ["0.25", 1300], ["0.5", 1600], ["1", 1690], ["+Inf", 1700]],
+        [0.5, 0.9, 0.99]
+      ],
+      "expected": [0.15625, 0.325, 0.48250000000000004],
+      "explanation": "Increases: 50, 200, 600, 700, 700, 700. p50: rank 350 falls in (0.1, 0.25] with 200 below and 600 at the bound: 0.1 + 0.15 * 150/400 = 0.15625. p90: rank 630 is in (0.25, 0.5]: 0.25 + 0.25 * 30/100 = 0.325. p99: rank 693 is also in (0.25, 0.5]: 0.4825."
+    },
+    {
+      "args": [
+        [["1", 50], ["+Inf", 60]],
+        [["+Inf", 8], ["1", 2], ["2", 7]],
+        [0.5, 0.95]
+      ],
+      "expected": [1.4, 2.0],
+      "explanation": "Both old series are larger than the new values: the process restarted, so the increases are 2 (le 1), 7 (le 2, new) and 8 (+Inf). p50: rank 4 in (1, 2]: 1 + 2/5 = 1.4. p95: rank 7.6 > 7 lands in +Inf, so the highest finite bound 2 is returned."
+    }
+  ],
+  "tests": [
+    {
+      "args": [[], [], [0.5]],
+      "expected": [null]
+    },
+    {
+      "args": [
+        [],
+        [["+Inf", 10]],
+        [0.5]
+      ],
+      "expected": [null]
+    },
+    {
+      "args": [
+        [["0.5", 10], ["+Inf", 10]],
+        [["0.5", 10], ["+Inf", 10]],
+        [0.5]
+      ],
+      "expected": [null]
+    },
+    {
+      "args": [
+        [],
+        [["10", 4], ["2.5", 4], ["+Inf", 4]],
+        [0.25, 1.0]
+      ],
+      "expected": [0.625, 2.5]
+    },
+    {
+      "args": [
+        [],
+        [["-1", 3], ["0", 5], ["1", 10], ["+Inf", 10]],
+        [0.1, 0.4, 0.5, 0.75]
+      ],
+      "expected": [-1.0, -0.5, 0.0, 0.5]
+    },
+    {
+      "args": [
+        [["0.1", 5], ["0.2", 9], ["+Inf", 12]],
+        [["0.1", 105], ["0.2", 8], ["+Inf", 112]],
+        [0.5, 0.95]
+      ],
+      "expected": [0.05, 0.095]
+    },
+    {
+      "args": [
+        [],
+        [["0.1", 1000000000000], ["1", 1000000000000], ["+Inf", 1000000000000]],
+        [0.999999, 1.0]
+      ],
+      "expected": [0.0999999, 0.1]
+    },
+    {
+      "args": [
+        [],
+        [["5", 3], ["1", 1]],
+        [0.5]
+      ],
+      "expected": [null]
+    }
+  ],
+  "reference_time_complexity": "O(B log B + Q * B)",
+  "reference_space_complexity": "O(B)",
+  "optimal_approach": "Turn both scrapes into per-bucket increases (handling counter resets per series), sort by upper bound, enforce monotonic cumulative counts, then for each quantile locate the bucket containing the rank (linear scan or binary search) and interpolate linearly between its bounds, with Prometheus's special cases for the +Inf bucket and non-positive first buckets.",
+  "common_mistakes": ["Using raw cumulative counters instead of their increase, so old traffic dominates the percentile.", "Subtracting across a counter reset and getting negative counts.", "Treating bucket counts as non-cumulative.", "Returning +Inf (or extrapolating) when the rank falls into the +Inf bucket.", "Sorting `le` values as strings (\"10\" < \"2.5\")."],
+  "hints": ["Each `le` series is its own counter, so detect resets per bucket."],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "dv_histogram_quantile"
+  },
+  "version": "1.0.0",
+  "skills": ["Prometheus", "Observability"],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

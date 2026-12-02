@@ -1,0 +1,185 @@
+{
+  "id": "bk_message_resequencer",
+  "title": "Per-Key Message Resequencer",
+  "kind": "function",
+  "statement": "Messages for the same key (e.g. the same order id) must be processed in sequence order, but the transport can reorder and duplicate them. Implement a **resequencer** that delivers each key's messages in order, starting with sequence number 1.\n\nEach arrival is `[t, key, seq, payload]` with non-decreasing `t`.\n\n- If `seq` is the next expected sequence of the key, deliver it, then deliver any buffered messages that are now in order (consecutive seqs).\n- If `seq` is smaller than the next expected one, or the same seq is already buffered, drop it as a duplicate.\n- Otherwise buffer it. A **gap** exists while a key has buffered messages; it starts when the key's buffer goes from empty to non-empty (at that arrival's time `g`).\n- Gaps must not stall a key forever: **before** processing an arrival at time `t`, every key whose gap started at `g` with `t >= g + gap_timeout` gives up waiting: the missing seqs up to the smallest buffered seq are skipped, then delivery continues with the buffered messages in order (which may leave a new gap that starts at the time the timeout fired, i.e. `g + gap_timeout`). Handle timed-out keys in order of their timeout time, then key (byte order), repeating until no key times out at `t`.\n\nOutput lines in the order things happen: `\"deliver <key> <seq> <payload>\"`, `\"drop <key> <seq>\"`, `\"skip <key> <from>-<to>\"` (an inclusive range of skipped seqs). After the last arrival no more timeouts fire; append `\"pending <key> <seq,seq,...>\"` for every key that still has buffered messages, sorted by key.",
+  "description": null,
+  "input_format": "gap_timeout: int; arrivals: list of [t, key, seq, payload]",
+  "output_format": "list of output lines",
+  "constraints": "1 <= gap_timeout <= 10^9; 0 <= len(arrivals) <= 10^4; 1 <= seq <= 10^9; 0 <= t <= 10^12; keys and payloads are ASCII without spaces",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 40,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "queues",
+  "topics": ["queues", "heaps", "hashing"],
+  "signature": {
+    "function": "resequence",
+    "params": [
+      {
+        "name": "gap_timeout",
+        "type": "int"
+      },
+      {
+        "name": "arrivals",
+        "type": "string[][]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        100,
+        [
+          ["0", "o1", "2", "paid"],
+          ["5", "o1", "1", "created"],
+          ["6", "o1", "2", "paid"],
+          ["7", "o2", "1", "created"]
+        ]
+      ],
+      "expected": ["deliver o1 1 created", "deliver o1 2 paid", "drop o1 2", "deliver o2 1 created"],
+      "explanation": "seq 2 is buffered until seq 1 arrives, then both are delivered in order. The second copy of seq 2 is a duplicate."
+    },
+    {
+      "args": [
+        10,
+        [
+          ["0", "k", "1", "a"],
+          ["1", "k", "3", "c"],
+          ["2", "k", "5", "e"],
+          ["11", "k", "9", "i"],
+          ["30", "k", "6", "f"]
+        ]
+      ],
+      "expected": ["deliver k 1 a", "skip k 2-2", "deliver k 3 c", "skip k 4-4", "deliver k 5 e", "deliver k 6 f", "pending k 9"],
+      "explanation": "seq 2 never arrives: at t=11 the gap opened at 1 times out, 2 is skipped and 3 delivered; 4 is still missing, so a new gap starts at 11 (when the timeout fired). At t=30 that gap (due at 21) also times out: 4 is skipped and 5 delivered; then 6 arrives in order. 9 stays pending."
+    }
+  ],
+  "tests": [
+    {
+      "args": [5, []],
+      "expected": []
+    },
+    {
+      "args": [
+        5,
+        [["0", "a", "1", "x"], ["0", "a", "1", "x"], ["0", "a", "0", "z"], ["0", "b", "2", "y"]]
+      ],
+      "expected": ["deliver a 1 x", "drop a 1", "drop a 0", "pending b 2"]
+    },
+    {
+      "args": [
+        5,
+        [["0", "a", "3", "c"], ["0", "b", "2", "q"], ["5", "c", "1", "z"]]
+      ],
+      "expected": ["skip a 1-2", "deliver a 3 c", "skip b 1-1", "deliver b 2 q", "deliver c 1 z"]
+    },
+    {
+      "args": [
+        5,
+        [["0", "b", "3", "c"], ["0", "a", "2", "q"], ["4", "a", "4", "s"], ["100", "a", "9", "w"]]
+      ],
+      "expected": ["skip a 1-1", "deliver a 2 q", "skip b 1-2", "deliver b 3 c", "skip a 3-3", "deliver a 4 s", "pending a 9"]
+    },
+    {
+      "args": [
+        3,
+        [
+          ["0", "k", "4", "d"],
+          ["1", "k", "2", "b"],
+          ["2", "k", "2", "b"],
+          ["3", "k", "7", "g"],
+          ["6", "k", "8", "h"],
+          ["6", "k", "1", "late"]
+        ]
+      ],
+      "expected": ["drop k 2", "skip k 1-1", "deliver k 2 b", "skip k 3-3", "deliver k 4 d", "drop k 1", "pending k 7,8"]
+    },
+    {
+      "args": [
+        1000000000,
+        [
+          ["0", "k", "1000000000", "last"],
+          ["999999999", "k", "1", "first"],
+          ["1000000000", "k", "2", "second"]
+        ]
+      ],
+      "expected": ["deliver k 1 first", "skip k 2-999999999", "deliver k 1000000000 last", "drop k 2"]
+    },
+    {
+      "args": [
+        7,
+        [
+          ["0", "k0", "1", "p0"],
+          ["1", "k1", "6", "p1"],
+          ["2", "k2", "11", "p2"],
+          ["3", "k0", "5", "p3"],
+          ["4", "k1", "10", "p4"],
+          ["5", "k2", "4", "p5"],
+          ["6", "k0", "9", "p6"],
+          ["7", "k1", "3", "p7"],
+          ["8", "k2", "8", "p8"],
+          ["9", "k0", "2", "p9"],
+          ["10", "k1", "7", "p10"],
+          ["11", "k2", "1", "p11"],
+          ["12", "k0", "6", "p12"],
+          ["13", "k1", "11", "p13"],
+          ["14", "k2", "5", "p14"],
+          ["15", "k0", "10", "p15"],
+          ["16", "k1", "4", "p16"],
+          ["17", "k2", "9", "p17"],
+          ["18", "k0", "3", "p18"],
+          ["19", "k1", "8", "p19"],
+          ["20", "k2", "2", "p20"],
+          ["21", "k0", "7", "p21"],
+          ["22", "k1", "1", "p22"],
+          ["23", "k2", "6", "p23"],
+          ["24", "k0", "11", "p24"],
+          ["25", "k1", "5", "p25"],
+          ["26", "k2", "10", "p26"],
+          ["27", "k0", "4", "p27"],
+          ["28", "k1", "9", "p28"],
+          ["29", "k2", "3", "p29"],
+          ["30", "k0", "8", "p30"],
+          ["31", "k1", "2", "p31"],
+          ["32", "k2", "7", "p32"],
+          ["33", "k0", "1", "p33"],
+          ["34", "k1", "6", "p34"],
+          ["35", "k2", "11", "p35"],
+          ["36", "k0", "5", "p36"],
+          ["37", "k1", "10", "p37"],
+          ["38", "k2", "4", "p38"],
+          ["39", "k0", "9", "p39"],
+          ["40", "k1", "3", "p40"],
+          ["41", "k2", "8", "p41"],
+          ["42", "k0", "2", "p42"],
+          ["43", "k1", "7", "p43"],
+          ["44", "k2", "1", "p44"]
+        ]
+      ],
+      "expected": ["deliver k0 1 p0", "skip k1 1-2", "deliver k1 3 p7", "skip k2 1-3", "deliver k2 4 p5", "deliver k0 2 p9", "skip k0 3-4", "deliver k0 5 p3", "drop k2 1", "deliver k0 6 p12", "deliver k2 5 p14", "skip k1 4-5", "deliver k1 6 p1", "deliver k1 7 p10", "skip k2 6-7", "deliver k2 8 p8", "drop k1 4", "skip k0 7-8", "deliver k0 9 p6", "deliver k0 10 p15", "deliver k2 9 p17", "drop k0 3", "deliver k1 8 p19", "drop k2 2", "drop k0 7", "skip k1 9-9", "deliver k1 10 p4", "deliver k1 11 p13", "drop k1 1", "skip k2 10-10", "deliver k2 11 p2", "drop k2 6", "deliver k0 11 p24", "drop k1 5", "drop k2 10", "drop k0 4", "drop k1 9", "drop k2 3", "drop k0 8", "drop k1 2", "drop k2 7", "drop k0 1", "drop k1 6", "drop k2 11", "drop k0 5", "drop k1 10", "drop k2 4", "drop k0 9", "drop k1 3", "drop k2 8", "drop k0 2", "drop k1 7", "drop k2 1"]
+    }
+  ],
+  "reference_time_complexity": "O(n log n)",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Per key keep the next expected seq, a buffer (map or heap of seq -> payload) and the gap start time. A min-heap of (timeout time, key) entries (validated against the current gap start) drives timeouts: before each arrival fire every due timeout in order, skipping to the smallest buffered seq and draining consecutive messages. Then classify the arrival as deliver, drop or buffer.",
+  "common_mistakes": ["Processing the arrival before firing due timeouts.", "Skipping past messages that are already buffered instead of only the missing seqs.", "Restarting the gap timer at the current arrival instead of at the moment the old timeout fired.", "Accepting duplicates of buffered seqs.", "Delivering only one buffered message after the gap closes."],
+  "hints": [],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "bk_message_resequencer"
+  },
+  "version": "1.0.0",
+  "skills": ["Message Queues"],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

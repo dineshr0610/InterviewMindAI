@@ -1,0 +1,470 @@
+{
+  "id": "ml_grid_search_early_stop",
+  "title": "Grid Search With Patience-Based Early Stopping",
+  "kind": "function",
+  "statement": "Run a hyperparameter grid search whose evaluations are already cached. `param_grid` maps each hyperparameter\nname to the list of candidate values (all strings). `scores` maps a **configuration key** to its\ncross-validated score (higher is better).\n\n- **Order.** Enumerate the Cartesian product with the parameter names sorted ascending; the **last** name varies\n  fastest and each name's values are taken in the given list order.\n- **Key.** A configuration's key is `name=value` pairs in sorted-name order joined by commas, e.g.\n  `\"depth=3,lr=0.1\"`. An empty grid `{}` has exactly one configuration whose key is `\"\"`. A name with an\n  empty value list produces no configurations at all.\n- **Evaluate** configurations in order. A configuration absent from `scores` is a failed run: it is evaluated\n  but can never become the best.\n- **Improvement.** The first configuration with a score becomes the best. Later, a configuration improves only\n  when `score > best_score + min_delta`.\n- **Early stopping.** If `patience > 0`, stop right after `patience` consecutive evaluated configurations\n  without an improvement. `patience = 0` never stops early.\n\nReturn `{\"best_params\": {name: value} | null, \"best_score\": float | null, \"evaluated\": int}` (`null`s when no\nevaluated configuration had a score).",
+  "description": null,
+  "input_format": "param_grid: object name -> string[]; scores: object key -> float; patience: int >= 0; min_delta: float >= 0.",
+  "output_format": "object {\"best_params\", \"best_score\", \"evaluated\"}.",
+  "constraints": "At most 8 parameters and 10^4 configurations; names and values contain no ',' or '='; scores in [-10^6, 10^6].",
+  "difficulty": "easy",
+  "interview_level": "intermediate",
+  "estimated_minutes": 25,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "ml_algorithms",
+  "topics": [
+    "ml_algorithms",
+    "backtracking",
+    "hashing"
+  ],
+  "signature": {
+    "function": "grid_search",
+    "params": [
+      {
+        "name": "param_grid",
+        "type": "json"
+      },
+      {
+        "name": "scores",
+        "type": "json"
+      },
+      {
+        "name": "patience",
+        "type": "int"
+      },
+      {
+        "name": "min_delta",
+        "type": "float"
+      }
+    ],
+    "returns": "json"
+  },
+  "languages": [
+    "python",
+    "javascript",
+    "typescript"
+  ],
+  "comparison": {
+    "mode": "exact",
+    "abs_tol": 1e-06
+  },
+  "examples": [
+    {
+      "args": [
+        {
+          "lr": [
+            "0.1",
+            "0.01"
+          ],
+          "depth": [
+            "3",
+            "5"
+          ]
+        },
+        {
+          "depth=3,lr=0.1": 0.8,
+          "depth=3,lr=0.01": 0.82,
+          "depth=5,lr=0.1": 0.81,
+          "depth=5,lr=0.01": 0.9
+        },
+        2,
+        0.0
+      ],
+      "expected": {
+        "best_params": {
+          "depth": "5",
+          "lr": "0.01"
+        },
+        "best_score": 0.9,
+        "evaluated": 4
+      },
+      "explanation": "Order: depth=3,lr=0.1 (best 0.80), depth=3,lr=0.01 (0.82, best), depth=5,lr=0.1 (no gain, 1 stale), depth=5,lr=0.01 (0.90, best). All 4 are evaluated."
+    },
+    {
+      "args": [
+        {
+          "c": [
+            "1",
+            "10",
+            "100"
+          ]
+        },
+        {
+          "c=1": 0.7,
+          "c=10": 0.705,
+          "c=100": 0.9
+        },
+        2,
+        0.01
+      ],
+      "expected": {
+        "best_params": {
+          "c": "100"
+        },
+        "best_score": 0.9,
+        "evaluated": 3
+      },
+      "explanation": "c=10 scores 0.705, which is not more than 0.7 + 0.01, so it is stale (1 of 2). c=100 scores 0.9 and becomes the best; all 3 configurations are evaluated."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        {},
+        {
+          "": 0.5
+        },
+        1,
+        0.0
+      ],
+      "expected": {
+        "best_params": {},
+        "best_score": 0.5,
+        "evaluated": 1
+      }
+    },
+    {
+      "args": [
+        {},
+        {},
+        1,
+        0.0
+      ],
+      "expected": {
+        "best_params": null,
+        "best_score": null,
+        "evaluated": 1
+      }
+    },
+    {
+      "args": [
+        {
+          "a": []
+        },
+        {},
+        3,
+        0.0
+      ],
+      "expected": {
+        "best_params": null,
+        "best_score": null,
+        "evaluated": 0
+      }
+    },
+    {
+      "args": [
+        {
+          "a": [
+            "x",
+            "y",
+            "z"
+          ]
+        },
+        {
+          "a=y": 0.4
+        },
+        0,
+        0.0
+      ],
+      "expected": {
+        "best_params": {
+          "a": "y"
+        },
+        "best_score": 0.4,
+        "evaluated": 3
+      }
+    },
+    {
+      "args": [
+        {
+          "b": [
+            "1",
+            "2"
+          ],
+          "a": [
+            "p",
+            "q"
+          ]
+        },
+        {
+          "a=p,b=1": 0.5,
+          "a=p,b=2": 0.5,
+          "a=q,b=1": 0.5,
+          "a=q,b=2": 0.9
+        },
+        2,
+        0.0
+      ],
+      "expected": {
+        "best_params": {
+          "a": "p",
+          "b": "1"
+        },
+        "best_score": 0.5,
+        "evaluated": 3
+      }
+    },
+    {
+      "args": [
+        {
+          "b": [
+            "1",
+            "2"
+          ],
+          "a": [
+            "p",
+            "q"
+          ]
+        },
+        {
+          "a=p,b=1": 0.5,
+          "a=p,b=2": 0.5,
+          "a=q,b=1": 0.5,
+          "a=q,b=2": 0.9
+        },
+        3,
+        0.0
+      ],
+      "expected": {
+        "best_params": {
+          "a": "q",
+          "b": "2"
+        },
+        "best_score": 0.9,
+        "evaluated": 4
+      }
+    },
+    {
+      "args": [
+        {
+          "k": [
+            "1",
+            "2",
+            "3",
+            "4"
+          ]
+        },
+        {
+          "k=1": -1.0,
+          "k=2": -0.5,
+          "k=3": -0.2,
+          "k=4": -0.1
+        },
+        1,
+        0.25
+      ],
+      "expected": {
+        "best_params": {
+          "k": "3"
+        },
+        "best_score": -0.2,
+        "evaluated": 4
+      }
+    },
+    {
+      "args": [
+        {
+          "max_depth": [
+            "3",
+            "5",
+            "7",
+            "9",
+            "none"
+          ],
+          "learning_rate": [
+            "0.01",
+            "0.03",
+            "0.1",
+            "0.3"
+          ],
+          "subsample": [
+            "0.6",
+            "0.8",
+            "1.0"
+          ]
+        },
+        {
+          "learning_rate=0.01,max_depth=3,subsample=0.6": 0.56,
+          "learning_rate=0.01,max_depth=3,subsample=0.8": 0.66,
+          "learning_rate=0.01,max_depth=3,subsample=1.0": 0.87,
+          "learning_rate=0.01,max_depth=5,subsample=0.6": 0.836,
+          "learning_rate=0.01,max_depth=5,subsample=0.8": 0.905,
+          "learning_rate=0.01,max_depth=5,subsample=1.0": 0.864,
+          "learning_rate=0.01,max_depth=7,subsample=0.6": 0.505,
+          "learning_rate=0.01,max_depth=7,subsample=0.8": 0.608,
+          "learning_rate=0.01,max_depth=7,subsample=1.0": 0.932,
+          "learning_rate=0.01,max_depth=9,subsample=0.6": 0.895,
+          "learning_rate=0.01,max_depth=9,subsample=0.8": 0.75,
+          "learning_rate=0.01,max_depth=9,subsample=1.0": 0.824,
+          "learning_rate=0.01,max_depth=none,subsample=0.6": 0.576,
+          "learning_rate=0.01,max_depth=none,subsample=0.8": 0.865,
+          "learning_rate=0.03,max_depth=3,subsample=0.6": 0.726,
+          "learning_rate=0.03,max_depth=3,subsample=0.8": 0.89,
+          "learning_rate=0.03,max_depth=3,subsample=1.0": 0.727,
+          "learning_rate=0.03,max_depth=5,subsample=0.6": 0.846,
+          "learning_rate=0.03,max_depth=5,subsample=0.8": 0.818,
+          "learning_rate=0.03,max_depth=5,subsample=1.0": 0.566,
+          "learning_rate=0.03,max_depth=7,subsample=0.6": 0.915,
+          "learning_rate=0.03,max_depth=9,subsample=0.6": 0.846,
+          "learning_rate=0.03,max_depth=9,subsample=0.8": 0.68,
+          "learning_rate=0.03,max_depth=none,subsample=0.6": 0.662,
+          "learning_rate=0.03,max_depth=none,subsample=0.8": 0.908,
+          "learning_rate=0.03,max_depth=none,subsample=1.0": 0.93,
+          "learning_rate=0.1,max_depth=3,subsample=0.6": 0.5,
+          "learning_rate=0.1,max_depth=3,subsample=0.8": 0.863,
+          "learning_rate=0.1,max_depth=3,subsample=1.0": 0.771,
+          "learning_rate=0.1,max_depth=5,subsample=0.8": 0.564,
+          "learning_rate=0.1,max_depth=5,subsample=1.0": 0.603,
+          "learning_rate=0.1,max_depth=7,subsample=0.6": 0.76,
+          "learning_rate=0.1,max_depth=7,subsample=0.8": 0.526,
+          "learning_rate=0.1,max_depth=7,subsample=1.0": 0.862,
+          "learning_rate=0.1,max_depth=9,subsample=0.6": 0.711,
+          "learning_rate=0.1,max_depth=9,subsample=0.8": 0.646,
+          "learning_rate=0.1,max_depth=9,subsample=1.0": 0.659,
+          "learning_rate=0.1,max_depth=none,subsample=0.6": 0.785,
+          "learning_rate=0.1,max_depth=none,subsample=1.0": 0.687,
+          "learning_rate=0.3,max_depth=3,subsample=0.6": 0.857,
+          "learning_rate=0.3,max_depth=3,subsample=0.8": 0.847,
+          "learning_rate=0.3,max_depth=3,subsample=1.0": 0.516,
+          "learning_rate=0.3,max_depth=5,subsample=0.6": 0.651,
+          "learning_rate=0.3,max_depth=5,subsample=0.8": 0.768,
+          "learning_rate=0.3,max_depth=7,subsample=0.6": 0.547,
+          "learning_rate=0.3,max_depth=7,subsample=0.8": 0.538,
+          "learning_rate=0.3,max_depth=7,subsample=1.0": 0.882,
+          "learning_rate=0.3,max_depth=9,subsample=0.6": 0.748,
+          "learning_rate=0.3,max_depth=9,subsample=1.0": 0.538,
+          "learning_rate=0.3,max_depth=none,subsample=0.6": 0.564,
+          "learning_rate=0.3,max_depth=none,subsample=0.8": 0.802,
+          "learning_rate=0.3,max_depth=none,subsample=1.0": 0.637
+        },
+        0,
+        0.0
+      ],
+      "expected": {
+        "best_params": {
+          "learning_rate": "0.01",
+          "max_depth": "7",
+          "subsample": "1.0"
+        },
+        "best_score": 0.932,
+        "evaluated": 60
+      }
+    },
+    {
+      "args": [
+        {
+          "max_depth": [
+            "3",
+            "5",
+            "7",
+            "9",
+            "none"
+          ],
+          "learning_rate": [
+            "0.01",
+            "0.03",
+            "0.1",
+            "0.3"
+          ],
+          "subsample": [
+            "0.6",
+            "0.8",
+            "1.0"
+          ]
+        },
+        {
+          "learning_rate=0.01,max_depth=3,subsample=0.6": 0.56,
+          "learning_rate=0.01,max_depth=3,subsample=0.8": 0.66,
+          "learning_rate=0.01,max_depth=3,subsample=1.0": 0.87,
+          "learning_rate=0.01,max_depth=5,subsample=0.6": 0.836,
+          "learning_rate=0.01,max_depth=5,subsample=0.8": 0.905,
+          "learning_rate=0.01,max_depth=5,subsample=1.0": 0.864,
+          "learning_rate=0.01,max_depth=7,subsample=0.6": 0.505,
+          "learning_rate=0.01,max_depth=7,subsample=0.8": 0.608,
+          "learning_rate=0.01,max_depth=7,subsample=1.0": 0.932,
+          "learning_rate=0.01,max_depth=9,subsample=0.6": 0.895,
+          "learning_rate=0.01,max_depth=9,subsample=0.8": 0.75,
+          "learning_rate=0.01,max_depth=9,subsample=1.0": 0.824,
+          "learning_rate=0.01,max_depth=none,subsample=0.6": 0.576,
+          "learning_rate=0.01,max_depth=none,subsample=0.8": 0.865,
+          "learning_rate=0.03,max_depth=3,subsample=0.6": 0.726,
+          "learning_rate=0.03,max_depth=3,subsample=0.8": 0.89,
+          "learning_rate=0.03,max_depth=3,subsample=1.0": 0.727,
+          "learning_rate=0.03,max_depth=5,subsample=0.6": 0.846,
+          "learning_rate=0.03,max_depth=5,subsample=0.8": 0.818,
+          "learning_rate=0.03,max_depth=5,subsample=1.0": 0.566,
+          "learning_rate=0.03,max_depth=7,subsample=0.6": 0.915,
+          "learning_rate=0.03,max_depth=9,subsample=0.6": 0.846,
+          "learning_rate=0.03,max_depth=9,subsample=0.8": 0.68,
+          "learning_rate=0.03,max_depth=none,subsample=0.6": 0.662,
+          "learning_rate=0.03,max_depth=none,subsample=0.8": 0.908,
+          "learning_rate=0.03,max_depth=none,subsample=1.0": 0.93,
+          "learning_rate=0.1,max_depth=3,subsample=0.6": 0.5,
+          "learning_rate=0.1,max_depth=3,subsample=0.8": 0.863,
+          "learning_rate=0.1,max_depth=3,subsample=1.0": 0.771,
+          "learning_rate=0.1,max_depth=5,subsample=0.8": 0.564,
+          "learning_rate=0.1,max_depth=5,subsample=1.0": 0.603,
+          "learning_rate=0.1,max_depth=7,subsample=0.6": 0.76,
+          "learning_rate=0.1,max_depth=7,subsample=0.8": 0.526,
+          "learning_rate=0.1,max_depth=7,subsample=1.0": 0.862,
+          "learning_rate=0.1,max_depth=9,subsample=0.6": 0.711,
+          "learning_rate=0.1,max_depth=9,subsample=0.8": 0.646,
+          "learning_rate=0.1,max_depth=9,subsample=1.0": 0.659,
+          "learning_rate=0.1,max_depth=none,subsample=0.6": 0.785,
+          "learning_rate=0.1,max_depth=none,subsample=1.0": 0.687,
+          "learning_rate=0.3,max_depth=3,subsample=0.6": 0.857,
+          "learning_rate=0.3,max_depth=3,subsample=0.8": 0.847,
+          "learning_rate=0.3,max_depth=3,subsample=1.0": 0.516,
+          "learning_rate=0.3,max_depth=5,subsample=0.6": 0.651,
+          "learning_rate=0.3,max_depth=5,subsample=0.8": 0.768,
+          "learning_rate=0.3,max_depth=7,subsample=0.6": 0.547,
+          "learning_rate=0.3,max_depth=7,subsample=0.8": 0.538,
+          "learning_rate=0.3,max_depth=7,subsample=1.0": 0.882,
+          "learning_rate=0.3,max_depth=9,subsample=0.6": 0.748,
+          "learning_rate=0.3,max_depth=9,subsample=1.0": 0.538,
+          "learning_rate=0.3,max_depth=none,subsample=0.6": 0.564,
+          "learning_rate=0.3,max_depth=none,subsample=0.8": 0.802,
+          "learning_rate=0.3,max_depth=none,subsample=1.0": 0.637
+        },
+        6,
+        0.002
+      ],
+      "expected": {
+        "best_params": {
+          "learning_rate": "0.01",
+          "max_depth": "7",
+          "subsample": "1.0"
+        },
+        "best_score": 0.932,
+        "evaluated": 15
+      }
+    }
+  ],
+  "reference_time_complexity": "O(C * P) for C configurations of P parameters",
+  "reference_space_complexity": "O(P)",
+  "optimal_approach": "Sort the parameter names and generate the product with an odometer (or recursion) so the last name changes fastest. For each configuration build its key, look up the score, update the best when the score beats best + min_delta, otherwise increase the stale counter, and stop when it reaches patience.",
+  "common_mistakes": [
+    "Enumerating in insertion order of the object instead of sorted names.",
+    "Making the first name vary fastest.",
+    "Resetting the patience counter on a failed (missing) run.",
+    "Treating a tiny improvement below min_delta as an improvement.",
+    "Returning the empty grid as zero configurations instead of one."
+  ],
+  "hints": [
+    "Write the product as a counter over the value indices, incrementing from the last position."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "ml_grid_search_early_stop"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Hyperparameter Tuning"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

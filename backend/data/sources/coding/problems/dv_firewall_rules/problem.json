@@ -1,0 +1,111 @@
+{
+  "id": "dv_firewall_rules",
+  "title": "Evaluate a Stateful Firewall Chain",
+  "kind": "function",
+  "statement": "Before rolling out a new host firewall, a reviewer wants to know what happens to sample packets. Evaluate an iptables-like INPUT chain (a model of its matching rules; no packets are sent).\n\n**Rules** are strings `<ACTION> [key value]...` with actions `ACCEPT`, `DROP`, `REJECT` (terminating) and `LOG` (non-terminating: it records the rule number and evaluation continues). Optional matches, all of which must hold:\n\n- `proto tcp|udp|icmp|all` (default all);\n- `src <cidr>` / `dst <cidr>`: the address is inside the CIDR (a bare address means /32); a leading `!` negates the match;\n- `dport <n>` or `dport <lo>:<hi>` (inclusive): only packets that have a destination port can match (an ICMP packet never matches a rule with `dport`);\n- `state S1,S2,...`: the packet's connection-tracking state is one of them (`NEW`, `ESTABLISHED`, `RELATED`, `INVALID`).\n\n**Packets** are `<proto> <src>[:<sport>] -> <dst>[:<dport>] <STATE>` (ICMP packets have no ports).\n\nRules are checked in order (numbered from 1); the first terminating rule that matches decides. If none matches, the chain's `policy` applies. Return `<ACTION> by rule <n>` or `<POLICY> by policy`, followed by ` (logged by <n1,n2,...>)` if any LOG rules matched before the decision.",
+  "input_format": "policy: ACCEPT or DROP; rules: list of strings; packets: list of strings.",
+  "output_format": "list of strings, one per packet.",
+  "constraints": "At most 500 rules and 2000 packets; addresses are valid dotted-quad IPv4; ports in [1, 65535].",
+  "difficulty": "easy",
+  "interview_level": "intermediate",
+  "estimated_minutes": 25,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "networking",
+  "topics": ["networking", "secure_coding", "bit_manipulation"],
+  "signature": {
+    "function": "evaluate_firewall",
+    "params": [
+      {
+        "name": "policy",
+        "type": "string"
+      },
+      {
+        "name": "rules",
+        "type": "string[]"
+      },
+      {
+        "name": "packets",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "DROP",
+        ["ACCEPT state ESTABLISHED,RELATED", "DROP src 203.0.113.0/24", "ACCEPT proto tcp dport 443", "LOG proto tcp dport 22", "ACCEPT proto tcp src 10.0.0.0/8 dport 22 state NEW", "ACCEPT proto icmp src !192.0.2.0/24", "REJECT proto udp dport 1:1023"],
+        ["tcp 10.1.2.3:50000 -> 10.0.0.5:22 NEW", "tcp 198.51.100.7:40000 -> 10.0.0.5:22 NEW", "tcp 203.0.113.9:51000 -> 10.0.0.5:443 NEW", "tcp 203.0.113.9:443 -> 10.0.0.5:51000 ESTABLISHED", "icmp 192.0.2.1 -> 10.0.0.5 NEW", "udp 198.51.100.7:5353 -> 10.0.0.5:53 NEW"]
+      ],
+      "expected": ["ACCEPT by rule 5 (logged by 4)", "DROP by policy (logged by 4)", "DROP by rule 2", "ACCEPT by rule 1", "DROP by policy", "REJECT by rule 7"],
+      "explanation": "SSH from 10/8 is logged by rule 4 and accepted by rule 5; SSH from elsewhere is only logged and falls to the DROP policy. 203.0.113.9 is dropped for new HTTPS but its reply traffic is ESTABLISHED and accepted by rule 1. Ping from 192.0.2.0/24 does not match the negated source; the UDP DNS query is rejected by rule 7."
+    },
+    {
+      "args": ["ACCEPT", ["LOG", "DROP proto all dst 10.0.0.0/8 dport 8000:8999"], ["udp 1.2.3.4:1 -> 10.9.9.9:8080 NEW", "icmp 1.2.3.4 -> 10.9.9.9 NEW"]],
+      "expected": ["DROP by rule 2 (logged by 1)", "ACCEPT by policy (logged by 1)"],
+      "explanation": "The bare LOG rule matches everything. The ICMP packet has no port, so the dport rule cannot match it and the ACCEPT policy applies."
+    }
+  ],
+  "tests": [
+    {
+      "args": ["DROP", [], ["tcp 1.1.1.1:1 -> 2.2.2.2:2 NEW"]],
+      "expected": ["DROP by policy"]
+    },
+    {
+      "args": [
+        "ACCEPT",
+        ["DROP src 10.0.0.1", "REJECT dst !10.0.0.0/8"],
+        ["tcp 10.0.0.1:5 -> 10.0.0.2:80 NEW", "tcp 10.0.0.2:5 -> 10.0.0.1:80 NEW", "tcp 10.0.0.2:5 -> 11.0.0.1:80 NEW"]
+      ],
+      "expected": ["DROP by rule 1", "ACCEPT by policy", "REJECT by rule 2"]
+    },
+    {
+      "args": [
+        "DROP",
+        ["ACCEPT proto tcp dport 1024:65535 state NEW,INVALID", "LOG state INVALID", "LOG proto udp", "ACCEPT proto udp dport 65535"],
+        ["tcp 1.1.1.1:1 -> 2.2.2.2:1023 NEW", "tcp 1.1.1.1:1 -> 2.2.2.2:1024 INVALID", "udp 1.1.1.1:1 -> 2.2.2.2:65535 INVALID", "udp 1.1.1.1:1 -> 2.2.2.2:65534 RELATED", "icmp 1.1.1.1 -> 2.2.2.2 INVALID"]
+      ],
+      "expected": ["DROP by policy", "ACCEPT by rule 1", "ACCEPT by rule 4 (logged by 2,3)", "DROP by policy (logged by 3)", "DROP by policy (logged by 2)"]
+    },
+    {
+      "args": [
+        "ACCEPT",
+        ["DROP src 0.0.0.0/0 dst 255.255.255.255/32", "DROP src !0.0.0.0/0"],
+        ["udp 0.0.0.0:68 -> 255.255.255.255:67 NEW", "udp 192.168.1.5:68 -> 192.168.1.255:67 NEW"]
+      ],
+      "expected": ["DROP by rule 1", "ACCEPT by policy"]
+    },
+    {
+      "args": [
+        "DROP",
+        ["ACCEPT proto icmp", "ACCEPT proto tcp src 172.16.0.0/12 dst 172.31.255.255"],
+        ["tcp 172.31.0.1:1 -> 172.31.255.255:9 NEW", "tcp 172.32.0.1:1 -> 172.31.255.255:9 NEW", "icmp 8.8.8.8 -> 1.1.1.1 NEW", "udp 172.16.0.1:1 -> 172.31.255.255:9 NEW"]
+      ],
+      "expected": ["ACCEPT by rule 2", "DROP by policy", "ACCEPT by rule 1", "DROP by policy"]
+    },
+    {
+      "args": ["ACCEPT", ["LOG", "LOG dport 80", "LOG proto tcp", "DROP dport 80"], ["tcp 1.1.1.1:1 -> 2.2.2.2:80 NEW", "udp 1.1.1.1:1 -> 2.2.2.2:81 NEW"]],
+      "expected": ["DROP by rule 4 (logged by 1,2,3)", "ACCEPT by policy (logged by 1)"]
+    }
+  ],
+  "reference_time_complexity": "O(P * R)",
+  "reference_space_complexity": "O(R)",
+  "optimal_approach": "Pre-parse rules into an action plus a dict of match options. For each packet walk the chain: every specified match must hold (CIDR membership with a mask and optional negation, port range only when the packet has a port, state membership); LOG rules append their number and continue, and the first matching terminating rule decides, otherwise the default policy.",
+  "common_mistakes": ["Treating LOG as terminating (or forgetting that it continues).", "Letting a `dport` rule match ICMP packets.", "Ignoring the `!` negation or comparing addresses as strings.", "Applying the policy before checking every rule, or picking the most specific rule instead of the first.", "Forgetting that the ESTABLISHED rule at the top accepts return traffic even from blocked sources."],
+  "hints": ["Parse rule options into a dictionary once; most packets fail on the first mismatching option."],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "dv_firewall_rules"
+  },
+  "version": "1.0.0",
+  "skills": ["Network Security", "Networking"],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

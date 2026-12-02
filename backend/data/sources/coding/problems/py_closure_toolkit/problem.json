@@ -1,0 +1,244 @@
+{
+  "id": "py_closure_toolkit",
+  "title": "Closure Toolkit: Counters, once() and Pipelines",
+  "kind": "function",
+  "statement": "Implement four small helpers using **closures** (no classes needed):\n\n1. `make_counter(start=0, step=1)` returns a tuple of three functions `(next_value, peek, reset)` sharing private state:\n   `next_value()` returns the current value and then advances it by `step`; `peek()` returns what `next_value()` would\n   return without advancing; `reset()` goes back to `start` (returns `None`). Counters are independent of each other.\n2. `once(fn)` returns a wrapper that calls `fn` on its **first successful** call and returns that same result for every\n   later call, whatever the arguments — even when the result is `None`. If `fn` raises, the exception propagates and the\n   next call tries again. The wrapper keeps `fn.__name__`.\n3. `pipeline(*fns)` returns a function of one argument applying the functions **left to right**; with no functions it\n   returns its argument unchanged.\n4. `make_multipliers(n)` returns a list of `n` functions where the `i`-th (0-based) returns `x * i` — beware of\n   late-binding closures in loops.\n\nThe hidden checker runs operations: `\"counter NAME START STEP\"` (create), `\"next NAME\"`, `\"peek NAME\"`, `\"reset NAME\"`,\n`\"once V\"` (calls a `once`-wrapped function that returns `V*10`, returns `None` when `V == 0` and raises `ValueError` when\n`V < 0`; records the result or `ValueError`), `\"once_runs\"`, `\"once_name\"`, `\"pipe F1 F2 ... X\"` with functions from\n`inc`, `dbl`, `neg`, `sq` applied to integer `X`, and `\"mult N X\"`.\n",
+  "description": null,
+  "input_format": "ops: list of operation strings",
+  "output_format": "list of strings (str() of each observation)",
+  "constraints": "0 <= len(ops) <= 300; |integers| <= 10^6; 0 <= N <= 50",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 15,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "python",
+  "topics": [
+    "python",
+    "functional"
+  ],
+  "signature": {
+    "function": "run_ops",
+    "params": [
+      {
+        "name": "ops",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "python"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "counter a 5 2",
+          "next a",
+          "next a",
+          "peek a",
+          "counter b 0 1",
+          "next b",
+          "reset a",
+          "next a",
+          "mult 3 10"
+        ]
+      ],
+      "expected": [
+        "created",
+        "5",
+        "7",
+        "9",
+        "created",
+        "0",
+        "None",
+        "5",
+        "[0, 10, 20]"
+      ],
+      "explanation": "Counter a starts at 5 with step 2: next returns 5 then 7, peek shows 9. Counter b is independent. reset returns None and a starts again at 5. The multipliers give 10*0, 10*1, 10*2."
+    },
+    {
+      "args": [
+        [
+          "once -1",
+          "once 0",
+          "once 4",
+          "once_runs",
+          "once_name",
+          "pipe inc dbl 3",
+          "pipe 7"
+        ]
+      ],
+      "expected": [
+        "ValueError",
+        "None",
+        "None",
+        "2",
+        "compute",
+        "8",
+        "7"
+      ],
+      "explanation": "The first call raises, so the next call runs again and returns None, which is cached: once 4 still gives None without running (2 runs). pipe inc dbl 3 = (3+1)*2 = 8; an empty pipeline returns 7."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        []
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        [
+          "once 3",
+          "once 5",
+          "once -2",
+          "once_runs"
+        ]
+      ],
+      "expected": [
+        "30",
+        "30",
+        "30",
+        "1"
+      ]
+    },
+    {
+      "args": [
+        [
+          "pipe dbl inc 3",
+          "pipe neg sq inc 4",
+          "pipe sq sq sq 3",
+          "pipe neg -6"
+        ]
+      ],
+      "expected": [
+        "7",
+        "17",
+        "6561",
+        "6"
+      ]
+    },
+    {
+      "args": [
+        [
+          "mult 0 5",
+          "mult 1 5",
+          "mult 5 -2"
+        ]
+      ],
+      "expected": [
+        "[]",
+        "[0]",
+        "[0, -2, -4, -6, -8]"
+      ]
+    },
+    {
+      "args": [
+        [
+          "counter x -3 -3",
+          "peek x",
+          "next x",
+          "next x",
+          "next x",
+          "peek x",
+          "reset x",
+          "peek x"
+        ]
+      ],
+      "expected": [
+        "created",
+        "-3",
+        "-3",
+        "-6",
+        "-9",
+        "-12",
+        "None",
+        "-3"
+      ]
+    },
+    {
+      "args": [
+        [
+          "counter z 0 0",
+          "next z",
+          "next z",
+          "counter y 1000000 1000000",
+          "next y",
+          "next y",
+          "next y"
+        ]
+      ],
+      "expected": [
+        "created",
+        "0",
+        "0",
+        "created",
+        "1000000",
+        "2000000",
+        "3000000"
+      ]
+    },
+    {
+      "args": [
+        [
+          "counter a 1 1",
+          "counter b 1 1",
+          "next a",
+          "next a",
+          "next b",
+          "reset b",
+          "peek a",
+          "peek b"
+        ]
+      ],
+      "expected": [
+        "created",
+        "created",
+        "1",
+        "2",
+        "1",
+        "None",
+        "3",
+        "1"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(1) per call (pipeline O(k) for k functions)",
+  "reference_space_complexity": "O(1) per closure",
+  "optimal_approach": "make_counter keeps `current` in the enclosing scope and rebinds it with nonlocal inside next_value/reset. once stores a 'done' flag separately from the result (so None results are cached) and only sets it after fn returns. pipeline folds the argument through fns in order. make_multipliers binds i at definition time with a default argument (lambda x, i=i: x * i) or functools.partial.",
+  "common_mistakes": [
+    "Forgetting nonlocal, so assignment creates a new local and raises UnboundLocalError.",
+    "Using `if result is None` as the 'not called yet' test, so a None result is recomputed.",
+    "Marking once as done before calling fn, so a failing first call is never retried.",
+    "Applying pipeline functions right to left (mathematical composition order).",
+    "Creating multipliers with `lambda x: x * i` in a loop: all of them use the last i."
+  ],
+  "hints": [
+    "`[lambda x, i=i: x * i for i in range(n)]` captures the current i."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "py_closure_toolkit"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Python"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "python": "import functools\n\n\ndef make_counter(start=0, step=1):\n    pass\n\n\ndef once(fn):\n    pass\n\n\ndef pipeline(*fns):\n    pass\n\n\ndef make_multipliers(n):\n    pass\n"
+  },
+  "drivers": {
+    "python": "def run_ops(ops):\n    counters = {}\n    runs = []\n\n    def compute(v):\n        runs.append(v)\n        if v < 0:\n            raise ValueError(\"negative\")\n        return None if v == 0 else v * 10\n\n    cached = once(compute)\n    fns = {\"inc\": lambda x: x + 1, \"dbl\": lambda x: x * 2, \"neg\": lambda x: -x, \"sq\": lambda x: x * x}\n    out = []\n    for op in ops:\n        p = op.split()\n        if p[0] == \"counter\":\n            counters[p[1]] = make_counter(int(p[2]), int(p[3]))\n            out.append(\"created\")\n        elif p[0] == \"next\":\n            out.append(str(counters[p[1]][0]()))\n        elif p[0] == \"peek\":\n            out.append(str(counters[p[1]][1]()))\n        elif p[0] == \"reset\":\n            out.append(str(counters[p[1]][2]()))\n        elif p[0] == \"once\":\n            try:\n                out.append(str(cached(int(p[1]))))\n            except ValueError:\n                out.append(\"ValueError\")\n        elif p[0] == \"once_runs\":\n            out.append(str(len(runs)))\n        elif p[0] == \"once_name\":\n            out.append(cached.__name__)\n        elif p[0] == \"pipe\":\n            out.append(str(pipeline(*[fns[n] for n in p[1:-1]])(int(p[-1]))))\n        elif p[0] == \"mult\":\n            out.append(str([f(int(p[2])) for f in make_multipliers(int(p[1]))]))\n    return out\n"
+  }
+}

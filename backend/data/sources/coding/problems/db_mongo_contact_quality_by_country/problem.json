@@ -1,0 +1,688 @@
+{
+  "id": "db_mongo_contact_quality_by_country",
+  "title": "Missing E-mail Rate per Country",
+  "kind": "mongo",
+  "statement": "Write the answer in MongoDB query syntax (supported subset; see the description): submit one JSON document (a find query or an aggregation pipeline).\n\nBefore an e-mail campaign, the CRM team measures contact quality per country in `customers`. A customer's e-mail is **missing** when the `email` field is absent, `null` or the empty string `\"\"` (other strings, even a single space, count as present). Customers without a `country` field or with `country: null` belong to the group `\"unknown\"`.\n\nReturn one document per country with exactly the fields:\n\n- `country`\n- `customers`: number of customers\n- `missing_email`: number with a missing e-mail\n- `missing_pct`: `missing_email / customers * 100`, rounded to 1 decimal with `$round`\n\nsorted by `country` ascending.",
+  "description": "Submit one JSON document in MongoDB query syntax (supported subset): either a find query `{\"collection\": ..., \"find\": {...}, \"projection\": {...}, \"sort\": {...}, \"skip\": n, \"limit\": n}` or an aggregation `{\"collection\": ..., \"aggregate\": [stages...]}`. The query runs against an in-sandbox MongoDB-compatible engine that supports a documented subset: query operators $eq $ne $gt $gte $lt $lte $in $nin $and $or $nor $not $exists $size $all $elemMatch $regex (with $options), dotted paths, inclusion or exclusion projections, sort/skip/limit, and the stages $match $project $addFields/$set $group ($sum $avg $min $max $first $last $push $addToSet $count) $sort $skip $limit $unwind $count, with field references and the expressions $add $subtract $multiply $divide $concat $toUpper $toLower $size $cond $ifNull $round and comparison expressions. $lookup, $expr and $facet are not available.",
+  "input_format": "Collection `customers`: `{_id: int, name: string, country?: string|null, email?: string|null}`.",
+  "output_format": "Array of `{country, customers, missing_email, missing_pct}` sorted by country.",
+  "constraints": "0 <= number of customers <= 100000.",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 20,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "data_cleaning",
+  "topics": [
+    "data_cleaning",
+    "data_manipulation"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "data": {
+        "customers": [
+          {
+            "_id": 1,
+            "name": "C1",
+            "country": "IN",
+            "email": "a@x.test"
+          },
+          {
+            "_id": 2,
+            "name": "C2",
+            "country": "IN"
+          },
+          {
+            "_id": 3,
+            "name": "C3",
+            "country": "IN",
+            "email": null
+          },
+          {
+            "_id": 4,
+            "name": "C4",
+            "country": "DE",
+            "email": "d@x.test"
+          },
+          {
+            "_id": 5,
+            "name": "C5",
+            "email": ""
+          },
+          {
+            "_id": 6,
+            "name": "C6",
+            "country": "IN",
+            "email": "f@x.test"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "country": "DE",
+          "customers": 1,
+          "missing_email": 0,
+          "missing_pct": 0.0
+        },
+        {
+          "country": "IN",
+          "customers": 4,
+          "missing_email": 2,
+          "missing_pct": 50.0
+        },
+        {
+          "country": "unknown",
+          "customers": 1,
+          "missing_email": 1,
+          "missing_pct": 100.0
+        }
+      ],
+      "explanation": "India has 4 customers; customer 2 has no email field and customer 3 has email null: 2 missing = 50.0%. Germany: 0.0%. Customer 5 has no country (grouped as 'unknown') and an empty email."
+    },
+    {
+      "data": {
+        "customers": [
+          {
+            "_id": 1,
+            "name": "C1",
+            "country": null,
+            "email": "a@x.test"
+          },
+          {
+            "_id": 2,
+            "name": "C2",
+            "country": "BR",
+            "email": ""
+          },
+          {
+            "_id": 3,
+            "name": "C3",
+            "country": "BR",
+            "email": "c@x.test"
+          },
+          {
+            "_id": 4,
+            "name": "C4",
+            "country": "BR",
+            "email": "d@x.test"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "country": "BR",
+          "customers": 3,
+          "missing_email": 1,
+          "missing_pct": 33.3
+        },
+        {
+          "country": "unknown",
+          "customers": 1,
+          "missing_email": 0,
+          "missing_pct": 0.0
+        }
+      ],
+      "explanation": "A null country is grouped with missing ones as 'unknown'. Brazil: 1 of 3 missing = 33.3%."
+    }
+  ],
+  "tests": [
+    {
+      "data": {
+        "customers": []
+      },
+      "expected": []
+    },
+    {
+      "data": {
+        "customers": [
+          {
+            "_id": 1,
+            "name": "C1",
+            "country": "FR",
+            "email": null
+          },
+          {
+            "_id": 2,
+            "name": "C2",
+            "country": "JP",
+            "email": ""
+          },
+          {
+            "_id": 3,
+            "name": "C3",
+            "email": "u3@x.test"
+          },
+          {
+            "_id": 4,
+            "name": "C4",
+            "country": null,
+            "email": "v4@x.test"
+          },
+          {
+            "_id": 5,
+            "name": "C5",
+            "country": "US",
+            "email": "w5@x.test"
+          },
+          {
+            "_id": 6,
+            "name": "C6",
+            "country": "FR"
+          },
+          {
+            "_id": 7,
+            "name": "C7",
+            "country": "JP",
+            "email": null
+          },
+          {
+            "_id": 8,
+            "name": "C8",
+            "email": ""
+          },
+          {
+            "_id": 9,
+            "name": "C9",
+            "country": null,
+            "email": "u9@x.test"
+          },
+          {
+            "_id": 10,
+            "name": "C10",
+            "country": "US",
+            "email": "v10@x.test"
+          },
+          {
+            "_id": 11,
+            "name": "C11",
+            "country": "FR",
+            "email": "w11@x.test"
+          },
+          {
+            "_id": 12,
+            "name": "C12",
+            "country": "JP"
+          },
+          {
+            "_id": 13,
+            "name": "C13",
+            "email": null
+          },
+          {
+            "_id": 14,
+            "name": "C14",
+            "country": null,
+            "email": ""
+          },
+          {
+            "_id": 15,
+            "name": "C15",
+            "country": "US",
+            "email": "u15@x.test"
+          },
+          {
+            "_id": 16,
+            "name": "C16",
+            "country": "FR",
+            "email": "v16@x.test"
+          },
+          {
+            "_id": 17,
+            "name": "C17",
+            "country": "JP",
+            "email": "w17@x.test"
+          },
+          {
+            "_id": 18,
+            "name": "C18"
+          },
+          {
+            "_id": 19,
+            "name": "C19",
+            "country": null,
+            "email": null
+          },
+          {
+            "_id": 20,
+            "name": "C20",
+            "country": "US",
+            "email": ""
+          },
+          {
+            "_id": 21,
+            "name": "C21",
+            "country": "FR",
+            "email": "u21@x.test"
+          },
+          {
+            "_id": 22,
+            "name": "C22",
+            "country": "JP",
+            "email": "v22@x.test"
+          },
+          {
+            "_id": 23,
+            "name": "C23",
+            "email": "w23@x.test"
+          },
+          {
+            "_id": 24,
+            "name": "C24",
+            "country": null
+          },
+          {
+            "_id": 25,
+            "name": "C25",
+            "country": "US",
+            "email": null
+          },
+          {
+            "_id": 26,
+            "name": "C26",
+            "country": "FR",
+            "email": ""
+          },
+          {
+            "_id": 27,
+            "name": "C27",
+            "country": "JP",
+            "email": "u27@x.test"
+          },
+          {
+            "_id": 28,
+            "name": "C28",
+            "email": "v28@x.test"
+          },
+          {
+            "_id": 29,
+            "name": "C29",
+            "country": null,
+            "email": "w29@x.test"
+          },
+          {
+            "_id": 30,
+            "name": "C30",
+            "country": "US"
+          },
+          {
+            "_id": 31,
+            "name": "C31",
+            "country": "FR",
+            "email": null
+          },
+          {
+            "_id": 32,
+            "name": "C32",
+            "country": "JP",
+            "email": ""
+          },
+          {
+            "_id": 33,
+            "name": "C33",
+            "email": "u33@x.test"
+          },
+          {
+            "_id": 34,
+            "name": "C34",
+            "country": null,
+            "email": "v34@x.test"
+          },
+          {
+            "_id": 35,
+            "name": "C35",
+            "country": "US",
+            "email": "w35@x.test"
+          },
+          {
+            "_id": 36,
+            "name": "C36",
+            "country": "FR"
+          },
+          {
+            "_id": 37,
+            "name": "C37",
+            "country": "JP",
+            "email": null
+          },
+          {
+            "_id": 38,
+            "name": "C38",
+            "email": ""
+          },
+          {
+            "_id": 39,
+            "name": "C39",
+            "country": null,
+            "email": "u39@x.test"
+          },
+          {
+            "_id": 40,
+            "name": "C40",
+            "country": "US",
+            "email": "v40@x.test"
+          },
+          {
+            "_id": 41,
+            "name": "C41",
+            "country": "FR",
+            "email": "w41@x.test"
+          },
+          {
+            "_id": 42,
+            "name": "C42",
+            "country": "JP"
+          },
+          {
+            "_id": 43,
+            "name": "C43",
+            "email": null
+          },
+          {
+            "_id": 44,
+            "name": "C44",
+            "country": null,
+            "email": ""
+          },
+          {
+            "_id": 45,
+            "name": "C45",
+            "country": "US",
+            "email": "u45@x.test"
+          },
+          {
+            "_id": 46,
+            "name": "C46",
+            "country": "FR",
+            "email": "v46@x.test"
+          },
+          {
+            "_id": 47,
+            "name": "C47",
+            "country": "JP",
+            "email": "w47@x.test"
+          },
+          {
+            "_id": 48,
+            "name": "C48"
+          },
+          {
+            "_id": 49,
+            "name": "C49",
+            "country": null,
+            "email": null
+          },
+          {
+            "_id": 50,
+            "name": "C50",
+            "country": "US",
+            "email": ""
+          },
+          {
+            "_id": 51,
+            "name": "C51",
+            "country": "FR",
+            "email": "u51@x.test"
+          },
+          {
+            "_id": 52,
+            "name": "C52",
+            "country": "JP",
+            "email": "v52@x.test"
+          },
+          {
+            "_id": 53,
+            "name": "C53",
+            "email": "w53@x.test"
+          },
+          {
+            "_id": 54,
+            "name": "C54",
+            "country": null
+          },
+          {
+            "_id": 55,
+            "name": "C55",
+            "country": "US",
+            "email": null
+          },
+          {
+            "_id": 56,
+            "name": "C56",
+            "country": "FR",
+            "email": ""
+          },
+          {
+            "_id": 57,
+            "name": "C57",
+            "country": "JP",
+            "email": "u57@x.test"
+          },
+          {
+            "_id": 58,
+            "name": "C58",
+            "email": "v58@x.test"
+          },
+          {
+            "_id": 59,
+            "name": "C59",
+            "country": null,
+            "email": "w59@x.test"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "country": "FR",
+          "customers": 12,
+          "missing_email": 6,
+          "missing_pct": 50.0
+        },
+        {
+          "country": "JP",
+          "customers": 12,
+          "missing_email": 6,
+          "missing_pct": 50.0
+        },
+        {
+          "country": "US",
+          "customers": 11,
+          "missing_email": 5,
+          "missing_pct": 45.5
+        },
+        {
+          "country": "unknown",
+          "customers": 24,
+          "missing_email": 12,
+          "missing_pct": 50.0
+        }
+      ]
+    },
+    {
+      "data": {
+        "customers": [
+          {
+            "_id": 1,
+            "name": "C1",
+            "country": "NL"
+          },
+          {
+            "_id": 2,
+            "name": "C2",
+            "country": "NL"
+          },
+          {
+            "_id": 3,
+            "name": "C3",
+            "country": "NL"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "country": "NL",
+          "customers": 3,
+          "missing_email": 3,
+          "missing_pct": 100.0
+        }
+      ]
+    },
+    {
+      "data": {
+        "customers": [
+          {
+            "_id": 1,
+            "name": "C1",
+            "country": "SE",
+            "email": "s1@x.test"
+          },
+          {
+            "_id": 2,
+            "name": "C2",
+            "country": "SE",
+            "email": "s2@x.test"
+          },
+          {
+            "_id": 3,
+            "name": "C3",
+            "country": "SE",
+            "email": "s3@x.test"
+          },
+          {
+            "_id": 4,
+            "name": "C4",
+            "country": "SE",
+            "email": "s4@x.test"
+          },
+          {
+            "_id": 5,
+            "name": "C5",
+            "country": "SE",
+            "email": "s5@x.test"
+          },
+          {
+            "_id": 6,
+            "name": "C6",
+            "country": "SE",
+            "email": "s6@x.test"
+          },
+          {
+            "_id": 7,
+            "name": "C7",
+            "country": "SE",
+            "email": ""
+          },
+          {
+            "_id": 8,
+            "name": "C8",
+            "country": "SE",
+            "email": "s8@x.test"
+          },
+          {
+            "_id": 9,
+            "name": "C9",
+            "country": "SE",
+            "email": "s9@x.test"
+          },
+          {
+            "_id": 10,
+            "name": "C10",
+            "country": "SE",
+            "email": "s10@x.test"
+          },
+          {
+            "_id": 11,
+            "name": "C11",
+            "country": "SE",
+            "email": "s11@x.test"
+          },
+          {
+            "_id": 20,
+            "name": "C20",
+            "country": "unknown",
+            "email": "z@x.test"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "country": "SE",
+          "customers": 11,
+          "missing_email": 1,
+          "missing_pct": 9.1
+        },
+        {
+          "country": "unknown",
+          "customers": 1,
+          "missing_email": 0,
+          "missing_pct": 0.0
+        }
+      ]
+    },
+    {
+      "data": {
+        "customers": [
+          {
+            "_id": 1,
+            "name": "C1",
+            "country": "IT",
+            "email": " "
+          },
+          {
+            "_id": 2,
+            "name": "C2",
+            "country": "IT",
+            "email": "x"
+          },
+          {
+            "_id": 3,
+            "name": "C3",
+            "country": "it",
+            "email": null
+          }
+        ]
+      },
+      "expected": [
+        {
+          "country": "IT",
+          "customers": 2,
+          "missing_email": 0,
+          "missing_pct": 0.0
+        },
+        {
+          "country": "it",
+          "customers": 1,
+          "missing_email": 1,
+          "missing_pct": 100.0
+        }
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(n + g log g)",
+  "reference_space_complexity": "O(g)",
+  "optimal_approach": "Group by `{$ifNull: [\"$country\", \"unknown\"]}`, count with `{$sum: 1}`, and count missing e-mails with a conditional sum: `$ifNull` maps an absent or null email to \"\" so a single `$eq` against \"\" covers all three cases. A `$project` renames `_id`, computes the rounded percentage with `$divide`, `$multiply` and `$round`, and `$sort` orders the countries.",
+  "common_mistakes": [
+    "Comparing `\"$email\"` with null directly: an absent field and null are not handled uniformly without `$ifNull`.",
+    "Counting only absent fields (`$exists: false`) and missing null or empty values.",
+    "Filtering with `$match` before grouping, which drops countries where nobody is missing.",
+    "Leaving null and missing countries in two different groups."
+  ],
+  "hints": [
+    "`$sum` of a `$cond` counts the documents that satisfy a condition."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "db_mongo_contact_quality_by_country"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "MongoDB"
+  ],
+  "exercise_type": "mongodb",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

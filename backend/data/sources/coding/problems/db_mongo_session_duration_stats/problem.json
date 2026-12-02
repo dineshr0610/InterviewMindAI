@@ -1,0 +1,1026 @@
+{
+  "id": "db_mongo_session_duration_stats",
+  "title": "Session Duration Statistics per User",
+  "kind": "mongo",
+  "statement": "Write the answer in MongoDB query syntax (supported subset; see the description): submit one JSON document (a find query or an aggregation pipeline).\n\nEach document of `events` is one tracked action: `user`, `session` (a session id, unique per user but possibly reused by different users) and `ts` (seconds). A session's **duration** is its latest `ts` minus its earliest `ts` (0 for a single-event session).\n\nFor every user with **at least 2 sessions**, return exactly:\n\n- `user`\n- `sessions`: number of sessions\n- `events`: total number of events\n- `avg_duration`: average session duration, rounded to 1 decimal with `$round`\n- `longest`: longest session duration\n\nSort by `avg_duration` descending (the rounded value), then `user` ascending.",
+  "description": "Submit one JSON document in MongoDB query syntax (supported subset): either a find query `{\"collection\": ..., \"find\": {...}, \"projection\": {...}, \"sort\": {...}, \"skip\": n, \"limit\": n}` or an aggregation `{\"collection\": ..., \"aggregate\": [stages...]}`. The query runs against an in-sandbox MongoDB-compatible engine that supports a documented subset: query operators $eq $ne $gt $gte $lt $lte $in $nin $and $or $nor $not $exists $size $all $elemMatch $regex (with $options), dotted paths, inclusion or exclusion projections, sort/skip/limit, and the stages $match $project $addFields/$set $group ($sum $avg $min $max $first $last $push $addToSet $count) $sort $skip $limit $unwind $count, with field references and the expressions $add $subtract $multiply $divide $concat $toUpper $toLower $size $cond $ifNull $round and comparison expressions. $lookup, $expr and $facet are not available.",
+  "input_format": "Collection `events`: `{_id: int, user: string, session: string, ts: int, page: string}`.",
+  "output_format": "Array of `{user, sessions, events, avg_duration, longest}` documents.",
+  "constraints": "0 <= number of events <= 20000; 0 <= ts <= 10^9. Test data avoids exact rounding ties.",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 25,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "data_manipulation",
+  "topics": ["data_manipulation", "query_optimization"],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "data": {
+        "events": [
+          {
+            "_id": 1,
+            "user": "ana",
+            "session": "s1",
+            "ts": 100,
+            "page": "/p1"
+          },
+          {
+            "_id": 2,
+            "user": "ana",
+            "session": "s1",
+            "ts": 160,
+            "page": "/p2"
+          },
+          {
+            "_id": 3,
+            "user": "ana",
+            "session": "s1",
+            "ts": 400,
+            "page": "/p3"
+          },
+          {
+            "_id": 4,
+            "user": "ana",
+            "session": "s2",
+            "ts": 1000,
+            "page": "/p4"
+          },
+          {
+            "_id": 5,
+            "user": "ana",
+            "session": "s2",
+            "ts": 1090,
+            "page": "/p0"
+          },
+          {
+            "_id": 6,
+            "user": "ben",
+            "session": "s1",
+            "ts": 50,
+            "page": "/p1"
+          },
+          {
+            "_id": 7,
+            "user": "ben",
+            "session": "s1",
+            "ts": 52,
+            "page": "/p2"
+          },
+          {
+            "_id": 8,
+            "user": "ben",
+            "session": "s9",
+            "ts": 70,
+            "page": "/p3"
+          },
+          {
+            "_id": 9,
+            "user": "cy",
+            "session": "s1",
+            "ts": 10,
+            "page": "/p4"
+          },
+          {
+            "_id": 10,
+            "user": "cy",
+            "session": "s1",
+            "ts": 999,
+            "page": "/p0"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "user": "ana",
+          "sessions": 2,
+          "events": 5,
+          "avg_duration": 195.0,
+          "longest": 300
+        },
+        {
+          "user": "ben",
+          "sessions": 2,
+          "events": 3,
+          "avg_duration": 1.0,
+          "longest": 2
+        }
+      ],
+      "explanation": "ana: sessions last 300 s and 90 s, average 195.0, longest 300, 5 events. ben: 2 s and 0 s (a single-event session lasts 0), average 1.0. cy has only one session and is excluded."
+    },
+    {
+      "data": {
+        "events": [
+          {
+            "_id": 1,
+            "user": "u2",
+            "session": "a",
+            "ts": 5,
+            "page": "/p1"
+          },
+          {
+            "_id": 2,
+            "user": "u2",
+            "session": "a",
+            "ts": 15,
+            "page": "/p2"
+          },
+          {
+            "_id": 3,
+            "user": "u2",
+            "session": "b",
+            "ts": 0,
+            "page": "/p3"
+          },
+          {
+            "_id": 4,
+            "user": "u2",
+            "session": "b",
+            "ts": 10,
+            "page": "/p4"
+          },
+          {
+            "_id": 5,
+            "user": "u1",
+            "session": "x",
+            "ts": 0,
+            "page": "/p0"
+          },
+          {
+            "_id": 6,
+            "user": "u1",
+            "session": "x",
+            "ts": 10,
+            "page": "/p1"
+          },
+          {
+            "_id": 7,
+            "user": "u1",
+            "session": "y",
+            "ts": 7,
+            "page": "/p2"
+          },
+          {
+            "_id": 8,
+            "user": "u1",
+            "session": "y",
+            "ts": 17,
+            "page": "/p3"
+          },
+          {
+            "_id": 9,
+            "user": "u1",
+            "session": "y",
+            "ts": 12,
+            "page": "/p4"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "user": "u1",
+          "sessions": 2,
+          "events": 5,
+          "avg_duration": 10.0,
+          "longest": 10
+        },
+        {
+          "user": "u2",
+          "sessions": 2,
+          "events": 4,
+          "avg_duration": 10.0,
+          "longest": 10
+        }
+      ],
+      "explanation": "Both users average 10.0 seconds, so the tie is broken by user ascending. Events of a session need not be stored in time order."
+    }
+  ],
+  "tests": [
+    {
+      "data": {
+        "events": []
+      },
+      "expected": []
+    },
+    {
+      "data": {
+        "events": [
+          {
+            "_id": 1,
+            "user": "solo",
+            "session": "only",
+            "ts": 1,
+            "page": "/p1"
+          },
+          {
+            "_id": 2,
+            "user": "solo",
+            "session": "only",
+            "ts": 2,
+            "page": "/p2"
+          },
+          {
+            "_id": 3,
+            "user": "solo",
+            "session": "only",
+            "ts": 3,
+            "page": "/p3"
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "data": {
+        "events": [
+          {
+            "_id": 1,
+            "user": "user1",
+            "session": "s1",
+            "ts": 37,
+            "page": "/p1"
+          },
+          {
+            "_id": 2,
+            "user": "user1",
+            "session": "s1",
+            "ts": 56,
+            "page": "/p2"
+          },
+          {
+            "_id": 3,
+            "user": "user2",
+            "session": "s2",
+            "ts": 74,
+            "page": "/p3"
+          },
+          {
+            "_id": 4,
+            "user": "user2",
+            "session": "s2",
+            "ts": 109,
+            "page": "/p4"
+          },
+          {
+            "_id": 5,
+            "user": "user3",
+            "session": "s0",
+            "ts": 111,
+            "page": "/p0"
+          },
+          {
+            "_id": 6,
+            "user": "user3",
+            "session": "s0",
+            "ts": 162,
+            "page": "/p1"
+          },
+          {
+            "_id": 7,
+            "user": "user4",
+            "session": "s1",
+            "ts": 148,
+            "page": "/p2"
+          },
+          {
+            "_id": 8,
+            "user": "user4",
+            "session": "s1",
+            "ts": 215,
+            "page": "/p3"
+          },
+          {
+            "_id": 9,
+            "user": "user0",
+            "session": "s2",
+            "ts": 185,
+            "page": "/p4"
+          },
+          {
+            "_id": 10,
+            "user": "user0",
+            "session": "s2",
+            "ts": 268,
+            "page": "/p0"
+          },
+          {
+            "_id": 11,
+            "user": "user1",
+            "session": "s0",
+            "ts": 222,
+            "page": "/p1"
+          },
+          {
+            "_id": 12,
+            "user": "user1",
+            "session": "s0",
+            "ts": 321,
+            "page": "/p2"
+          },
+          {
+            "_id": 13,
+            "user": "user2",
+            "session": "s1",
+            "ts": 259,
+            "page": "/p3"
+          },
+          {
+            "_id": 14,
+            "user": "user2",
+            "session": "s1",
+            "ts": 374,
+            "page": "/p4"
+          },
+          {
+            "_id": 15,
+            "user": "user3",
+            "session": "s2",
+            "ts": 296,
+            "page": "/p0"
+          },
+          {
+            "_id": 16,
+            "user": "user3",
+            "session": "s2",
+            "ts": 427,
+            "page": "/p1"
+          },
+          {
+            "_id": 17,
+            "user": "user4",
+            "session": "s0",
+            "ts": 333,
+            "page": "/p2"
+          },
+          {
+            "_id": 18,
+            "user": "user4",
+            "session": "s0",
+            "ts": 480,
+            "page": "/p3"
+          },
+          {
+            "_id": 19,
+            "user": "user0",
+            "session": "s1",
+            "ts": 370,
+            "page": "/p4"
+          },
+          {
+            "_id": 20,
+            "user": "user0",
+            "session": "s1",
+            "ts": 533,
+            "page": "/p0"
+          },
+          {
+            "_id": 21,
+            "user": "user1",
+            "session": "s2",
+            "ts": 407,
+            "page": "/p1"
+          },
+          {
+            "_id": 22,
+            "user": "user1",
+            "session": "s2",
+            "ts": 586,
+            "page": "/p2"
+          },
+          {
+            "_id": 23,
+            "user": "user2",
+            "session": "s0",
+            "ts": 444,
+            "page": "/p3"
+          },
+          {
+            "_id": 24,
+            "user": "user2",
+            "session": "s0",
+            "ts": 639,
+            "page": "/p4"
+          },
+          {
+            "_id": 25,
+            "user": "user3",
+            "session": "s1",
+            "ts": 481,
+            "page": "/p0"
+          },
+          {
+            "_id": 26,
+            "user": "user3",
+            "session": "s1",
+            "ts": 692,
+            "page": "/p1"
+          },
+          {
+            "_id": 27,
+            "user": "user4",
+            "session": "s2",
+            "ts": 18,
+            "page": "/p2"
+          },
+          {
+            "_id": 28,
+            "user": "user4",
+            "session": "s2",
+            "ts": 45,
+            "page": "/p3"
+          },
+          {
+            "_id": 29,
+            "user": "user0",
+            "session": "s0",
+            "ts": 55,
+            "page": "/p4"
+          },
+          {
+            "_id": 30,
+            "user": "user0",
+            "session": "s0",
+            "ts": 98,
+            "page": "/p0"
+          },
+          {
+            "_id": 31,
+            "user": "user1",
+            "session": "s1",
+            "ts": 92,
+            "page": "/p1"
+          },
+          {
+            "_id": 32,
+            "user": "user1",
+            "session": "s1",
+            "ts": 151,
+            "page": "/p2"
+          },
+          {
+            "_id": 33,
+            "user": "user2",
+            "session": "s2",
+            "ts": 129,
+            "page": "/p3"
+          },
+          {
+            "_id": 34,
+            "user": "user2",
+            "session": "s2",
+            "ts": 204,
+            "page": "/p4"
+          },
+          {
+            "_id": 35,
+            "user": "user3",
+            "session": "s0",
+            "ts": 166,
+            "page": "/p0"
+          },
+          {
+            "_id": 36,
+            "user": "user3",
+            "session": "s0",
+            "ts": 257,
+            "page": "/p1"
+          },
+          {
+            "_id": 37,
+            "user": "user4",
+            "session": "s1",
+            "ts": 203,
+            "page": "/p2"
+          },
+          {
+            "_id": 38,
+            "user": "user4",
+            "session": "s1",
+            "ts": 310,
+            "page": "/p3"
+          },
+          {
+            "_id": 39,
+            "user": "user0",
+            "session": "s2",
+            "ts": 240,
+            "page": "/p4"
+          },
+          {
+            "_id": 40,
+            "user": "user0",
+            "session": "s2",
+            "ts": 363,
+            "page": "/p0"
+          },
+          {
+            "_id": 41,
+            "user": "user1",
+            "session": "s0",
+            "ts": 277,
+            "page": "/p1"
+          },
+          {
+            "_id": 42,
+            "user": "user1",
+            "session": "s0",
+            "ts": 416,
+            "page": "/p2"
+          },
+          {
+            "_id": 43,
+            "user": "user2",
+            "session": "s1",
+            "ts": 314,
+            "page": "/p3"
+          },
+          {
+            "_id": 44,
+            "user": "user2",
+            "session": "s1",
+            "ts": 469,
+            "page": "/p4"
+          },
+          {
+            "_id": 45,
+            "user": "user3",
+            "session": "s2",
+            "ts": 351,
+            "page": "/p0"
+          },
+          {
+            "_id": 46,
+            "user": "user3",
+            "session": "s2",
+            "ts": 522,
+            "page": "/p1"
+          },
+          {
+            "_id": 47,
+            "user": "user4",
+            "session": "s0",
+            "ts": 388,
+            "page": "/p2"
+          },
+          {
+            "_id": 48,
+            "user": "user4",
+            "session": "s0",
+            "ts": 575,
+            "page": "/p3"
+          },
+          {
+            "_id": 49,
+            "user": "user0",
+            "session": "s1",
+            "ts": 425,
+            "page": "/p4"
+          },
+          {
+            "_id": 50,
+            "user": "user0",
+            "session": "s1",
+            "ts": 628,
+            "page": "/p0"
+          },
+          {
+            "_id": 51,
+            "user": "user1",
+            "session": "s2",
+            "ts": 462,
+            "page": "/p1"
+          },
+          {
+            "_id": 52,
+            "user": "user1",
+            "session": "s2",
+            "ts": 681,
+            "page": "/p2"
+          },
+          {
+            "_id": 53,
+            "user": "user2",
+            "session": "s0",
+            "ts": 499,
+            "page": "/p3"
+          },
+          {
+            "_id": 54,
+            "user": "user2",
+            "session": "s0",
+            "ts": 34,
+            "page": "/p4"
+          },
+          {
+            "_id": 55,
+            "user": "user3",
+            "session": "s1",
+            "ts": 36,
+            "page": "/p0"
+          },
+          {
+            "_id": 56,
+            "user": "user3",
+            "session": "s1",
+            "ts": 87,
+            "page": "/p1"
+          },
+          {
+            "_id": 57,
+            "user": "user4",
+            "session": "s2",
+            "ts": 73,
+            "page": "/p2"
+          },
+          {
+            "_id": 58,
+            "user": "user4",
+            "session": "s2",
+            "ts": 140,
+            "page": "/p3"
+          },
+          {
+            "_id": 59,
+            "user": "user0",
+            "session": "s0",
+            "ts": 110,
+            "page": "/p4"
+          },
+          {
+            "_id": 60,
+            "user": "user0",
+            "session": "s0",
+            "ts": 193,
+            "page": "/p0"
+          },
+          {
+            "_id": 61,
+            "user": "user1",
+            "session": "s1",
+            "ts": 147,
+            "page": "/p1"
+          },
+          {
+            "_id": 62,
+            "user": "user1",
+            "session": "s1",
+            "ts": 246,
+            "page": "/p2"
+          },
+          {
+            "_id": 63,
+            "user": "user2",
+            "session": "s2",
+            "ts": 184,
+            "page": "/p3"
+          },
+          {
+            "_id": 64,
+            "user": "user2",
+            "session": "s2",
+            "ts": 299,
+            "page": "/p4"
+          },
+          {
+            "_id": 65,
+            "user": "user3",
+            "session": "s0",
+            "ts": 221,
+            "page": "/p0"
+          },
+          {
+            "_id": 66,
+            "user": "user3",
+            "session": "s0",
+            "ts": 352,
+            "page": "/p1"
+          },
+          {
+            "_id": 67,
+            "user": "user4",
+            "session": "s1",
+            "ts": 258,
+            "page": "/p2"
+          },
+          {
+            "_id": 68,
+            "user": "user4",
+            "session": "s1",
+            "ts": 405,
+            "page": "/p3"
+          },
+          {
+            "_id": 69,
+            "user": "user0",
+            "session": "s2",
+            "ts": 295,
+            "page": "/p4"
+          },
+          {
+            "_id": 70,
+            "user": "user0",
+            "session": "s2",
+            "ts": 458,
+            "page": "/p0"
+          },
+          {
+            "_id": 71,
+            "user": "user1",
+            "session": "s0",
+            "ts": 332,
+            "page": "/p1"
+          },
+          {
+            "_id": 72,
+            "user": "user1",
+            "session": "s0",
+            "ts": 511,
+            "page": "/p2"
+          },
+          {
+            "_id": 73,
+            "user": "user2",
+            "session": "s1",
+            "ts": 369,
+            "page": "/p3"
+          },
+          {
+            "_id": 74,
+            "user": "user2",
+            "session": "s1",
+            "ts": 564,
+            "page": "/p4"
+          },
+          {
+            "_id": 75,
+            "user": "user3",
+            "session": "s2",
+            "ts": 406,
+            "page": "/p0"
+          },
+          {
+            "_id": 76,
+            "user": "user3",
+            "session": "s2",
+            "ts": 617,
+            "page": "/p1"
+          },
+          {
+            "_id": 77,
+            "user": "user4",
+            "session": "s0",
+            "ts": 443,
+            "page": "/p2"
+          },
+          {
+            "_id": 78,
+            "user": "user4",
+            "session": "s0",
+            "ts": 670,
+            "page": "/p3"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "user": "user3",
+          "sessions": 3,
+          "events": 16,
+          "avg_duration": 406.0,
+          "longest": 656
+        },
+        {
+          "user": "user2",
+          "sessions": 3,
+          "events": 16,
+          "avg_duration": 378.3,
+          "longest": 605
+        },
+        {
+          "user": "user1",
+          "sessions": 3,
+          "events": 16,
+          "avg_duration": 257.3,
+          "longest": 289
+        },
+        {
+          "user": "user4",
+          "sessions": 3,
+          "events": 16,
+          "avg_duration": 238.7,
+          "longest": 337
+        },
+        {
+          "user": "user0",
+          "sessions": 3,
+          "events": 14,
+          "avg_duration": 223.0,
+          "longest": 273
+        }
+      ]
+    },
+    {
+      "data": {
+        "events": [
+          {
+            "_id": 1,
+            "user": "p",
+            "session": "1",
+            "ts": 0,
+            "page": "/p1"
+          },
+          {
+            "_id": 2,
+            "user": "p",
+            "session": "2",
+            "ts": 5,
+            "page": "/p2"
+          },
+          {
+            "_id": 3,
+            "user": "p",
+            "session": "3",
+            "ts": 9,
+            "page": "/p3"
+          },
+          {
+            "_id": 4,
+            "user": "q",
+            "session": "1",
+            "ts": 0,
+            "page": "/p4"
+          },
+          {
+            "_id": 5,
+            "user": "q",
+            "session": "1",
+            "ts": 1,
+            "page": "/p0"
+          },
+          {
+            "_id": 6,
+            "user": "q",
+            "session": "1",
+            "ts": 2,
+            "page": "/p1"
+          },
+          {
+            "_id": 7,
+            "user": "q",
+            "session": "2",
+            "ts": 10,
+            "page": "/p2"
+          },
+          {
+            "_id": 8,
+            "user": "q",
+            "session": "2",
+            "ts": 13,
+            "page": "/p3"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "user": "q",
+          "sessions": 2,
+          "events": 5,
+          "avg_duration": 2.5,
+          "longest": 3
+        },
+        {
+          "user": "p",
+          "sessions": 3,
+          "events": 3,
+          "avg_duration": 0.0,
+          "longest": 0
+        }
+      ]
+    },
+    {
+      "data": {
+        "events": [
+          {
+            "_id": 1,
+            "user": "x",
+            "session": "s1",
+            "ts": 0,
+            "page": "/p1"
+          },
+          {
+            "_id": 2,
+            "user": "x",
+            "session": "s1",
+            "ts": 100,
+            "page": "/p2"
+          },
+          {
+            "_id": 3,
+            "user": "x",
+            "session": "s2",
+            "ts": 0,
+            "page": "/p3"
+          },
+          {
+            "_id": 4,
+            "user": "x",
+            "session": "s2",
+            "ts": 200,
+            "page": "/p4"
+          },
+          {
+            "_id": 5,
+            "user": "x",
+            "session": "s3",
+            "ts": 0,
+            "page": "/p0"
+          },
+          {
+            "_id": 6,
+            "user": "x",
+            "session": "s3",
+            "ts": 1,
+            "page": "/p1"
+          },
+          {
+            "_id": 7,
+            "user": "y",
+            "session": "a",
+            "ts": 0,
+            "page": "/p2"
+          },
+          {
+            "_id": 8,
+            "user": "y",
+            "session": "a",
+            "ts": 3600,
+            "page": "/p3"
+          },
+          {
+            "_id": 9,
+            "user": "y",
+            "session": "b",
+            "ts": 10,
+            "page": "/p4"
+          },
+          {
+            "_id": 10,
+            "user": "y",
+            "session": "b",
+            "ts": 20,
+            "page": "/p0"
+          },
+          {
+            "_id": 11,
+            "user": "y",
+            "session": "s1",
+            "ts": 0,
+            "page": "/p1"
+          },
+          {
+            "_id": 12,
+            "user": "y",
+            "session": "s1",
+            "ts": 0,
+            "page": "/p2"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "user": "y",
+          "sessions": 3,
+          "events": 6,
+          "avg_duration": 1203.3,
+          "longest": 3600
+        },
+        {
+          "user": "x",
+          "sessions": 3,
+          "events": 6,
+          "avg_duration": 100.3,
+          "longest": 200
+        }
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(n + s log s)",
+  "reference_space_complexity": "O(s)",
+  "optimal_approach": "Aggregate in two levels. First `$group` by the compound key `{user, session}` to get each session's `$min`/`$max` timestamp and event count, and compute the duration with `$subtract` in `$addFields`. Then `$group` again by `$_id.user` to count sessions, sum events, average and maximise the durations; `$match` users with at least two sessions, round in `$project`, and `$sort`.",
+  "common_mistakes": ["Grouping by session id alone, merging sessions of different users that reuse the same id.", "Averaging over events instead of over sessions.", "Filtering `sessions >= 2` before the second group (the count does not exist yet).", "Counting sessions as events in the second group (`$sum: 1` vs `$sum: \"$events\"`)."],
+  "hints": ["Group twice: events -> sessions -> users."],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "db_mongo_session_duration_stats"
+  },
+  "version": "1.0.0",
+  "skills": ["MongoDB", "Data Analysis"],
+  "exercise_type": "mongodb",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

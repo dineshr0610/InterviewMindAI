@@ -1,0 +1,213 @@
+{
+  "id": "db_schema_lint",
+  "title": "Lint a Proposed Relational Schema",
+  "kind": "function",
+  "statement": "Before a schema review, a linter checks a proposed schema for constraint mistakes. Each entry of `tables` describes one table:\n\n`name(col TYPE [PK] [NULL] [UNIQUE] [FK table.column], ...)`\n\nColumns are separated by commas and words by single spaces; keywords are case-insensitive, and so are types (compare them upper-cased). Columns are NOT NULL unless marked `NULL`. Several `PK` columns form a composite primary key.\n\nReport, as strings, sorted ascending:\n\n- `\"t.c: DUPLICATE_COLUMN\"` for a column name repeated within table t (report each repeat after the first; the repeat is otherwise ignored);\n- `\"t: NO_PK\"` for a table without any PK column;\n- `\"t.c: NULLABLE_PK\"` for a PK column marked NULL;\n- for every FK column t.c (checked in this order, stopping at the first failure of the first two): `\"t.c: FK_UNKNOWN_TABLE\"`, `\"t.c: FK_UNKNOWN_COLUMN\"`; then independently `\"t.c: FK_NOT_UNIQUE\"` if the referenced column is neither UNIQUE nor the **sole** primary-key column of its table, and `\"t.c: FK_TYPE_MISMATCH\"` if the types differ.\n\nForeign keys may reference tables defined later or the same table.",
+  "description": null,
+  "input_format": "tables: list of table definitions in the mini-DDL described above.",
+  "output_format": "Sorted list of issue strings (empty if the schema is clean).",
+  "constraints": "1 <= len(tables) <= 200; at most 50 columns per table; identifiers are [a-z0-9_]; types are single words.",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "database_design",
+  "topics": [
+    "database_design",
+    "strings",
+    "hashing"
+  ],
+  "signature": {
+    "function": "lint_schema",
+    "params": [
+      {
+        "name": "tables",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "customers(id INT PK, email TEXT UNIQUE, name TEXT)",
+          "orders(id INT PK, customer_id INT FK customers.id, coupon TEXT NULL FK coupons.code, placed_at TEXT)",
+          "order_items(order_id INT PK, line_no INT PK, product_sku TEXT FK products.sku, qty INT)",
+          "products(sku VARCHAR PK, title TEXT)"
+        ]
+      ],
+      "expected": [
+        "order_items.product_sku: FK_TYPE_MISMATCH",
+        "orders.coupon: FK_UNKNOWN_TABLE"
+      ],
+      "explanation": "orders.coupon references an undefined table. order_items has a composite key and references products.sku, which is the sole PK, but its type VARCHAR differs from TEXT. customers.email being UNIQUE is fine."
+    },
+    {
+      "args": [
+        [
+          "audit_log(event TEXT, at TEXT)",
+          "users(id BIGINT PK NULL, email TEXT, email TEXT UNIQUE)",
+          "sessions(id INT PK, user_id INT FK users.id, user_email TEXT FK users.email, line INT FK order_lines.line_no)",
+          "order_lines(order_id INT PK, line_no INT PK)"
+        ]
+      ],
+      "expected": [
+        "audit_log: NO_PK",
+        "sessions.line: FK_NOT_UNIQUE",
+        "sessions.user_email: FK_NOT_UNIQUE",
+        "sessions.user_id: FK_TYPE_MISMATCH",
+        "users.email: DUPLICATE_COLUMN",
+        "users.id: NULLABLE_PK"
+      ],
+      "explanation": "audit_log has no primary key, users.id is a nullable PK and users.email is repeated. sessions.user_email references users.email, which is not UNIQUE (the UNIQUE copy was the ignored repeat); sessions.line references one column of a composite key; sessions.user_id has a type mismatch (INT vs BIGINT)."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          "t(id INT PK)"
+        ]
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        [
+          "a(id int pk, b_id INT fk b.id)",
+          "b(id INT PK, a_id int FK a.id)"
+        ]
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        [
+          "p(x INT PK, y INT PK, z INT UNIQUE)",
+          "c1(id INT PK, px INT FK p.x)",
+          "c2(id INT PK, pz INT FK p.z)",
+          "c3(id INT PK, pq INT FK p.q)",
+          "c4(id INT PK, pz TEXT FK p.z)"
+        ]
+      ],
+      "expected": [
+        "c1.px: FK_NOT_UNIQUE",
+        "c3.pq: FK_UNKNOWN_COLUMN",
+        "c4.pz: FK_TYPE_MISMATCH"
+      ]
+    },
+    {
+      "args": [
+        [
+          "emp(id INT PK, manager_id INT NULL FK emp.id, dept TEXT FK dept.code)",
+          "dept(code TEXT UNIQUE, name TEXT)"
+        ]
+      ],
+      "expected": [
+        "dept: NO_PK"
+      ]
+    },
+    {
+      "args": [
+        [
+          "x(a INT, a INT, a TEXT PK)"
+        ]
+      ],
+      "expected": [
+        "x.a: DUPLICATE_COLUMN",
+        "x.a: DUPLICATE_COLUMN",
+        "x: NO_PK"
+      ]
+    },
+    {
+      "args": [
+        [
+          "ledger(id INT PK, account INT FK accounts.id)",
+          "accounts(id INT PK, owner INT FK people.id)",
+          "people(id INT)"
+        ]
+      ],
+      "expected": [
+        "accounts.owner: FK_NOT_UNIQUE",
+        "people: NO_PK"
+      ]
+    },
+    {
+      "args": [
+        [
+          "t0(id INT PK, ref INT FK t0.ref NULL)",
+          "t1(id INT PK, ref INT FK t7.id)",
+          "t2(id INT PK, ref INT FK t14.id)",
+          "t3(id INT PK, ref INT FK t21.id)",
+          "t4(id INT PK, ref INT FK t28.ref)",
+          "t5(id INT PK, ref INT FK t5.id NULL)",
+          "t6(id INT PK, ref INT FK t12.id)",
+          "t7(id INT PK, ref INT FK t19.id)",
+          "t8(id INT PK, ref INT FK t26.ref)",
+          "t9(id INT PK, ref INT FK t3.id)",
+          "t10(id INT PK, ref INT FK t10.id NULL)",
+          "t11(id INT PK, ref INT FK t17.id)",
+          "t12(id INT PK, ref INT FK t24.ref)",
+          "t13(id INT PK, ref INT FK t1.id)",
+          "t14(id INT PK, ref INT FK t8.id)",
+          "t15(id INT PK, ref INT FK t15.id NULL)",
+          "t16(id INT PK, ref INT FK t22.ref)",
+          "t17(id INT PK, ref INT FK t29.id)",
+          "t18(id INT PK, ref INT FK t6.id)",
+          "t19(id INT PK, ref INT FK t13.id)",
+          "t20(id INT PK, ref INT FK t20.ref NULL)",
+          "t21(id INT PK, ref INT FK t27.id)",
+          "t22(id INT PK, ref INT FK t4.id)",
+          "t23(id INT PK, ref INT FK t11.id)",
+          "t24(id INT PK, ref INT FK t18.ref)",
+          "t25(id INT PK, ref INT FK t25.id NULL)",
+          "t26(id INT PK, ref INT FK t2.id)",
+          "t27(id INT PK, ref INT FK t9.id)",
+          "t28(id INT PK, ref INT FK t16.ref)",
+          "t29(id INT PK, ref INT FK t23.id)"
+        ]
+      ],
+      "expected": [
+        "t0.ref: FK_NOT_UNIQUE",
+        "t12.ref: FK_NOT_UNIQUE",
+        "t16.ref: FK_NOT_UNIQUE",
+        "t20.ref: FK_NOT_UNIQUE",
+        "t24.ref: FK_NOT_UNIQUE",
+        "t28.ref: FK_NOT_UNIQUE",
+        "t4.ref: FK_NOT_UNIQUE",
+        "t8.ref: FK_NOT_UNIQUE"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(total columns)",
+  "reference_space_complexity": "O(total columns)",
+  "optimal_approach": "Parse every table into a map of column definitions first (so forward references resolve), recording duplicates as you go. Then check each table: primary-key presence and nullability, and for each FK resolve the target table and column, test that the target is unique (UNIQUE flag, or the only PK column, since one column of a composite key is not unique by itself) and compare the upper-cased types.",
+  "common_mistakes": [
+    "Accepting a foreign key to one column of a composite primary key as unique.",
+    "Resolving foreign keys while parsing, so references to tables defined later are reported as unknown.",
+    "Comparing types case-sensitively.",
+    "Reporting FK_NOT_UNIQUE/FK_TYPE_MISMATCH when the target table or column does not even exist."
+  ],
+  "hints": [
+    "Two passes: parse everything, then validate."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "db_schema_lint"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Schema Design"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

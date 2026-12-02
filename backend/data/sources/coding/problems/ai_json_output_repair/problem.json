@@ -1,0 +1,2394 @@
+{
+  "id": "ai_json_output_repair",
+  "title": "Repair and Validate Structured LLM Output",
+  "kind": "function",
+  "statement": "A model was asked to answer with a JSON object, but its raw output is often wrapped in Markdown or slightly malformed. Implement the repair-and-validate step that runs before the result is used.\n\n**Repair** `raw` in this order:\n\n1. **Fence**: if `raw` contains three backticks, keep only the text of the first fenced block: drop everything up to and including the end of the line that holds the first three backticks (that line may carry a language tag such as `json`), then cut at the next three backticks (if there are none, keep the rest of the text).\n2. **Object**: keep the substring from the first `{` to the last `}` (inclusive). If there is no `{`, or no `}` after it, return `{\"error\": \"no_object\"}`.\n3. **Trailing commas**: remove every `,` that is outside a JSON string and is followed only by optional whitespace (space, tab, CR, LF) and then `}` or `]`. Inside strings, `\\\\` escapes the next character.\n4. **Parse** the result as strict JSON (RFC 8259: no comments, no single quotes, no `NaN`/`Infinity`). On failure return `{\"error\": \"parse_error\"}`.\n\n**Validate** against the schema given as parallel lists `required` (key names) and `types`: check the keys in the given order and return `{\"error\": \"missing:<key>\"}` for the first absent key or `{\"error\": \"type:<key>\"}` for the first value of the wrong type. Types: `string`, `number` (any number), `integer` (a number with no fractional part, e.g. `3` or `3.0`), `boolean`, `array`, `object`, `null`. Booleans are never numbers.\n\nIf everything is valid, return an object containing exactly the `required` keys with their parsed values (other keys are dropped).",
+  "description": null,
+  "input_format": "raw: string (model output); required: string[]; types: string[] (same length as required).",
+  "output_format": "JSON object: the filtered result, or {\"error\": <code>}.",
+  "constraints": "0 <= len(raw) <= 10^5; 0 <= len(required) <= 50; keys are distinct; types are from the list above.",
+  "difficulty": "hard",
+  "interview_level": "advanced",
+  "estimated_minutes": 40,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "strings",
+  "topics": [
+    "strings",
+    "text_processing"
+  ],
+  "signature": {
+    "function": "repair_json_output",
+    "params": [
+      {
+        "name": "raw",
+        "type": "string"
+      },
+      {
+        "name": "required",
+        "type": "string[]"
+      },
+      {
+        "name": "types",
+        "type": "string[]"
+      }
+    ],
+    "returns": "json"
+  },
+  "languages": [
+    "python",
+    "javascript"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "Sure! Here is the result:\n```json\n{\"name\": \"Ada\", \"age\": 36.0, \"tags\": [\"math\", \"code\",],}\n```\nHope this helps.",
+        [
+          "name",
+          "age"
+        ],
+        [
+          "string",
+          "integer"
+        ]
+      ],
+      "expected": {
+        "name": "Ada",
+        "age": 36.0
+      },
+      "explanation": "The fenced block is extracted, the two trailing commas are removed, and 36.0 is a valid integer. The extra key 'tags' is dropped."
+    },
+    {
+      "args": [
+        "{\"answer\": \"yes, }\", \"confidence\": true}",
+        [
+          "answer",
+          "confidence"
+        ],
+        [
+          "string",
+          "number"
+        ]
+      ],
+      "expected": {
+        "error": "type:confidence"
+      },
+      "explanation": "The comma inside the string is not a trailing comma. 'confidence' is a boolean, which is not a number."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "",
+        [],
+        []
+      ],
+      "expected": {
+        "error": "no_object"
+      }
+    },
+    {
+      "args": [
+        "I cannot answer that.",
+        [
+          "a"
+        ],
+        [
+          "string"
+        ]
+      ],
+      "expected": {
+        "error": "no_object"
+      }
+    },
+    {
+      "args": [
+        "} before {",
+        [],
+        []
+      ],
+      "expected": {
+        "error": "no_object"
+      }
+    },
+    {
+      "args": [
+        "{}",
+        [],
+        []
+      ],
+      "expected": {}
+    },
+    {
+      "args": [
+        "{} trailing {",
+        [],
+        []
+      ],
+      "expected": {}
+    },
+    {
+      "args": [
+        "prefix {\"a\": 1,, } suffix",
+        [
+          "a"
+        ],
+        [
+          "number"
+        ]
+      ],
+      "expected": {
+        "error": "parse_error"
+      }
+    },
+    {
+      "args": [
+        "{'a': 1}",
+        [
+          "a"
+        ],
+        [
+          "number"
+        ]
+      ],
+      "expected": {
+        "error": "parse_error"
+      }
+    },
+    {
+      "args": [
+        "{\"a\": NaN}",
+        [
+          "a"
+        ],
+        [
+          "number"
+        ]
+      ],
+      "expected": {
+        "error": "parse_error"
+      }
+    },
+    {
+      "args": [
+        "{\"a\": 1, \"b\": null, \"c\": {\"d\": [1, 2,\n\t]},\r\n}",
+        [
+          "c",
+          "b",
+          "a"
+        ],
+        [
+          "object",
+          "null",
+          "integer"
+        ]
+      ],
+      "expected": {
+        "c": {
+          "d": [
+            1,
+            2
+          ]
+        },
+        "b": null,
+        "a": 1
+      }
+    },
+    {
+      "args": [
+        "{\"a\": 1.5, \"b\": \"x\"}",
+        [
+          "a",
+          "b"
+        ],
+        [
+          "integer",
+          "string"
+        ]
+      ],
+      "expected": {
+        "error": "type:a"
+      }
+    },
+    {
+      "args": [
+        "{\"a\": 1.5}",
+        [
+          "b",
+          "a"
+        ],
+        [
+          "string",
+          "integer"
+        ]
+      ],
+      "expected": {
+        "error": "missing:b"
+      }
+    },
+    {
+      "args": [
+        "{\"q\": \"she said \\\"hi,}\\\"\", \"n\": -0.25e2, \"ok\": false,}",
+        [
+          "q",
+          "n",
+          "ok"
+        ],
+        [
+          "string",
+          "integer",
+          "boolean"
+        ]
+      ],
+      "expected": {
+        "q": "she said \"hi,}\"",
+        "n": -25.0,
+        "ok": false
+      }
+    },
+    {
+      "args": [
+        "```\n{\"a\": [1,2,3,]}",
+        [
+          "a"
+        ],
+        [
+          "array"
+        ]
+      ],
+      "expected": {
+        "a": [
+          1,
+          2,
+          3
+        ]
+      }
+    },
+    {
+      "args": [
+        "```json {\"a\": 1}```",
+        [
+          "a"
+        ],
+        [
+          "number"
+        ]
+      ],
+      "expected": {
+        "error": "no_object"
+      }
+    },
+    {
+      "args": [
+        "text ```python\nprint('x')\n``` then {\"a\": 2}",
+        [
+          "a"
+        ],
+        [
+          "number"
+        ]
+      ],
+      "expected": {
+        "error": "no_object"
+      }
+    },
+    {
+      "args": [
+        "{\"emoji\": \"café ☕\", \"n\": 0}",
+        [
+          "emoji",
+          "n"
+        ],
+        [
+          "string",
+          "boolean"
+        ]
+      ],
+      "expected": {
+        "error": "type:n"
+      }
+    },
+    {
+      "args": [
+        "{\"a\": [1, 2], \"a2\": \"[,]\",}",
+        [
+          "a2",
+          "a"
+        ],
+        [
+          "string",
+          "array"
+        ]
+      ],
+      "expected": {
+        "a2": "[,]",
+        "a": [
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "args": [
+        "{\"a\": 1 // comment\n}",
+        [
+          "a"
+        ],
+        [
+          "number"
+        ]
+      ],
+      "expected": {
+        "error": "parse_error"
+      }
+    },
+    {
+      "args": [
+        "Here you go:\n```json\n{\"items\": [\n  {\"id\": 0, \"label\": \"item, 0 }\", \"score\": 0.5,},\n  {\"id\": 1, \"label\": \"item, 1 }\", \"score\": 1.5,},\n  {\"id\": 2, \"label\": \"item, 2 }\", \"score\": 2.5,},\n  {\"id\": 3, \"label\": \"item, 3 }\", \"score\": 3.5,},\n  {\"id\": 4, \"label\": \"item, 4 }\", \"score\": 4.5,},\n  {\"id\": 5, \"label\": \"item, 5 }\", \"score\": 5.5,},\n  {\"id\": 6, \"label\": \"item, 6 }\", \"score\": 6.5,},\n  {\"id\": 7, \"label\": \"item, 7 }\", \"score\": 7.5,},\n  {\"id\": 8, \"label\": \"item, 8 }\", \"score\": 8.5,},\n  {\"id\": 9, \"label\": \"item, 9 }\", \"score\": 9.5,},\n  {\"id\": 10, \"label\": \"item, 10 }\", \"score\": 10.5,},\n  {\"id\": 11, \"label\": \"item, 11 }\", \"score\": 11.5,},\n  {\"id\": 12, \"label\": \"item, 12 }\", \"score\": 12.5,},\n  {\"id\": 13, \"label\": \"item, 13 }\", \"score\": 13.5,},\n  {\"id\": 14, \"label\": \"item, 14 }\", \"score\": 14.5,},\n  {\"id\": 15, \"label\": \"item, 15 }\", \"score\": 15.5,},\n  {\"id\": 16, \"label\": \"item, 16 }\", \"score\": 16.5,},\n  {\"id\": 17, \"label\": \"item, 17 }\", \"score\": 17.5,},\n  {\"id\": 18, \"label\": \"item, 18 }\", \"score\": 18.5,},\n  {\"id\": 19, \"label\": \"item, 19 }\", \"score\": 19.5,},\n  {\"id\": 20, \"label\": \"item, 20 }\", \"score\": 20.5,},\n  {\"id\": 21, \"label\": \"item, 21 }\", \"score\": 21.5,},\n  {\"id\": 22, \"label\": \"item, 22 }\", \"score\": 22.5,},\n  {\"id\": 23, \"label\": \"item, 23 }\", \"score\": 23.5,},\n  {\"id\": 24, \"label\": \"item, 24 }\", \"score\": 24.5,},\n  {\"id\": 25, \"label\": \"item, 25 }\", \"score\": 25.5,},\n  {\"id\": 26, \"label\": \"item, 26 }\", \"score\": 26.5,},\n  {\"id\": 27, \"label\": \"item, 27 }\", \"score\": 27.5,},\n  {\"id\": 28, \"label\": \"item, 28 }\", \"score\": 28.5,},\n  {\"id\": 29, \"label\": \"item, 29 }\", \"score\": 29.5,},\n  {\"id\": 30, \"label\": \"item, 30 }\", \"score\": 30.5,},\n  {\"id\": 31, \"label\": \"item, 31 }\", \"score\": 31.5,},\n  {\"id\": 32, \"label\": \"item, 32 }\", \"score\": 32.5,},\n  {\"id\": 33, \"label\": \"item, 33 }\", \"score\": 33.5,},\n  {\"id\": 34, \"label\": \"item, 34 }\", \"score\": 34.5,},\n  {\"id\": 35, \"label\": \"item, 35 }\", \"score\": 35.5,},\n  {\"id\": 36, \"label\": \"item, 36 }\", \"score\": 36.5,},\n  {\"id\": 37, \"label\": \"item, 37 }\", \"score\": 37.5,},\n  {\"id\": 38, \"label\": \"item, 38 }\", \"score\": 38.5,},\n  {\"id\": 39, \"label\": \"item, 39 }\", \"score\": 39.5,},\n  {\"id\": 40, \"label\": \"item, 40 }\", \"score\": 40.5,},\n  {\"id\": 41, \"label\": \"item, 41 }\", \"score\": 41.5,},\n  {\"id\": 42, \"label\": \"item, 42 }\", \"score\": 42.5,},\n  {\"id\": 43, \"label\": \"item, 43 }\", \"score\": 43.5,},\n  {\"id\": 44, \"label\": \"item, 44 }\", \"score\": 44.5,},\n  {\"id\": 45, \"label\": \"item, 45 }\", \"score\": 45.5,},\n  {\"id\": 46, \"label\": \"item, 46 }\", \"score\": 46.5,},\n  {\"id\": 47, \"label\": \"item, 47 }\", \"score\": 47.5,},\n  {\"id\": 48, \"label\": \"item, 48 }\", \"score\": 48.5,},\n  {\"id\": 49, \"label\": \"item, 49 }\", \"score\": 49.5,},\n  {\"id\": 50, \"label\": \"item, 50 }\", \"score\": 50.5,},\n  {\"id\": 51, \"label\": \"item, 51 }\", \"score\": 51.5,},\n  {\"id\": 52, \"label\": \"item, 52 }\", \"score\": 52.5,},\n  {\"id\": 53, \"label\": \"item, 53 }\", \"score\": 53.5,},\n  {\"id\": 54, \"label\": \"item, 54 }\", \"score\": 54.5,},\n  {\"id\": 55, \"label\": \"item, 55 }\", \"score\": 55.5,},\n  {\"id\": 56, \"label\": \"item, 56 }\", \"score\": 56.5,},\n  {\"id\": 57, \"label\": \"item, 57 }\", \"score\": 57.5,},\n  {\"id\": 58, \"label\": \"item, 58 }\", \"score\": 58.5,},\n  {\"id\": 59, \"label\": \"item, 59 }\", \"score\": 59.5,},\n  {\"id\": 60, \"label\": \"item, 60 }\", \"score\": 60.5,},\n  {\"id\": 61, \"label\": \"item, 61 }\", \"score\": 61.5,},\n  {\"id\": 62, \"label\": \"item, 62 }\", \"score\": 62.5,},\n  {\"id\": 63, \"label\": \"item, 63 }\", \"score\": 63.5,},\n  {\"id\": 64, \"label\": \"item, 64 }\", \"score\": 64.5,},\n  {\"id\": 65, \"label\": \"item, 65 }\", \"score\": 65.5,},\n  {\"id\": 66, \"label\": \"item, 66 }\", \"score\": 66.5,},\n  {\"id\": 67, \"label\": \"item, 67 }\", \"score\": 67.5,},\n  {\"id\": 68, \"label\": \"item, 68 }\", \"score\": 68.5,},\n  {\"id\": 69, \"label\": \"item, 69 }\", \"score\": 69.5,},\n  {\"id\": 70, \"label\": \"item, 70 }\", \"score\": 70.5,},\n  {\"id\": 71, \"label\": \"item, 71 }\", \"score\": 71.5,},\n  {\"id\": 72, \"label\": \"item, 72 }\", \"score\": 72.5,},\n  {\"id\": 73, \"label\": \"item, 73 }\", \"score\": 73.5,},\n  {\"id\": 74, \"label\": \"item, 74 }\", \"score\": 74.5,},\n  {\"id\": 75, \"label\": \"item, 75 }\", \"score\": 75.5,},\n  {\"id\": 76, \"label\": \"item, 76 }\", \"score\": 76.5,},\n  {\"id\": 77, \"label\": \"item, 77 }\", \"score\": 77.5,},\n  {\"id\": 78, \"label\": \"item, 78 }\", \"score\": 78.5,},\n  {\"id\": 79, \"label\": \"item, 79 }\", \"score\": 79.5,},\n  {\"id\": 80, \"label\": \"item, 80 }\", \"score\": 80.5,},\n  {\"id\": 81, \"label\": \"item, 81 }\", \"score\": 81.5,},\n  {\"id\": 82, \"label\": \"item, 82 }\", \"score\": 82.5,},\n  {\"id\": 83, \"label\": \"item, 83 }\", \"score\": 83.5,},\n  {\"id\": 84, \"label\": \"item, 84 }\", \"score\": 84.5,},\n  {\"id\": 85, \"label\": \"item, 85 }\", \"score\": 85.5,},\n  {\"id\": 86, \"label\": \"item, 86 }\", \"score\": 86.5,},\n  {\"id\": 87, \"label\": \"item, 87 }\", \"score\": 87.5,},\n  {\"id\": 88, \"label\": \"item, 88 }\", \"score\": 88.5,},\n  {\"id\": 89, \"label\": \"item, 89 }\", \"score\": 89.5,},\n  {\"id\": 90, \"label\": \"item, 90 }\", \"score\": 90.5,},\n  {\"id\": 91, \"label\": \"item, 91 }\", \"score\": 91.5,},\n  {\"id\": 92, \"label\": \"item, 92 }\", \"score\": 92.5,},\n  {\"id\": 93, \"label\": \"item, 93 }\", \"score\": 93.5,},\n  {\"id\": 94, \"label\": \"item, 94 }\", \"score\": 94.5,},\n  {\"id\": 95, \"label\": \"item, 95 }\", \"score\": 95.5,},\n  {\"id\": 96, \"label\": \"item, 96 }\", \"score\": 96.5,},\n  {\"id\": 97, \"label\": \"item, 97 }\", \"score\": 97.5,},\n  {\"id\": 98, \"label\": \"item, 98 }\", \"score\": 98.5,},\n  {\"id\": 99, \"label\": \"item, 99 }\", \"score\": 99.5,},\n  {\"id\": 100, \"label\": \"item, 100 }\", \"score\": 100.5,},\n  {\"id\": 101, \"label\": \"item, 101 }\", \"score\": 101.5,},\n  {\"id\": 102, \"label\": \"item, 102 }\", \"score\": 102.5,},\n  {\"id\": 103, \"label\": \"item, 103 }\", \"score\": 103.5,},\n  {\"id\": 104, \"label\": \"item, 104 }\", \"score\": 104.5,},\n  {\"id\": 105, \"label\": \"item, 105 }\", \"score\": 105.5,},\n  {\"id\": 106, \"label\": \"item, 106 }\", \"score\": 106.5,},\n  {\"id\": 107, \"label\": \"item, 107 }\", \"score\": 107.5,},\n  {\"id\": 108, \"label\": \"item, 108 }\", \"score\": 108.5,},\n  {\"id\": 109, \"label\": \"item, 109 }\", \"score\": 109.5,},\n  {\"id\": 110, \"label\": \"item, 110 }\", \"score\": 110.5,},\n  {\"id\": 111, \"label\": \"item, 111 }\", \"score\": 111.5,},\n  {\"id\": 112, \"label\": \"item, 112 }\", \"score\": 112.5,},\n  {\"id\": 113, \"label\": \"item, 113 }\", \"score\": 113.5,},\n  {\"id\": 114, \"label\": \"item, 114 }\", \"score\": 114.5,},\n  {\"id\": 115, \"label\": \"item, 115 }\", \"score\": 115.5,},\n  {\"id\": 116, \"label\": \"item, 116 }\", \"score\": 116.5,},\n  {\"id\": 117, \"label\": \"item, 117 }\", \"score\": 117.5,},\n  {\"id\": 118, \"label\": \"item, 118 }\", \"score\": 118.5,},\n  {\"id\": 119, \"label\": \"item, 119 }\", \"score\": 119.5,},\n  {\"id\": 120, \"label\": \"item, 120 }\", \"score\": 120.5,},\n  {\"id\": 121, \"label\": \"item, 121 }\", \"score\": 121.5,},\n  {\"id\": 122, \"label\": \"item, 122 }\", \"score\": 122.5,},\n  {\"id\": 123, \"label\": \"item, 123 }\", \"score\": 123.5,},\n  {\"id\": 124, \"label\": \"item, 124 }\", \"score\": 124.5,},\n  {\"id\": 125, \"label\": \"item, 125 }\", \"score\": 125.5,},\n  {\"id\": 126, \"label\": \"item, 126 }\", \"score\": 126.5,},\n  {\"id\": 127, \"label\": \"item, 127 }\", \"score\": 127.5,},\n  {\"id\": 128, \"label\": \"item, 128 }\", \"score\": 128.5,},\n  {\"id\": 129, \"label\": \"item, 129 }\", \"score\": 129.5,},\n  {\"id\": 130, \"label\": \"item, 130 }\", \"score\": 130.5,},\n  {\"id\": 131, \"label\": \"item, 131 }\", \"score\": 131.5,},\n  {\"id\": 132, \"label\": \"item, 132 }\", \"score\": 132.5,},\n  {\"id\": 133, \"label\": \"item, 133 }\", \"score\": 133.5,},\n  {\"id\": 134, \"label\": \"item, 134 }\", \"score\": 134.5,},\n  {\"id\": 135, \"label\": \"item, 135 }\", \"score\": 135.5,},\n  {\"id\": 136, \"label\": \"item, 136 }\", \"score\": 136.5,},\n  {\"id\": 137, \"label\": \"item, 137 }\", \"score\": 137.5,},\n  {\"id\": 138, \"label\": \"item, 138 }\", \"score\": 138.5,},\n  {\"id\": 139, \"label\": \"item, 139 }\", \"score\": 139.5,},\n  {\"id\": 140, \"label\": \"item, 140 }\", \"score\": 140.5,},\n  {\"id\": 141, \"label\": \"item, 141 }\", \"score\": 141.5,},\n  {\"id\": 142, \"label\": \"item, 142 }\", \"score\": 142.5,},\n  {\"id\": 143, \"label\": \"item, 143 }\", \"score\": 143.5,},\n  {\"id\": 144, \"label\": \"item, 144 }\", \"score\": 144.5,},\n  {\"id\": 145, \"label\": \"item, 145 }\", \"score\": 145.5,},\n  {\"id\": 146, \"label\": \"item, 146 }\", \"score\": 146.5,},\n  {\"id\": 147, \"label\": \"item, 147 }\", \"score\": 147.5,},\n  {\"id\": 148, \"label\": \"item, 148 }\", \"score\": 148.5,},\n  {\"id\": 149, \"label\": \"item, 149 }\", \"score\": 149.5,},\n  {\"id\": 150, \"label\": \"item, 150 }\", \"score\": 150.5,},\n  {\"id\": 151, \"label\": \"item, 151 }\", \"score\": 151.5,},\n  {\"id\": 152, \"label\": \"item, 152 }\", \"score\": 152.5,},\n  {\"id\": 153, \"label\": \"item, 153 }\", \"score\": 153.5,},\n  {\"id\": 154, \"label\": \"item, 154 }\", \"score\": 154.5,},\n  {\"id\": 155, \"label\": \"item, 155 }\", \"score\": 155.5,},\n  {\"id\": 156, \"label\": \"item, 156 }\", \"score\": 156.5,},\n  {\"id\": 157, \"label\": \"item, 157 }\", \"score\": 157.5,},\n  {\"id\": 158, \"label\": \"item, 158 }\", \"score\": 158.5,},\n  {\"id\": 159, \"label\": \"item, 159 }\", \"score\": 159.5,},\n  {\"id\": 160, \"label\": \"item, 160 }\", \"score\": 160.5,},\n  {\"id\": 161, \"label\": \"item, 161 }\", \"score\": 161.5,},\n  {\"id\": 162, \"label\": \"item, 162 }\", \"score\": 162.5,},\n  {\"id\": 163, \"label\": \"item, 163 }\", \"score\": 163.5,},\n  {\"id\": 164, \"label\": \"item, 164 }\", \"score\": 164.5,},\n  {\"id\": 165, \"label\": \"item, 165 }\", \"score\": 165.5,},\n  {\"id\": 166, \"label\": \"item, 166 }\", \"score\": 166.5,},\n  {\"id\": 167, \"label\": \"item, 167 }\", \"score\": 167.5,},\n  {\"id\": 168, \"label\": \"item, 168 }\", \"score\": 168.5,},\n  {\"id\": 169, \"label\": \"item, 169 }\", \"score\": 169.5,},\n  {\"id\": 170, \"label\": \"item, 170 }\", \"score\": 170.5,},\n  {\"id\": 171, \"label\": \"item, 171 }\", \"score\": 171.5,},\n  {\"id\": 172, \"label\": \"item, 172 }\", \"score\": 172.5,},\n  {\"id\": 173, \"label\": \"item, 173 }\", \"score\": 173.5,},\n  {\"id\": 174, \"label\": \"item, 174 }\", \"score\": 174.5,},\n  {\"id\": 175, \"label\": \"item, 175 }\", \"score\": 175.5,},\n  {\"id\": 176, \"label\": \"item, 176 }\", \"score\": 176.5,},\n  {\"id\": 177, \"label\": \"item, 177 }\", \"score\": 177.5,},\n  {\"id\": 178, \"label\": \"item, 178 }\", \"score\": 178.5,},\n  {\"id\": 179, \"label\": \"item, 179 }\", \"score\": 179.5,},\n  {\"id\": 180, \"label\": \"item, 180 }\", \"score\": 180.5,},\n  {\"id\": 181, \"label\": \"item, 181 }\", \"score\": 181.5,},\n  {\"id\": 182, \"label\": \"item, 182 }\", \"score\": 182.5,},\n  {\"id\": 183, \"label\": \"item, 183 }\", \"score\": 183.5,},\n  {\"id\": 184, \"label\": \"item, 184 }\", \"score\": 184.5,},\n  {\"id\": 185, \"label\": \"item, 185 }\", \"score\": 185.5,},\n  {\"id\": 186, \"label\": \"item, 186 }\", \"score\": 186.5,},\n  {\"id\": 187, \"label\": \"item, 187 }\", \"score\": 187.5,},\n  {\"id\": 188, \"label\": \"item, 188 }\", \"score\": 188.5,},\n  {\"id\": 189, \"label\": \"item, 189 }\", \"score\": 189.5,},\n  {\"id\": 190, \"label\": \"item, 190 }\", \"score\": 190.5,},\n  {\"id\": 191, \"label\": \"item, 191 }\", \"score\": 191.5,},\n  {\"id\": 192, \"label\": \"item, 192 }\", \"score\": 192.5,},\n  {\"id\": 193, \"label\": \"item, 193 }\", \"score\": 193.5,},\n  {\"id\": 194, \"label\": \"item, 194 }\", \"score\": 194.5,},\n  {\"id\": 195, \"label\": \"item, 195 }\", \"score\": 195.5,},\n  {\"id\": 196, \"label\": \"item, 196 }\", \"score\": 196.5,},\n  {\"id\": 197, \"label\": \"item, 197 }\", \"score\": 197.5,},\n  {\"id\": 198, \"label\": \"item, 198 }\", \"score\": 198.5,},\n  {\"id\": 199, \"label\": \"item, 199 }\", \"score\": 199.5,},\n  {\"id\": 200, \"label\": \"item, 200 }\", \"score\": 200.5,},\n  {\"id\": 201, \"label\": \"item, 201 }\", \"score\": 201.5,},\n  {\"id\": 202, \"label\": \"item, 202 }\", \"score\": 202.5,},\n  {\"id\": 203, \"label\": \"item, 203 }\", \"score\": 203.5,},\n  {\"id\": 204, \"label\": \"item, 204 }\", \"score\": 204.5,},\n  {\"id\": 205, \"label\": \"item, 205 }\", \"score\": 205.5,},\n  {\"id\": 206, \"label\": \"item, 206 }\", \"score\": 206.5,},\n  {\"id\": 207, \"label\": \"item, 207 }\", \"score\": 207.5,},\n  {\"id\": 208, \"label\": \"item, 208 }\", \"score\": 208.5,},\n  {\"id\": 209, \"label\": \"item, 209 }\", \"score\": 209.5,},\n  {\"id\": 210, \"label\": \"item, 210 }\", \"score\": 210.5,},\n  {\"id\": 211, \"label\": \"item, 211 }\", \"score\": 211.5,},\n  {\"id\": 212, \"label\": \"item, 212 }\", \"score\": 212.5,},\n  {\"id\": 213, \"label\": \"item, 213 }\", \"score\": 213.5,},\n  {\"id\": 214, \"label\": \"item, 214 }\", \"score\": 214.5,},\n  {\"id\": 215, \"label\": \"item, 215 }\", \"score\": 215.5,},\n  {\"id\": 216, \"label\": \"item, 216 }\", \"score\": 216.5,},\n  {\"id\": 217, \"label\": \"item, 217 }\", \"score\": 217.5,},\n  {\"id\": 218, \"label\": \"item, 218 }\", \"score\": 218.5,},\n  {\"id\": 219, \"label\": \"item, 219 }\", \"score\": 219.5,},\n  {\"id\": 220, \"label\": \"item, 220 }\", \"score\": 220.5,},\n  {\"id\": 221, \"label\": \"item, 221 }\", \"score\": 221.5,},\n  {\"id\": 222, \"label\": \"item, 222 }\", \"score\": 222.5,},\n  {\"id\": 223, \"label\": \"item, 223 }\", \"score\": 223.5,},\n  {\"id\": 224, \"label\": \"item, 224 }\", \"score\": 224.5,},\n  {\"id\": 225, \"label\": \"item, 225 }\", \"score\": 225.5,},\n  {\"id\": 226, \"label\": \"item, 226 }\", \"score\": 226.5,},\n  {\"id\": 227, \"label\": \"item, 227 }\", \"score\": 227.5,},\n  {\"id\": 228, \"label\": \"item, 228 }\", \"score\": 228.5,},\n  {\"id\": 229, \"label\": \"item, 229 }\", \"score\": 229.5,},\n  {\"id\": 230, \"label\": \"item, 230 }\", \"score\": 230.5,},\n  {\"id\": 231, \"label\": \"item, 231 }\", \"score\": 231.5,},\n  {\"id\": 232, \"label\": \"item, 232 }\", \"score\": 232.5,},\n  {\"id\": 233, \"label\": \"item, 233 }\", \"score\": 233.5,},\n  {\"id\": 234, \"label\": \"item, 234 }\", \"score\": 234.5,},\n  {\"id\": 235, \"label\": \"item, 235 }\", \"score\": 235.5,},\n  {\"id\": 236, \"label\": \"item, 236 }\", \"score\": 236.5,},\n  {\"id\": 237, \"label\": \"item, 237 }\", \"score\": 237.5,},\n  {\"id\": 238, \"label\": \"item, 238 }\", \"score\": 238.5,},\n  {\"id\": 239, \"label\": \"item, 239 }\", \"score\": 239.5,},\n  {\"id\": 240, \"label\": \"item, 240 }\", \"score\": 240.5,},\n  {\"id\": 241, \"label\": \"item, 241 }\", \"score\": 241.5,},\n  {\"id\": 242, \"label\": \"item, 242 }\", \"score\": 242.5,},\n  {\"id\": 243, \"label\": \"item, 243 }\", \"score\": 243.5,},\n  {\"id\": 244, \"label\": \"item, 244 }\", \"score\": 244.5,},\n  {\"id\": 245, \"label\": \"item, 245 }\", \"score\": 245.5,},\n  {\"id\": 246, \"label\": \"item, 246 }\", \"score\": 246.5,},\n  {\"id\": 247, \"label\": \"item, 247 }\", \"score\": 247.5,},\n  {\"id\": 248, \"label\": \"item, 248 }\", \"score\": 248.5,},\n  {\"id\": 249, \"label\": \"item, 249 }\", \"score\": 249.5,},\n  {\"id\": 250, \"label\": \"item, 250 }\", \"score\": 250.5,},\n  {\"id\": 251, \"label\": \"item, 251 }\", \"score\": 251.5,},\n  {\"id\": 252, \"label\": \"item, 252 }\", \"score\": 252.5,},\n  {\"id\": 253, \"label\": \"item, 253 }\", \"score\": 253.5,},\n  {\"id\": 254, \"label\": \"item, 254 }\", \"score\": 254.5,},\n  {\"id\": 255, \"label\": \"item, 255 }\", \"score\": 255.5,},\n  {\"id\": 256, \"label\": \"item, 256 }\", \"score\": 256.5,},\n  {\"id\": 257, \"label\": \"item, 257 }\", \"score\": 257.5,},\n  {\"id\": 258, \"label\": \"item, 258 }\", \"score\": 258.5,},\n  {\"id\": 259, \"label\": \"item, 259 }\", \"score\": 259.5,},\n  {\"id\": 260, \"label\": \"item, 260 }\", \"score\": 260.5,},\n  {\"id\": 261, \"label\": \"item, 261 }\", \"score\": 261.5,},\n  {\"id\": 262, \"label\": \"item, 262 }\", \"score\": 262.5,},\n  {\"id\": 263, \"label\": \"item, 263 }\", \"score\": 263.5,},\n  {\"id\": 264, \"label\": \"item, 264 }\", \"score\": 264.5,},\n  {\"id\": 265, \"label\": \"item, 265 }\", \"score\": 265.5,},\n  {\"id\": 266, \"label\": \"item, 266 }\", \"score\": 266.5,},\n  {\"id\": 267, \"label\": \"item, 267 }\", \"score\": 267.5,},\n  {\"id\": 268, \"label\": \"item, 268 }\", \"score\": 268.5,},\n  {\"id\": 269, \"label\": \"item, 269 }\", \"score\": 269.5,},\n  {\"id\": 270, \"label\": \"item, 270 }\", \"score\": 270.5,},\n  {\"id\": 271, \"label\": \"item, 271 }\", \"score\": 271.5,},\n  {\"id\": 272, \"label\": \"item, 272 }\", \"score\": 272.5,},\n  {\"id\": 273, \"label\": \"item, 273 }\", \"score\": 273.5,},\n  {\"id\": 274, \"label\": \"item, 274 }\", \"score\": 274.5,},\n  {\"id\": 275, \"label\": \"item, 275 }\", \"score\": 275.5,},\n  {\"id\": 276, \"label\": \"item, 276 }\", \"score\": 276.5,},\n  {\"id\": 277, \"label\": \"item, 277 }\", \"score\": 277.5,},\n  {\"id\": 278, \"label\": \"item, 278 }\", \"score\": 278.5,},\n  {\"id\": 279, \"label\": \"item, 279 }\", \"score\": 279.5,},\n  {\"id\": 280, \"label\": \"item, 280 }\", \"score\": 280.5,},\n  {\"id\": 281, \"label\": \"item, 281 }\", \"score\": 281.5,},\n  {\"id\": 282, \"label\": \"item, 282 }\", \"score\": 282.5,},\n  {\"id\": 283, \"label\": \"item, 283 }\", \"score\": 283.5,},\n  {\"id\": 284, \"label\": \"item, 284 }\", \"score\": 284.5,},\n  {\"id\": 285, \"label\": \"item, 285 }\", \"score\": 285.5,},\n  {\"id\": 286, \"label\": \"item, 286 }\", \"score\": 286.5,},\n  {\"id\": 287, \"label\": \"item, 287 }\", \"score\": 287.5,},\n  {\"id\": 288, \"label\": \"item, 288 }\", \"score\": 288.5,},\n  {\"id\": 289, \"label\": \"item, 289 }\", \"score\": 289.5,},\n  {\"id\": 290, \"label\": \"item, 290 }\", \"score\": 290.5,},\n  {\"id\": 291, \"label\": \"item, 291 }\", \"score\": 291.5,},\n  {\"id\": 292, \"label\": \"item, 292 }\", \"score\": 292.5,},\n  {\"id\": 293, \"label\": \"item, 293 }\", \"score\": 293.5,},\n  {\"id\": 294, \"label\": \"item, 294 }\", \"score\": 294.5,},\n  {\"id\": 295, \"label\": \"item, 295 }\", \"score\": 295.5,},\n  {\"id\": 296, \"label\": \"item, 296 }\", \"score\": 296.5,},\n  {\"id\": 297, \"label\": \"item, 297 }\", \"score\": 297.5,},\n  {\"id\": 298, \"label\": \"item, 298 }\", \"score\": 298.5,},\n  {\"id\": 299, \"label\": \"item, 299 }\", \"score\": 299.5,},\n  {\"id\": 300, \"label\": \"item, 300 }\", \"score\": 300.5,},\n  {\"id\": 301, \"label\": \"item, 301 }\", \"score\": 301.5,},\n  {\"id\": 302, \"label\": \"item, 302 }\", \"score\": 302.5,},\n  {\"id\": 303, \"label\": \"item, 303 }\", \"score\": 303.5,},\n  {\"id\": 304, \"label\": \"item, 304 }\", \"score\": 304.5,},\n  {\"id\": 305, \"label\": \"item, 305 }\", \"score\": 305.5,},\n  {\"id\": 306, \"label\": \"item, 306 }\", \"score\": 306.5,},\n  {\"id\": 307, \"label\": \"item, 307 }\", \"score\": 307.5,},\n  {\"id\": 308, \"label\": \"item, 308 }\", \"score\": 308.5,},\n  {\"id\": 309, \"label\": \"item, 309 }\", \"score\": 309.5,},\n  {\"id\": 310, \"label\": \"item, 310 }\", \"score\": 310.5,},\n  {\"id\": 311, \"label\": \"item, 311 }\", \"score\": 311.5,},\n  {\"id\": 312, \"label\": \"item, 312 }\", \"score\": 312.5,},\n  {\"id\": 313, \"label\": \"item, 313 }\", \"score\": 313.5,},\n  {\"id\": 314, \"label\": \"item, 314 }\", \"score\": 314.5,},\n  {\"id\": 315, \"label\": \"item, 315 }\", \"score\": 315.5,},\n  {\"id\": 316, \"label\": \"item, 316 }\", \"score\": 316.5,},\n  {\"id\": 317, \"label\": \"item, 317 }\", \"score\": 317.5,},\n  {\"id\": 318, \"label\": \"item, 318 }\", \"score\": 318.5,},\n  {\"id\": 319, \"label\": \"item, 319 }\", \"score\": 319.5,},\n  {\"id\": 320, \"label\": \"item, 320 }\", \"score\": 320.5,},\n  {\"id\": 321, \"label\": \"item, 321 }\", \"score\": 321.5,},\n  {\"id\": 322, \"label\": \"item, 322 }\", \"score\": 322.5,},\n  {\"id\": 323, \"label\": \"item, 323 }\", \"score\": 323.5,},\n  {\"id\": 324, \"label\": \"item, 324 }\", \"score\": 324.5,},\n  {\"id\": 325, \"label\": \"item, 325 }\", \"score\": 325.5,},\n  {\"id\": 326, \"label\": \"item, 326 }\", \"score\": 326.5,},\n  {\"id\": 327, \"label\": \"item, 327 }\", \"score\": 327.5,},\n  {\"id\": 328, \"label\": \"item, 328 }\", \"score\": 328.5,},\n  {\"id\": 329, \"label\": \"item, 329 }\", \"score\": 329.5,},\n  {\"id\": 330, \"label\": \"item, 330 }\", \"score\": 330.5,},\n  {\"id\": 331, \"label\": \"item, 331 }\", \"score\": 331.5,},\n  {\"id\": 332, \"label\": \"item, 332 }\", \"score\": 332.5,},\n  {\"id\": 333, \"label\": \"item, 333 }\", \"score\": 333.5,},\n  {\"id\": 334, \"label\": \"item, 334 }\", \"score\": 334.5,},\n  {\"id\": 335, \"label\": \"item, 335 }\", \"score\": 335.5,},\n  {\"id\": 336, \"label\": \"item, 336 }\", \"score\": 336.5,},\n  {\"id\": 337, \"label\": \"item, 337 }\", \"score\": 337.5,},\n  {\"id\": 338, \"label\": \"item, 338 }\", \"score\": 338.5,},\n  {\"id\": 339, \"label\": \"item, 339 }\", \"score\": 339.5,},\n  {\"id\": 340, \"label\": \"item, 340 }\", \"score\": 340.5,},\n  {\"id\": 341, \"label\": \"item, 341 }\", \"score\": 341.5,},\n  {\"id\": 342, \"label\": \"item, 342 }\", \"score\": 342.5,},\n  {\"id\": 343, \"label\": \"item, 343 }\", \"score\": 343.5,},\n  {\"id\": 344, \"label\": \"item, 344 }\", \"score\": 344.5,},\n  {\"id\": 345, \"label\": \"item, 345 }\", \"score\": 345.5,},\n  {\"id\": 346, \"label\": \"item, 346 }\", \"score\": 346.5,},\n  {\"id\": 347, \"label\": \"item, 347 }\", \"score\": 347.5,},\n  {\"id\": 348, \"label\": \"item, 348 }\", \"score\": 348.5,},\n  {\"id\": 349, \"label\": \"item, 349 }\", \"score\": 349.5,},\n  {\"id\": 350, \"label\": \"item, 350 }\", \"score\": 350.5,},\n  {\"id\": 351, \"label\": \"item, 351 }\", \"score\": 351.5,},\n  {\"id\": 352, \"label\": \"item, 352 }\", \"score\": 352.5,},\n  {\"id\": 353, \"label\": \"item, 353 }\", \"score\": 353.5,},\n  {\"id\": 354, \"label\": \"item, 354 }\", \"score\": 354.5,},\n  {\"id\": 355, \"label\": \"item, 355 }\", \"score\": 355.5,},\n  {\"id\": 356, \"label\": \"item, 356 }\", \"score\": 356.5,},\n  {\"id\": 357, \"label\": \"item, 357 }\", \"score\": 357.5,},\n  {\"id\": 358, \"label\": \"item, 358 }\", \"score\": 358.5,},\n  {\"id\": 359, \"label\": \"item, 359 }\", \"score\": 359.5,},\n  {\"id\": 360, \"label\": \"item, 360 }\", \"score\": 360.5,},\n  {\"id\": 361, \"label\": \"item, 361 }\", \"score\": 361.5,},\n  {\"id\": 362, \"label\": \"item, 362 }\", \"score\": 362.5,},\n  {\"id\": 363, \"label\": \"item, 363 }\", \"score\": 363.5,},\n  {\"id\": 364, \"label\": \"item, 364 }\", \"score\": 364.5,},\n  {\"id\": 365, \"label\": \"item, 365 }\", \"score\": 365.5,},\n  {\"id\": 366, \"label\": \"item, 366 }\", \"score\": 366.5,},\n  {\"id\": 367, \"label\": \"item, 367 }\", \"score\": 367.5,},\n  {\"id\": 368, \"label\": \"item, 368 }\", \"score\": 368.5,},\n  {\"id\": 369, \"label\": \"item, 369 }\", \"score\": 369.5,},\n  {\"id\": 370, \"label\": \"item, 370 }\", \"score\": 370.5,},\n  {\"id\": 371, \"label\": \"item, 371 }\", \"score\": 371.5,},\n  {\"id\": 372, \"label\": \"item, 372 }\", \"score\": 372.5,},\n  {\"id\": 373, \"label\": \"item, 373 }\", \"score\": 373.5,},\n  {\"id\": 374, \"label\": \"item, 374 }\", \"score\": 374.5,},\n  {\"id\": 375, \"label\": \"item, 375 }\", \"score\": 375.5,},\n  {\"id\": 376, \"label\": \"item, 376 }\", \"score\": 376.5,},\n  {\"id\": 377, \"label\": \"item, 377 }\", \"score\": 377.5,},\n  {\"id\": 378, \"label\": \"item, 378 }\", \"score\": 378.5,},\n  {\"id\": 379, \"label\": \"item, 379 }\", \"score\": 379.5,},\n  {\"id\": 380, \"label\": \"item, 380 }\", \"score\": 380.5,},\n  {\"id\": 381, \"label\": \"item, 381 }\", \"score\": 381.5,},\n  {\"id\": 382, \"label\": \"item, 382 }\", \"score\": 382.5,},\n  {\"id\": 383, \"label\": \"item, 383 }\", \"score\": 383.5,},\n  {\"id\": 384, \"label\": \"item, 384 }\", \"score\": 384.5,},\n  {\"id\": 385, \"label\": \"item, 385 }\", \"score\": 385.5,},\n  {\"id\": 386, \"label\": \"item, 386 }\", \"score\": 386.5,},\n  {\"id\": 387, \"label\": \"item, 387 }\", \"score\": 387.5,},\n  {\"id\": 388, \"label\": \"item, 388 }\", \"score\": 388.5,},\n  {\"id\": 389, \"label\": \"item, 389 }\", \"score\": 389.5,},\n  {\"id\": 390, \"label\": \"item, 390 }\", \"score\": 390.5,},\n  {\"id\": 391, \"label\": \"item, 391 }\", \"score\": 391.5,},\n  {\"id\": 392, \"label\": \"item, 392 }\", \"score\": 392.5,},\n  {\"id\": 393, \"label\": \"item, 393 }\", \"score\": 393.5,},\n  {\"id\": 394, \"label\": \"item, 394 }\", \"score\": 394.5,},\n  {\"id\": 395, \"label\": \"item, 395 }\", \"score\": 395.5,},\n  {\"id\": 396, \"label\": \"item, 396 }\", \"score\": 396.5,},\n  {\"id\": 397, \"label\": \"item, 397 }\", \"score\": 397.5,},\n  {\"id\": 398, \"label\": \"item, 398 }\", \"score\": 398.5,},\n  {\"id\": 399, \"label\": \"item, 399 }\", \"score\": 399.5,},\n], \"count\": 400,\n}\n```\nAnything else?",
+        [
+          "count",
+          "items"
+        ],
+        [
+          "integer",
+          "array"
+        ]
+      ],
+      "expected": {
+        "count": 400,
+        "items": [
+          {
+            "id": 0,
+            "label": "item, 0 }",
+            "score": 0.5
+          },
+          {
+            "id": 1,
+            "label": "item, 1 }",
+            "score": 1.5
+          },
+          {
+            "id": 2,
+            "label": "item, 2 }",
+            "score": 2.5
+          },
+          {
+            "id": 3,
+            "label": "item, 3 }",
+            "score": 3.5
+          },
+          {
+            "id": 4,
+            "label": "item, 4 }",
+            "score": 4.5
+          },
+          {
+            "id": 5,
+            "label": "item, 5 }",
+            "score": 5.5
+          },
+          {
+            "id": 6,
+            "label": "item, 6 }",
+            "score": 6.5
+          },
+          {
+            "id": 7,
+            "label": "item, 7 }",
+            "score": 7.5
+          },
+          {
+            "id": 8,
+            "label": "item, 8 }",
+            "score": 8.5
+          },
+          {
+            "id": 9,
+            "label": "item, 9 }",
+            "score": 9.5
+          },
+          {
+            "id": 10,
+            "label": "item, 10 }",
+            "score": 10.5
+          },
+          {
+            "id": 11,
+            "label": "item, 11 }",
+            "score": 11.5
+          },
+          {
+            "id": 12,
+            "label": "item, 12 }",
+            "score": 12.5
+          },
+          {
+            "id": 13,
+            "label": "item, 13 }",
+            "score": 13.5
+          },
+          {
+            "id": 14,
+            "label": "item, 14 }",
+            "score": 14.5
+          },
+          {
+            "id": 15,
+            "label": "item, 15 }",
+            "score": 15.5
+          },
+          {
+            "id": 16,
+            "label": "item, 16 }",
+            "score": 16.5
+          },
+          {
+            "id": 17,
+            "label": "item, 17 }",
+            "score": 17.5
+          },
+          {
+            "id": 18,
+            "label": "item, 18 }",
+            "score": 18.5
+          },
+          {
+            "id": 19,
+            "label": "item, 19 }",
+            "score": 19.5
+          },
+          {
+            "id": 20,
+            "label": "item, 20 }",
+            "score": 20.5
+          },
+          {
+            "id": 21,
+            "label": "item, 21 }",
+            "score": 21.5
+          },
+          {
+            "id": 22,
+            "label": "item, 22 }",
+            "score": 22.5
+          },
+          {
+            "id": 23,
+            "label": "item, 23 }",
+            "score": 23.5
+          },
+          {
+            "id": 24,
+            "label": "item, 24 }",
+            "score": 24.5
+          },
+          {
+            "id": 25,
+            "label": "item, 25 }",
+            "score": 25.5
+          },
+          {
+            "id": 26,
+            "label": "item, 26 }",
+            "score": 26.5
+          },
+          {
+            "id": 27,
+            "label": "item, 27 }",
+            "score": 27.5
+          },
+          {
+            "id": 28,
+            "label": "item, 28 }",
+            "score": 28.5
+          },
+          {
+            "id": 29,
+            "label": "item, 29 }",
+            "score": 29.5
+          },
+          {
+            "id": 30,
+            "label": "item, 30 }",
+            "score": 30.5
+          },
+          {
+            "id": 31,
+            "label": "item, 31 }",
+            "score": 31.5
+          },
+          {
+            "id": 32,
+            "label": "item, 32 }",
+            "score": 32.5
+          },
+          {
+            "id": 33,
+            "label": "item, 33 }",
+            "score": 33.5
+          },
+          {
+            "id": 34,
+            "label": "item, 34 }",
+            "score": 34.5
+          },
+          {
+            "id": 35,
+            "label": "item, 35 }",
+            "score": 35.5
+          },
+          {
+            "id": 36,
+            "label": "item, 36 }",
+            "score": 36.5
+          },
+          {
+            "id": 37,
+            "label": "item, 37 }",
+            "score": 37.5
+          },
+          {
+            "id": 38,
+            "label": "item, 38 }",
+            "score": 38.5
+          },
+          {
+            "id": 39,
+            "label": "item, 39 }",
+            "score": 39.5
+          },
+          {
+            "id": 40,
+            "label": "item, 40 }",
+            "score": 40.5
+          },
+          {
+            "id": 41,
+            "label": "item, 41 }",
+            "score": 41.5
+          },
+          {
+            "id": 42,
+            "label": "item, 42 }",
+            "score": 42.5
+          },
+          {
+            "id": 43,
+            "label": "item, 43 }",
+            "score": 43.5
+          },
+          {
+            "id": 44,
+            "label": "item, 44 }",
+            "score": 44.5
+          },
+          {
+            "id": 45,
+            "label": "item, 45 }",
+            "score": 45.5
+          },
+          {
+            "id": 46,
+            "label": "item, 46 }",
+            "score": 46.5
+          },
+          {
+            "id": 47,
+            "label": "item, 47 }",
+            "score": 47.5
+          },
+          {
+            "id": 48,
+            "label": "item, 48 }",
+            "score": 48.5
+          },
+          {
+            "id": 49,
+            "label": "item, 49 }",
+            "score": 49.5
+          },
+          {
+            "id": 50,
+            "label": "item, 50 }",
+            "score": 50.5
+          },
+          {
+            "id": 51,
+            "label": "item, 51 }",
+            "score": 51.5
+          },
+          {
+            "id": 52,
+            "label": "item, 52 }",
+            "score": 52.5
+          },
+          {
+            "id": 53,
+            "label": "item, 53 }",
+            "score": 53.5
+          },
+          {
+            "id": 54,
+            "label": "item, 54 }",
+            "score": 54.5
+          },
+          {
+            "id": 55,
+            "label": "item, 55 }",
+            "score": 55.5
+          },
+          {
+            "id": 56,
+            "label": "item, 56 }",
+            "score": 56.5
+          },
+          {
+            "id": 57,
+            "label": "item, 57 }",
+            "score": 57.5
+          },
+          {
+            "id": 58,
+            "label": "item, 58 }",
+            "score": 58.5
+          },
+          {
+            "id": 59,
+            "label": "item, 59 }",
+            "score": 59.5
+          },
+          {
+            "id": 60,
+            "label": "item, 60 }",
+            "score": 60.5
+          },
+          {
+            "id": 61,
+            "label": "item, 61 }",
+            "score": 61.5
+          },
+          {
+            "id": 62,
+            "label": "item, 62 }",
+            "score": 62.5
+          },
+          {
+            "id": 63,
+            "label": "item, 63 }",
+            "score": 63.5
+          },
+          {
+            "id": 64,
+            "label": "item, 64 }",
+            "score": 64.5
+          },
+          {
+            "id": 65,
+            "label": "item, 65 }",
+            "score": 65.5
+          },
+          {
+            "id": 66,
+            "label": "item, 66 }",
+            "score": 66.5
+          },
+          {
+            "id": 67,
+            "label": "item, 67 }",
+            "score": 67.5
+          },
+          {
+            "id": 68,
+            "label": "item, 68 }",
+            "score": 68.5
+          },
+          {
+            "id": 69,
+            "label": "item, 69 }",
+            "score": 69.5
+          },
+          {
+            "id": 70,
+            "label": "item, 70 }",
+            "score": 70.5
+          },
+          {
+            "id": 71,
+            "label": "item, 71 }",
+            "score": 71.5
+          },
+          {
+            "id": 72,
+            "label": "item, 72 }",
+            "score": 72.5
+          },
+          {
+            "id": 73,
+            "label": "item, 73 }",
+            "score": 73.5
+          },
+          {
+            "id": 74,
+            "label": "item, 74 }",
+            "score": 74.5
+          },
+          {
+            "id": 75,
+            "label": "item, 75 }",
+            "score": 75.5
+          },
+          {
+            "id": 76,
+            "label": "item, 76 }",
+            "score": 76.5
+          },
+          {
+            "id": 77,
+            "label": "item, 77 }",
+            "score": 77.5
+          },
+          {
+            "id": 78,
+            "label": "item, 78 }",
+            "score": 78.5
+          },
+          {
+            "id": 79,
+            "label": "item, 79 }",
+            "score": 79.5
+          },
+          {
+            "id": 80,
+            "label": "item, 80 }",
+            "score": 80.5
+          },
+          {
+            "id": 81,
+            "label": "item, 81 }",
+            "score": 81.5
+          },
+          {
+            "id": 82,
+            "label": "item, 82 }",
+            "score": 82.5
+          },
+          {
+            "id": 83,
+            "label": "item, 83 }",
+            "score": 83.5
+          },
+          {
+            "id": 84,
+            "label": "item, 84 }",
+            "score": 84.5
+          },
+          {
+            "id": 85,
+            "label": "item, 85 }",
+            "score": 85.5
+          },
+          {
+            "id": 86,
+            "label": "item, 86 }",
+            "score": 86.5
+          },
+          {
+            "id": 87,
+            "label": "item, 87 }",
+            "score": 87.5
+          },
+          {
+            "id": 88,
+            "label": "item, 88 }",
+            "score": 88.5
+          },
+          {
+            "id": 89,
+            "label": "item, 89 }",
+            "score": 89.5
+          },
+          {
+            "id": 90,
+            "label": "item, 90 }",
+            "score": 90.5
+          },
+          {
+            "id": 91,
+            "label": "item, 91 }",
+            "score": 91.5
+          },
+          {
+            "id": 92,
+            "label": "item, 92 }",
+            "score": 92.5
+          },
+          {
+            "id": 93,
+            "label": "item, 93 }",
+            "score": 93.5
+          },
+          {
+            "id": 94,
+            "label": "item, 94 }",
+            "score": 94.5
+          },
+          {
+            "id": 95,
+            "label": "item, 95 }",
+            "score": 95.5
+          },
+          {
+            "id": 96,
+            "label": "item, 96 }",
+            "score": 96.5
+          },
+          {
+            "id": 97,
+            "label": "item, 97 }",
+            "score": 97.5
+          },
+          {
+            "id": 98,
+            "label": "item, 98 }",
+            "score": 98.5
+          },
+          {
+            "id": 99,
+            "label": "item, 99 }",
+            "score": 99.5
+          },
+          {
+            "id": 100,
+            "label": "item, 100 }",
+            "score": 100.5
+          },
+          {
+            "id": 101,
+            "label": "item, 101 }",
+            "score": 101.5
+          },
+          {
+            "id": 102,
+            "label": "item, 102 }",
+            "score": 102.5
+          },
+          {
+            "id": 103,
+            "label": "item, 103 }",
+            "score": 103.5
+          },
+          {
+            "id": 104,
+            "label": "item, 104 }",
+            "score": 104.5
+          },
+          {
+            "id": 105,
+            "label": "item, 105 }",
+            "score": 105.5
+          },
+          {
+            "id": 106,
+            "label": "item, 106 }",
+            "score": 106.5
+          },
+          {
+            "id": 107,
+            "label": "item, 107 }",
+            "score": 107.5
+          },
+          {
+            "id": 108,
+            "label": "item, 108 }",
+            "score": 108.5
+          },
+          {
+            "id": 109,
+            "label": "item, 109 }",
+            "score": 109.5
+          },
+          {
+            "id": 110,
+            "label": "item, 110 }",
+            "score": 110.5
+          },
+          {
+            "id": 111,
+            "label": "item, 111 }",
+            "score": 111.5
+          },
+          {
+            "id": 112,
+            "label": "item, 112 }",
+            "score": 112.5
+          },
+          {
+            "id": 113,
+            "label": "item, 113 }",
+            "score": 113.5
+          },
+          {
+            "id": 114,
+            "label": "item, 114 }",
+            "score": 114.5
+          },
+          {
+            "id": 115,
+            "label": "item, 115 }",
+            "score": 115.5
+          },
+          {
+            "id": 116,
+            "label": "item, 116 }",
+            "score": 116.5
+          },
+          {
+            "id": 117,
+            "label": "item, 117 }",
+            "score": 117.5
+          },
+          {
+            "id": 118,
+            "label": "item, 118 }",
+            "score": 118.5
+          },
+          {
+            "id": 119,
+            "label": "item, 119 }",
+            "score": 119.5
+          },
+          {
+            "id": 120,
+            "label": "item, 120 }",
+            "score": 120.5
+          },
+          {
+            "id": 121,
+            "label": "item, 121 }",
+            "score": 121.5
+          },
+          {
+            "id": 122,
+            "label": "item, 122 }",
+            "score": 122.5
+          },
+          {
+            "id": 123,
+            "label": "item, 123 }",
+            "score": 123.5
+          },
+          {
+            "id": 124,
+            "label": "item, 124 }",
+            "score": 124.5
+          },
+          {
+            "id": 125,
+            "label": "item, 125 }",
+            "score": 125.5
+          },
+          {
+            "id": 126,
+            "label": "item, 126 }",
+            "score": 126.5
+          },
+          {
+            "id": 127,
+            "label": "item, 127 }",
+            "score": 127.5
+          },
+          {
+            "id": 128,
+            "label": "item, 128 }",
+            "score": 128.5
+          },
+          {
+            "id": 129,
+            "label": "item, 129 }",
+            "score": 129.5
+          },
+          {
+            "id": 130,
+            "label": "item, 130 }",
+            "score": 130.5
+          },
+          {
+            "id": 131,
+            "label": "item, 131 }",
+            "score": 131.5
+          },
+          {
+            "id": 132,
+            "label": "item, 132 }",
+            "score": 132.5
+          },
+          {
+            "id": 133,
+            "label": "item, 133 }",
+            "score": 133.5
+          },
+          {
+            "id": 134,
+            "label": "item, 134 }",
+            "score": 134.5
+          },
+          {
+            "id": 135,
+            "label": "item, 135 }",
+            "score": 135.5
+          },
+          {
+            "id": 136,
+            "label": "item, 136 }",
+            "score": 136.5
+          },
+          {
+            "id": 137,
+            "label": "item, 137 }",
+            "score": 137.5
+          },
+          {
+            "id": 138,
+            "label": "item, 138 }",
+            "score": 138.5
+          },
+          {
+            "id": 139,
+            "label": "item, 139 }",
+            "score": 139.5
+          },
+          {
+            "id": 140,
+            "label": "item, 140 }",
+            "score": 140.5
+          },
+          {
+            "id": 141,
+            "label": "item, 141 }",
+            "score": 141.5
+          },
+          {
+            "id": 142,
+            "label": "item, 142 }",
+            "score": 142.5
+          },
+          {
+            "id": 143,
+            "label": "item, 143 }",
+            "score": 143.5
+          },
+          {
+            "id": 144,
+            "label": "item, 144 }",
+            "score": 144.5
+          },
+          {
+            "id": 145,
+            "label": "item, 145 }",
+            "score": 145.5
+          },
+          {
+            "id": 146,
+            "label": "item, 146 }",
+            "score": 146.5
+          },
+          {
+            "id": 147,
+            "label": "item, 147 }",
+            "score": 147.5
+          },
+          {
+            "id": 148,
+            "label": "item, 148 }",
+            "score": 148.5
+          },
+          {
+            "id": 149,
+            "label": "item, 149 }",
+            "score": 149.5
+          },
+          {
+            "id": 150,
+            "label": "item, 150 }",
+            "score": 150.5
+          },
+          {
+            "id": 151,
+            "label": "item, 151 }",
+            "score": 151.5
+          },
+          {
+            "id": 152,
+            "label": "item, 152 }",
+            "score": 152.5
+          },
+          {
+            "id": 153,
+            "label": "item, 153 }",
+            "score": 153.5
+          },
+          {
+            "id": 154,
+            "label": "item, 154 }",
+            "score": 154.5
+          },
+          {
+            "id": 155,
+            "label": "item, 155 }",
+            "score": 155.5
+          },
+          {
+            "id": 156,
+            "label": "item, 156 }",
+            "score": 156.5
+          },
+          {
+            "id": 157,
+            "label": "item, 157 }",
+            "score": 157.5
+          },
+          {
+            "id": 158,
+            "label": "item, 158 }",
+            "score": 158.5
+          },
+          {
+            "id": 159,
+            "label": "item, 159 }",
+            "score": 159.5
+          },
+          {
+            "id": 160,
+            "label": "item, 160 }",
+            "score": 160.5
+          },
+          {
+            "id": 161,
+            "label": "item, 161 }",
+            "score": 161.5
+          },
+          {
+            "id": 162,
+            "label": "item, 162 }",
+            "score": 162.5
+          },
+          {
+            "id": 163,
+            "label": "item, 163 }",
+            "score": 163.5
+          },
+          {
+            "id": 164,
+            "label": "item, 164 }",
+            "score": 164.5
+          },
+          {
+            "id": 165,
+            "label": "item, 165 }",
+            "score": 165.5
+          },
+          {
+            "id": 166,
+            "label": "item, 166 }",
+            "score": 166.5
+          },
+          {
+            "id": 167,
+            "label": "item, 167 }",
+            "score": 167.5
+          },
+          {
+            "id": 168,
+            "label": "item, 168 }",
+            "score": 168.5
+          },
+          {
+            "id": 169,
+            "label": "item, 169 }",
+            "score": 169.5
+          },
+          {
+            "id": 170,
+            "label": "item, 170 }",
+            "score": 170.5
+          },
+          {
+            "id": 171,
+            "label": "item, 171 }",
+            "score": 171.5
+          },
+          {
+            "id": 172,
+            "label": "item, 172 }",
+            "score": 172.5
+          },
+          {
+            "id": 173,
+            "label": "item, 173 }",
+            "score": 173.5
+          },
+          {
+            "id": 174,
+            "label": "item, 174 }",
+            "score": 174.5
+          },
+          {
+            "id": 175,
+            "label": "item, 175 }",
+            "score": 175.5
+          },
+          {
+            "id": 176,
+            "label": "item, 176 }",
+            "score": 176.5
+          },
+          {
+            "id": 177,
+            "label": "item, 177 }",
+            "score": 177.5
+          },
+          {
+            "id": 178,
+            "label": "item, 178 }",
+            "score": 178.5
+          },
+          {
+            "id": 179,
+            "label": "item, 179 }",
+            "score": 179.5
+          },
+          {
+            "id": 180,
+            "label": "item, 180 }",
+            "score": 180.5
+          },
+          {
+            "id": 181,
+            "label": "item, 181 }",
+            "score": 181.5
+          },
+          {
+            "id": 182,
+            "label": "item, 182 }",
+            "score": 182.5
+          },
+          {
+            "id": 183,
+            "label": "item, 183 }",
+            "score": 183.5
+          },
+          {
+            "id": 184,
+            "label": "item, 184 }",
+            "score": 184.5
+          },
+          {
+            "id": 185,
+            "label": "item, 185 }",
+            "score": 185.5
+          },
+          {
+            "id": 186,
+            "label": "item, 186 }",
+            "score": 186.5
+          },
+          {
+            "id": 187,
+            "label": "item, 187 }",
+            "score": 187.5
+          },
+          {
+            "id": 188,
+            "label": "item, 188 }",
+            "score": 188.5
+          },
+          {
+            "id": 189,
+            "label": "item, 189 }",
+            "score": 189.5
+          },
+          {
+            "id": 190,
+            "label": "item, 190 }",
+            "score": 190.5
+          },
+          {
+            "id": 191,
+            "label": "item, 191 }",
+            "score": 191.5
+          },
+          {
+            "id": 192,
+            "label": "item, 192 }",
+            "score": 192.5
+          },
+          {
+            "id": 193,
+            "label": "item, 193 }",
+            "score": 193.5
+          },
+          {
+            "id": 194,
+            "label": "item, 194 }",
+            "score": 194.5
+          },
+          {
+            "id": 195,
+            "label": "item, 195 }",
+            "score": 195.5
+          },
+          {
+            "id": 196,
+            "label": "item, 196 }",
+            "score": 196.5
+          },
+          {
+            "id": 197,
+            "label": "item, 197 }",
+            "score": 197.5
+          },
+          {
+            "id": 198,
+            "label": "item, 198 }",
+            "score": 198.5
+          },
+          {
+            "id": 199,
+            "label": "item, 199 }",
+            "score": 199.5
+          },
+          {
+            "id": 200,
+            "label": "item, 200 }",
+            "score": 200.5
+          },
+          {
+            "id": 201,
+            "label": "item, 201 }",
+            "score": 201.5
+          },
+          {
+            "id": 202,
+            "label": "item, 202 }",
+            "score": 202.5
+          },
+          {
+            "id": 203,
+            "label": "item, 203 }",
+            "score": 203.5
+          },
+          {
+            "id": 204,
+            "label": "item, 204 }",
+            "score": 204.5
+          },
+          {
+            "id": 205,
+            "label": "item, 205 }",
+            "score": 205.5
+          },
+          {
+            "id": 206,
+            "label": "item, 206 }",
+            "score": 206.5
+          },
+          {
+            "id": 207,
+            "label": "item, 207 }",
+            "score": 207.5
+          },
+          {
+            "id": 208,
+            "label": "item, 208 }",
+            "score": 208.5
+          },
+          {
+            "id": 209,
+            "label": "item, 209 }",
+            "score": 209.5
+          },
+          {
+            "id": 210,
+            "label": "item, 210 }",
+            "score": 210.5
+          },
+          {
+            "id": 211,
+            "label": "item, 211 }",
+            "score": 211.5
+          },
+          {
+            "id": 212,
+            "label": "item, 212 }",
+            "score": 212.5
+          },
+          {
+            "id": 213,
+            "label": "item, 213 }",
+            "score": 213.5
+          },
+          {
+            "id": 214,
+            "label": "item, 214 }",
+            "score": 214.5
+          },
+          {
+            "id": 215,
+            "label": "item, 215 }",
+            "score": 215.5
+          },
+          {
+            "id": 216,
+            "label": "item, 216 }",
+            "score": 216.5
+          },
+          {
+            "id": 217,
+            "label": "item, 217 }",
+            "score": 217.5
+          },
+          {
+            "id": 218,
+            "label": "item, 218 }",
+            "score": 218.5
+          },
+          {
+            "id": 219,
+            "label": "item, 219 }",
+            "score": 219.5
+          },
+          {
+            "id": 220,
+            "label": "item, 220 }",
+            "score": 220.5
+          },
+          {
+            "id": 221,
+            "label": "item, 221 }",
+            "score": 221.5
+          },
+          {
+            "id": 222,
+            "label": "item, 222 }",
+            "score": 222.5
+          },
+          {
+            "id": 223,
+            "label": "item, 223 }",
+            "score": 223.5
+          },
+          {
+            "id": 224,
+            "label": "item, 224 }",
+            "score": 224.5
+          },
+          {
+            "id": 225,
+            "label": "item, 225 }",
+            "score": 225.5
+          },
+          {
+            "id": 226,
+            "label": "item, 226 }",
+            "score": 226.5
+          },
+          {
+            "id": 227,
+            "label": "item, 227 }",
+            "score": 227.5
+          },
+          {
+            "id": 228,
+            "label": "item, 228 }",
+            "score": 228.5
+          },
+          {
+            "id": 229,
+            "label": "item, 229 }",
+            "score": 229.5
+          },
+          {
+            "id": 230,
+            "label": "item, 230 }",
+            "score": 230.5
+          },
+          {
+            "id": 231,
+            "label": "item, 231 }",
+            "score": 231.5
+          },
+          {
+            "id": 232,
+            "label": "item, 232 }",
+            "score": 232.5
+          },
+          {
+            "id": 233,
+            "label": "item, 233 }",
+            "score": 233.5
+          },
+          {
+            "id": 234,
+            "label": "item, 234 }",
+            "score": 234.5
+          },
+          {
+            "id": 235,
+            "label": "item, 235 }",
+            "score": 235.5
+          },
+          {
+            "id": 236,
+            "label": "item, 236 }",
+            "score": 236.5
+          },
+          {
+            "id": 237,
+            "label": "item, 237 }",
+            "score": 237.5
+          },
+          {
+            "id": 238,
+            "label": "item, 238 }",
+            "score": 238.5
+          },
+          {
+            "id": 239,
+            "label": "item, 239 }",
+            "score": 239.5
+          },
+          {
+            "id": 240,
+            "label": "item, 240 }",
+            "score": 240.5
+          },
+          {
+            "id": 241,
+            "label": "item, 241 }",
+            "score": 241.5
+          },
+          {
+            "id": 242,
+            "label": "item, 242 }",
+            "score": 242.5
+          },
+          {
+            "id": 243,
+            "label": "item, 243 }",
+            "score": 243.5
+          },
+          {
+            "id": 244,
+            "label": "item, 244 }",
+            "score": 244.5
+          },
+          {
+            "id": 245,
+            "label": "item, 245 }",
+            "score": 245.5
+          },
+          {
+            "id": 246,
+            "label": "item, 246 }",
+            "score": 246.5
+          },
+          {
+            "id": 247,
+            "label": "item, 247 }",
+            "score": 247.5
+          },
+          {
+            "id": 248,
+            "label": "item, 248 }",
+            "score": 248.5
+          },
+          {
+            "id": 249,
+            "label": "item, 249 }",
+            "score": 249.5
+          },
+          {
+            "id": 250,
+            "label": "item, 250 }",
+            "score": 250.5
+          },
+          {
+            "id": 251,
+            "label": "item, 251 }",
+            "score": 251.5
+          },
+          {
+            "id": 252,
+            "label": "item, 252 }",
+            "score": 252.5
+          },
+          {
+            "id": 253,
+            "label": "item, 253 }",
+            "score": 253.5
+          },
+          {
+            "id": 254,
+            "label": "item, 254 }",
+            "score": 254.5
+          },
+          {
+            "id": 255,
+            "label": "item, 255 }",
+            "score": 255.5
+          },
+          {
+            "id": 256,
+            "label": "item, 256 }",
+            "score": 256.5
+          },
+          {
+            "id": 257,
+            "label": "item, 257 }",
+            "score": 257.5
+          },
+          {
+            "id": 258,
+            "label": "item, 258 }",
+            "score": 258.5
+          },
+          {
+            "id": 259,
+            "label": "item, 259 }",
+            "score": 259.5
+          },
+          {
+            "id": 260,
+            "label": "item, 260 }",
+            "score": 260.5
+          },
+          {
+            "id": 261,
+            "label": "item, 261 }",
+            "score": 261.5
+          },
+          {
+            "id": 262,
+            "label": "item, 262 }",
+            "score": 262.5
+          },
+          {
+            "id": 263,
+            "label": "item, 263 }",
+            "score": 263.5
+          },
+          {
+            "id": 264,
+            "label": "item, 264 }",
+            "score": 264.5
+          },
+          {
+            "id": 265,
+            "label": "item, 265 }",
+            "score": 265.5
+          },
+          {
+            "id": 266,
+            "label": "item, 266 }",
+            "score": 266.5
+          },
+          {
+            "id": 267,
+            "label": "item, 267 }",
+            "score": 267.5
+          },
+          {
+            "id": 268,
+            "label": "item, 268 }",
+            "score": 268.5
+          },
+          {
+            "id": 269,
+            "label": "item, 269 }",
+            "score": 269.5
+          },
+          {
+            "id": 270,
+            "label": "item, 270 }",
+            "score": 270.5
+          },
+          {
+            "id": 271,
+            "label": "item, 271 }",
+            "score": 271.5
+          },
+          {
+            "id": 272,
+            "label": "item, 272 }",
+            "score": 272.5
+          },
+          {
+            "id": 273,
+            "label": "item, 273 }",
+            "score": 273.5
+          },
+          {
+            "id": 274,
+            "label": "item, 274 }",
+            "score": 274.5
+          },
+          {
+            "id": 275,
+            "label": "item, 275 }",
+            "score": 275.5
+          },
+          {
+            "id": 276,
+            "label": "item, 276 }",
+            "score": 276.5
+          },
+          {
+            "id": 277,
+            "label": "item, 277 }",
+            "score": 277.5
+          },
+          {
+            "id": 278,
+            "label": "item, 278 }",
+            "score": 278.5
+          },
+          {
+            "id": 279,
+            "label": "item, 279 }",
+            "score": 279.5
+          },
+          {
+            "id": 280,
+            "label": "item, 280 }",
+            "score": 280.5
+          },
+          {
+            "id": 281,
+            "label": "item, 281 }",
+            "score": 281.5
+          },
+          {
+            "id": 282,
+            "label": "item, 282 }",
+            "score": 282.5
+          },
+          {
+            "id": 283,
+            "label": "item, 283 }",
+            "score": 283.5
+          },
+          {
+            "id": 284,
+            "label": "item, 284 }",
+            "score": 284.5
+          },
+          {
+            "id": 285,
+            "label": "item, 285 }",
+            "score": 285.5
+          },
+          {
+            "id": 286,
+            "label": "item, 286 }",
+            "score": 286.5
+          },
+          {
+            "id": 287,
+            "label": "item, 287 }",
+            "score": 287.5
+          },
+          {
+            "id": 288,
+            "label": "item, 288 }",
+            "score": 288.5
+          },
+          {
+            "id": 289,
+            "label": "item, 289 }",
+            "score": 289.5
+          },
+          {
+            "id": 290,
+            "label": "item, 290 }",
+            "score": 290.5
+          },
+          {
+            "id": 291,
+            "label": "item, 291 }",
+            "score": 291.5
+          },
+          {
+            "id": 292,
+            "label": "item, 292 }",
+            "score": 292.5
+          },
+          {
+            "id": 293,
+            "label": "item, 293 }",
+            "score": 293.5
+          },
+          {
+            "id": 294,
+            "label": "item, 294 }",
+            "score": 294.5
+          },
+          {
+            "id": 295,
+            "label": "item, 295 }",
+            "score": 295.5
+          },
+          {
+            "id": 296,
+            "label": "item, 296 }",
+            "score": 296.5
+          },
+          {
+            "id": 297,
+            "label": "item, 297 }",
+            "score": 297.5
+          },
+          {
+            "id": 298,
+            "label": "item, 298 }",
+            "score": 298.5
+          },
+          {
+            "id": 299,
+            "label": "item, 299 }",
+            "score": 299.5
+          },
+          {
+            "id": 300,
+            "label": "item, 300 }",
+            "score": 300.5
+          },
+          {
+            "id": 301,
+            "label": "item, 301 }",
+            "score": 301.5
+          },
+          {
+            "id": 302,
+            "label": "item, 302 }",
+            "score": 302.5
+          },
+          {
+            "id": 303,
+            "label": "item, 303 }",
+            "score": 303.5
+          },
+          {
+            "id": 304,
+            "label": "item, 304 }",
+            "score": 304.5
+          },
+          {
+            "id": 305,
+            "label": "item, 305 }",
+            "score": 305.5
+          },
+          {
+            "id": 306,
+            "label": "item, 306 }",
+            "score": 306.5
+          },
+          {
+            "id": 307,
+            "label": "item, 307 }",
+            "score": 307.5
+          },
+          {
+            "id": 308,
+            "label": "item, 308 }",
+            "score": 308.5
+          },
+          {
+            "id": 309,
+            "label": "item, 309 }",
+            "score": 309.5
+          },
+          {
+            "id": 310,
+            "label": "item, 310 }",
+            "score": 310.5
+          },
+          {
+            "id": 311,
+            "label": "item, 311 }",
+            "score": 311.5
+          },
+          {
+            "id": 312,
+            "label": "item, 312 }",
+            "score": 312.5
+          },
+          {
+            "id": 313,
+            "label": "item, 313 }",
+            "score": 313.5
+          },
+          {
+            "id": 314,
+            "label": "item, 314 }",
+            "score": 314.5
+          },
+          {
+            "id": 315,
+            "label": "item, 315 }",
+            "score": 315.5
+          },
+          {
+            "id": 316,
+            "label": "item, 316 }",
+            "score": 316.5
+          },
+          {
+            "id": 317,
+            "label": "item, 317 }",
+            "score": 317.5
+          },
+          {
+            "id": 318,
+            "label": "item, 318 }",
+            "score": 318.5
+          },
+          {
+            "id": 319,
+            "label": "item, 319 }",
+            "score": 319.5
+          },
+          {
+            "id": 320,
+            "label": "item, 320 }",
+            "score": 320.5
+          },
+          {
+            "id": 321,
+            "label": "item, 321 }",
+            "score": 321.5
+          },
+          {
+            "id": 322,
+            "label": "item, 322 }",
+            "score": 322.5
+          },
+          {
+            "id": 323,
+            "label": "item, 323 }",
+            "score": 323.5
+          },
+          {
+            "id": 324,
+            "label": "item, 324 }",
+            "score": 324.5
+          },
+          {
+            "id": 325,
+            "label": "item, 325 }",
+            "score": 325.5
+          },
+          {
+            "id": 326,
+            "label": "item, 326 }",
+            "score": 326.5
+          },
+          {
+            "id": 327,
+            "label": "item, 327 }",
+            "score": 327.5
+          },
+          {
+            "id": 328,
+            "label": "item, 328 }",
+            "score": 328.5
+          },
+          {
+            "id": 329,
+            "label": "item, 329 }",
+            "score": 329.5
+          },
+          {
+            "id": 330,
+            "label": "item, 330 }",
+            "score": 330.5
+          },
+          {
+            "id": 331,
+            "label": "item, 331 }",
+            "score": 331.5
+          },
+          {
+            "id": 332,
+            "label": "item, 332 }",
+            "score": 332.5
+          },
+          {
+            "id": 333,
+            "label": "item, 333 }",
+            "score": 333.5
+          },
+          {
+            "id": 334,
+            "label": "item, 334 }",
+            "score": 334.5
+          },
+          {
+            "id": 335,
+            "label": "item, 335 }",
+            "score": 335.5
+          },
+          {
+            "id": 336,
+            "label": "item, 336 }",
+            "score": 336.5
+          },
+          {
+            "id": 337,
+            "label": "item, 337 }",
+            "score": 337.5
+          },
+          {
+            "id": 338,
+            "label": "item, 338 }",
+            "score": 338.5
+          },
+          {
+            "id": 339,
+            "label": "item, 339 }",
+            "score": 339.5
+          },
+          {
+            "id": 340,
+            "label": "item, 340 }",
+            "score": 340.5
+          },
+          {
+            "id": 341,
+            "label": "item, 341 }",
+            "score": 341.5
+          },
+          {
+            "id": 342,
+            "label": "item, 342 }",
+            "score": 342.5
+          },
+          {
+            "id": 343,
+            "label": "item, 343 }",
+            "score": 343.5
+          },
+          {
+            "id": 344,
+            "label": "item, 344 }",
+            "score": 344.5
+          },
+          {
+            "id": 345,
+            "label": "item, 345 }",
+            "score": 345.5
+          },
+          {
+            "id": 346,
+            "label": "item, 346 }",
+            "score": 346.5
+          },
+          {
+            "id": 347,
+            "label": "item, 347 }",
+            "score": 347.5
+          },
+          {
+            "id": 348,
+            "label": "item, 348 }",
+            "score": 348.5
+          },
+          {
+            "id": 349,
+            "label": "item, 349 }",
+            "score": 349.5
+          },
+          {
+            "id": 350,
+            "label": "item, 350 }",
+            "score": 350.5
+          },
+          {
+            "id": 351,
+            "label": "item, 351 }",
+            "score": 351.5
+          },
+          {
+            "id": 352,
+            "label": "item, 352 }",
+            "score": 352.5
+          },
+          {
+            "id": 353,
+            "label": "item, 353 }",
+            "score": 353.5
+          },
+          {
+            "id": 354,
+            "label": "item, 354 }",
+            "score": 354.5
+          },
+          {
+            "id": 355,
+            "label": "item, 355 }",
+            "score": 355.5
+          },
+          {
+            "id": 356,
+            "label": "item, 356 }",
+            "score": 356.5
+          },
+          {
+            "id": 357,
+            "label": "item, 357 }",
+            "score": 357.5
+          },
+          {
+            "id": 358,
+            "label": "item, 358 }",
+            "score": 358.5
+          },
+          {
+            "id": 359,
+            "label": "item, 359 }",
+            "score": 359.5
+          },
+          {
+            "id": 360,
+            "label": "item, 360 }",
+            "score": 360.5
+          },
+          {
+            "id": 361,
+            "label": "item, 361 }",
+            "score": 361.5
+          },
+          {
+            "id": 362,
+            "label": "item, 362 }",
+            "score": 362.5
+          },
+          {
+            "id": 363,
+            "label": "item, 363 }",
+            "score": 363.5
+          },
+          {
+            "id": 364,
+            "label": "item, 364 }",
+            "score": 364.5
+          },
+          {
+            "id": 365,
+            "label": "item, 365 }",
+            "score": 365.5
+          },
+          {
+            "id": 366,
+            "label": "item, 366 }",
+            "score": 366.5
+          },
+          {
+            "id": 367,
+            "label": "item, 367 }",
+            "score": 367.5
+          },
+          {
+            "id": 368,
+            "label": "item, 368 }",
+            "score": 368.5
+          },
+          {
+            "id": 369,
+            "label": "item, 369 }",
+            "score": 369.5
+          },
+          {
+            "id": 370,
+            "label": "item, 370 }",
+            "score": 370.5
+          },
+          {
+            "id": 371,
+            "label": "item, 371 }",
+            "score": 371.5
+          },
+          {
+            "id": 372,
+            "label": "item, 372 }",
+            "score": 372.5
+          },
+          {
+            "id": 373,
+            "label": "item, 373 }",
+            "score": 373.5
+          },
+          {
+            "id": 374,
+            "label": "item, 374 }",
+            "score": 374.5
+          },
+          {
+            "id": 375,
+            "label": "item, 375 }",
+            "score": 375.5
+          },
+          {
+            "id": 376,
+            "label": "item, 376 }",
+            "score": 376.5
+          },
+          {
+            "id": 377,
+            "label": "item, 377 }",
+            "score": 377.5
+          },
+          {
+            "id": 378,
+            "label": "item, 378 }",
+            "score": 378.5
+          },
+          {
+            "id": 379,
+            "label": "item, 379 }",
+            "score": 379.5
+          },
+          {
+            "id": 380,
+            "label": "item, 380 }",
+            "score": 380.5
+          },
+          {
+            "id": 381,
+            "label": "item, 381 }",
+            "score": 381.5
+          },
+          {
+            "id": 382,
+            "label": "item, 382 }",
+            "score": 382.5
+          },
+          {
+            "id": 383,
+            "label": "item, 383 }",
+            "score": 383.5
+          },
+          {
+            "id": 384,
+            "label": "item, 384 }",
+            "score": 384.5
+          },
+          {
+            "id": 385,
+            "label": "item, 385 }",
+            "score": 385.5
+          },
+          {
+            "id": 386,
+            "label": "item, 386 }",
+            "score": 386.5
+          },
+          {
+            "id": 387,
+            "label": "item, 387 }",
+            "score": 387.5
+          },
+          {
+            "id": 388,
+            "label": "item, 388 }",
+            "score": 388.5
+          },
+          {
+            "id": 389,
+            "label": "item, 389 }",
+            "score": 389.5
+          },
+          {
+            "id": 390,
+            "label": "item, 390 }",
+            "score": 390.5
+          },
+          {
+            "id": 391,
+            "label": "item, 391 }",
+            "score": 391.5
+          },
+          {
+            "id": 392,
+            "label": "item, 392 }",
+            "score": 392.5
+          },
+          {
+            "id": 393,
+            "label": "item, 393 }",
+            "score": 393.5
+          },
+          {
+            "id": 394,
+            "label": "item, 394 }",
+            "score": 394.5
+          },
+          {
+            "id": 395,
+            "label": "item, 395 }",
+            "score": 395.5
+          },
+          {
+            "id": 396,
+            "label": "item, 396 }",
+            "score": 396.5
+          },
+          {
+            "id": 397,
+            "label": "item, 397 }",
+            "score": 397.5
+          },
+          {
+            "id": 398,
+            "label": "item, 398 }",
+            "score": 398.5
+          },
+          {
+            "id": 399,
+            "label": "item, 399 }",
+            "score": 399.5
+          }
+        ]
+      }
+    }
+  ],
+  "reference_time_complexity": "O(len(raw))",
+  "reference_space_complexity": "O(len(raw))",
+  "optimal_approach": "Apply the repairs as plain string passes: locate the fence lines with index searches, slice from the first '{' to the last '}', then make one left-to-right scan that tracks whether it is inside a string (handling backslash escapes) and drops a comma when the next non-whitespace character is '}' or ']'. Parse with the standard strict JSON parser (rejecting NaN/Infinity), then check each required key in order with an explicit type predicate that excludes booleans from numbers.",
+  "common_mistakes": [
+    "Removing commas inside string values such as \"a, }\".",
+    "Treating true/false as numbers or integers (bool is a subclass of int in Python).",
+    "Rejecting 3.0 for the integer type, or accepting 3.5.",
+    "Using a lenient parser that accepts NaN, single quotes or comments.",
+    "Keeping the language tag line of the fence (\"json\") in the text.",
+    "Returning extra keys that are not part of the schema."
+  ],
+  "hints": [
+    "Track an in_string flag and an escape flag while scanning for trailing commas."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "ai_json_output_repair"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "LLMs"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

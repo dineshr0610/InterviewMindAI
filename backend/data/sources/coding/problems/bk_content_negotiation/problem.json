@@ -1,0 +1,161 @@
+{
+  "id": "bk_content_negotiation",
+  "title": "Pick a Response Media Type From the Accept Header",
+  "kind": "function",
+  "statement": "An API can render a resource in several media types. For each incoming `Accept` header, choose the representation to send, or answer `406 Not Acceptable`.\n\n`available` lists the server's media types (`type/subtype`, no parameters) in the server's order of preference.\n\nAn `Accept` header is a comma-separated list of media ranges. Each range is `type/subtype`, `type/*` or `*/*`, optionally followed by `;`-separated parameters. Spaces and tabs around ranges, parameters and `=` are ignored.\n\n- Type, subtype and parameter names are compared case-insensitively. Parameters other than `q` are ignored.\n- `q` is the quality weight, default `1`. A valid `q` matches `0`, `0.d`, `0.dd`, `0.ddd`, `1`, `1.`, `1.0`, `1.00` or `1.000` (a trailing dot is allowed, as in `1.` or `0.`). A range with an invalid `q` is ignored.\n- A range that is not `x/y` with both parts non-empty and free of spaces, or that is `*/subtype` with a concrete subtype, is ignored.\n- An empty (or all-ignored) header behaves like `*/*`.\n\nFor each available type, its weight comes from the **most specific** range that matches it: an exact `type/subtype` beats `type/*`, which beats `*/*`. If several ranges of the same specificity match, the first one in the header wins. A type that no range matches has weight 0.\n\nReturn the available type (spelled as in `available`) with the highest weight, preferring the earlier one in `available` on ties. If the highest weight is 0, return `\"406\"`.",
+  "description": null,
+  "input_format": "available: list of media types; headers: list of Accept header values",
+  "output_format": "list with one chosen media type or \"406\" per header",
+  "constraints": "1 <= len(available) <= 20; 0 <= len(headers) <= 500; each header has at most 50 ranges and at most 1000 characters",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "networking",
+  "topics": ["networking", "rest_api", "strings"],
+  "signature": {
+    "function": "negotiate",
+    "params": [
+      {
+        "name": "available",
+        "type": "string[]"
+      },
+      {
+        "name": "headers",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        ["application/json", "application/xml", "text/html", "text/csv"],
+        ["text/html, application/json;q=0.9", "application/*;q=0.5, application/xml;q=0.8", ""]
+      ],
+      "expected": ["text/html", "application/xml", "application/json"],
+      "explanation": "Header 1: text/html has q=1, json 0.9. Header 2: xml gets 0.8 from its exact range, json 0.5 from application/*. An empty header accepts everything, so the first server type wins."
+    },
+    {
+      "args": [
+        ["application/json", "application/xml", "text/html", "text/csv"],
+        ["image/png", "text/*, text/csv;q=0", "*/*;q=0.1, application/json;q=0"]
+      ],
+      "expected": ["406", "text/html", "application/xml"],
+      "explanation": "Nothing matches image/png -> 406. text/csv is refused (q=0) so text/html wins via text/*. json is refused; xml is the earliest remaining type with q=0.1."
+    }
+  ],
+  "tests": [
+    {
+      "args": [["application/json", "application/xml", "text/html", "text/csv"], []],
+      "expected": []
+    },
+    {
+      "args": [["application/json", "application/xml", "text/html", "text/csv"], ["*/*"]],
+      "expected": ["application/json"]
+    },
+    {
+      "args": [
+        ["application/json", "application/xml", "text/html", "text/csv"],
+        ["TEXT/HTML;level=1;Q=0.7 , Application/XML ; q = 0.70"]
+      ],
+      "expected": ["application/xml"]
+    },
+    {
+      "args": [
+        ["application/json", "application/xml", "text/html", "text/csv"],
+        ["text/html;q=1.5", "text/html;q=0.0001", "text/html;q=1."]
+      ],
+      "expected": ["application/json", "application/json", "text/html"]
+    },
+    {
+      "args": [
+        ["application/json", "application/xml", "text/html", "text/csv"],
+        ["text/html;q=abc, text/csv;q=0.3"]
+      ],
+      "expected": ["text/csv"]
+    },
+    {
+      "args": [
+        ["application/json", "application/xml", "text/html", "text/csv"],
+        ["*/json, text/csv;q=0.2", "json, /xml"]
+      ],
+      "expected": ["text/csv", "application/json"]
+    },
+    {
+      "args": [
+        ["application/json", "application/xml", "text/html", "text/csv"],
+        ["application/json;q=0, application/json;q=1"]
+      ],
+      "expected": ["406"]
+    },
+    {
+      "args": [
+        ["application/json", "application/xml", "text/html", "text/csv"],
+        ["text/csv;q=0.333, text/html;q=0.334"]
+      ],
+      "expected": ["text/html"]
+    },
+    {
+      "args": [
+        ["application/json", "application/xml", "text/html", "text/csv"],
+        ["*/*;q=0", "application/*;q=0, */*;q=0.5"]
+      ],
+      "expected": ["406", "text/html"]
+    },
+    {
+      "args": [["Application/JSON"], ["application/json"]],
+      "expected": ["Application/JSON"]
+    },
+    {
+      "args": [["text/plain", "text/html"], ["text/*;q=0.5, text/html;q=0.5, text/plain;q=0.4"]],
+      "expected": ["text/html"]
+    },
+    {
+      "args": [
+        ["application/json", "application/xml", "text/html", "text/csv"],
+        ["text/html;charset=utf-8;q=0.9, application/json;q=0.900, text/csv;q=1.000"]
+      ],
+      "expected": ["text/csv"]
+    },
+    {
+      "args": [["application/json", "application/xml", "text/html", "text/csv"], ["text/ html"]],
+      "expected": ["application/json"]
+    },
+    {
+      "args": [
+        ["application/json", "application/xml", "text/html", "text/csv"],
+        [", ,application/xml;foo;q=0.3"]
+      ],
+      "expected": ["application/xml"]
+    },
+    {
+      "args": [
+        ["application/json", "application/xml", "text/html", "text/csv"],
+        ["application/xml;q=0., text/csv;q=0."]
+      ],
+      "expected": ["406"]
+    }
+  ],
+  "reference_time_complexity": "O(h * (r + a * r)) for r ranges per header and a available types",
+  "reference_space_complexity": "O(r)",
+  "optimal_approach": "Parse the header once into (type, subtype, q-in-thousandths, specificity) tuples, discarding malformed ranges. For each available type find the matching range with the highest specificity (first one on ties) and take its weight. Pick the maximum weight, keeping the earliest available type on ties, and answer 406 if it is zero. Integer thousandths avoid floating point comparisons.",
+  "common_mistakes": ["Letting a less specific */* with a higher q override an exact range with q=0 (q=0 explicitly refuses the type).", "Comparing q values as floats or strings.", "Treating a range with an invalid q as q=1 instead of ignoring it.", "Choosing by header order instead of server preference on ties.", "Case-sensitive comparison of media types."],
+  "hints": ["Represent q as an integer number of thousandths.", "Specificity: 2 for an exact match, 1 for type/*, 0 for */*."],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "bk_content_negotiation"
+  },
+  "version": "1.0.0",
+  "skills": ["HTTP", "REST API"],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

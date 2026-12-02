@@ -1,0 +1,110 @@
+{
+  "id": "ex_atbash_cipher",
+  "title": "Atbash Cipher Encoder",
+  "kind": "function",
+  "statement": "Encode `phrase` with the Atbash cipher: each letter is replaced by its mirror in the alphabet (a<->z, b<->y, ...), output in lower case. Digits are kept unchanged; spaces and punctuation are dropped. Write the result in groups of 5 characters separated by single spaces (the last group may be shorter).",
+  "description": "Atbash is an ancient substitution cipher in which the alphabet is simply reversed.",
+  "input_format": "phrase: string of printable ASCII",
+  "output_format": "string",
+  "constraints": "0 <= len(phrase) <= 10^4; printable ASCII",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 12,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "strings",
+  "topics": [
+    "strings",
+    "text_processing"
+  ],
+  "signature": {
+    "function": "atbash_encode",
+    "params": [
+      {
+        "name": "phrase",
+        "type": "string"
+      }
+    ],
+    "returns": "string"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "yes"
+      ],
+      "expected": "bvh",
+      "explanation": "y->b, e->v, s->h."
+    },
+    {
+      "args": [
+        "Testing,1 2 3, testing."
+      ],
+      "expected": "gvhgr mt123 gvhgr mt",
+      "explanation": "Letters are mirrored, digits kept, punctuation dropped, and output grouped in blocks of 5."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "no"
+      ],
+      "expected": "ml"
+    },
+    {
+      "args": [
+        "OMG"
+      ],
+      "expected": "lnt"
+    },
+    {
+      "args": [
+        "O M G"
+      ],
+      "expected": "lnt"
+    },
+    {
+      "args": [
+        "mindblowingly"
+      ],
+      "expected": "nrmwy oldrm tob"
+    },
+    {
+      "args": [
+        "Truth is fiction."
+      ],
+      "expected": "gifgs rhurx grlm"
+    },
+    {
+      "args": [
+        "The quick brown fox jumps over the lazy dog."
+      ],
+      "expected": "gsvjf rxpyi ldmul cqfnk hlevi gsvoz abwlt"
+    }
+  ],
+  "reference_time_complexity": "O(n)",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Scan the phrase, keeping only letters and digits. Map each lower-cased letter c to the character 'z' - (c - 'a'), keep digits as they are, and insert a space before every fifth kept character (except the first). Build the output with a string builder.",
+  "common_mistakes": [
+    "Inserting a trailing space after the last group",
+    "Dropping digits instead of passing them through",
+    "Grouping before removing punctuation, so group sizes are wrong",
+    "Leaving upper-case letters unmapped"
+  ],
+  "source": {
+    "id": "exercism_problem_specifications",
+    "url": "https://github.com/exercism/problem-specifications/tree/main/exercises/atbash-cipher",
+    "attribution": "Adapted from exercism/problem-specifications (atbash-cipher), Copyright (c) 2014, 2019, 2021 Exercism, MIT License.",
+    "original_id": "atbash-cipher@58a752d5d7678acddf1e8b11009319eaec364520 (fetched 2026-12-01)",
+    "license_url": "https://github.com/exercism/problem-specifications/blob/main/LICENSE"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Algorithms"
+  ],
+  "exercise_type": "dsa",
+  "content_type": "external",
+  "collected_on": "2026-12-01"
+}

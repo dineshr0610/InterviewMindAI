@@ -1,0 +1,229 @@
+{
+  "id": "jv_export_job_template_method",
+  "title": "Export Jobs With the Template Method Pattern",
+  "kind": "function",
+  "statement": "Every nightly export follows the same skeleton — open, fetch, filter, transform, write, clean up — while each export customises only some steps. Implement the skeleton with the **template method** pattern (declare top-level types without `public`).\n\n`abstract class ExportJob`:\n- `public final String run()` — the template. It resets the counters, then calls `open()`, `fetch()`, and for every fetched record `accept(record)`; accepted records are passed to `transform(record)` and the results (in order) to `write(rows)`, whose return value is returned. If any step throws an `Exception`, the remaining steps are skipped and `run` returns `onFailure(e)`. In **all** cases `close()` is called exactly once, as the very last step (also after `onFailure`).\n- Steps (`protected`): `void open() throws Exception` (default: nothing), `abstract List<String> fetch() throws Exception`, `boolean accept(String record)` (default: `true`), `abstract String transform(String record) throws Exception`, `abstract String write(List<String> rows) throws Exception`, `String onFailure(Exception e)` (default: `\"FAILED: \" + e.getMessage()`), `void close()` (default: nothing).\n- `int accepted()`, `int rejected()` — how many records `accept` returned `true`/`false` for during the last run (up to a failure).\n\n`class CsvExportJob extends ExportJob` with constructor `CsvExportJob(List<String> source)`: fetches `source`; accepts records that are not blank and do not start with `#`; transforms a record by splitting it on `,` (keeping empty fields), trimming every field and joining them with `;`; `write` returns `\"wrote <n> rows\"` followed by `\": \"` and the rows joined by `|` when `n > 0`.\n\nThe hidden driver runs its own recording subclass of `ExportJob` over `records` (it rejects records starting with `skip`, upper-cases the others, and throws a checked exception in the step named by `fail_at`: `open`, `fetch`, `write`, `transform:<record>` or `none`) and prints `\"log=<calls>\"`, `\"result=<run()>\"`, `\"counts=<accepted>/<rejected>\"`; then it runs a `CsvExportJob` over the same records and prints `\"csv=<run()>\"` and `\"csv counts=<accepted>/<rejected>\"`.",
+  "description": null,
+  "input_format": "records: list of strings; fail_at: step name as described",
+  "output_format": "list of 5 strings as described",
+  "constraints": "0 <= len(records) <= 500; records up to 200 characters",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 4000,
+  "memory_limit_mb": 256,
+  "primary_topic": "oop",
+  "topics": [
+    "oop",
+    "java",
+    "data_pipelines"
+  ],
+  "signature": {
+    "function": "run_export_jobs",
+    "params": [
+      {
+        "name": "records",
+        "type": "string[]"
+      },
+      {
+        "name": "fail_at",
+        "type": "string"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "java"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "a, b ,c",
+          "skip-me",
+          "# comment",
+          "x,,"
+        ],
+        "none"
+      ],
+      "expected": [
+        "log=open,fetch,accept:a, b ,c,transform:a, b ,c,accept:skip-me,accept:# comment,transform:# comment,accept:x,,,transform:x,,,write:3,close",
+        "result=probe wrote A, B ,C,# COMMENT,X,,",
+        "counts=3/1",
+        "csv=wrote 3 rows: a;b;c|skip-me|x;;",
+        "csv counts=3/1"
+      ],
+      "explanation": "The probe rejects skip-me and upper-cases the rest; the CSV job also drops the comment and keeps the empty trailing fields of x,,."
+    },
+    {
+      "args": [
+        [
+          "one",
+          "two",
+          "three"
+        ],
+        "transform:two"
+      ],
+      "expected": [
+        "log=open,fetch,accept:one,transform:one,accept:two,transform:two,onFailure,close",
+        "result=FAILED: bad record two",
+        "counts=2/0",
+        "csv=wrote 3 rows: one|two|three",
+        "csv counts=3/0"
+      ],
+      "explanation": "transform fails on two: write is skipped, onFailure produces the result and close still runs last."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [],
+        "none"
+      ],
+      "expected": [
+        "log=open,fetch,write:0,close",
+        "result=probe wrote ",
+        "counts=0/0",
+        "csv=wrote 0 rows",
+        "csv counts=0/0"
+      ]
+    },
+    {
+      "args": [
+        [
+          "r1"
+        ],
+        "open"
+      ],
+      "expected": [
+        "log=open,onFailure,close",
+        "result=FAILED: open failed",
+        "counts=0/0",
+        "csv=wrote 1 rows: r1",
+        "csv counts=1/0"
+      ]
+    },
+    {
+      "args": [
+        [
+          "r1",
+          "skip"
+        ],
+        "fetch"
+      ],
+      "expected": [
+        "log=open,fetch,onFailure,close",
+        "result=FAILED: fetch failed",
+        "counts=0/0",
+        "csv=wrote 2 rows: r1|skip",
+        "csv counts=2/0"
+      ]
+    },
+    {
+      "args": [
+        [
+          "r1",
+          "skip2",
+          "r3"
+        ],
+        "write"
+      ],
+      "expected": [
+        "log=open,fetch,accept:r1,transform:r1,accept:skip2,accept:r3,transform:r3,write:2,onFailure,close",
+        "result=FAILED: disk full",
+        "counts=2/1",
+        "csv=wrote 3 rows: r1|skip2|r3",
+        "csv counts=3/0"
+      ]
+    },
+    {
+      "args": [
+        [
+          "  ",
+          "",
+          "#x",
+          " # not comment ",
+          "a,b"
+        ],
+        "none"
+      ],
+      "expected": [
+        "log=open,fetch,accept:  ,transform:  ,accept:,transform:,accept:#x,transform:#x,accept: # not comment ,transform: # not comment ,accept:a,b,transform:a,b,write:5,close",
+        "result=probe wrote   ,,#X, # NOT COMMENT ,A,B",
+        "counts=5/0",
+        "csv=wrote 2 rows: # not comment|a;b",
+        "csv counts=2/3"
+      ]
+    },
+    {
+      "args": [
+        [
+          "skipA",
+          "skipB"
+        ],
+        "transform:skipA"
+      ],
+      "expected": [
+        "log=open,fetch,accept:skipA,accept:skipB,write:0,close",
+        "result=probe wrote ",
+        "counts=0/2",
+        "csv=wrote 2 rows: skipA|skipB",
+        "csv counts=2/0"
+      ]
+    },
+    {
+      "args": [
+        [
+          ",",
+          ",,",
+          " , "
+        ],
+        "transform:,,"
+      ],
+      "expected": [
+        "log=open,fetch,accept:,,transform:,,accept:,,,transform:,,,onFailure,close",
+        "result=FAILED: bad record ,,",
+        "counts=2/0",
+        "csv=wrote 3 rows: ;|;;|;",
+        "csv counts=3/0"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(total record length)",
+  "reference_space_complexity": "O(total record length)",
+  "optimal_approach": "run() is final and wraps the steps in try { ... } catch (Exception e) { result = onFailure(e); } finally { close(); }, resetting accepted/rejected first. Hooks with sensible defaults are protected non-abstract methods; mandatory steps are abstract. CsvExportJob overrides only fetch, accept, transform and write; String.split(\",\", -1) keeps trailing empty fields.",
+  "common_mistakes": [
+    "Not making run() final, so subclasses can break the sequence.",
+    "Calling close() before onFailure, or not at all when open() fails.",
+    "Catching only RuntimeException, so checked failures escape.",
+    "Using split(\",\") without the -1 limit, which drops trailing empty fields.",
+    "Keeping counters from a previous run."
+  ],
+  "hints": [
+    "try/catch/finally gives you 'close always runs last' for free."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "jv_export_job_template_method"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Java",
+    "Object Oriented Programming",
+    "Design Patterns"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "java": "import java.util.*;\n\nabstract class ExportJob {\n    public final String run() {\n        // TODO: the template\n        return null;\n    }\n\n    protected void open() throws Exception {}\n\n    protected abstract List<String> fetch() throws Exception;\n\n    protected boolean accept(String record) { return true; }\n\n    protected abstract String transform(String record) throws Exception;\n\n    protected abstract String write(List<String> rows) throws Exception;\n\n    protected String onFailure(Exception e) { return \"FAILED: \" + e.getMessage(); }\n\n    protected void close() {}\n\n    int accepted() { return 0; }\n\n    int rejected() { return 0; }\n}\n\nclass CsvExportJob extends ExportJob {\n    CsvExportJob(List<String> source) {\n        // TODO\n    }\n\n    // TODO: fetch, accept, transform, write\n    protected List<String> fetch() { return List.of(); }\n\n    protected String transform(String record) { return record; }\n\n    protected String write(List<String> rows) { return \"\"; }\n}\n"
+  },
+  "drivers": {
+    "java": "class Probe extends ExportJob {\n  final java.util.List<String> records, log = new java.util.ArrayList<>();\n  final String failAt;\n  Probe(java.util.List<String> records, String failAt) { this.records = records; this.failAt = failAt; }\n  protected void open() throws Exception { log.add(\"open\"); if (failAt.equals(\"open\")) throw new Exception(\"open failed\"); }\n  protected java.util.List<String> fetch() throws Exception { log.add(\"fetch\"); if (failAt.equals(\"fetch\")) throw new java.io.IOException(\"fetch failed\"); return records; }\n  protected boolean accept(String r) { log.add(\"accept:\" + r); return !r.startsWith(\"skip\"); }\n  protected String transform(String r) throws Exception {\n    log.add(\"transform:\" + r);\n    if (failAt.equals(\"transform:\" + r)) throw new Exception(\"bad record \" + r);\n    return r.toUpperCase(java.util.Locale.ROOT);\n  }\n  protected String write(java.util.List<String> rows) throws Exception {\n    log.add(\"write:\" + rows.size());\n    if (failAt.equals(\"write\")) throw new Exception(\"disk full\");\n    return \"probe wrote \" + String.join(\",\", rows);\n  }\n  protected String onFailure(Exception e) { log.add(\"onFailure\"); return super.onFailure(e); }\n  protected void close() { log.add(\"close\"); }\n}\n\nclass Driver {\n  static String[] runExportJobs(String[] records, String failAt) {\n    java.util.List<String> recs = java.util.Arrays.asList(records);\n    Probe p = new Probe(recs, failAt);\n    String res = p.run();\n    java.util.List<String> out = new java.util.ArrayList<>();\n    out.add(\"log=\" + String.join(\",\", p.log));\n    out.add(\"result=\" + res);\n    out.add(\"counts=\" + p.accepted() + \"/\" + p.rejected());\n    CsvExportJob csv = new CsvExportJob(recs);\n    out.add(\"csv=\" + csv.run());\n    out.add(\"csv counts=\" + csv.accepted() + \"/\" + csv.rejected());\n    return out.toArray(new String[0]);\n  }\n}\n"
+  }
+}

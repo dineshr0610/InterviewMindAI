@@ -1,0 +1,170 @@
+{
+  "dataset": "InterviewMind role coding blueprints",
+  "version": "2.0.0",
+  "provenance": "Project-curated (2026-12-01) from each role's required/preferred skills (job_roles + role_skills) and the role's coding_topics/languages in role_catalog.json. 'weight' is the relative share of the coding round; 'requirement' mirrors role_skills (required/preferred); 'proficiency' is the expected level for a mid-level candidate.",
+  "license": "project-internal",
+  "notes": "Roles without a blueprint (e.g. roles added later) are derived automatically from role_skills: every coding topic whose linked skill is required gets weight 1.0, preferred 0.5, plus a baseline of core DSA topics. Edit blueprints through the admin API or this file; no code changes are needed.",
+  "roles": {
+    "java_developer": {
+      "languages": ["java"],
+      "topics": [
+        {"topic": "java", "weight": 1.0, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "collections", "weight": 1.0, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "oop", "weight": 0.8, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "hashing", "weight": 0.8, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "arrays", "weight": 0.7, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "strings", "weight": 0.6, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "trees", "weight": 0.5, "requirement": "preferred", "proficiency": "intermediate"},
+        {"topic": "recursion", "weight": 0.5, "requirement": "preferred", "proficiency": "intermediate"},
+        {"topic": "sorting", "weight": 0.5, "requirement": "preferred", "proficiency": "intermediate"},
+        {"topic": "dynamic_programming", "weight": 0.4, "requirement": "preferred", "proficiency": "intermediate"},
+        {"topic": "backend_logic", "weight": 0.5, "requirement": "preferred", "proficiency": "intermediate"},
+        {"topic": "concurrency", "weight": 0.3, "requirement": "preferred", "proficiency": "intermediate"},
+        {"topic": "sql_joins", "weight": 0.3, "requirement": "preferred", "proficiency": "beginner"}
+      ]
+    },
+    "python_developer": {
+      "languages": ["python"],
+      "topics": [
+        {"topic": "python", "weight": 1.0, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "collections", "weight": 0.9, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "strings", "weight": 0.8, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "hashing", "weight": 0.8, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "arrays", "weight": 0.7, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "text_processing", "weight": 0.7, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "oop", "weight": 0.6, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "functional", "weight": 0.4, "requirement": "preferred", "proficiency": "intermediate"},
+        {"topic": "recursion", "weight": 0.4, "requirement": "preferred", "proficiency": "intermediate"},
+        {"topic": "sorting", "weight": 0.4, "requirement": "preferred", "proficiency": "intermediate"},
+        {"topic": "rest_api", "weight": 0.4, "requirement": "preferred", "proficiency": "beginner"},
+        {"topic": "sql_basics", "weight": 0.3, "requirement": "preferred", "proficiency": "beginner"},
+        {"topic": "dynamic_programming", "weight": 0.3, "requirement": "preferred", "proficiency": "intermediate"}
+      ]
+    },
+    "frontend_developer": {
+      "languages": ["javascript", "typescript"],
+      "topics": [
+        {"topic": "javascript", "weight": 1.0, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "ui_logic", "weight": 0.9, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "state_management", "weight": 0.8, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "async_programming", "weight": 0.8, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "dom", "weight": 0.7, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "typescript", "weight": 0.6, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "react", "weight": 0.6, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "functional", "weight": 0.6, "requirement": "preferred", "proficiency": "intermediate"},
+        {"topic": "strings", "weight": 0.5, "requirement": "preferred", "proficiency": "intermediate"},
+        {"topic": "arrays", "weight": 0.5, "requirement": "preferred", "proficiency": "intermediate"},
+        {"topic": "html_css", "weight": 0.4, "requirement": "preferred", "proficiency": "intermediate"},
+        {"topic": "recursion", "weight": 0.3, "requirement": "preferred", "proficiency": "intermediate"}
+      ]
+    },
+    "backend_developer": {
+      "languages": ["python", "java", "javascript", "typescript"],
+      "topics": [
+        {"topic": "backend_logic", "weight": 1.0, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "rest_api", "weight": 0.9, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "hashing", "weight": 0.8, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "authentication", "weight": 0.7, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "sql_joins", "weight": 0.7, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "sql_aggregation", "weight": 0.5, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "caching", "weight": 0.6, "requirement": "preferred", "proficiency": "intermediate"},
+        {"topic": "rate_limiting", "weight": 0.5, "requirement": "preferred", "proficiency": "intermediate"},
+        {"topic": "input_validation", "weight": 0.5, "requirement": "preferred", "proficiency": "intermediate"},
+        {"topic": "arrays", "weight": 0.5, "requirement": "preferred", "proficiency": "intermediate"},
+        {"topic": "intervals", "weight": 0.3, "requirement": "preferred", "proficiency": "intermediate"},
+        {"topic": "queues", "weight": 0.3, "requirement": "preferred", "proficiency": "intermediate"}
+      ]
+    },
+    "full_stack_developer": {
+      "languages": ["javascript", "typescript", "python", "java", "sql"],
+      "topics": [
+        {"topic": "javascript", "weight": 1.0, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "rest_api", "weight": 0.8, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "ui_logic", "weight": 0.7, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "state_management", "weight": 0.6, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "backend_logic", "weight": 0.7, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "sql_joins", "weight": 0.6, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "async_programming", "weight": 0.5, "requirement": "preferred", "proficiency": "intermediate"},
+        {"topic": "hashing", "weight": 0.5, "requirement": "preferred", "proficiency": "intermediate"},
+        {"topic": "authentication", "weight": 0.4, "requirement": "preferred", "proficiency": "intermediate"},
+        {"topic": "arrays", "weight": 0.4, "requirement": "preferred", "proficiency": "intermediate"},
+        {"topic": "strings", "weight": 0.4, "requirement": "preferred", "proficiency": "intermediate"}
+      ]
+    },
+    "data_analyst": {
+      "languages": ["sql", "python"],
+      "topics": [
+        {"topic": "sql_aggregation", "weight": 1.0, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "sql_joins", "weight": 1.0, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "sql_window_functions", "weight": 0.8, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "sql_subqueries", "weight": 0.7, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "sql_basics", "weight": 0.6, "requirement": "required", "proficiency": "beginner"},
+        {"topic": "data_manipulation", "weight": 0.8, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "data_cleaning", "weight": 0.7, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "statistics", "weight": 0.6, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "python", "weight": 0.4, "requirement": "preferred", "proficiency": "beginner"},
+        {"topic": "hashing", "weight": 0.3, "requirement": "preferred", "proficiency": "beginner"}
+      ]
+    },
+    "machine_learning_engineer": {
+      "languages": ["python"],
+      "topics": [
+        {"topic": "ml_metrics", "weight": 1.0, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "ml_algorithms", "weight": 0.9, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "linear_algebra", "weight": 0.8, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "data_cleaning", "weight": 0.7, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "feature_engineering", "weight": 0.7, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "statistics", "weight": 0.6, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "python", "weight": 0.6, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "data_manipulation", "weight": 0.5, "requirement": "preferred", "proficiency": "intermediate"},
+        {"topic": "arrays", "weight": 0.4, "requirement": "preferred", "proficiency": "intermediate"},
+        {"topic": "hashing", "weight": 0.3, "requirement": "preferred", "proficiency": "intermediate"},
+        {"topic": "sorting", "weight": 0.3, "requirement": "preferred", "proficiency": "intermediate"}
+      ]
+    },
+    "ai_engineer": {
+      "languages": ["python"],
+      "topics": [
+        {"topic": "nlp", "weight": 1.0, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "linear_algebra", "weight": 0.9, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "ml_metrics", "weight": 0.8, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "ml_algorithms", "weight": 0.6, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "python", "weight": 0.6, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "strings", "weight": 0.5, "requirement": "preferred", "proficiency": "intermediate"},
+        {"topic": "hashing", "weight": 0.5, "requirement": "preferred", "proficiency": "intermediate"},
+        {"topic": "data_pipelines", "weight": 0.4, "requirement": "preferred", "proficiency": "intermediate"},
+        {"topic": "heaps", "weight": 0.3, "requirement": "preferred", "proficiency": "intermediate"},
+        {"topic": "sorting", "weight": 0.3, "requirement": "preferred", "proficiency": "intermediate"}
+      ]
+    },
+    "database_developer": {
+      "languages": ["sql"],
+      "topics": [
+        {"topic": "sql_joins", "weight": 1.0, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "sql_aggregation", "weight": 0.9, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "sql_window_functions", "weight": 0.9, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "sql_subqueries", "weight": 0.8, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "sql_basics", "weight": 0.6, "requirement": "required", "proficiency": "beginner"},
+        {"topic": "database_design", "weight": 0.6, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "query_optimization", "weight": 0.5, "requirement": "preferred", "proficiency": "intermediate"},
+        {"topic": "data_cleaning", "weight": 0.3, "requirement": "preferred", "proficiency": "beginner"}
+      ]
+    },
+    "devops_cloud_engineer": {
+      "languages": ["python"],
+      "topics": [
+        {"topic": "log_processing", "weight": 1.0, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "config_processing", "weight": 0.9, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "automation_scripting", "weight": 0.8, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "networking", "weight": 0.7, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "containers", "weight": 0.6, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "versioning", "weight": 0.6, "requirement": "preferred", "proficiency": "intermediate"},
+        {"topic": "python", "weight": 0.5, "requirement": "required", "proficiency": "intermediate"},
+        {"topic": "rate_limiting", "weight": 0.4, "requirement": "preferred", "proficiency": "intermediate"},
+        {"topic": "graphs", "weight": 0.4, "requirement": "preferred", "proficiency": "intermediate"},
+        {"topic": "strings", "weight": 0.4, "requirement": "preferred", "proficiency": "intermediate"},
+        {"topic": "hashing", "weight": 0.3, "requirement": "preferred", "proficiency": "intermediate"}
+      ]
+    }
+  }
+}

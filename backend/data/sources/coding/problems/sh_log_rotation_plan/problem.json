@@ -1,0 +1,74 @@
+{
+  "id": "sh_log_rotation_plan",
+  "title": "Log Rotation Plan",
+  "statement": "Before running a log rotation you want a dry-run plan of the file operations.\n\nThe first input line is `<base> <keep>`, for example `app.log 3`. Every following line is the name of a file in the log directory. A file takes part in the rotation if its name is exactly `<base>` (index 0) or `<base>.<n>` where `<n>` is a positive integer without leading zeros (index n). All other names (`app.log.gz`, `app.log.01`, `app.log.0`, `app.log.2.gz`, `other.log`, ...) are ignored.\n\nRotation shifts every file one index up and keeps at most `keep` rotated files, so a file with index `i` is **deleted** if `i >= keep` and otherwise **moved** to index `i + 1`. To avoid overwriting files, print the operations in decreasing index order:\n\n- `delete <name>`\n- `mv <name> <base>.<i+1>`\n\nIf no file takes part, print `nothing to rotate`.",
+  "input_format": "Line 1: `<base> <keep>`. Then zero or more file names, one per line (blank lines are ignored).",
+  "output_format": "One operation per line in decreasing index order, or the single line `nothing to rotate`. A trailing newline is not significant.",
+  "constraints": "1 <= keep <= 1000; at most 10^4 distinct file names without whitespace; indices are at most 10^6; the base name has no whitespace.",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 15,
+  "primary_topic": "automation_scripting",
+  "topics": ["automation_scripting", "log_processing", "strings", "sorting"],
+  "reference_time_complexity": "O(n log n)",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Extract the index of every matching name with plain string comparison on the prefix `<base>.` (no regex built from the base, which may contain dots) plus a digits-only check without a leading zero. Sort the indices numerically in descending order and emit `delete` or `mv` for each. Processing the highest index first guarantees each target name is already free.",
+  "common_mistakes": ["Moving files in ascending order, which overwrites app.log.2 with app.log.1 before app.log.2 was moved.", "Building a regex from the base name without escaping the dot, so `appXlog.1` matches.", "Sorting indices as strings, so 10 comes before 9.", "Accepting `app.log.01` or compressed `app.log.2.gz`.", "Off-by-one on the delete rule (deleting index `keep - 1`)."],
+  "hints": ["Work from the highest index down."],
+  "kind": "stdio",
+  "languages": ["python", "bash"],
+  "comparison": {
+    "mode": "text"
+  },
+  "examples": [
+    {
+      "stdin": "app.log 3\napp.log\napp.log.1\napp.log.2\napp.log.3\nerror.log\napp.log.2.gz\n",
+      "expected": "delete app.log.3\nmv app.log.2 app.log.3\nmv app.log.1 app.log.2\nmv app.log app.log.1\n",
+      "explanation": "app.log.3 is at the limit and is deleted; the others move up one index starting from the highest. error.log and the compressed file are ignored."
+    },
+    {
+      "stdin": "web.log 5\nweb.log.10\nweb.log.9\nweb.log.1\n",
+      "expected": "delete web.log.10\ndelete web.log.9\nmv web.log.1 web.log.2\n",
+      "explanation": "Indices are compared as numbers: 10 and 9 are beyond the limit and deleted, web.log.1 moves to web.log.2. There is no web.log, which is fine."
+    }
+  ],
+  "tests": [
+    {
+      "stdin": "app.log 2\n",
+      "expected": "nothing to rotate\n"
+    },
+    {
+      "stdin": "app.log 2\nother.log\napp.log.0\napp.log.01\napp.logx\nappXlog.1\n",
+      "expected": "nothing to rotate\n"
+    },
+    {
+      "stdin": "svc.out 1\nsvc.out\nsvc.out.1\nsvc.out.7\n",
+      "expected": "delete svc.out.7\ndelete svc.out.1\nmv svc.out svc.out.1\n"
+    },
+    {
+      "stdin": "a 1000\na\na.999\na.1000\na.2\n\na.10\n",
+      "expected": "delete a.1000\nmv a.999 a.1000\nmv a.10 a.11\nmv a.2 a.3\nmv a a.1\n"
+    },
+    {
+      "stdin": "x.y.z 4\nx.y.z.3\nx.y.z.4\nx.y.z\nx.y.z.-1\nx.y.z.2a\n",
+      "expected": "delete x.y.z.4\nmv x.y.z.3 x.y.z.4\nmv x.y.z x.y.z.1\n"
+    },
+    {
+      "stdin": "job.log 3\njob.log.12\njob.log.11\njob.log.10\njob.log.9\njob.log.8\njob.log.7\njob.log.6\njob.log.5\njob.log.4\njob.log.3\njob.log.2\njob.log.1\njob.log\n",
+      "expected": "delete job.log.12\ndelete job.log.11\ndelete job.log.10\ndelete job.log.9\ndelete job.log.8\ndelete job.log.7\ndelete job.log.6\ndelete job.log.5\ndelete job.log.4\ndelete job.log.3\nmv job.log.2 job.log.3\nmv job.log.1 job.log.2\nmv job.log job.log.1\n"
+    }
+  ],
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": null,
+    "original_id": null
+  },
+  "version": "1.0.1",
+  "skills": ["Bash"],
+  "exercise_type": "scripting",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

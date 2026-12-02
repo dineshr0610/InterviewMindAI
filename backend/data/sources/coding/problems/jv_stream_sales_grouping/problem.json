@@ -1,0 +1,229 @@
+{
+  "id": "jv_stream_sales_grouping",
+  "title": "Sales Report With Streams and groupingBy",
+  "kind": "function",
+  "statement": "Build the numbers for a weekly sales e-mail with the Stream API (`Collectors.groupingBy`, `summingLong`, `toMap`, sorting with comparators). Declare top-level types without `public`.\n\n```java\nrecord Sale(String region, String product, int units, long unitPriceCents) {}   // given in the starter\n```\n\n`final class SalesReport` with static methods:\n- `SortedMap<String, Long> revenueByRegion(List<Sale> sales)` — revenue (`units * unitPriceCents`) per region, regions in natural order.\n- `SortedMap<String, String> bestProductByRegion(List<Sale> sales)` — per region, the product with the highest total revenue in that region; ties go to the alphabetically smallest product.\n- `List<String> topProducts(List<Sale> sales, int n)` — products by total units (over all regions) descending, ties by name ascending, at most `n`; `n < 0` throws `IllegalArgumentException`.\n- `long totalUnits(List<Sale> sales)`\n\nA hidden driver parses `\"region,product,units,unitPriceCents\"` rows and returns `\"revenue <region>=<cents>\"` lines (map order), `\"best <region>=<product>\"` lines (map order), `\"top=<products joined by ,>\"` (or `\"top=invalid\"`), and `\"units=<total>\"`.",
+  "description": null,
+  "input_format": "sales: list of \"region,product,units,unitPriceCents\"; top_n: int",
+  "output_format": "list of strings as described",
+  "constraints": "0 <= len(sales) <= 5000; 0 <= units <= 10^6; 0 <= unitPriceCents <= 10^7; -1 <= top_n <= 100",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 20,
+  "time_limit_ms": 4000,
+  "memory_limit_mb": 256,
+  "primary_topic": "functional",
+  "topics": [
+    "functional",
+    "java",
+    "data_manipulation"
+  ],
+  "signature": {
+    "function": "sales_report",
+    "params": [
+      {
+        "name": "sales",
+        "type": "string[]"
+      },
+      {
+        "name": "top_n",
+        "type": "int"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "java"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "north,kettle,3,2500",
+          "south,mug,10,900",
+          "north,mug,2,900",
+          "north,kettle,1,2500"
+        ],
+        2
+      ],
+      "expected": [
+        "revenue north=11800",
+        "revenue south=9000",
+        "best north=kettle",
+        "best south=mug",
+        "top=mug,kettle",
+        "units=16"
+      ],
+      "explanation": "north earns 4*2500 + 2*900 = 11800 cents, mostly from kettle; mug sells 12 units overall, kettle 4."
+    },
+    {
+      "args": [
+        [
+          "east,a,1,100",
+          "east,b,2,50",
+          "west,b,1,1"
+        ],
+        1
+      ],
+      "expected": [
+        "revenue east=200",
+        "revenue west=1",
+        "best east=a",
+        "best west=b",
+        "top=b",
+        "units=4"
+      ],
+      "explanation": "In east, a and b both earn 100 cents, so the alphabetically smaller a wins; b leads on units."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [],
+        3
+      ],
+      "expected": [
+        "top=",
+        "units=0"
+      ]
+    },
+    {
+      "args": [
+        [
+          "x,p,1,1"
+        ],
+        -1
+      ],
+      "expected": [
+        "revenue x=1",
+        "best x=p",
+        "top=invalid",
+        "units=1"
+      ]
+    },
+    {
+      "args": [
+        [
+          "x,p,1,1"
+        ],
+        0
+      ],
+      "expected": [
+        "revenue x=1",
+        "best x=p",
+        "top=",
+        "units=1"
+      ]
+    },
+    {
+      "args": [
+        [
+          "r,big,1000000,10000000",
+          "r,big,1000000,10000000",
+          "s,small,0,5"
+        ],
+        5
+      ],
+      "expected": [
+        "revenue r=20000000000000",
+        "revenue s=0",
+        "best r=big",
+        "best s=small",
+        "top=big,small",
+        "units=2000000"
+      ]
+    },
+    {
+      "args": [
+        [
+          "b,z,5,10",
+          "a,y,5,10",
+          "c,x,5,10",
+          "a,z,1,0",
+          "b,y,0,99"
+        ],
+        10
+      ],
+      "expected": [
+        "revenue a=50",
+        "revenue b=50",
+        "revenue c=50",
+        "best a=y",
+        "best b=z",
+        "best c=x",
+        "top=z,x,y",
+        "units=16"
+      ]
+    },
+    {
+      "args": [
+        [
+          "eu,tea,3,300",
+          "eu,coffee,2,450",
+          "us,tea,4,100",
+          "us,coffee,4,100",
+          "eu,tea,0,1"
+        ],
+        2
+      ],
+      "expected": [
+        "revenue eu=1800",
+        "revenue us=800",
+        "best eu=coffee",
+        "best us=coffee",
+        "top=tea,coffee",
+        "units=13"
+      ]
+    },
+    {
+      "args": [
+        [
+          "m,k10,1,1",
+          "m,k2,1,1",
+          "m,K1,1,1"
+        ],
+        3
+      ],
+      "expected": [
+        "revenue m=3",
+        "best m=K1",
+        "top=K1,k10,k2",
+        "units=3"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(n log n)",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "revenueByRegion: collect(groupingBy(Sale::region, TreeMap::new, summingLong(s -> (long) s.units() * s.unitPriceCents()))). bestProductByRegion: group by region into TreeMap with a downstream groupingBy(product, summingLong(revenue)), then pick the max entry with Map.Entry.comparingByValue().thenComparing(Map.Entry.comparingByKey(Comparator.reverseOrder())). topProducts: groupingBy(product, summingLong(units)) then sort entries by value descending and key, limit(n), map to keys.",
+  "common_mistakes": [
+    "Multiplying int units by the price in int arithmetic (overflow) instead of long.",
+    "Returning a HashMap, so regions are not in sorted order.",
+    "Breaking ties for the best product by encounter order instead of by name.",
+    "Ranking products per row instead of after summing their units."
+  ],
+  "hints": [
+    "groupingBy has an overload that takes a map factory: groupingBy(classifier, TreeMap::new, downstream)."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "jv_stream_sales_grouping"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Java"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "java": "import java.util.*;\nimport java.util.stream.*;\n\nrecord Sale(String region, String product, int units, long unitPriceCents) {}\n\nfinal class SalesReport {\n    private SalesReport() {}\n\n    static SortedMap<String, Long> revenueByRegion(List<Sale> sales) {\n        return new TreeMap<>();\n    }\n\n    static SortedMap<String, String> bestProductByRegion(List<Sale> sales) {\n        return new TreeMap<>();\n    }\n\n    static List<String> topProducts(List<Sale> sales, int n) {\n        return List.of();\n    }\n\n    static long totalUnits(List<Sale> sales) {\n        return 0;\n    }\n}\n"
+  },
+  "drivers": {
+    "java": "class Driver {\n  static String[] salesReport(String[] rows, int topN) {\n    java.util.List<Sale> sales = new java.util.ArrayList<>();\n    for (String r : rows) {\n      String[] p = r.split(\",\");\n      sales.add(new Sale(p[0], p[1], Integer.parseInt(p[2]), Long.parseLong(p[3])));\n    }\n    java.util.List<String> out = new java.util.ArrayList<>();\n    for (java.util.Map.Entry<String, Long> e : SalesReport.revenueByRegion(sales).entrySet()) out.add(\"revenue \" + e.getKey() + \"=\" + e.getValue());\n    for (java.util.Map.Entry<String, String> e : SalesReport.bestProductByRegion(sales).entrySet()) out.add(\"best \" + e.getKey() + \"=\" + e.getValue());\n    try { out.add(\"top=\" + String.join(\",\", SalesReport.topProducts(sales, topN))); } catch (IllegalArgumentException e) { out.add(\"top=invalid\"); }\n    out.add(\"units=\" + SalesReport.totalUnits(sales));\n    return out.toArray(new String[0]);\n  }\n}\n"
+  }
+}

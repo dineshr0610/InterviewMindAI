@@ -1,0 +1,324 @@
+{
+  "id": "fe_form_errors",
+  "title": "Form Validation Error Map",
+  "kind": "function",
+  "statement": "Validate a submitted form against declarative rules and return an error map.\n\n`values` maps field names to strings; a missing field counts as `\"\"`. `rules` maps field names to a list of rule strings. For each field in `rules`, take its value with leading and trailing whitespace removed, then:\n- If the value is empty: the field has error `\"required\"` if its rules contain `\"required\"`; otherwise it is valid (no other rule is checked).\n- Otherwise check the rules in the listed order (`required` always passes) and record the name of the first rule that fails:\n  - `min:N` / `max:N`: the value has at least / at most `N` characters.\n  - `email`: no whitespace, exactly one `@`, a non-empty part before it, and a domain after it that contains a `.`, does not start or end with `.`, and has no `..`.\n  - `numeric`: an optional leading `-` followed by one or more digits `0-9`.\n  - `match:other`: equals the trimmed value of field `other` (missing counts as `\"\"`).\n\nReturn an object mapping each invalid field to the failing rule name without its argument (e.g. `\"min\"`). Valid fields are omitted.",
+  "description": null,
+  "input_format": "values: object of string -> string; rules: object of string -> list of rule strings",
+  "output_format": "object of field -> rule name",
+  "constraints": "<= 100 fields; values are ASCII and at most 500 characters; 0 <= N <= 1000",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 20,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "input_validation",
+  "topics": [
+    "input_validation",
+    "ui_logic",
+    "strings"
+  ],
+  "signature": {
+    "function": "validate_form",
+    "params": [
+      {
+        "name": "values",
+        "type": "json"
+      },
+      {
+        "name": "rules",
+        "type": "json"
+      }
+    ],
+    "returns": "json"
+  },
+  "languages": [
+    "python",
+    "javascript",
+    "typescript"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        {
+          "name": "  Al ",
+          "email": "al@example",
+          "age": "42"
+        },
+        {
+          "name": [
+            "required",
+            "min:3"
+          ],
+          "email": [
+            "required",
+            "email"
+          ],
+          "age": [
+            "numeric",
+            "max:2"
+          ]
+        }
+      ],
+      "expected": {
+        "name": "min",
+        "email": "email"
+      },
+      "explanation": "`name` trims to `Al` (2 characters) and fails `min`; the email domain has no dot; `age` passes both rules."
+    },
+    {
+      "args": [
+        {
+          "password": "s3cretpw",
+          "confirm": "s3cretPW"
+        },
+        {
+          "password": [
+            "required",
+            "min:8"
+          ],
+          "confirm": [
+            "required",
+            "match:password"
+          ],
+          "nickname": [
+            "max:12"
+          ]
+        }
+      ],
+      "expected": {
+        "confirm": "match"
+      },
+      "explanation": "`confirm` differs in case so `match` fails; the missing optional `nickname` is valid."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        {},
+        {}
+      ],
+      "expected": {}
+    },
+    {
+      "args": [
+        {},
+        {
+          "a": [
+            "required"
+          ],
+          "b": [
+            "min:3"
+          ]
+        }
+      ],
+      "expected": {
+        "a": "required"
+      }
+    },
+    {
+      "args": [
+        {
+          "a": "   "
+        },
+        {
+          "a": [
+            "min:1",
+            "required"
+          ]
+        }
+      ],
+      "expected": {
+        "a": "required"
+      }
+    },
+    {
+      "args": [
+        {
+          "e": "x@y.co"
+        },
+        {
+          "e": [
+            "email"
+          ]
+        }
+      ],
+      "expected": {}
+    },
+    {
+      "args": [
+        {
+          "e": "x@@y.co",
+          "f": "@y.co",
+          "g": "x@.y.co",
+          "h": "x@y..co",
+          "i": "x y@z.co",
+          "j": "x@y.co."
+        },
+        {
+          "e": [
+            "email"
+          ],
+          "f": [
+            "email"
+          ],
+          "g": [
+            "email"
+          ],
+          "h": [
+            "email"
+          ],
+          "i": [
+            "email"
+          ],
+          "j": [
+            "email"
+          ]
+        }
+      ],
+      "expected": {
+        "e": "email",
+        "f": "email",
+        "g": "email",
+        "h": "email",
+        "i": "email",
+        "j": "email"
+      }
+    },
+    {
+      "args": [
+        {
+          "n1": "-12",
+          "n2": "1.5",
+          "n3": "-",
+          "n4": "007",
+          "n5": "+3"
+        },
+        {
+          "n1": [
+            "numeric"
+          ],
+          "n2": [
+            "numeric"
+          ],
+          "n3": [
+            "numeric"
+          ],
+          "n4": [
+            "numeric"
+          ],
+          "n5": [
+            "numeric"
+          ]
+        }
+      ],
+      "expected": {
+        "n2": "numeric",
+        "n3": "numeric",
+        "n5": "numeric"
+      }
+    },
+    {
+      "args": [
+        {
+          "code": "abcdef"
+        },
+        {
+          "code": [
+            "max:5",
+            "numeric"
+          ]
+        }
+      ],
+      "expected": {
+        "code": "max"
+      }
+    },
+    {
+      "args": [
+        {
+          "code": "abcdef"
+        },
+        {
+          "code": [
+            "numeric",
+            "max:5"
+          ]
+        }
+      ],
+      "expected": {
+        "code": "numeric"
+      }
+    },
+    {
+      "args": [
+        {
+          "a": "x",
+          "b": " x "
+        },
+        {
+          "a": [
+            "match:b"
+          ],
+          "b": [
+            "match:a"
+          ],
+          "c": [
+            "match:a"
+          ]
+        }
+      ],
+      "expected": {}
+    },
+    {
+      "args": [
+        {
+          "zip": "56001"
+        },
+        {
+          "zip": [
+            "required",
+            "numeric",
+            "min:5",
+            "max:5"
+          ],
+          "city": [
+            "required"
+          ]
+        }
+      ],
+      "expected": {
+        "city": "required"
+      }
+    }
+  ],
+  "reference_time_complexity": "O(total value length + number of rules)",
+  "reference_space_complexity": "O(number of fields)",
+  "optimal_approach": "Iterate over the fields that have rules, trim the value once, and short-circuit on emptiness: an empty value is only an error when `required` is present. Otherwise parse each rule into name and argument, dispatch to a small table of validator functions, and stop at the first failure. Keeping validators in a lookup table makes adding new rules a one-line change.",
+  "common_mistakes": [
+    "Running `min`/`email` on empty optional fields and reporting errors for them.",
+    "Checking `required` only when it is listed first.",
+    "Validating the untrimmed value, or trimming the other field incorrectly for `match`.",
+    "Reporting the rule with its argument (`min:3`) instead of the bare name.",
+    "Accepting `1.5` or `+3` as numeric, or rejecting leading zeros."
+  ],
+  "hints": [
+    "Split each rule at the first `:` into name and argument."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "fe_form_errors"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Frontend Development"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

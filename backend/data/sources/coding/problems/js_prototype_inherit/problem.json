@@ -1,0 +1,215 @@
+{
+  "id": "js_prototype_inherit",
+  "title": "Prototype Inheritance Without class",
+  "kind": "function",
+  "statement": "Older code bases build inheritance by hand. Implement two helpers **without using the `class` keyword, `extends`, or the `instanceof` operator** in your solution.\n\n1. `inherit(Child, Parent)` wires constructor-function inheritance:\n   - instances of `Child` see `Parent.prototype` methods (methods already defined on `Child.prototype` before the call are kept);\n   - `Child.prototype.constructor === Child`, and `constructor` is **not enumerable**;\n   - static properties of `Parent` are reachable from `Child` (the `Child` function's own prototype is `Parent`);\n   - it returns `Child`.\n2. `isInstance(value, Ctor)` re-implements the default `instanceof` check: throw `TypeError(\"not callable\")` if `Ctor` is not a function; then return `false` if `value` is a primitive (including `null`/`undefined`); then throw `TypeError(\"bad prototype\")` if `Ctor.prototype` is not an object; otherwise walk the prototype chain of `value` and return whether `Ctor.prototype` appears in it.\n\nNote: the sandbox runs Node.js with `__proto__` disabled (accessing it throws), so use `Object.getPrototypeOf`, `Object.setPrototypeOf`, `Object.create` and `Object.defineProperty`.\n\nThe hidden driver builds small hierarchies (for example `Shape -> Rect -> Square`), calls overridden and inherited methods, reads statics, enumerates instances with `for...in`, and compares `isInstance` with the expected `instanceof` answers.",
+  "description": null,
+  "input_format": "scenario: the name of a hidden driver scenario",
+  "output_format": "list of strings: the driver's observations for that scenario",
+  "constraints": "hierarchies are at most 10 levels deep",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 25,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "javascript",
+  "topics": [
+    "javascript",
+    "oop"
+  ],
+  "signature": {
+    "function": "run_inherit",
+    "params": [
+      {
+        "name": "scenario",
+        "type": "string"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "javascript",
+    "typescript"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "shapes"
+      ],
+      "expected": [
+        "9",
+        "square with area 9",
+        "square!",
+        "rect with area 10",
+        "shape",
+        "true"
+      ],
+      "explanation": "`Square -> Rect -> Shape`: `area` comes from `Rect.prototype`, `describe` from `Shape.prototype`, and `Square`'s own `kind` override is kept."
+    },
+    {
+      "args": [
+        "isinstance_basic"
+      ],
+      "expected": [
+        "true/true",
+        "true/true",
+        "true/true",
+        "false/false",
+        "true/true",
+        "true/true",
+        "true/true",
+        "false/false",
+        "false/false",
+        "false/false",
+        "false/false",
+        "true/true"
+      ],
+      "explanation": "`isInstance` must agree with `instanceof` for instances, arrays, functions, `null` and primitives."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "constructor_prop"
+      ],
+      "expected": [
+        "true",
+        "true",
+        "false",
+        "true",
+        "area,describe,h,kind,name,w",
+        "true"
+      ]
+    },
+    {
+      "args": [
+        "statics"
+      ],
+      "expected": [
+        "3",
+        "function",
+        "4",
+        "true",
+        "true",
+        "false"
+      ]
+    },
+    {
+      "args": [
+        "super_call"
+      ],
+      "expected": [
+        "[rect with area 12]",
+        "blob with area 0",
+        "false"
+      ]
+    },
+    {
+      "args": [
+        "isinstance_errors"
+      ],
+      "expected": [
+        "TypeError:not callable",
+        "TypeError:not callable",
+        "TypeError:not callable",
+        "TypeError:not callable",
+        "TypeError:bad prototype",
+        "returned false"
+      ]
+    },
+    {
+      "args": [
+        "null_proto"
+      ],
+      "expected": [
+        "false",
+        "true",
+        "false",
+        "true"
+      ]
+    },
+    {
+      "args": [
+        "keeps_existing"
+      ],
+      "expected": [
+        "14",
+        "25",
+        "rect with area 0",
+        "perimeter",
+        "true"
+      ]
+    },
+    {
+      "args": [
+        "deep_chain"
+      ],
+      "expected": [
+        "9",
+        "deep with area 0",
+        "true",
+        "false",
+        "9",
+        "3"
+      ]
+    },
+    {
+      "args": [
+        "shared_state"
+      ],
+      "expected": [
+        "0",
+        "-1",
+        "0",
+        "false"
+      ]
+    },
+    {
+      "args": [
+        "source_rules"
+      ],
+      "expected": [
+        "ok",
+        "ok"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(d) for isInstance on a chain of depth d; O(m) for inherit with m existing prototype methods",
+  "reference_space_complexity": "O(m)",
+  "optimal_approach": "Create the new prototype with Object.create(Parent.prototype), copy the property descriptors that were already on Child.prototype onto it (Object.getOwnPropertyDescriptors), define constructor as a non-enumerable property, assign it to Child.prototype and call Object.setPrototypeOf(Child, Parent) for statics. isInstance validates Ctor, returns false for primitives, validates Ctor.prototype, then loops `p = Object.getPrototypeOf(p)` until it finds Ctor.prototype or reaches null.",
+  "common_mistakes": [
+    "Child.prototype = Parent.prototype (children then share and overwrite the parent's prototype).",
+    "Child.prototype = new Parent(), which runs the parent constructor with no arguments and leaks instance fields onto the prototype.",
+    "Forgetting to restore `constructor`, or restoring it as an enumerable property so it shows in for...in.",
+    "Discarding methods that were defined on Child.prototype before inherit was called.",
+    "Treating functions as primitives in isInstance, or crashing on Object.create(null) values."
+  ],
+  "hints": [
+    "Object.getOwnPropertyDescriptors + Object.defineProperties copy getters too.",
+    "An object's chain ends when Object.getPrototypeOf returns null."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "js_prototype_inherit"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "JavaScript"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "drivers": {
+    "javascript": "function runInherit(scenario) {\n  return inheritScenario(scenario).map(String);\n}\nfunction inheritScenario(s) {\n  function Shape(name) { this.name = name; }\n  Shape.prototype.describe = function () { return this.name + \" with area \" + this.area(); };\n  Shape.prototype.area = function () { return 0; };\n  Shape.prototype.kind = function () { return \"shape\"; };\n  Shape.create = function (n) { return new this(n); };\n  Shape.version = 3;\n  function Rect(w, h) { Shape.call(this, \"rect\"); this.w = w; this.h = h; }\n  function Square(side) { Rect.call(this, side, side); this.name = \"square\"; }\n  if (s === \"shapes\") {\n    inherit(Rect, Shape);\n    Rect.prototype.area = function () { return this.w * this.h; };\n    Square.prototype.kind = function () { return \"square!\"; };\n    inherit(Square, Rect);\n    const q = new Square(3);\n    return [q.area(), q.describe(), q.kind(), new Rect(2, 5).describe(), new Rect(1, 1).kind(), Object.getPrototypeOf(Object.getPrototypeOf(q)) === Rect.prototype];\n  }\n  if (s === \"constructor_prop\") {\n    const r = inherit(Rect, Shape);\n    const x = new Rect(1, 2);\n    const keys = [];\n    for (const k in x) keys.push(k);\n    const d = Object.getOwnPropertyDescriptor(Rect.prototype, \"constructor\");\n    return [r === Rect, x.constructor === Rect, d.enumerable, d.writable, keys.sort().join(\",\"), Shape.prototype.constructor === Shape];\n  }\n  if (s === \"statics\") {\n    inherit(Rect, Shape);\n    const made = Rect.create(4);\n    return [Rect.version, typeof Rect.create, made.w, made instanceof Rect, Object.getPrototypeOf(Rect) === Shape, Object.prototype.hasOwnProperty.call(Rect, \"version\")];\n  }\n  if (s === \"super_call\") {\n    inherit(Rect, Shape);\n    Rect.prototype.describe = function () { return \"[\" + Shape.prototype.describe.call(this) + \"]\"; };\n    Rect.prototype.area = function () { return this.w * this.h; };\n    const r = new Rect(3, 4);\n    return [r.describe(), new Shape(\"blob\").describe(), Shape.prototype.describe === Rect.prototype.describe];\n  }\n  if (s === \"isinstance_basic\") {\n    inherit(Rect, Shape);\n    const r = new Rect(1, 1);\n    const cases = [[r, Rect], [r, Shape], [r, Object], [new Shape(\"x\"), Rect], [[], Array], [[], Object], [function () {}, Function], [null, Object], [undefined, Object], [42, Number], [\"s\", String], [new Number(4), Number]];\n    return cases.map(([v, C]) => isInstance(v, C) + \"/\" + (v instanceof C));\n  }\n  if (s === \"isinstance_errors\") {\n    const out = [];\n    for (const C of [{}, 5, null, \"Shape\"]) {\n      try { out.push(\"returned \" + isInstance({}, C)); } catch (e) { out.push(e.name + \":\" + e.message); }\n    }\n    const weird = function () {};\n    weird.prototype = 7;\n    try { out.push(\"returned \" + isInstance({}, weird)); } catch (e) { out.push(e.name + \":\" + e.message); }\n    try { out.push(\"returned \" + isInstance(3, weird)); } catch (e) { out.push(e.name + \":\" + e.message); }\n    return out;\n  }\n  if (s === \"null_proto\") {\n    const bare = Object.create(null);\n    const child = Object.create(bare);\n    function F() {}\n    F.prototype = bare;\n    return [isInstance(bare, Object), isInstance(child, F), isInstance(bare, F), isInstance(Object.create(child), F)];\n  }\n  if (s === \"keeps_existing\") {\n    Rect.prototype.perimeter = function () { return 2 * (this.w + this.h); };\n    Object.defineProperty(Rect.prototype, \"diag2\", { get() { return this.w * this.w + this.h * this.h; }, enumerable: false, configurable: true });\n    inherit(Rect, Shape);\n    const r = new Rect(3, 4);\n    return [r.perimeter(), r.diag2, r.describe(), Object.keys(Rect.prototype).join(\",\"), Object.getPrototypeOf(Rect.prototype) === Shape.prototype];\n  }\n  if (s === \"deep_chain\") {\n    const ctors = [Shape];\n    for (let i = 1; i <= 8; i++) {\n      const parent = ctors[i - 1];\n      const C = function (n) { parent.call(this, n); this[\"level\" + i] = i; };\n      C.prototype[\"m\" + i] = function () { return i; };\n      inherit(C, parent);\n      ctors.push(C);\n    }\n    const last = new ctors[8](\"deep\");\n    const owns = Object.keys(last).length;\n    return [last.m1() + last.m8(), last.describe(), isInstance(last, ctors[3]), isInstance(new ctors[3](\"x\"), ctors[8]), owns, ctors[8].version];\n  }\n  if (s === \"shared_state\") {\n    inherit(Rect, Shape);\n    inherit(Square, Rect);\n    Square.prototype.area = function () { return -1; };\n    const r = new Rect(2, 3);\n    return [r.area(), new Square(2).area(), new Shape(\"s\").area(), Rect.prototype === Shape.prototype];\n  }\n  if (s === \"source_rules\") {\n    const src = String(inherit) + String(isInstance);\n    return [/\\bclass\\b/.test(src) ? \"uses class\" : \"ok\", /\\binstanceof\\b/.test(src) ? \"uses instanceof\" : \"ok\"];\n  }\n  return [\"unknown\"];\n}\n",
+    "typescript": "function runInherit(scenario) {\n  return inheritScenario(scenario).map(String);\n}\nfunction inheritScenario(s) {\n  function Shape(name) { this.name = name; }\n  Shape.prototype.describe = function () { return this.name + \" with area \" + this.area(); };\n  Shape.prototype.area = function () { return 0; };\n  Shape.prototype.kind = function () { return \"shape\"; };\n  Shape.create = function (n) { return new this(n); };\n  Shape.version = 3;\n  function Rect(w, h) { Shape.call(this, \"rect\"); this.w = w; this.h = h; }\n  function Square(side) { Rect.call(this, side, side); this.name = \"square\"; }\n  if (s === \"shapes\") {\n    inherit(Rect, Shape);\n    Rect.prototype.area = function () { return this.w * this.h; };\n    Square.prototype.kind = function () { return \"square!\"; };\n    inherit(Square, Rect);\n    const q = new Square(3);\n    return [q.area(), q.describe(), q.kind(), new Rect(2, 5).describe(), new Rect(1, 1).kind(), Object.getPrototypeOf(Object.getPrototypeOf(q)) === Rect.prototype];\n  }\n  if (s === \"constructor_prop\") {\n    const r = inherit(Rect, Shape);\n    const x = new Rect(1, 2);\n    const keys = [];\n    for (const k in x) keys.push(k);\n    const d = Object.getOwnPropertyDescriptor(Rect.prototype, \"constructor\");\n    return [r === Rect, x.constructor === Rect, d.enumerable, d.writable, keys.sort().join(\",\"), Shape.prototype.constructor === Shape];\n  }\n  if (s === \"statics\") {\n    inherit(Rect, Shape);\n    const made = Rect.create(4);\n    return [Rect.version, typeof Rect.create, made.w, made instanceof Rect, Object.getPrototypeOf(Rect) === Shape, Object.prototype.hasOwnProperty.call(Rect, \"version\")];\n  }\n  if (s === \"super_call\") {\n    inherit(Rect, Shape);\n    Rect.prototype.describe = function () { return \"[\" + Shape.prototype.describe.call(this) + \"]\"; };\n    Rect.prototype.area = function () { return this.w * this.h; };\n    const r = new Rect(3, 4);\n    return [r.describe(), new Shape(\"blob\").describe(), Shape.prototype.describe === Rect.prototype.describe];\n  }\n  if (s === \"isinstance_basic\") {\n    inherit(Rect, Shape);\n    const r = new Rect(1, 1);\n    const cases = [[r, Rect], [r, Shape], [r, Object], [new Shape(\"x\"), Rect], [[], Array], [[], Object], [function () {}, Function], [null, Object], [undefined, Object], [42, Number], [\"s\", String], [new Number(4), Number]];\n    return cases.map(([v, C]) => isInstance(v, C) + \"/\" + (v instanceof C));\n  }\n  if (s === \"isinstance_errors\") {\n    const out = [];\n    for (const C of [{}, 5, null, \"Shape\"]) {\n      try { out.push(\"returned \" + isInstance({}, C)); } catch (e) { out.push(e.name + \":\" + e.message); }\n    }\n    const weird = function () {};\n    weird.prototype = 7;\n    try { out.push(\"returned \" + isInstance({}, weird)); } catch (e) { out.push(e.name + \":\" + e.message); }\n    try { out.push(\"returned \" + isInstance(3, weird)); } catch (e) { out.push(e.name + \":\" + e.message); }\n    return out;\n  }\n  if (s === \"null_proto\") {\n    const bare = Object.create(null);\n    const child = Object.create(bare);\n    function F() {}\n    F.prototype = bare;\n    return [isInstance(bare, Object), isInstance(child, F), isInstance(bare, F), isInstance(Object.create(child), F)];\n  }\n  if (s === \"keeps_existing\") {\n    Rect.prototype.perimeter = function () { return 2 * (this.w + this.h); };\n    Object.defineProperty(Rect.prototype, \"diag2\", { get() { return this.w * this.w + this.h * this.h; }, enumerable: false, configurable: true });\n    inherit(Rect, Shape);\n    const r = new Rect(3, 4);\n    return [r.perimeter(), r.diag2, r.describe(), Object.keys(Rect.prototype).join(\",\"), Object.getPrototypeOf(Rect.prototype) === Shape.prototype];\n  }\n  if (s === \"deep_chain\") {\n    const ctors = [Shape];\n    for (let i = 1; i <= 8; i++) {\n      const parent = ctors[i - 1];\n      const C = function (n) { parent.call(this, n); this[\"level\" + i] = i; };\n      C.prototype[\"m\" + i] = function () { return i; };\n      inherit(C, parent);\n      ctors.push(C);\n    }\n    const last = new ctors[8](\"deep\");\n    const owns = Object.keys(last).length;\n    return [last.m1() + last.m8(), last.describe(), isInstance(last, ctors[3]), isInstance(new ctors[3](\"x\"), ctors[8]), owns, ctors[8].version];\n  }\n  if (s === \"shared_state\") {\n    inherit(Rect, Shape);\n    inherit(Square, Rect);\n    Square.prototype.area = function () { return -1; };\n    const r = new Rect(2, 3);\n    return [r.area(), new Square(2).area(), new Shape(\"s\").area(), Rect.prototype === Shape.prototype];\n  }\n  if (s === \"source_rules\") {\n    const src = String(inherit) + String(isInstance);\n    return [/\\bclass\\b/.test(src) ? \"uses class\" : \"ok\", /\\binstanceof\\b/.test(src) ? \"uses instanceof\" : \"ok\"];\n  }\n  return [\"unknown\"];\n}\n"
+  },
+  "starter_overrides": {
+    "javascript": "/**\n * Wire classic prototype inheritance between two constructor functions.\n * @param {Function} Child\n * @param {Function} Parent\n * @returns {Function} Child\n */\nfunction inherit(Child, Parent) {\n  // TODO (no class/extends; __proto__ is disabled)\n}\n\n/**\n * Re-implementation of `value instanceof Ctor` (do not use instanceof).\n * @returns {boolean}\n */\nfunction isInstance(value, Ctor) {\n  // TODO\n}\n",
+    "typescript": "function inherit<C extends Function, P extends Function>(Child: C, Parent: P): C {\n  // TODO (no class/extends; __proto__ is disabled)\n  return Child;\n}\n\n// Re-implementation of `value instanceof Ctor` without using that operator.\nfunction isInstance(value: unknown, Ctor: unknown): boolean {\n  // TODO\n  return false;\n}\n"
+  }
+}

@@ -1,0 +1,159 @@
+{
+  "id": "js_debug_closures_this",
+  "title": "Debug: Closures, this and Shared State",
+  "kind": "function",
+  "statement": "The starter code contains three small UI helpers that pass a quick manual test but break in production. **Find and fix the bugs** without changing names or signatures.\n\nIntended behaviour:\n- `makeHandlers(labels)` returns one click handler per label; calling handler `i` returns `\"<labels[i]> clicked (<i>)\"`.\n- `class Counter`: `new Counter(name)` starts at 0; `attach(ticker)` registers a callback with `ticker.onTick(callback)`; every time the ticker calls that callback (as a plain function, without a receiver) **this** counter's `count` increases by 1. `report()` returns `\"<name>:<count>\"`. Several counters can be attached to the same ticker independently.\n- `once(fn)` returns a wrapper that calls `fn` (with the wrapper's `this` and arguments) on the first call only and returns that first result on every call. Different `once` wrappers are completely independent.\n- `createSearchBox(fetchResults)` returns `{ type(text), submit() }`; `submit()` calls `fetchResults(<the text typed most recently>)` and returns its result.\n\nThe code runs in strict mode. The hidden driver calls the helpers in many orders and reports the results or errors.",
+  "description": null,
+  "input_format": "scenario: hidden driver scenario name",
+  "output_format": "list of observation strings",
+  "constraints": "at most 1000 handlers per scenario",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 15,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "javascript",
+  "topics": [
+    "javascript",
+    "functional"
+  ],
+  "signature": {
+    "function": "drive_closures",
+    "params": [
+      {
+        "name": "scenario",
+        "type": "string"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "javascript"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "handlers"
+      ],
+      "expected": [
+        "Save clicked (0)",
+        "Undo clicked (1)",
+        "Redo clicked (2)"
+      ],
+      "explanation": "Each handler must remember its own label and index."
+    },
+    {
+      "args": [
+        "counter"
+      ],
+      "expected": [
+        "clicks:2"
+      ],
+      "explanation": "The tick callback must increase the counter it belongs to."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "handlers_empty"
+      ],
+      "expected": [
+        "count 0"
+      ]
+    },
+    {
+      "args": [
+        "two_counters"
+      ],
+      "expected": [
+        "a:3 b:2"
+      ]
+    },
+    {
+      "args": [
+        "once_basic"
+      ],
+      "expected": [
+        "init:1",
+        "init:1",
+        "calls 1"
+      ]
+    },
+    {
+      "args": [
+        "once_independent"
+      ],
+      "expected": [
+        "first wrapper",
+        "second wrapper",
+        "first wrapper",
+        "second wrapper"
+      ]
+    },
+    {
+      "args": [
+        "once_this"
+      ],
+      "expected": [
+        "42",
+        "42"
+      ]
+    },
+    {
+      "args": [
+        "search"
+      ],
+      "expected": [
+        "results for cat",
+        "results for dog",
+        "queries [\"cat\",\"dog\"]"
+      ]
+    },
+    {
+      "args": [
+        "handlers_many"
+      ],
+      "expected": [
+        "L0 clicked (0)",
+        "L250 clicked (250)",
+        "L499 clicked (499)",
+        "all ok true"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(n)",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Use `let` (block-scoped, one binding per iteration) or labels.map((label, i) => ...) so each handler captures its own index. Register an arrow function (or a bound function) in attach so `this` is the counter. Move once's cached result into the closure created by each once call. In createSearchBox read the current text when submit runs instead of capturing the initial value.",
+  "common_mistakes": [
+    "`var` in a for loop: all closures share one `i` that ends at labels.length.",
+    "Passing a regular function as a callback and expecting `this` to be the object.",
+    "Module-level state shared by every wrapper.",
+    "Capturing a primitive value once instead of reading the latest state."
+  ],
+  "hints": [
+    "Which variables are created once, and which once per call / iteration?"
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "js_debug_closures_this"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "JavaScript",
+    "Debugging"
+  ],
+  "exercise_type": "debugging",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "drivers": {
+    "javascript": "function driveClosures(scenario) {\n  const out = [];\n  const tryIt = (f) => { try { return String(f()); } catch (e) { return \"Error \" + e.name; } };\n  const makeTicker = () => {\n    const cbs = [];\n    return { onTick(cb) { cbs.push(cb); }, tick() { for (const cb of cbs) { const f = cb; f(); } } };\n  };\n  if (scenario === \"handlers\") {\n    const hs = makeHandlers([\"Save\", \"Undo\", \"Redo\"]);\n    out.push(...hs.map((h) => tryIt(() => h())));\n  } else if (scenario === \"handlers_empty\") {\n    out.push(\"count \" + makeHandlers([]).length);\n  } else if (scenario === \"handlers_many\") {\n    const labels = Array.from({ length: 500 }, (_, i) => \"L\" + i);\n    const hs = makeHandlers(labels);\n    out.push(tryIt(() => hs[0]()), tryIt(() => hs[250]()), tryIt(() => hs[499]()), \"all ok \" + hs.every((h, i) => { try { return h() === \"L\" + i + \" clicked (\" + i + \")\"; } catch (e) { return false; } }));\n  } else if (scenario === \"counter\") {\n    const t = makeTicker();\n    const c = new Counter(\"clicks\");\n    c.attach(t);\n    out.push(tryIt(() => { t.tick(); t.tick(); return c.report(); }));\n  } else if (scenario === \"two_counters\") {\n    const t = makeTicker();\n    const a = new Counter(\"a\"), b = new Counter(\"b\");\n    a.attach(t);\n    out.push(tryIt(() => { t.tick(); b.attach(t); t.tick(); t.tick(); return a.report() + \" \" + b.report(); }));\n  } else if (scenario === \"once_basic\") {\n    let calls = 0;\n    const init = once((x) => { calls++; return \"init:\" + x; });\n    out.push(tryIt(() => init(1)), tryIt(() => init(2)), \"calls \" + calls);\n  } else if (scenario === \"once_independent\") {\n    const f = once(() => \"first wrapper\");\n    const g = once(() => \"second wrapper\");\n    out.push(tryIt(() => f()), tryIt(() => g()), tryIt(() => f()), tryIt(() => g()));\n  } else if (scenario === \"once_this\") {\n    const obj = { base: 40, add: once(function (n) { return this.base + n; }) };\n    out.push(tryIt(() => obj.add(2)), tryIt(() => obj.add(100)));\n  } else if (scenario === \"search\") {\n    const queries = [];\n    const box = createSearchBox((q) => { queries.push(q); return \"results for \" + q; });\n    box.type(\"ca\");\n    box.type(\"cat\");\n    out.push(tryIt(() => box.submit()));\n    box.type(\"dog\");\n    out.push(tryIt(() => box.submit()), \"queries \" + JSON.stringify(queries));\n  }\n  return out;\n}\n"
+  },
+  "starter_overrides": {
+    "javascript": "// One click handler per label: handler i returns \"<label> clicked (<i>)\".\nfunction makeHandlers(labels) {\n  var handlers = [];\n  for (var i = 0; i < labels.length; i++) {\n    handlers.push(function () {\n      return labels[i] + \" clicked (\" + i + \")\";\n    });\n  }\n  return handlers;\n}\n\n// Counts how often the attached ticker fires.\nclass Counter {\n  constructor(name) {\n    this.name = name;\n    this.count = 0;\n  }\n\n  attach(ticker) {\n    ticker.onTick(function () {\n      this.count++;\n    });\n  }\n\n  report() {\n    return this.name + \":\" + this.count;\n  }\n}\n\n// Calls fn only once and remembers its result.\nlet result;\nfunction once(fn) {\n  let called = false;\n  return function (...args) {\n    if (!called) {\n      called = true;\n      result = fn.apply(this, args);\n    }\n    return result;\n  };\n}\n\n// A search box that submits the most recently typed text.\nfunction createSearchBox(fetchResults) {\n  let text = \"\";\n  const query = text;\n  return {\n    type(value) {\n      text = value;\n    },\n    submit() {\n      return fetchResults(query);\n    },\n  };\n}\n"
+  }
+}

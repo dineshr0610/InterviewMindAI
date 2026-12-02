@@ -1,0 +1,217 @@
+{
+  "id": "jv_rwlock_versioned_config",
+  "title": "Versioned Configuration With a Read-Write Lock",
+  "kind": "function",
+  "statement": "A feature-flag service is read thousands of times per second and updated rarely. Several keys must change **together** (readers must never see half of an update). Implement it with `java.util.concurrent.locks.ReentrantReadWriteLock` (declare top-level types without `public`):\n\n- `record Snapshot(long version, Map<String, String> values)` — `values` must be unmodifiable.\n- `class VersionedConfig`\n  - `VersionedConfig(Map<String, String> initial)` — version 0.\n  - `long update(Map<String, String> changes)` — applies all changes atomically (a `null` value removes the key), increments the version by exactly 1 and returns the new version. An empty map changes nothing and returns the current version.\n  - `Snapshot snapshot()` — a consistent copy of all values together with their version.\n  - `String get(String key)`, `long version()`.\n\nA hidden driver creates the config with `a = b = c = \"0\"` and `keep = \"k\"`, then concurrently runs `writers` threads (each performing `updates` updates that set `a`, `b` and `c` to the same new value) and `readers` threads (each taking `snapshots` snapshots and checking that `a`, `b` and `c` are equal, that versions never go backwards within a reader, and that the snapshot map rejects `put`). It returns `\"version=<v>\"`, `\"torn=<inconsistent snapshots>\"`, `\"monotonic=<b>\"`, `\"immutable=<b>\"`, then `\"removed=<new version>:<get(\\\"keep\\\")>\"` after `update({keep=null})` and `\"empty=<returned version>\"` after `update({})`. A hang prints `[\"timeout\"]`.\n\nSandbox note: the judge forbids `ExecutorService.shutdown()` and `new ForkJoinPool(...)`; plain threads are fine.",
+  "description": null,
+  "input_format": "writers, updates, readers, snapshots: ints",
+  "output_format": "list of 6 strings as described",
+  "constraints": "0 <= writers <= 6; 0 <= updates <= 2000; 0 <= readers <= 6; 0 <= snapshots <= 2000",
+  "difficulty": "medium",
+  "interview_level": "advanced",
+  "estimated_minutes": 35,
+  "time_limit_ms": 8000,
+  "memory_limit_mb": 256,
+  "primary_topic": "concurrency",
+  "topics": [
+    "concurrency",
+    "java",
+    "caching"
+  ],
+  "signature": {
+    "function": "stress_config",
+    "params": [
+      {
+        "name": "writers",
+        "type": "int"
+      },
+      {
+        "name": "updates",
+        "type": "int"
+      },
+      {
+        "name": "readers",
+        "type": "int"
+      },
+      {
+        "name": "snapshots",
+        "type": "int"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "java"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        2,
+        100,
+        2,
+        100
+      ],
+      "expected": [
+        "version=200",
+        "torn=0",
+        "monotonic=true",
+        "immutable=true",
+        "removed=201:null",
+        "empty=201"
+      ],
+      "explanation": "200 updates bump the version by one each; no reader ever sees a, b and c from different updates."
+    },
+    {
+      "args": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": [
+        "version=0",
+        "torn=0",
+        "monotonic=true",
+        "immutable=true",
+        "removed=1:null",
+        "empty=1"
+      ],
+      "explanation": "No threads: version 0; removing keep is update 1, and an empty update keeps version 1."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        1,
+        1,
+        0,
+        0
+      ],
+      "expected": [
+        "version=1",
+        "torn=0",
+        "monotonic=true",
+        "immutable=true",
+        "removed=2:null",
+        "empty=2"
+      ]
+    },
+    {
+      "args": [
+        0,
+        0,
+        3,
+        50
+      ],
+      "expected": [
+        "version=0",
+        "torn=0",
+        "monotonic=true",
+        "immutable=true",
+        "removed=1:null",
+        "empty=1"
+      ]
+    },
+    {
+      "args": [
+        6,
+        2000,
+        6,
+        2000
+      ],
+      "expected": [
+        "version=12000",
+        "torn=0",
+        "monotonic=true",
+        "immutable=true",
+        "removed=12001:null",
+        "empty=12001"
+      ]
+    },
+    {
+      "args": [
+        4,
+        500,
+        1,
+        2000
+      ],
+      "expected": [
+        "version=2000",
+        "torn=0",
+        "monotonic=true",
+        "immutable=true",
+        "removed=2001:null",
+        "empty=2001"
+      ]
+    },
+    {
+      "args": [
+        1,
+        2000,
+        6,
+        500
+      ],
+      "expected": [
+        "version=2000",
+        "torn=0",
+        "monotonic=true",
+        "immutable=true",
+        "removed=2001:null",
+        "empty=2001"
+      ]
+    },
+    {
+      "args": [
+        3,
+        0,
+        2,
+        10
+      ],
+      "expected": [
+        "version=0",
+        "torn=0",
+        "monotonic=true",
+        "immutable=true",
+        "removed=1:null",
+        "empty=1"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(k) per update/snapshot for k keys",
+  "reference_space_complexity": "O(k) per snapshot",
+  "optimal_approach": "Keep a HashMap and a long version guarded by one ReentrantReadWriteLock. update takes the write lock, applies every change (remove for null), increments the version once and returns it. snapshot and get take the read lock, so many readers run in parallel; snapshot returns new Snapshot(version, Map.copyOf(map)) (or Collections.unmodifiableMap(new HashMap<>(map))) built inside the lock so values and version belong together.",
+  "common_mistakes": [
+    "Applying the keys of one update under separate lock acquisitions, so readers see a torn update.",
+    "Reading the version and the values under two different lock acquisitions.",
+    "Returning the live map or a view of it from snapshot.",
+    "Incrementing the version once per key instead of once per update.",
+    "Using the read lock in update (a read lock does not exclude other readers or writers from each other's writes)."
+  ],
+  "hints": [
+    "Map.copyOf does not accept null values - build the snapshot from the map after removals."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "jv_rwlock_versioned_config"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Java",
+    "Concurrency",
+    "Multithreading"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "java": "import java.util.*;\nimport java.util.concurrent.locks.*;\n\nrecord Snapshot(long version, Map<String, String> values) {}\n\nclass VersionedConfig {\n    VersionedConfig(Map<String, String> initial) {\n        // TODO\n    }\n\n    long update(Map<String, String> changes) { return 0; }\n\n    Snapshot snapshot() { return new Snapshot(0, Map.of()); }\n\n    String get(String key) { return null; }\n\n    long version() { return 0; }\n}\n"
+  },
+  "drivers": {
+    "java": "class Driver {\n  static String[] stressConfig(int writers, int updates, int readers, int snapshots) {\n    java.util.Map<String, String> init = new java.util.HashMap<>();\n    init.put(\"a\", \"0\"); init.put(\"b\", \"0\"); init.put(\"c\", \"0\"); init.put(\"keep\", \"k\");\n    VersionedConfig cfg = new VersionedConfig(init);\n    init.put(\"a\", \"tampered\");\n    java.util.concurrent.atomic.AtomicInteger torn = new java.util.concurrent.atomic.AtomicInteger();\n    java.util.concurrent.atomic.AtomicBoolean monotonic = new java.util.concurrent.atomic.AtomicBoolean(true);\n    java.util.concurrent.atomic.AtomicBoolean immutable = new java.util.concurrent.atomic.AtomicBoolean(true);\n    java.util.concurrent.CountDownLatch gate = new java.util.concurrent.CountDownLatch(1);\n    java.util.List<Thread> ts = new java.util.ArrayList<>();\n    for (int w = 0; w < writers; w++) {\n      final int id = w;\n      ts.add(new Thread(() -> {\n        try { gate.await(); } catch (InterruptedException e) { return; }\n        for (int j = 0; j < updates; j++) {\n          String v = \"w\" + id + \"-\" + j;\n          java.util.Map<String, String> ch = new java.util.HashMap<>();\n          ch.put(\"a\", v); ch.put(\"b\", v); ch.put(\"c\", v);\n          cfg.update(ch);\n        }\n      }));\n    }\n    for (int r = 0; r < readers; r++) {\n      ts.add(new Thread(() -> {\n        try { gate.await(); } catch (InterruptedException e) { return; }\n        long last = -1;\n        for (int j = 0; j < snapshots; j++) {\n          Snapshot s = cfg.snapshot();\n          java.util.Map<String, String> m = s.values();\n          if (!java.util.Objects.equals(m.get(\"a\"), m.get(\"b\")) || !java.util.Objects.equals(m.get(\"b\"), m.get(\"c\"))) torn.incrementAndGet();\n          if (s.version() < last) monotonic.set(false);\n          last = s.version();\n          if (j == 0) { try { m.put(\"x\", \"y\"); immutable.set(false); } catch (UnsupportedOperationException e) { } }\n        }\n      }));\n    }\n    for (Thread t : ts) { t.setDaemon(true); t.start(); }\n    gate.countDown();\n    try {\n      long deadline = System.currentTimeMillis() + 7000;\n      for (Thread t : ts) { t.join(Math.max(1, deadline - System.currentTimeMillis())); if (t.isAlive()) return new String[] {\"timeout\"}; }\n    } catch (InterruptedException e) { return new String[] {\"interrupted\"}; }\n    java.util.List<String> out = new java.util.ArrayList<>();\n    out.add(\"version=\" + cfg.version());\n    out.add(\"torn=\" + torn.get());\n    out.add(\"monotonic=\" + monotonic.get());\n    out.add(\"immutable=\" + immutable.get());\n    java.util.Map<String, String> rm = new java.util.HashMap<>();\n    rm.put(\"keep\", null);\n    long v = cfg.update(rm);\n    out.add(\"removed=\" + v + \":\" + cfg.get(\"keep\"));\n    out.add(\"empty=\" + cfg.update(new java.util.HashMap<>()));\n    return out.toArray(new String[0]);\n  }\n}\n"
+  }
+}

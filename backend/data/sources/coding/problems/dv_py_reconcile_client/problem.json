@@ -1,0 +1,922 @@
+{
+  "id": "dv_py_reconcile_client",
+  "title": "Idempotent Resource Reconciler Against a Cloud Client",
+  "kind": "function",
+  "statement": "Write the core of a small provisioning tool in Python: `reconcile(client, desired, owner)` makes a cloud account match a desired state, the way Terraform or an operator's reconcile loop does. The tests use an in-memory fake client (no real cloud is involved).\n\n**Client API** (duck-typed object):\n\n- `client.list()` returns a list of `{\"name\": str, \"spec\": dict, \"tags\": dict}` for every existing resource. The provider may add server-side keys to `spec` (such as `id`).\n- `client.create(name, spec, tags)`, `client.update(name, spec)` (merges the given keys into the stored spec) and `client.delete(name)`. Any of them may raise an exception (quota, throttling, dependency violations).\n\n**Rules.** Call `client.list()` exactly once. A resource is *owned* when its `tags` contain `\"managed-by\": owner`.\n\n1. For every desired name that does not exist, call `create(name, spec, {\"managed-by\": owner})`.\n2. For every desired name that exists, it has *drifted* if any key of the desired spec is missing from the actual spec or has a different value (extra server-side keys are ignored). A drifted owned resource is updated with `update(name, desired_spec)`. A drifted resource that is not owned is never modified and is reported as a conflict.\n3. Every owned resource whose name is not desired is deleted. Resources that are not owned are never deleted.\n\nPerform all creates (names in ascending order), then all updates (ascending), then all deletes (ascending). A call that raises an exception is recorded as failed and the reconciliation continues. Do not modify the `desired` argument.\n\nReturn `{\"created\": [...], \"updated\": [...], \"deleted\": [...], \"conflicts\": [...], \"failed\": [...]}` - names whose call succeeded, conflicting names (ascending), and names whose call raised, in the order the calls were made.\n\nThe hidden tests run `reconcile` twice against the same fake cloud and compare both summaries, the exact sequence of client calls and the final cloud state: a correct reconciler is idempotent, so the second run only retries the calls that failed.",
+  "input_format": "The hidden driver passes a fake client, `desired` (dict name -> spec dict) and `owner` (string).",
+  "output_format": "The summary dictionary described above.",
+  "constraints": "At most 500 resources; names are ASCII; spec values are JSON scalars, lists or dicts compared with ==.",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "python",
+  "topics": [
+    "python",
+    "config_processing",
+    "hashing"
+  ],
+  "signature": {
+    "function": "check_reconcile",
+    "params": [
+      {
+        "name": "resources",
+        "type": "json"
+      },
+      {
+        "name": "desired",
+        "type": "json"
+      },
+      {
+        "name": "owner",
+        "type": "string"
+      },
+      {
+        "name": "failing",
+        "type": "string[]"
+      }
+    ],
+    "returns": "json"
+  },
+  "languages": [
+    "python"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          {
+            "name": "web",
+            "spec": {
+              "size": "m5.large",
+              "id": "i-1"
+            },
+            "tags": {
+              "managed-by": "ci"
+            }
+          },
+          {
+            "name": "old",
+            "spec": {
+              "size": "t3.micro"
+            },
+            "tags": {
+              "managed-by": "ci"
+            }
+          },
+          {
+            "name": "legacy",
+            "spec": {
+              "size": "t2.nano"
+            },
+            "tags": {}
+          }
+        ],
+        {
+          "web": {
+            "size": "m5.xlarge"
+          },
+          "db": {
+            "size": "r6g.large"
+          }
+        },
+        "ci",
+        []
+      ],
+      "expected": {
+        "first": {
+          "created": [
+            "db"
+          ],
+          "updated": [
+            "web"
+          ],
+          "deleted": [
+            "old"
+          ],
+          "conflicts": [],
+          "failed": []
+        },
+        "calls": [
+          "list",
+          "create db",
+          "update web",
+          "delete old"
+        ],
+        "second": {
+          "created": [],
+          "updated": [],
+          "deleted": [],
+          "conflicts": [],
+          "failed": []
+        },
+        "second_calls": [
+          "list"
+        ],
+        "final": [
+          [
+            "db",
+            {
+              "size": "r6g.large",
+              "id": "id-db"
+            },
+            {
+              "managed-by": "ci"
+            }
+          ],
+          [
+            "legacy",
+            {
+              "size": "t2.nano"
+            },
+            {}
+          ],
+          [
+            "web",
+            {
+              "size": "m5.xlarge",
+              "id": "i-1"
+            },
+            {
+              "managed-by": "ci"
+            }
+          ]
+        ],
+        "desired_untouched": true
+      },
+      "explanation": "db is created, web drifted and is owned so it is updated (its server-side `id` is kept), old is owned and no longer desired so it is deleted, legacy is not owned and is left alone. The second run makes no changes."
+    },
+    {
+      "args": [
+        [
+          {
+            "name": "bucket",
+            "spec": {
+              "versioning": true,
+              "arn": "arn:x"
+            },
+            "tags": {
+              "managed-by": "team-b"
+            }
+          }
+        ],
+        {
+          "bucket": {
+            "versioning": false
+          },
+          "queue": {
+            "fifo": true
+          }
+        },
+        "team-a",
+        [
+          "queue"
+        ]
+      ],
+      "expected": {
+        "first": {
+          "created": [],
+          "updated": [],
+          "deleted": [],
+          "conflicts": [
+            "bucket"
+          ],
+          "failed": [
+            "queue"
+          ]
+        },
+        "calls": [
+          "list",
+          "create queue"
+        ],
+        "second": {
+          "created": [],
+          "updated": [],
+          "deleted": [],
+          "conflicts": [
+            "bucket"
+          ],
+          "failed": [
+            "queue"
+          ]
+        },
+        "second_calls": [
+          "list",
+          "create queue"
+        ],
+        "final": [
+          [
+            "bucket",
+            {
+              "versioning": true,
+              "arn": "arn:x"
+            },
+            {
+              "managed-by": "team-b"
+            }
+          ]
+        ],
+        "desired_untouched": true
+      },
+      "explanation": "bucket drifted but belongs to team-b: conflict. Creating queue raises, so it is reported as failed and retried (and fails again) on the second run."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [],
+        {},
+        "ci",
+        []
+      ],
+      "expected": {
+        "first": {
+          "created": [],
+          "updated": [],
+          "deleted": [],
+          "conflicts": [],
+          "failed": []
+        },
+        "calls": [
+          "list"
+        ],
+        "second": {
+          "created": [],
+          "updated": [],
+          "deleted": [],
+          "conflicts": [],
+          "failed": []
+        },
+        "second_calls": [
+          "list"
+        ],
+        "final": [],
+        "desired_untouched": true
+      }
+    },
+    {
+      "args": [
+        [],
+        {
+          "b": {
+            "x": 1
+          },
+          "a": {
+            "x": 2
+          },
+          "c": {}
+        },
+        "ci",
+        []
+      ],
+      "expected": {
+        "first": {
+          "created": [
+            "a",
+            "b",
+            "c"
+          ],
+          "updated": [],
+          "deleted": [],
+          "conflicts": [],
+          "failed": []
+        },
+        "calls": [
+          "list",
+          "create a",
+          "create b",
+          "create c"
+        ],
+        "second": {
+          "created": [],
+          "updated": [],
+          "deleted": [],
+          "conflicts": [],
+          "failed": []
+        },
+        "second_calls": [
+          "list"
+        ],
+        "final": [
+          [
+            "a",
+            {
+              "x": 2,
+              "id": "id-a"
+            },
+            {
+              "managed-by": "ci"
+            }
+          ],
+          [
+            "b",
+            {
+              "x": 1,
+              "id": "id-b"
+            },
+            {
+              "managed-by": "ci"
+            }
+          ],
+          [
+            "c",
+            {
+              "id": "id-c"
+            },
+            {
+              "managed-by": "ci"
+            }
+          ]
+        ],
+        "desired_untouched": true
+      }
+    },
+    {
+      "args": [
+        [
+          {
+            "name": "a",
+            "spec": {
+              "x": 1,
+              "id": "1"
+            },
+            "tags": {
+              "managed-by": "ci"
+            }
+          },
+          {
+            "name": "b",
+            "spec": {
+              "x": 1
+            },
+            "tags": {
+              "managed-by": "ci"
+            }
+          }
+        ],
+        {
+          "a": {
+            "x": 1
+          },
+          "b": {
+            "x": 1,
+            "y": null
+          }
+        },
+        "ci",
+        []
+      ],
+      "expected": {
+        "first": {
+          "created": [],
+          "updated": [
+            "b"
+          ],
+          "deleted": [],
+          "conflicts": [],
+          "failed": []
+        },
+        "calls": [
+          "list",
+          "update b"
+        ],
+        "second": {
+          "created": [],
+          "updated": [],
+          "deleted": [],
+          "conflicts": [],
+          "failed": []
+        },
+        "second_calls": [
+          "list"
+        ],
+        "final": [
+          [
+            "a",
+            {
+              "x": 1,
+              "id": "1"
+            },
+            {
+              "managed-by": "ci"
+            }
+          ],
+          [
+            "b",
+            {
+              "x": 1,
+              "y": null
+            },
+            {
+              "managed-by": "ci"
+            }
+          ]
+        ],
+        "desired_untouched": true
+      }
+    },
+    {
+      "args": [
+        [
+          {
+            "name": "a",
+            "spec": {
+              "x": 1
+            },
+            "tags": {
+              "managed-by": "other"
+            }
+          },
+          {
+            "name": "b",
+            "spec": {
+              "x": 1
+            },
+            "tags": {
+              "managed-by": "other"
+            }
+          },
+          {
+            "name": "c",
+            "spec": {
+              "x": 1
+            },
+            "tags": {}
+          }
+        ],
+        {
+          "a": {
+            "x": 1
+          },
+          "b": {
+            "x": "1"
+          }
+        },
+        "ci",
+        []
+      ],
+      "expected": {
+        "first": {
+          "created": [],
+          "updated": [],
+          "deleted": [],
+          "conflicts": [
+            "b"
+          ],
+          "failed": []
+        },
+        "calls": [
+          "list"
+        ],
+        "second": {
+          "created": [],
+          "updated": [],
+          "deleted": [],
+          "conflicts": [
+            "b"
+          ],
+          "failed": []
+        },
+        "second_calls": [
+          "list"
+        ],
+        "final": [
+          [
+            "a",
+            {
+              "x": 1
+            },
+            {
+              "managed-by": "other"
+            }
+          ],
+          [
+            "b",
+            {
+              "x": 1
+            },
+            {
+              "managed-by": "other"
+            }
+          ],
+          [
+            "c",
+            {
+              "x": 1
+            },
+            {}
+          ]
+        ],
+        "desired_untouched": true
+      }
+    },
+    {
+      "args": [
+        [
+          {
+            "name": "u",
+            "spec": {
+              "n": 1
+            },
+            "tags": {
+              "managed-by": "ci"
+            }
+          },
+          {
+            "name": "d",
+            "spec": {
+              "n": 1
+            },
+            "tags": {
+              "managed-by": "ci"
+            }
+          },
+          {
+            "name": "keep",
+            "spec": {
+              "n": 1
+            },
+            "tags": {
+              "managed-by": "ci"
+            }
+          }
+        ],
+        {
+          "u": {
+            "n": 2
+          },
+          "c": {
+            "n": 3
+          },
+          "keep": {
+            "n": 1
+          }
+        },
+        "ci",
+        [
+          "u",
+          "d",
+          "c"
+        ]
+      ],
+      "expected": {
+        "first": {
+          "created": [],
+          "updated": [],
+          "deleted": [],
+          "conflicts": [],
+          "failed": [
+            "c",
+            "u",
+            "d"
+          ]
+        },
+        "calls": [
+          "list",
+          "create c",
+          "update u",
+          "delete d"
+        ],
+        "second": {
+          "created": [],
+          "updated": [],
+          "deleted": [],
+          "conflicts": [],
+          "failed": [
+            "c",
+            "u",
+            "d"
+          ]
+        },
+        "second_calls": [
+          "list",
+          "create c",
+          "update u",
+          "delete d"
+        ],
+        "final": [
+          [
+            "d",
+            {
+              "n": 1
+            },
+            {
+              "managed-by": "ci"
+            }
+          ],
+          [
+            "keep",
+            {
+              "n": 1
+            },
+            {
+              "managed-by": "ci"
+            }
+          ],
+          [
+            "u",
+            {
+              "n": 1
+            },
+            {
+              "managed-by": "ci"
+            }
+          ]
+        ],
+        "desired_untouched": true
+      }
+    },
+    {
+      "args": [
+        [
+          {
+            "name": "net",
+            "spec": {
+              "cidr": "10.0.0.0/16",
+              "tags": {
+                "env": "dev"
+              }
+            },
+            "tags": {
+              "managed-by": "ci"
+            }
+          }
+        ],
+        {
+          "net": {
+            "tags": {
+              "env": "prod"
+            }
+          },
+          "sg": {
+            "rules": [
+              22,
+              443
+            ]
+          }
+        },
+        "ci",
+        []
+      ],
+      "expected": {
+        "first": {
+          "created": [
+            "sg"
+          ],
+          "updated": [
+            "net"
+          ],
+          "deleted": [],
+          "conflicts": [],
+          "failed": []
+        },
+        "calls": [
+          "list",
+          "create sg",
+          "update net"
+        ],
+        "second": {
+          "created": [],
+          "updated": [],
+          "deleted": [],
+          "conflicts": [],
+          "failed": []
+        },
+        "second_calls": [
+          "list"
+        ],
+        "final": [
+          [
+            "net",
+            {
+              "cidr": "10.0.0.0/16",
+              "tags": {
+                "env": "prod"
+              }
+            },
+            {
+              "managed-by": "ci"
+            }
+          ],
+          [
+            "sg",
+            {
+              "rules": [
+                22,
+                443
+              ],
+              "id": "id-sg"
+            },
+            {
+              "managed-by": "ci"
+            }
+          ]
+        ],
+        "desired_untouched": true
+      }
+    },
+    {
+      "args": [
+        [
+          {
+            "name": "z",
+            "spec": {},
+            "tags": {
+              "managed-by": "ci"
+            }
+          },
+          {
+            "name": "y",
+            "spec": {},
+            "tags": {
+              "managed-by": "ci"
+            }
+          },
+          {
+            "name": "x",
+            "spec": {},
+            "tags": {
+              "managed-by": "ci"
+            }
+          }
+        ],
+        {},
+        "ci",
+        [
+          "y"
+        ]
+      ],
+      "expected": {
+        "first": {
+          "created": [],
+          "updated": [],
+          "deleted": [
+            "x",
+            "z"
+          ],
+          "conflicts": [],
+          "failed": [
+            "y"
+          ]
+        },
+        "calls": [
+          "list",
+          "delete x",
+          "delete y",
+          "delete z"
+        ],
+        "second": {
+          "created": [],
+          "updated": [],
+          "deleted": [],
+          "conflicts": [],
+          "failed": [
+            "y"
+          ]
+        },
+        "second_calls": [
+          "list",
+          "delete y"
+        ],
+        "final": [
+          [
+            "y",
+            {},
+            {
+              "managed-by": "ci"
+            }
+          ]
+        ],
+        "desired_untouched": true
+      }
+    },
+    {
+      "args": [
+        [
+          {
+            "name": "w",
+            "spec": {
+              "a": 1
+            },
+            "tags": {
+              "managed-by": "ci",
+              "team": "ops"
+            }
+          },
+          {
+            "name": "v",
+            "spec": {
+              "a": [
+                1,
+                2
+              ]
+            },
+            "tags": {
+              "managed-by": "ci"
+            }
+          }
+        ],
+        {
+          "w": {
+            "a": 1
+          },
+          "v": {
+            "a": [
+              2,
+              1
+            ]
+          }
+        },
+        "ci",
+        []
+      ],
+      "expected": {
+        "first": {
+          "created": [],
+          "updated": [
+            "v"
+          ],
+          "deleted": [],
+          "conflicts": [],
+          "failed": []
+        },
+        "calls": [
+          "list",
+          "update v"
+        ],
+        "second": {
+          "created": [],
+          "updated": [],
+          "deleted": [],
+          "conflicts": [],
+          "failed": []
+        },
+        "second_calls": [
+          "list"
+        ],
+        "final": [
+          [
+            "v",
+            {
+              "a": [
+                2,
+                1
+              ]
+            },
+            {
+              "managed-by": "ci"
+            }
+          ],
+          [
+            "w",
+            {
+              "a": 1
+            },
+            {
+              "managed-by": "ci",
+              "team": "ops"
+            }
+          ]
+        ],
+        "desired_untouched": true
+      }
+    }
+  ],
+  "reference_time_complexity": "O(n log n)",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Index the single `list()` result by name, then derive three ordered work lists: missing desired names, drifted names (split into owned updates and foreign conflicts), and owned names that are no longer desired. Wrap each mutating call in `try/except Exception` so one failure does not stop the run, and compare only the keys present in the desired spec so server-side defaults never cause perpetual updates.",
+  "common_mistakes": [
+    "Comparing whole spec dicts, so server-added keys such as `id` cause an update on every run (not idempotent).",
+    "Deleting or updating resources that are not tagged with this owner.",
+    "Calling `list()` again per resource or catching BaseException.",
+    "Stopping at the first failing call instead of recording it and continuing.",
+    "Passing the caller's desired dict to the client and mutating it."
+  ],
+  "hints": [
+    "Drift = any desired key whose actual value differs or is missing.",
+    "Use try/except/else so a name is recorded exactly once."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "dv_py_reconcile_client"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Infrastructure as Code"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "python": "def reconcile(client, desired, owner):\n    \"\"\"Make the cloud match `desired` (name -> spec dict) for resources owned by `owner`.\n\n    client.list() -> list of {\"name\": str, \"spec\": dict, \"tags\": dict}\n    client.create(name, spec, tags), client.update(name, spec), client.delete(name)\n    Return {\"created\": [...], \"updated\": [...], \"deleted\": [...], \"conflicts\": [...], \"failed\": [...]}.\n    \"\"\"\n    raise NotImplementedError\n"
+  },
+  "drivers": {
+    "python": "import copy as _copy\n\n\nclass _FakeCloud:\n    def __init__(self, resources, failing):\n        self.state = {}\n        for r in resources:\n            self.state[r[\"name\"]] = {\"spec\": dict(r[\"spec\"]), \"tags\": dict(r.get(\"tags\") or {})}\n        self.failing = set(failing)\n        self.calls = []\n\n    def list(self):\n        self.calls.append(\"list\")\n        return [{\"name\": n, \"spec\": dict(r[\"spec\"]), \"tags\": dict(r[\"tags\"])} for n, r in sorted(self.state.items())]\n\n    def create(self, name, spec, tags):\n        self.calls.append(\"create \" + name)\n        if name in self.failing:\n            raise RuntimeError(\"quota exceeded\")\n        if name in self.state:\n            raise ValueError(\"already exists\")\n        self.state[name] = {\"spec\": dict(spec, id=\"id-\" + name), \"tags\": dict(tags)}\n\n    def update(self, name, spec):\n        self.calls.append(\"update \" + name)\n        if name in self.failing:\n            raise RuntimeError(\"throttled\")\n        if name not in self.state:\n            raise KeyError(name)\n        self.state[name][\"spec\"].update(spec)\n\n    def delete(self, name):\n        self.calls.append(\"delete \" + name)\n        if name in self.failing:\n            raise RuntimeError(\"dependency violation\")\n        del self.state[name]\n\n\ndef check_reconcile(resources, desired, owner, failing):\n    cloud = _FakeCloud(resources, failing)\n    want = _copy.deepcopy(desired)\n    first = reconcile(cloud, want, owner)\n    calls = cloud.calls\n    cloud.calls = []\n    second = reconcile(cloud, want, owner)\n    final = [[n, r[\"spec\"], r[\"tags\"]] for n, r in sorted(cloud.state.items())]\n    return {\"first\": first, \"calls\": calls, \"second\": second, \"second_calls\": cloud.calls,\n            \"final\": final, \"desired_untouched\": want == desired}\n"
+  }
+}

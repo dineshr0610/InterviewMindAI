@@ -1,0 +1,1355 @@
+{
+  "id": "py_async_bounded_fetch",
+  "title": "Concurrency-Limited Async Fetch With Semaphore",
+  "kind": "function",
+  "statement": "A crawler must fetch many URLs with `asyncio`, but the upstream allows only `limit` requests in flight.\nWrite `async def fetch_all(client, urls, limit)`:\n\n- `client.get(url)` is a coroutine returning the body (a string) or raising an exception.\n- Run the requests **concurrently**, never more than `limit` at the same time (`asyncio.Semaphore` is the usual tool):\n  start them all up front so that the peak number in flight is `min(limit, number of distinct URLs)`.\n  `limit < 1` raises `ValueError`.\n- A URL that appears several times is requested **once**; every occurrence gets the same result.\n- One failing request must not cancel or affect the others.\n- Return a list with one entry per input URL, **in input order**: `{\"url\": u, \"ok\": True, \"body\": body}` or\n  `{\"url\": u, \"ok\": False, \"error\": \"<exception class name>\"}`.\n\nThe hidden checker's fake client tracks how many requests are in flight. Requests yield to the event loop a few times\n(more for URLs containing `slow`), URLs containing `bad` raise `ConnectionError`, URLs containing `late` raise\n`TimeoutError`. It reports the results, the maximum number of concurrent requests and how many times each URL was\nrequested.\n",
+  "description": null,
+  "input_format": "urls: list of strings; limit: integer",
+  "output_format": "object {\"results\": list, \"max_in_flight\": int, \"calls\": {url: count}} or \"ValueError\"",
+  "constraints": "0 <= len(urls) <= 500; -1 <= limit <= 100",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 25,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "concurrency",
+  "topics": [
+    "concurrency",
+    "python",
+    "rest_api"
+  ],
+  "signature": {
+    "function": "run_fetch",
+    "params": [
+      {
+        "name": "urls",
+        "type": "string[]"
+      },
+      {
+        "name": "limit",
+        "type": "int"
+      }
+    ],
+    "returns": "json"
+  },
+  "languages": [
+    "python"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "a",
+          "slow-b",
+          "bad-c",
+          "d",
+          "a"
+        ],
+        2
+      ],
+      "expected": {
+        "results": [
+          {
+            "url": "a",
+            "ok": true,
+            "body": "<a>"
+          },
+          {
+            "url": "slow-b",
+            "ok": true,
+            "body": "<slow-b>"
+          },
+          {
+            "url": "bad-c",
+            "ok": false,
+            "error": "ConnectionError"
+          },
+          {
+            "url": "d",
+            "ok": true,
+            "body": "<d>"
+          },
+          {
+            "url": "a",
+            "ok": true,
+            "body": "<a>"
+          }
+        ],
+        "max_in_flight": 2,
+        "calls": {
+          "a": 1,
+          "slow-b": 1,
+          "bad-c": 1,
+          "d": 1
+        }
+      },
+      "explanation": "At most two requests run at once. bad-c fails with ConnectionError without affecting the others, and the repeated 'a' is requested only once but appears twice in the output, in input order."
+    },
+    {
+      "args": [
+        [
+          "x"
+        ],
+        0
+      ],
+      "expected": "ValueError",
+      "explanation": "limit must be at least 1."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [],
+        3
+      ],
+      "expected": {
+        "results": [],
+        "max_in_flight": 0,
+        "calls": {}
+      }
+    },
+    {
+      "args": [
+        [
+          "u0",
+          "u1",
+          "u2",
+          "u3",
+          "u4",
+          "u5",
+          "u6",
+          "u7",
+          "u8",
+          "u9"
+        ],
+        3
+      ],
+      "expected": {
+        "results": [
+          {
+            "url": "u0",
+            "ok": true,
+            "body": "<u0>"
+          },
+          {
+            "url": "u1",
+            "ok": true,
+            "body": "<u1>"
+          },
+          {
+            "url": "u2",
+            "ok": true,
+            "body": "<u2>"
+          },
+          {
+            "url": "u3",
+            "ok": true,
+            "body": "<u3>"
+          },
+          {
+            "url": "u4",
+            "ok": true,
+            "body": "<u4>"
+          },
+          {
+            "url": "u5",
+            "ok": true,
+            "body": "<u5>"
+          },
+          {
+            "url": "u6",
+            "ok": true,
+            "body": "<u6>"
+          },
+          {
+            "url": "u7",
+            "ok": true,
+            "body": "<u7>"
+          },
+          {
+            "url": "u8",
+            "ok": true,
+            "body": "<u8>"
+          },
+          {
+            "url": "u9",
+            "ok": true,
+            "body": "<u9>"
+          }
+        ],
+        "max_in_flight": 3,
+        "calls": {
+          "u0": 1,
+          "u1": 1,
+          "u2": 1,
+          "u3": 1,
+          "u4": 1,
+          "u5": 1,
+          "u6": 1,
+          "u7": 1,
+          "u8": 1,
+          "u9": 1
+        }
+      }
+    },
+    {
+      "args": [
+        [
+          "u0",
+          "u1",
+          "u2",
+          "u3"
+        ],
+        10
+      ],
+      "expected": {
+        "results": [
+          {
+            "url": "u0",
+            "ok": true,
+            "body": "<u0>"
+          },
+          {
+            "url": "u1",
+            "ok": true,
+            "body": "<u1>"
+          },
+          {
+            "url": "u2",
+            "ok": true,
+            "body": "<u2>"
+          },
+          {
+            "url": "u3",
+            "ok": true,
+            "body": "<u3>"
+          }
+        ],
+        "max_in_flight": 4,
+        "calls": {
+          "u0": 1,
+          "u1": 1,
+          "u2": 1,
+          "u3": 1
+        }
+      }
+    },
+    {
+      "args": [
+        [
+          "late-1",
+          "bad-2",
+          "slow-3",
+          "late-1",
+          "ok"
+        ],
+        1
+      ],
+      "expected": {
+        "results": [
+          {
+            "url": "late-1",
+            "ok": false,
+            "error": "TimeoutError"
+          },
+          {
+            "url": "bad-2",
+            "ok": false,
+            "error": "ConnectionError"
+          },
+          {
+            "url": "slow-3",
+            "ok": true,
+            "body": "<slow-3>"
+          },
+          {
+            "url": "late-1",
+            "ok": false,
+            "error": "TimeoutError"
+          },
+          {
+            "url": "ok",
+            "ok": true,
+            "body": "<ok>"
+          }
+        ],
+        "max_in_flight": 1,
+        "calls": {
+          "late-1": 1,
+          "bad-2": 1,
+          "slow-3": 1,
+          "ok": 1
+        }
+      }
+    },
+    {
+      "args": [
+        [
+          "s",
+          "s",
+          "s",
+          "s"
+        ],
+        4
+      ],
+      "expected": {
+        "results": [
+          {
+            "url": "s",
+            "ok": true,
+            "body": "<s>"
+          },
+          {
+            "url": "s",
+            "ok": true,
+            "body": "<s>"
+          },
+          {
+            "url": "s",
+            "ok": true,
+            "body": "<s>"
+          },
+          {
+            "url": "s",
+            "ok": true,
+            "body": "<s>"
+          }
+        ],
+        "max_in_flight": 1,
+        "calls": {
+          "s": 1
+        }
+      }
+    },
+    {
+      "args": [
+        [
+          "bad-0",
+          "slow-1",
+          "slow-2",
+          "bad-3",
+          "slow-4",
+          "slow-5",
+          "bad-6",
+          "slow-7",
+          "slow-8",
+          "bad-9",
+          "slow-10",
+          "slow-11",
+          "bad-12",
+          "slow-13",
+          "slow-14",
+          "bad-15",
+          "slow-16",
+          "slow-17",
+          "bad-18",
+          "slow-19",
+          "slow-20",
+          "bad-21",
+          "slow-22",
+          "slow-23",
+          "bad-24",
+          "slow-25",
+          "slow-26",
+          "bad-27",
+          "slow-28",
+          "slow-29"
+        ],
+        5
+      ],
+      "expected": {
+        "results": [
+          {
+            "url": "bad-0",
+            "ok": false,
+            "error": "ConnectionError"
+          },
+          {
+            "url": "slow-1",
+            "ok": true,
+            "body": "<slow-1>"
+          },
+          {
+            "url": "slow-2",
+            "ok": true,
+            "body": "<slow-2>"
+          },
+          {
+            "url": "bad-3",
+            "ok": false,
+            "error": "ConnectionError"
+          },
+          {
+            "url": "slow-4",
+            "ok": true,
+            "body": "<slow-4>"
+          },
+          {
+            "url": "slow-5",
+            "ok": true,
+            "body": "<slow-5>"
+          },
+          {
+            "url": "bad-6",
+            "ok": false,
+            "error": "ConnectionError"
+          },
+          {
+            "url": "slow-7",
+            "ok": true,
+            "body": "<slow-7>"
+          },
+          {
+            "url": "slow-8",
+            "ok": true,
+            "body": "<slow-8>"
+          },
+          {
+            "url": "bad-9",
+            "ok": false,
+            "error": "ConnectionError"
+          },
+          {
+            "url": "slow-10",
+            "ok": true,
+            "body": "<slow-10>"
+          },
+          {
+            "url": "slow-11",
+            "ok": true,
+            "body": "<slow-11>"
+          },
+          {
+            "url": "bad-12",
+            "ok": false,
+            "error": "ConnectionError"
+          },
+          {
+            "url": "slow-13",
+            "ok": true,
+            "body": "<slow-13>"
+          },
+          {
+            "url": "slow-14",
+            "ok": true,
+            "body": "<slow-14>"
+          },
+          {
+            "url": "bad-15",
+            "ok": false,
+            "error": "ConnectionError"
+          },
+          {
+            "url": "slow-16",
+            "ok": true,
+            "body": "<slow-16>"
+          },
+          {
+            "url": "slow-17",
+            "ok": true,
+            "body": "<slow-17>"
+          },
+          {
+            "url": "bad-18",
+            "ok": false,
+            "error": "ConnectionError"
+          },
+          {
+            "url": "slow-19",
+            "ok": true,
+            "body": "<slow-19>"
+          },
+          {
+            "url": "slow-20",
+            "ok": true,
+            "body": "<slow-20>"
+          },
+          {
+            "url": "bad-21",
+            "ok": false,
+            "error": "ConnectionError"
+          },
+          {
+            "url": "slow-22",
+            "ok": true,
+            "body": "<slow-22>"
+          },
+          {
+            "url": "slow-23",
+            "ok": true,
+            "body": "<slow-23>"
+          },
+          {
+            "url": "bad-24",
+            "ok": false,
+            "error": "ConnectionError"
+          },
+          {
+            "url": "slow-25",
+            "ok": true,
+            "body": "<slow-25>"
+          },
+          {
+            "url": "slow-26",
+            "ok": true,
+            "body": "<slow-26>"
+          },
+          {
+            "url": "bad-27",
+            "ok": false,
+            "error": "ConnectionError"
+          },
+          {
+            "url": "slow-28",
+            "ok": true,
+            "body": "<slow-28>"
+          },
+          {
+            "url": "slow-29",
+            "ok": true,
+            "body": "<slow-29>"
+          }
+        ],
+        "max_in_flight": 5,
+        "calls": {
+          "bad-0": 1,
+          "slow-1": 1,
+          "slow-2": 1,
+          "bad-3": 1,
+          "slow-4": 1,
+          "slow-5": 1,
+          "bad-6": 1,
+          "slow-7": 1,
+          "slow-8": 1,
+          "bad-9": 1,
+          "slow-10": 1,
+          "slow-11": 1,
+          "bad-12": 1,
+          "slow-13": 1,
+          "slow-14": 1,
+          "bad-15": 1,
+          "slow-16": 1,
+          "slow-17": 1,
+          "bad-18": 1,
+          "slow-19": 1,
+          "slow-20": 1,
+          "bad-21": 1,
+          "slow-22": 1,
+          "slow-23": 1,
+          "bad-24": 1,
+          "slow-25": 1,
+          "slow-26": 1,
+          "bad-27": 1,
+          "slow-28": 1,
+          "slow-29": 1
+        }
+      }
+    },
+    {
+      "args": [
+        [
+          "ürl",
+          "ok"
+        ],
+        -1
+      ],
+      "expected": "ValueError"
+    },
+    {
+      "args": [
+        [
+          "p0",
+          "p1",
+          "p2",
+          "p3",
+          "p4",
+          "p5",
+          "p6",
+          "p7",
+          "p8",
+          "p9",
+          "p10",
+          "p11",
+          "p12",
+          "p13",
+          "p14",
+          "p15",
+          "p16",
+          "p17",
+          "p18",
+          "p19",
+          "p20",
+          "p21",
+          "p22",
+          "p23",
+          "p24",
+          "p0",
+          "p1",
+          "p2",
+          "p3",
+          "p4",
+          "p5",
+          "p6",
+          "p7",
+          "p8",
+          "p9",
+          "p10",
+          "p11",
+          "p12",
+          "p13",
+          "p14",
+          "p15",
+          "p16",
+          "p17",
+          "p18",
+          "p19",
+          "p20",
+          "p21",
+          "p22",
+          "p23",
+          "p24",
+          "p0",
+          "p1",
+          "p2",
+          "p3",
+          "p4",
+          "p5",
+          "p6",
+          "p7",
+          "p8",
+          "p9",
+          "p10",
+          "p11",
+          "p12",
+          "p13",
+          "p14",
+          "p15",
+          "p16",
+          "p17",
+          "p18",
+          "p19",
+          "p20",
+          "p21",
+          "p22",
+          "p23",
+          "p24",
+          "p0",
+          "p1",
+          "p2",
+          "p3",
+          "p4",
+          "p5",
+          "p6",
+          "p7",
+          "p8",
+          "p9",
+          "p10",
+          "p11",
+          "p12",
+          "p13",
+          "p14",
+          "p15",
+          "p16",
+          "p17",
+          "p18",
+          "p19",
+          "p20",
+          "p21",
+          "p22",
+          "p23",
+          "p24",
+          "p0",
+          "p1",
+          "p2",
+          "p3",
+          "p4",
+          "p5",
+          "p6",
+          "p7",
+          "p8",
+          "p9",
+          "p10",
+          "p11",
+          "p12",
+          "p13",
+          "p14",
+          "p15",
+          "p16",
+          "p17",
+          "p18",
+          "p19"
+        ],
+        7
+      ],
+      "expected": {
+        "results": [
+          {
+            "url": "p0",
+            "ok": true,
+            "body": "<p0>"
+          },
+          {
+            "url": "p1",
+            "ok": true,
+            "body": "<p1>"
+          },
+          {
+            "url": "p2",
+            "ok": true,
+            "body": "<p2>"
+          },
+          {
+            "url": "p3",
+            "ok": true,
+            "body": "<p3>"
+          },
+          {
+            "url": "p4",
+            "ok": true,
+            "body": "<p4>"
+          },
+          {
+            "url": "p5",
+            "ok": true,
+            "body": "<p5>"
+          },
+          {
+            "url": "p6",
+            "ok": true,
+            "body": "<p6>"
+          },
+          {
+            "url": "p7",
+            "ok": true,
+            "body": "<p7>"
+          },
+          {
+            "url": "p8",
+            "ok": true,
+            "body": "<p8>"
+          },
+          {
+            "url": "p9",
+            "ok": true,
+            "body": "<p9>"
+          },
+          {
+            "url": "p10",
+            "ok": true,
+            "body": "<p10>"
+          },
+          {
+            "url": "p11",
+            "ok": true,
+            "body": "<p11>"
+          },
+          {
+            "url": "p12",
+            "ok": true,
+            "body": "<p12>"
+          },
+          {
+            "url": "p13",
+            "ok": true,
+            "body": "<p13>"
+          },
+          {
+            "url": "p14",
+            "ok": true,
+            "body": "<p14>"
+          },
+          {
+            "url": "p15",
+            "ok": true,
+            "body": "<p15>"
+          },
+          {
+            "url": "p16",
+            "ok": true,
+            "body": "<p16>"
+          },
+          {
+            "url": "p17",
+            "ok": true,
+            "body": "<p17>"
+          },
+          {
+            "url": "p18",
+            "ok": true,
+            "body": "<p18>"
+          },
+          {
+            "url": "p19",
+            "ok": true,
+            "body": "<p19>"
+          },
+          {
+            "url": "p20",
+            "ok": true,
+            "body": "<p20>"
+          },
+          {
+            "url": "p21",
+            "ok": true,
+            "body": "<p21>"
+          },
+          {
+            "url": "p22",
+            "ok": true,
+            "body": "<p22>"
+          },
+          {
+            "url": "p23",
+            "ok": true,
+            "body": "<p23>"
+          },
+          {
+            "url": "p24",
+            "ok": true,
+            "body": "<p24>"
+          },
+          {
+            "url": "p0",
+            "ok": true,
+            "body": "<p0>"
+          },
+          {
+            "url": "p1",
+            "ok": true,
+            "body": "<p1>"
+          },
+          {
+            "url": "p2",
+            "ok": true,
+            "body": "<p2>"
+          },
+          {
+            "url": "p3",
+            "ok": true,
+            "body": "<p3>"
+          },
+          {
+            "url": "p4",
+            "ok": true,
+            "body": "<p4>"
+          },
+          {
+            "url": "p5",
+            "ok": true,
+            "body": "<p5>"
+          },
+          {
+            "url": "p6",
+            "ok": true,
+            "body": "<p6>"
+          },
+          {
+            "url": "p7",
+            "ok": true,
+            "body": "<p7>"
+          },
+          {
+            "url": "p8",
+            "ok": true,
+            "body": "<p8>"
+          },
+          {
+            "url": "p9",
+            "ok": true,
+            "body": "<p9>"
+          },
+          {
+            "url": "p10",
+            "ok": true,
+            "body": "<p10>"
+          },
+          {
+            "url": "p11",
+            "ok": true,
+            "body": "<p11>"
+          },
+          {
+            "url": "p12",
+            "ok": true,
+            "body": "<p12>"
+          },
+          {
+            "url": "p13",
+            "ok": true,
+            "body": "<p13>"
+          },
+          {
+            "url": "p14",
+            "ok": true,
+            "body": "<p14>"
+          },
+          {
+            "url": "p15",
+            "ok": true,
+            "body": "<p15>"
+          },
+          {
+            "url": "p16",
+            "ok": true,
+            "body": "<p16>"
+          },
+          {
+            "url": "p17",
+            "ok": true,
+            "body": "<p17>"
+          },
+          {
+            "url": "p18",
+            "ok": true,
+            "body": "<p18>"
+          },
+          {
+            "url": "p19",
+            "ok": true,
+            "body": "<p19>"
+          },
+          {
+            "url": "p20",
+            "ok": true,
+            "body": "<p20>"
+          },
+          {
+            "url": "p21",
+            "ok": true,
+            "body": "<p21>"
+          },
+          {
+            "url": "p22",
+            "ok": true,
+            "body": "<p22>"
+          },
+          {
+            "url": "p23",
+            "ok": true,
+            "body": "<p23>"
+          },
+          {
+            "url": "p24",
+            "ok": true,
+            "body": "<p24>"
+          },
+          {
+            "url": "p0",
+            "ok": true,
+            "body": "<p0>"
+          },
+          {
+            "url": "p1",
+            "ok": true,
+            "body": "<p1>"
+          },
+          {
+            "url": "p2",
+            "ok": true,
+            "body": "<p2>"
+          },
+          {
+            "url": "p3",
+            "ok": true,
+            "body": "<p3>"
+          },
+          {
+            "url": "p4",
+            "ok": true,
+            "body": "<p4>"
+          },
+          {
+            "url": "p5",
+            "ok": true,
+            "body": "<p5>"
+          },
+          {
+            "url": "p6",
+            "ok": true,
+            "body": "<p6>"
+          },
+          {
+            "url": "p7",
+            "ok": true,
+            "body": "<p7>"
+          },
+          {
+            "url": "p8",
+            "ok": true,
+            "body": "<p8>"
+          },
+          {
+            "url": "p9",
+            "ok": true,
+            "body": "<p9>"
+          },
+          {
+            "url": "p10",
+            "ok": true,
+            "body": "<p10>"
+          },
+          {
+            "url": "p11",
+            "ok": true,
+            "body": "<p11>"
+          },
+          {
+            "url": "p12",
+            "ok": true,
+            "body": "<p12>"
+          },
+          {
+            "url": "p13",
+            "ok": true,
+            "body": "<p13>"
+          },
+          {
+            "url": "p14",
+            "ok": true,
+            "body": "<p14>"
+          },
+          {
+            "url": "p15",
+            "ok": true,
+            "body": "<p15>"
+          },
+          {
+            "url": "p16",
+            "ok": true,
+            "body": "<p16>"
+          },
+          {
+            "url": "p17",
+            "ok": true,
+            "body": "<p17>"
+          },
+          {
+            "url": "p18",
+            "ok": true,
+            "body": "<p18>"
+          },
+          {
+            "url": "p19",
+            "ok": true,
+            "body": "<p19>"
+          },
+          {
+            "url": "p20",
+            "ok": true,
+            "body": "<p20>"
+          },
+          {
+            "url": "p21",
+            "ok": true,
+            "body": "<p21>"
+          },
+          {
+            "url": "p22",
+            "ok": true,
+            "body": "<p22>"
+          },
+          {
+            "url": "p23",
+            "ok": true,
+            "body": "<p23>"
+          },
+          {
+            "url": "p24",
+            "ok": true,
+            "body": "<p24>"
+          },
+          {
+            "url": "p0",
+            "ok": true,
+            "body": "<p0>"
+          },
+          {
+            "url": "p1",
+            "ok": true,
+            "body": "<p1>"
+          },
+          {
+            "url": "p2",
+            "ok": true,
+            "body": "<p2>"
+          },
+          {
+            "url": "p3",
+            "ok": true,
+            "body": "<p3>"
+          },
+          {
+            "url": "p4",
+            "ok": true,
+            "body": "<p4>"
+          },
+          {
+            "url": "p5",
+            "ok": true,
+            "body": "<p5>"
+          },
+          {
+            "url": "p6",
+            "ok": true,
+            "body": "<p6>"
+          },
+          {
+            "url": "p7",
+            "ok": true,
+            "body": "<p7>"
+          },
+          {
+            "url": "p8",
+            "ok": true,
+            "body": "<p8>"
+          },
+          {
+            "url": "p9",
+            "ok": true,
+            "body": "<p9>"
+          },
+          {
+            "url": "p10",
+            "ok": true,
+            "body": "<p10>"
+          },
+          {
+            "url": "p11",
+            "ok": true,
+            "body": "<p11>"
+          },
+          {
+            "url": "p12",
+            "ok": true,
+            "body": "<p12>"
+          },
+          {
+            "url": "p13",
+            "ok": true,
+            "body": "<p13>"
+          },
+          {
+            "url": "p14",
+            "ok": true,
+            "body": "<p14>"
+          },
+          {
+            "url": "p15",
+            "ok": true,
+            "body": "<p15>"
+          },
+          {
+            "url": "p16",
+            "ok": true,
+            "body": "<p16>"
+          },
+          {
+            "url": "p17",
+            "ok": true,
+            "body": "<p17>"
+          },
+          {
+            "url": "p18",
+            "ok": true,
+            "body": "<p18>"
+          },
+          {
+            "url": "p19",
+            "ok": true,
+            "body": "<p19>"
+          },
+          {
+            "url": "p20",
+            "ok": true,
+            "body": "<p20>"
+          },
+          {
+            "url": "p21",
+            "ok": true,
+            "body": "<p21>"
+          },
+          {
+            "url": "p22",
+            "ok": true,
+            "body": "<p22>"
+          },
+          {
+            "url": "p23",
+            "ok": true,
+            "body": "<p23>"
+          },
+          {
+            "url": "p24",
+            "ok": true,
+            "body": "<p24>"
+          },
+          {
+            "url": "p0",
+            "ok": true,
+            "body": "<p0>"
+          },
+          {
+            "url": "p1",
+            "ok": true,
+            "body": "<p1>"
+          },
+          {
+            "url": "p2",
+            "ok": true,
+            "body": "<p2>"
+          },
+          {
+            "url": "p3",
+            "ok": true,
+            "body": "<p3>"
+          },
+          {
+            "url": "p4",
+            "ok": true,
+            "body": "<p4>"
+          },
+          {
+            "url": "p5",
+            "ok": true,
+            "body": "<p5>"
+          },
+          {
+            "url": "p6",
+            "ok": true,
+            "body": "<p6>"
+          },
+          {
+            "url": "p7",
+            "ok": true,
+            "body": "<p7>"
+          },
+          {
+            "url": "p8",
+            "ok": true,
+            "body": "<p8>"
+          },
+          {
+            "url": "p9",
+            "ok": true,
+            "body": "<p9>"
+          },
+          {
+            "url": "p10",
+            "ok": true,
+            "body": "<p10>"
+          },
+          {
+            "url": "p11",
+            "ok": true,
+            "body": "<p11>"
+          },
+          {
+            "url": "p12",
+            "ok": true,
+            "body": "<p12>"
+          },
+          {
+            "url": "p13",
+            "ok": true,
+            "body": "<p13>"
+          },
+          {
+            "url": "p14",
+            "ok": true,
+            "body": "<p14>"
+          },
+          {
+            "url": "p15",
+            "ok": true,
+            "body": "<p15>"
+          },
+          {
+            "url": "p16",
+            "ok": true,
+            "body": "<p16>"
+          },
+          {
+            "url": "p17",
+            "ok": true,
+            "body": "<p17>"
+          },
+          {
+            "url": "p18",
+            "ok": true,
+            "body": "<p18>"
+          },
+          {
+            "url": "p19",
+            "ok": true,
+            "body": "<p19>"
+          }
+        ],
+        "max_in_flight": 7,
+        "calls": {
+          "p0": 1,
+          "p1": 1,
+          "p2": 1,
+          "p3": 1,
+          "p4": 1,
+          "p5": 1,
+          "p6": 1,
+          "p7": 1,
+          "p8": 1,
+          "p9": 1,
+          "p10": 1,
+          "p11": 1,
+          "p12": 1,
+          "p13": 1,
+          "p14": 1,
+          "p15": 1,
+          "p16": 1,
+          "p17": 1,
+          "p18": 1,
+          "p19": 1,
+          "p20": 1,
+          "p21": 1,
+          "p22": 1,
+          "p23": 1,
+          "p24": 1
+        }
+      }
+    }
+  ],
+  "reference_time_complexity": "O(n) tasks; wall time ~ ceil(n / limit) request latencies",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Validate limit, deduplicate the URLs while keeping first-seen order, create one asyncio.Semaphore(limit) and a helper coroutine that does `async with sem:` around client.get and converts success/exception into a result dict. Start all helpers with asyncio.gather (exceptions are already caught inside, so one failure does not cancel the rest), map the distinct results back to every input position.",
+  "common_mistakes": [
+    "Awaiting requests one by one in a loop (no concurrency).",
+    "Starting all requests without a semaphore, exceeding the limit.",
+    "Using asyncio.gather without catching exceptions, so one failure loses all results.",
+    "Returning results in completion order instead of input order.",
+    "Requesting duplicate URLs repeatedly."
+  ],
+  "hints": [
+    "`async with semaphore:` releases the slot even if the request raises."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "py_async_bounded_fetch"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Python",
+    "Asyncio",
+    "Concurrency"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "python": "import asyncio\n\n\nasync def fetch_all(client, urls, limit):\n    \"\"\"Return one result dict per input URL, in input order.\"\"\"\n    pass\n"
+  },
+  "drivers": {
+    "python": "import asyncio as _asyncio_mod\nimport asyncio.tasks as _asyncio_tasks\n\ntry:\n    # Runner consistency shim: make asyncio's task registry match the C Task implementation even if the\n    # sandbox pre-imported asyncio before its C accelerator (otherwise current_task()/wait_for misbehave).\n    import _asyncio as _asyncio_c\n    for _name in (\"_register_task\", \"_register_eager_task\", \"_unregister_task\", \"_unregister_eager_task\",\n                  \"_enter_task\", \"_leave_task\", \"_swap_current_task\", \"_scheduled_tasks\", \"_eager_tasks\",\n                  \"_current_tasks\", \"current_task\"):\n        if hasattr(_asyncio_c, _name):\n            setattr(_asyncio_tasks, _name, getattr(_asyncio_c, _name))\n    _asyncio_mod.current_task = _asyncio_tasks.current_task\nexcept ImportError:\n    pass\n\nimport asyncio as _asyncio\n\n\nclass _FakeClient:\n    def __init__(self):\n        self.active = 0\n        self.max_active = 0\n        self.calls = {}\n\n    async def get(self, url):\n        self.calls[url] = self.calls.get(url, 0) + 1\n        self.active += 1\n        self.max_active = max(self.max_active, self.active)\n        try:\n            for _ in range(6 if \"slow\" in url else 2):\n                await _asyncio.sleep(0)\n            if \"bad\" in url:\n                raise ConnectionError(url)\n            if \"late\" in url:\n                raise TimeoutError(url)\n            return \"<\" + url + \">\"\n        finally:\n            self.active -= 1\n\n\ndef run_fetch(urls, limit):\n    client = _FakeClient()\n    try:\n        results = _asyncio.run(fetch_all(client, urls, limit))\n    except ValueError:\n        return \"ValueError\"\n    return {\"results\": results, \"max_in_flight\": client.max_active, \"calls\": client.calls}\n"
+  }
+}

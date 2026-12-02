@@ -1,0 +1,260 @@
+{
+  "id": "py_typeddict_payload_check",
+  "title": "TypedDict Payload Checker With Required and NotRequired Keys",
+  "kind": "function",
+  "statement": "A webhook receiver describes its JSON bodies with `TypedDict` classes. Write `check_payload(td, payload)` that returns\nthe list of problems (empty when the payload conforms).\n\nKey rules come from the TypedDict itself — use `td.__required_keys__` / `td.__optional_keys__`, which already account\nfor `total=False`, `Required[...]`, `NotRequired[...]` and inheritance between TypedDicts with different totality:\n\n- a required key that is absent → `\"<path>: missing\"`;\n- a key that is neither required nor optional → `\"<path>: unexpected\"`;\n- a present key whose value does not match its annotation → `\"<path>: type\"`.\n\nValue types (read them with `typing.get_type_hints(td)`): `int` (not `bool`), `float` (`int` accepted, not `bool`), `str`,\n`bool`, `X | None`, `list[X]` (check each item, path `name[i]`) and nested TypedDicts (checked recursively with path\n`outer.inner`; detect them with `typing.is_typeddict`). For a union report a single `type` error when no member matches.\nA payload (or nested value) that is not a dict gives a single `type` error at its path (`\"$\"` for the top level).\nOrder does not matter (the checker sorts).\n\nThe hidden checker uses:\n\n```\nclass Item(TypedDict):              sku: str; qty: int\nclass OrderBase(TypedDict):         id: int; items: list[Item]\nclass Order(OrderBase, total=False): note: str; coupon: str | None; priority: Required[bool]\nclass Event(TypedDict):             type: str; ts: float; order: NotRequired[Order]\n```\n",
+  "description": null,
+  "input_format": "name: \"Item\", \"Order\" or \"Event\"; payload: any JSON value",
+  "output_format": "sorted list of error strings",
+  "constraints": "payloads contain at most 500 values; nesting depth <= 10",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 35,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "python",
+  "topics": [
+    "python",
+    "input_validation",
+    "rest_api"
+  ],
+  "signature": {
+    "function": "check",
+    "params": [
+      {
+        "name": "name",
+        "type": "string"
+      },
+      {
+        "name": "payload",
+        "type": "json"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "python"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "Order",
+        {
+          "id": 9,
+          "items": [
+            {
+              "sku": "A1",
+              "qty": 2
+            },
+            {
+              "sku": "B2",
+              "qty": "3"
+            }
+          ],
+          "coupon": null
+        }
+      ],
+      "expected": [
+        "items[1].qty: type",
+        "priority: missing"
+      ],
+      "explanation": "Order inherits required id/items from a total=True base; its own keys are optional except priority, which is Required[...] and missing. items[1].qty is a string. coupon may be None."
+    },
+    {
+      "args": [
+        "Event",
+        {
+          "type": "order.created",
+          "ts": 1700000000,
+          "extra": 1
+        }
+      ],
+      "expected": [
+        "extra: unexpected"
+      ],
+      "explanation": "An int is a valid float. order is NotRequired, so it may be absent. extra is not a key of Event."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "Item",
+        "sku"
+      ],
+      "expected": [
+        "$: type"
+      ]
+    },
+    {
+      "args": [
+        "Item",
+        {}
+      ],
+      "expected": [
+        "qty: missing",
+        "sku: missing"
+      ]
+    },
+    {
+      "args": [
+        "Item",
+        {
+          "sku": "x",
+          "qty": true
+        }
+      ],
+      "expected": [
+        "qty: type"
+      ]
+    },
+    {
+      "args": [
+        "Order",
+        {
+          "id": 1,
+          "items": [],
+          "priority": false,
+          "note": "n",
+          "coupon": "SAVE10"
+        }
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        "Order",
+        {
+          "id": 1.0,
+          "items": {},
+          "priority": "yes",
+          "note": null,
+          "coupon": 5
+        }
+      ],
+      "expected": [
+        "coupon: type",
+        "id: type",
+        "items: type",
+        "note: type",
+        "priority: type"
+      ]
+    },
+    {
+      "args": [
+        "Event",
+        {
+          "type": "x",
+          "ts": "now",
+          "order": {
+            "id": 1,
+            "items": [
+              {
+                "sku": 1
+              },
+              3
+            ],
+            "priority": true,
+            "rush": true
+          }
+        }
+      ],
+      "expected": [
+        "order.items[0].qty: missing",
+        "order.items[0].sku: type",
+        "order.items[1]: type",
+        "order.rush: unexpected",
+        "ts: type"
+      ]
+    },
+    {
+      "args": [
+        "Event",
+        {
+          "type": "x",
+          "ts": 0.5,
+          "order": []
+        }
+      ],
+      "expected": [
+        "order: type"
+      ]
+    },
+    {
+      "args": [
+        "Event",
+        {
+          "ts": false,
+          "order": {
+            "items": [
+              {
+                "qty": 1,
+                "sku": "é"
+              }
+            ]
+          }
+        }
+      ],
+      "expected": [
+        "order.id: missing",
+        "order.priority: missing",
+        "ts: type",
+        "type: missing"
+      ]
+    },
+    {
+      "args": [
+        "Order",
+        {
+          "id": 3,
+          "items": [
+            {
+              "sku": "s",
+              "qty": 1,
+              "price": 9
+            }
+          ],
+          "priority": true
+        }
+      ],
+      "expected": [
+        "items[0].price: unexpected"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(total number of values)",
+  "reference_space_complexity": "O(depth)",
+  "optimal_approach": "For a TypedDict, compare payload keys with __required_keys__ and __required_keys__ | __optional_keys__, then validate each present key against get_type_hints(td) (which strips Required/NotRequired). A recursive value checker dispatches on typing.get_origin: UnionType/Union tries members, list recurses into items, is_typeddict recurses into the nested dict; scalars use isinstance with the bool exclusions.",
+  "common_mistakes": [
+    "Treating every annotated key as required, ignoring total=False and NotRequired.",
+    "Treating every key of a total=False class as optional, ignoring Required[...] and inherited required keys.",
+    "Passing include_extras=True and then failing to unwrap Required[...] annotations.",
+    "Accepting booleans for int/float fields.",
+    "Calling isinstance(value, SomeTypedDict), which raises TypeError."
+  ],
+  "hints": [
+    "Order.__required_keys__ is frozenset({'id', 'items', 'priority'})."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "py_typeddict_payload_check"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Python",
+    "Typing"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "python": "import types\nimport typing\n\n\ndef check_payload(td, payload):\n    \"\"\"Return a list of \"<path>: missing|unexpected|type\" problems.\"\"\"\n    return []\n"
+  },
+  "drivers": {
+    "python": "from typing import NotRequired as _NotRequired, Required as _Required, TypedDict as _TypedDict\n\n\nclass Item(_TypedDict):\n    sku: str\n    qty: int\n\n\nclass OrderBase(_TypedDict):\n    id: int\n    items: list[Item]\n\n\nclass Order(OrderBase, total=False):\n    note: str\n    coupon: str | None\n    priority: _Required[bool]\n\n\nclass Event(_TypedDict):\n    type: str\n    ts: float\n    order: _NotRequired[Order]\n\n\ndef check(name, payload):\n    return sorted(check_payload({\"Item\": Item, \"Order\": Order, \"Event\": Event}[name], payload))\n"
+  }
+}

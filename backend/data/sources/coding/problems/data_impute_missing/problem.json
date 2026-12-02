@@ -1,0 +1,356 @@
+{
+  "id": "data_impute_missing",
+  "title": "Median and Mode Imputation",
+  "kind": "function",
+  "statement": "`rows` is a list of records (JSON objects) that all have the same keys; missing values are `null`. `strategies` maps some column names to `\"median\"` or `\"mode\"`. Return a new list of records, in the same order, where every `null` in a listed column is replaced by that column's statistic computed over its **non-null** values:\n\n- `median`: numeric columns; the middle value after sorting, or the mean of the two middle values for an even count\n- `mode`: the most frequent value; on a tie, the tied value that appears **first** in `rows`\n\nColumns not in `strategies` are left unchanged. A column named in `strategies` that does not appear in the records is ignored: never add a key that a record does not already have. Numbers are compared numerically, so a median of `3` or `3.0` is the same answer. A column whose values are all `null` stays `null`. Within a column all non-null values have the same JSON type (all numbers or all strings). Solve it in plain code: no numpy, pandas or scikit-learn are available.",
+  "description": null,
+  "input_format": "rows: json (list of objects); strategies: json (object column -> \"median\" | \"mode\").",
+  "output_format": "json: list of objects with the same keys.",
+  "constraints": "0 <= len(rows) <= 10^4; at most 20 columns; numbers are within [-10^9, 10^9].",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 20,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "data_cleaning",
+  "topics": ["data_cleaning", "statistics", "data_manipulation"],
+  "signature": {
+    "function": "impute_missing",
+    "params": [
+      {
+        "name": "rows",
+        "type": "json"
+      },
+      {
+        "name": "strategies",
+        "type": "json"
+      }
+    ],
+    "returns": "json"
+  },
+  "languages": ["python", "javascript", "typescript"],
+  "comparison": {
+    "mode": "exact",
+    "abs_tol": 1e-09
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          {
+            "age": 30,
+            "city": "Pune"
+          },
+          {
+            "age": null,
+            "city": "Delhi"
+          },
+          {
+            "age": 40,
+            "city": null
+          },
+          {
+            "age": 20,
+            "city": "Delhi"
+          }
+        ],
+        {
+          "age": "median",
+          "city": "mode"
+        }
+      ],
+      "expected": [
+        {
+          "age": 30,
+          "city": "Pune"
+        },
+        {
+          "age": 30,
+          "city": "Delhi"
+        },
+        {
+          "age": 40,
+          "city": "Delhi"
+        },
+        {
+          "age": 20,
+          "city": "Delhi"
+        }
+      ],
+      "explanation": "Non-null ages are 20, 30, 40, so the median is 30. 'Delhi' appears twice, so the missing city becomes 'Delhi'."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [],
+        {
+          "x": "median"
+        }
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        [
+          {
+            "a": 1,
+            "b": null
+          },
+          {
+            "a": null,
+            "b": null
+          },
+          {
+            "a": 4,
+            "b": null
+          }
+        ],
+        {
+          "a": "median",
+          "b": "mode"
+        }
+      ],
+      "expected": [
+        {
+          "a": 1,
+          "b": null
+        },
+        {
+          "a": 2.5,
+          "b": null
+        },
+        {
+          "a": 4,
+          "b": null
+        }
+      ]
+    },
+    {
+      "args": [
+        [
+          {
+            "t": "x"
+          },
+          {
+            "t": "y"
+          },
+          {
+            "t": null
+          },
+          {
+            "t": "y"
+          },
+          {
+            "t": "x"
+          }
+        ],
+        {
+          "t": "mode"
+        }
+      ],
+      "expected": [
+        {
+          "t": "x"
+        },
+        {
+          "t": "y"
+        },
+        {
+          "t": "x"
+        },
+        {
+          "t": "y"
+        },
+        {
+          "t": "x"
+        }
+      ]
+    },
+    {
+      "args": [
+        [
+          {
+            "v": 5,
+            "w": null
+          },
+          {
+            "v": null,
+            "w": 2
+          },
+          {
+            "v": 1,
+            "w": null
+          }
+        ],
+        {
+          "v": "median"
+        }
+      ],
+      "expected": [
+        {
+          "v": 5,
+          "w": null
+        },
+        {
+          "v": 3.0,
+          "w": 2
+        },
+        {
+          "v": 1,
+          "w": null
+        }
+      ]
+    },
+    {
+      "args": [
+        [
+          {
+            "n": 3
+          },
+          {
+            "n": 3
+          },
+          {
+            "n": 7
+          },
+          {
+            "n": 7
+          },
+          {
+            "n": null
+          },
+          {
+            "n": 1
+          }
+        ],
+        {
+          "n": "mode"
+        }
+      ],
+      "expected": [
+        {
+          "n": 3
+        },
+        {
+          "n": 3
+        },
+        {
+          "n": 7
+        },
+        {
+          "n": 7
+        },
+        {
+          "n": 3
+        },
+        {
+          "n": 1
+        }
+      ]
+    },
+    {
+      "args": [
+        [
+          {
+            "p": -2.5
+          },
+          {
+            "p": 10
+          },
+          {
+            "p": null
+          },
+          {
+            "p": 0
+          },
+          {
+            "p": 4
+          }
+        ],
+        {
+          "p": "median"
+        }
+      ],
+      "expected": [
+        {
+          "p": -2.5
+        },
+        {
+          "p": 10
+        },
+        {
+          "p": 2.0
+        },
+        {
+          "p": 0
+        },
+        {
+          "p": 4
+        }
+      ]
+    },
+    {
+      "args": [
+        [
+          {
+            "a": null,
+            "s": "x"
+          },
+          {
+            "a": 2,
+            "s": null
+          },
+          {
+            "a": 6,
+            "s": "y"
+          },
+          {
+            "a": null,
+            "s": "y"
+          }
+        ],
+        {
+          "a": "median",
+          "s": "mode",
+          "ghost": "mode",
+          "zip": "median"
+        }
+      ],
+      "expected": [
+        {
+          "a": 4.0,
+          "s": "x"
+        },
+        {
+          "a": 2,
+          "s": "y"
+        },
+        {
+          "a": 6,
+          "s": "y"
+        },
+        {
+          "a": 4.0,
+          "s": "y"
+        }
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(c * n log n) for c imputed columns",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "First compute the fill value of each listed column from the non-null values only: sort for the median, and for the mode count occurrences while remembering the first index each value appears at, then pick max count with the smallest first index. Then copy every record and replace nulls. Computing statistics before filling avoids letting already-imputed values bias later ones.",
+  "common_mistakes": ["Including nulls (as 0) in the median or mode.", "Mutating the input records instead of returning copies (allowed but error-prone when computing stats in the same loop).", "Breaking mode ties by sorted value instead of first appearance.", "Using the lower middle element for an even number of values instead of the mean of the two middle values."],
+  "hints": ["Compute all fill values first, then fill."],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "data_impute_missing"
+  },
+  "version": "1.0.1",
+  "skills": ["Data Cleaning", "Data Preprocessing"],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

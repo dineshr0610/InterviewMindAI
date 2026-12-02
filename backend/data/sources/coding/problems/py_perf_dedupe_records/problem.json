@@ -1,0 +1,392 @@
+{
+  "id": "py_perf_dedupe_records",
+  "title": "Speed Up Order-Preserving Deduplication of Records",
+  "kind": "function",
+  "statement": "An ETL step removes duplicate records (dicts) while keeping the **first occurrence** of each record in its original\norder. Two records are duplicates when they have the same keys with equal values. The current implementation (the\nstarter code) is correct but quadratic and times out on production batches of hundreds of thousands of rows:\n\n```python\ndef dedupe(records):\n    out = []\n    for record in records:\n        if record not in out:      # O(len(out)) scan for every record\n            out.append(record)\n    return out\n```\n\nRewrite `dedupe(records)` to run in roughly linear time and return exactly the same result. Values are strings,\nintegers or `None` (hashable scalars); records may have different key sets, and key order inside a record does not\nmatter (`{\"a\": 1, \"b\": 2}` equals `{\"b\": 2, \"a\": 1}`).\n\nThe hidden checker calls `dedupe` on explicit small batches and on large generated batches (`n` up to 120 000 rows with\n`seed` controlling the data) and reports the number of unique records, the first five and an order-sensitive checksum.\n",
+  "description": null,
+  "input_format": "records: list of objects (used when n == 0); n: size of a generated batch; seed: generator seed",
+  "output_format": "object {\"count\": int, \"head\": first five records, \"checksum\": int}",
+  "constraints": "len(records) <= 1.2 * 10^5; each record has at most 10 keys",
+  "difficulty": "easy",
+  "interview_level": "intermediate",
+  "estimated_minutes": 15,
+  "time_limit_ms": 4000,
+  "memory_limit_mb": 256,
+  "primary_topic": "python",
+  "topics": [
+    "python",
+    "hashing",
+    "complexity"
+  ],
+  "signature": {
+    "function": "run_dedupe",
+    "params": [
+      {
+        "name": "records",
+        "type": "json"
+      },
+      {
+        "name": "n",
+        "type": "int"
+      },
+      {
+        "name": "seed",
+        "type": "int"
+      }
+    ],
+    "returns": "json"
+  },
+  "languages": [
+    "python"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          {
+            "id": 1,
+            "sku": "A"
+          },
+          {
+            "sku": "A",
+            "id": 1
+          },
+          {
+            "id": 2,
+            "sku": "A"
+          },
+          {
+            "id": 1,
+            "sku": "A",
+            "note": null
+          }
+        ],
+        0,
+        0
+      ],
+      "expected": {
+        "count": 3,
+        "head": [
+          {
+            "id": 1,
+            "sku": "A"
+          },
+          {
+            "id": 2,
+            "sku": "A"
+          },
+          {
+            "id": 1,
+            "sku": "A",
+            "note": null
+          }
+        ],
+        "checksum": 16508
+      },
+      "explanation": "The second record has the same keys and values as the first (key order does not matter), so it is dropped; the third differs in id and the fourth has an extra key."
+    },
+    {
+      "args": [
+        [
+          {
+            "x": "1"
+          },
+          {
+            "x": 1
+          },
+          {
+            "x": "1"
+          }
+        ],
+        0,
+        0
+      ],
+      "expected": {
+        "count": 2,
+        "head": [
+          {
+            "x": "1"
+          },
+          {
+            "x": 1
+          }
+        ],
+        "checksum": 264
+      },
+      "explanation": "The string '1' and the integer 1 are different values."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [],
+        0,
+        0
+      ],
+      "expected": {
+        "count": 0,
+        "head": [],
+        "checksum": 0
+      }
+    },
+    {
+      "args": [
+        [
+          {},
+          {},
+          {
+            "a": null
+          }
+        ],
+        0,
+        0
+      ],
+      "expected": {
+        "count": 2,
+        "head": [
+          {},
+          {
+            "a": null
+          }
+        ],
+        "checksum": 20
+      }
+    },
+    {
+      "args": [
+        [
+          {
+            "k": 0
+          },
+          {
+            "k": 1
+          },
+          {
+            "k": 2
+          },
+          {
+            "k": 3
+          },
+          {
+            "k": 0
+          },
+          {
+            "k": 1
+          },
+          {
+            "k": 2
+          },
+          {
+            "k": 3
+          },
+          {
+            "k": 0
+          },
+          {
+            "k": 1
+          },
+          {
+            "k": 2
+          },
+          {
+            "k": 3
+          },
+          {
+            "k": 0
+          },
+          {
+            "k": 1
+          },
+          {
+            "k": 2
+          },
+          {
+            "k": 3
+          },
+          {
+            "k": 0
+          },
+          {
+            "k": 1
+          },
+          {
+            "k": 2
+          },
+          {
+            "k": 3
+          }
+        ],
+        0,
+        0
+      ],
+      "expected": {
+        "count": 4,
+        "head": [
+          {
+            "k": 0
+          },
+          {
+            "k": 1
+          },
+          {
+            "k": 2
+          },
+          {
+            "k": 3
+          }
+        ],
+        "checksum": 224790
+      }
+    },
+    {
+      "args": [
+        [],
+        1000,
+        7
+      ],
+      "expected": {
+        "count": 781,
+        "head": [
+          {
+            "id": 139,
+            "region": "us",
+            "amount": 1
+          },
+          {
+            "id": 71,
+            "region": null,
+            "amount": 0
+          },
+          {
+            "id": 68,
+            "region": "eu",
+            "amount": 1
+          },
+          {
+            "id": 107,
+            "region": "us",
+            "amount": 1
+          },
+          {
+            "id": 124,
+            "region": "eu",
+            "amount": 2
+          }
+        ],
+        "checksum": 15533266
+      }
+    },
+    {
+      "args": [
+        [],
+        120000,
+        12345
+      ],
+      "expected": {
+        "count": 106451,
+        "head": [
+          {
+            "id": 15693,
+            "region": "apac",
+            "amount": 2
+          },
+          {
+            "amount": 1,
+            "region": null,
+            "id": 36904
+          },
+          {
+            "id": 21839,
+            "region": "eu",
+            "amount": 2
+          },
+          {
+            "id": 15616,
+            "region": "apac",
+            "amount": 1
+          },
+          {
+            "id": 13232,
+            "region": "eu",
+            "amount": 2
+          }
+        ],
+        "checksum": 442060870
+      }
+    },
+    {
+      "args": [
+        [],
+        120000,
+        99
+      ],
+      "expected": {
+        "count": 106007,
+        "head": [
+          {
+            "id": 39502,
+            "region": "eu",
+            "amount": 2
+          },
+          {
+            "id": 21413,
+            "region": "us",
+            "amount": 0
+          },
+          {
+            "id": 23506,
+            "region": "us",
+            "amount": 1
+          },
+          {
+            "id": 1821,
+            "region": null,
+            "amount": 0
+          },
+          {
+            "id": 31485,
+            "region": "apac",
+            "amount": 0
+          }
+        ],
+        "checksum": 306695530
+      }
+    }
+  ],
+  "reference_time_complexity": "O(n * k log k) for n records with k keys",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Dicts are unhashable, so build a hashable fingerprint per record — frozenset(record.items()) or tuple(sorted(record.items())) — and keep a set of fingerprints already seen. Append a record only when its fingerprint is new. Membership tests become O(1) on average instead of a linear scan of the output.",
+  "common_mistakes": [
+    "Keeping the list scan and only micro-optimising the loop.",
+    "Using tuple(record.items()) so key order changes the fingerprint.",
+    "Using a dict keyed by a single field (e.g. id) instead of the whole record.",
+    "Converting to a set of fingerprints and back, losing the original order."
+  ],
+  "hints": [
+    "frozenset(record.items()) is hashable when all values are hashable."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "py_perf_dedupe_records"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Python",
+    "Performance",
+    "Data Structures"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "python": "def dedupe(records):\n    out = []\n    for record in records:\n        if record not in out:\n            out.append(record)\n    return out\n"
+  },
+  "drivers": {
+    "python": "def _generate(n, seed):\n    x = seed\n    regions = [\"eu\", \"us\", \"apac\", None]\n    rows = []\n    for _ in range(n):\n        x = (x * 1103515245 + 12345) % 2147483648\n        r = x >> 8\n        row = {\"id\": r % (n // 3 + 1), \"region\": regions[r % 4], \"amount\": (r // 4) % 3}\n        if r % 7 == 0:\n            row = {\"amount\": row[\"amount\"], \"region\": row[\"region\"], \"id\": row[\"id\"]}\n        rows.append(row)\n    return rows\n\n\ndef run_dedupe(records, n, seed):\n    data = _generate(n, seed) if n else records\n    out = dedupe(data)\n    checksum = 0\n    for i, rec in enumerate(out):\n        h = len(rec) * 7\n        for v in rec.values():\n            h += v if isinstance(v, int) else (len(v) if isinstance(v, str) else 3)\n        checksum = (checksum * 31 + (i + 1) * h) % 1000000007\n    return {\"count\": len(out), \"head\": out[:5], \"checksum\": checksum}\n"
+  }
+}

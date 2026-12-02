@@ -1,0 +1,989 @@
+{
+  "id": "py_async_fail_fast",
+  "title": "Fail-Fast Async Job Runner With Cancellation",
+  "kind": "function",
+  "statement": "A deployment orchestrator runs independent async checks; as soon as one check fails, the remaining ones are pointless.\nWrite `async def run_all(jobs)` where `jobs` is a list of zero-argument async callables:\n\n- Start **all** jobs concurrently as tasks.\n- If every job succeeds, return their results **in job order**.\n- As soon as a job raises, **cancel** every job that has not finished, **wait until those cancellations have completed**\n  (their `except CancelledError` / `finally` blocks have run), and then raise the **original exception object** of the\n  first job that failed (not an `ExceptionGroup`, not a new exception). If several jobs fail in the same event-loop step,\n  report the one with the lowest index.\n- When `run_all` returns or raises, no task it created may still be running.\n- An empty job list returns `[]`.\n\nThe checker's jobs are described as `[steps, outcome]`: a job yields to the event loop `steps` times, then returns\n`outcome` (`\"ok:<value>\"` returns the value) or raises (`\"fail:ValueError\"` / `\"fail:KeyError\"`). Each job records its\nfinal state (`done`, `failed`, `cancelled` or `running`). The checker reports the outcome, the job states at the moment\n`run_all` returned, and how many tasks were still alive.\n",
+  "description": null,
+  "input_format": "jobs: list of [steps, outcome] pairs",
+  "output_format": "object {\"outcome\": [\"ok\", results] or [\"raised\", class name, message, same_object], \"states\": list, \"alive\": int}",
+  "constraints": "0 <= len(jobs) <= 200; 0 <= steps <= 200; failing jobs in a test differ in steps by at least 5 from every other job",
+  "difficulty": "hard",
+  "interview_level": "advanced",
+  "estimated_minutes": 40,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "concurrency",
+  "topics": [
+    "concurrency",
+    "python"
+  ],
+  "signature": {
+    "function": "run_jobs",
+    "params": [
+      {
+        "name": "jobs",
+        "type": "json"
+      }
+    ],
+    "returns": "json"
+  },
+  "languages": [
+    "python"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          [
+            3,
+            "ok:a"
+          ],
+          [
+            10,
+            "fail:ValueError"
+          ],
+          [
+            30,
+            "ok:c"
+          ],
+          [
+            40,
+            "fail:KeyError"
+          ]
+        ]
+      ],
+      "expected": {
+        "outcome": [
+          "raised",
+          "ValueError",
+          "job 1",
+          true
+        ],
+        "states": [
+          "done",
+          "failed",
+          "cancelled",
+          "cancelled"
+        ],
+        "alive": 0
+      },
+      "explanation": "Job 0 finishes first. Job 1 fails after 10 steps, so jobs 2 and 3 are cancelled (and have finished cancelling when run_all raises). The original ValueError object from job 1 is re-raised."
+    },
+    {
+      "args": [
+        [
+          [
+            5,
+            "ok:x"
+          ],
+          [
+            0,
+            "ok:y"
+          ],
+          [
+            2,
+            "ok:z"
+          ]
+        ]
+      ],
+      "expected": {
+        "outcome": [
+          "ok",
+          [
+            "x",
+            "y",
+            "z"
+          ]
+        ],
+        "states": [
+          "done",
+          "done",
+          "done"
+        ],
+        "alive": 0
+      },
+      "explanation": "All jobs succeed; results are in job order even though job 1 finished first."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        []
+      ],
+      "expected": {
+        "outcome": [
+          "ok",
+          []
+        ],
+        "states": [],
+        "alive": 0
+      }
+    },
+    {
+      "args": [
+        [
+          [
+            0,
+            "fail:KeyError"
+          ]
+        ]
+      ],
+      "expected": {
+        "outcome": [
+          "raised",
+          "KeyError",
+          "'job 0'",
+          true
+        ],
+        "states": [
+          "failed"
+        ],
+        "alive": 0
+      }
+    },
+    {
+      "args": [
+        [
+          [
+            50,
+            "fail:ValueError"
+          ],
+          [
+            5,
+            "fail:KeyError"
+          ],
+          [
+            20,
+            "ok:late"
+          ]
+        ]
+      ],
+      "expected": {
+        "outcome": [
+          "raised",
+          "KeyError",
+          "'job 1'",
+          true
+        ],
+        "states": [
+          "cancelled",
+          "failed",
+          "cancelled"
+        ],
+        "alive": 0
+      }
+    },
+    {
+      "args": [
+        [
+          [
+            0,
+            "ok:0"
+          ],
+          [
+            1,
+            "ok:1"
+          ],
+          [
+            2,
+            "ok:2"
+          ],
+          [
+            3,
+            "ok:3"
+          ],
+          [
+            4,
+            "ok:4"
+          ],
+          [
+            5,
+            "ok:5"
+          ],
+          [
+            6,
+            "ok:6"
+          ],
+          [
+            0,
+            "ok:7"
+          ],
+          [
+            1,
+            "ok:8"
+          ],
+          [
+            2,
+            "ok:9"
+          ],
+          [
+            3,
+            "ok:10"
+          ],
+          [
+            4,
+            "ok:11"
+          ],
+          [
+            5,
+            "ok:12"
+          ],
+          [
+            6,
+            "ok:13"
+          ],
+          [
+            0,
+            "ok:14"
+          ],
+          [
+            1,
+            "ok:15"
+          ],
+          [
+            2,
+            "ok:16"
+          ],
+          [
+            3,
+            "ok:17"
+          ],
+          [
+            4,
+            "ok:18"
+          ],
+          [
+            5,
+            "ok:19"
+          ],
+          [
+            6,
+            "ok:20"
+          ],
+          [
+            0,
+            "ok:21"
+          ],
+          [
+            1,
+            "ok:22"
+          ],
+          [
+            2,
+            "ok:23"
+          ],
+          [
+            3,
+            "ok:24"
+          ],
+          [
+            4,
+            "ok:25"
+          ],
+          [
+            5,
+            "ok:26"
+          ],
+          [
+            6,
+            "ok:27"
+          ],
+          [
+            0,
+            "ok:28"
+          ],
+          [
+            1,
+            "ok:29"
+          ],
+          [
+            2,
+            "ok:30"
+          ],
+          [
+            3,
+            "ok:31"
+          ],
+          [
+            4,
+            "ok:32"
+          ],
+          [
+            5,
+            "ok:33"
+          ],
+          [
+            6,
+            "ok:34"
+          ],
+          [
+            0,
+            "ok:35"
+          ],
+          [
+            1,
+            "ok:36"
+          ],
+          [
+            2,
+            "ok:37"
+          ],
+          [
+            3,
+            "ok:38"
+          ],
+          [
+            4,
+            "ok:39"
+          ],
+          [
+            5,
+            "ok:40"
+          ],
+          [
+            6,
+            "ok:41"
+          ],
+          [
+            0,
+            "ok:42"
+          ],
+          [
+            1,
+            "ok:43"
+          ],
+          [
+            2,
+            "ok:44"
+          ],
+          [
+            3,
+            "ok:45"
+          ],
+          [
+            4,
+            "ok:46"
+          ],
+          [
+            5,
+            "ok:47"
+          ],
+          [
+            6,
+            "ok:48"
+          ],
+          [
+            0,
+            "ok:49"
+          ],
+          [
+            1,
+            "ok:50"
+          ],
+          [
+            2,
+            "ok:51"
+          ],
+          [
+            3,
+            "ok:52"
+          ],
+          [
+            4,
+            "ok:53"
+          ],
+          [
+            5,
+            "ok:54"
+          ],
+          [
+            6,
+            "ok:55"
+          ],
+          [
+            0,
+            "ok:56"
+          ],
+          [
+            1,
+            "ok:57"
+          ],
+          [
+            2,
+            "ok:58"
+          ],
+          [
+            3,
+            "ok:59"
+          ],
+          [
+            4,
+            "ok:60"
+          ],
+          [
+            5,
+            "ok:61"
+          ],
+          [
+            6,
+            "ok:62"
+          ],
+          [
+            0,
+            "ok:63"
+          ],
+          [
+            1,
+            "ok:64"
+          ],
+          [
+            2,
+            "ok:65"
+          ],
+          [
+            3,
+            "ok:66"
+          ],
+          [
+            4,
+            "ok:67"
+          ],
+          [
+            5,
+            "ok:68"
+          ],
+          [
+            6,
+            "ok:69"
+          ],
+          [
+            0,
+            "ok:70"
+          ],
+          [
+            1,
+            "ok:71"
+          ],
+          [
+            2,
+            "ok:72"
+          ],
+          [
+            3,
+            "ok:73"
+          ],
+          [
+            4,
+            "ok:74"
+          ],
+          [
+            5,
+            "ok:75"
+          ],
+          [
+            6,
+            "ok:76"
+          ],
+          [
+            0,
+            "ok:77"
+          ],
+          [
+            1,
+            "ok:78"
+          ],
+          [
+            2,
+            "ok:79"
+          ],
+          [
+            3,
+            "ok:80"
+          ],
+          [
+            4,
+            "ok:81"
+          ],
+          [
+            5,
+            "ok:82"
+          ],
+          [
+            6,
+            "ok:83"
+          ],
+          [
+            0,
+            "ok:84"
+          ],
+          [
+            1,
+            "ok:85"
+          ],
+          [
+            2,
+            "ok:86"
+          ],
+          [
+            3,
+            "ok:87"
+          ],
+          [
+            4,
+            "ok:88"
+          ],
+          [
+            5,
+            "ok:89"
+          ],
+          [
+            6,
+            "ok:90"
+          ],
+          [
+            0,
+            "ok:91"
+          ],
+          [
+            1,
+            "ok:92"
+          ],
+          [
+            2,
+            "ok:93"
+          ],
+          [
+            3,
+            "ok:94"
+          ],
+          [
+            4,
+            "ok:95"
+          ],
+          [
+            5,
+            "ok:96"
+          ],
+          [
+            6,
+            "ok:97"
+          ],
+          [
+            0,
+            "ok:98"
+          ],
+          [
+            1,
+            "ok:99"
+          ]
+        ]
+      ],
+      "expected": {
+        "outcome": [
+          "ok",
+          [
+            "0",
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "10",
+            "11",
+            "12",
+            "13",
+            "14",
+            "15",
+            "16",
+            "17",
+            "18",
+            "19",
+            "20",
+            "21",
+            "22",
+            "23",
+            "24",
+            "25",
+            "26",
+            "27",
+            "28",
+            "29",
+            "30",
+            "31",
+            "32",
+            "33",
+            "34",
+            "35",
+            "36",
+            "37",
+            "38",
+            "39",
+            "40",
+            "41",
+            "42",
+            "43",
+            "44",
+            "45",
+            "46",
+            "47",
+            "48",
+            "49",
+            "50",
+            "51",
+            "52",
+            "53",
+            "54",
+            "55",
+            "56",
+            "57",
+            "58",
+            "59",
+            "60",
+            "61",
+            "62",
+            "63",
+            "64",
+            "65",
+            "66",
+            "67",
+            "68",
+            "69",
+            "70",
+            "71",
+            "72",
+            "73",
+            "74",
+            "75",
+            "76",
+            "77",
+            "78",
+            "79",
+            "80",
+            "81",
+            "82",
+            "83",
+            "84",
+            "85",
+            "86",
+            "87",
+            "88",
+            "89",
+            "90",
+            "91",
+            "92",
+            "93",
+            "94",
+            "95",
+            "96",
+            "97",
+            "98",
+            "99"
+          ]
+        ],
+        "states": [
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done"
+        ],
+        "alive": 0
+      }
+    },
+    {
+      "args": [
+        [
+          [
+            60,
+            "ok:slow"
+          ],
+          [
+            60,
+            "ok:slow"
+          ],
+          [
+            60,
+            "ok:slow"
+          ],
+          [
+            60,
+            "ok:slow"
+          ],
+          [
+            60,
+            "ok:slow"
+          ],
+          [
+            60,
+            "ok:slow"
+          ],
+          [
+            60,
+            "ok:slow"
+          ],
+          [
+            60,
+            "ok:slow"
+          ],
+          [
+            60,
+            "ok:slow"
+          ],
+          [
+            60,
+            "ok:slow"
+          ],
+          [
+            60,
+            "ok:slow"
+          ],
+          [
+            60,
+            "ok:slow"
+          ],
+          [
+            60,
+            "ok:slow"
+          ],
+          [
+            60,
+            "ok:slow"
+          ],
+          [
+            60,
+            "ok:slow"
+          ],
+          [
+            60,
+            "ok:slow"
+          ],
+          [
+            60,
+            "ok:slow"
+          ],
+          [
+            60,
+            "ok:slow"
+          ],
+          [
+            60,
+            "ok:slow"
+          ],
+          [
+            60,
+            "ok:slow"
+          ],
+          [
+            1,
+            "fail:ValueError"
+          ]
+        ]
+      ],
+      "expected": {
+        "outcome": [
+          "raised",
+          "ValueError",
+          "job 20",
+          true
+        ],
+        "states": [
+          "cancelled",
+          "cancelled",
+          "cancelled",
+          "cancelled",
+          "cancelled",
+          "cancelled",
+          "cancelled",
+          "cancelled",
+          "cancelled",
+          "cancelled",
+          "cancelled",
+          "cancelled",
+          "cancelled",
+          "cancelled",
+          "cancelled",
+          "cancelled",
+          "cancelled",
+          "cancelled",
+          "cancelled",
+          "cancelled",
+          "failed"
+        ],
+        "alive": 0
+      }
+    },
+    {
+      "args": [
+        [
+          [
+            10,
+            "ok:a"
+          ],
+          [
+            10,
+            "ok:b"
+          ],
+          [
+            30,
+            "fail:ValueError"
+          ],
+          [
+            100,
+            "ok:c"
+          ]
+        ]
+      ],
+      "expected": {
+        "outcome": [
+          "raised",
+          "ValueError",
+          "job 2",
+          true
+        ],
+        "states": [
+          "done",
+          "done",
+          "failed",
+          "cancelled"
+        ],
+        "alive": 0
+      }
+    }
+  ],
+  "reference_time_complexity": "O(n) tasks",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Create the tasks, then loop with asyncio.wait(pending, return_when=FIRST_EXCEPTION) (or attach done-callbacks that record completion order). When a finished task has an exception, cancel all unfinished tasks and await asyncio.gather(*them, return_exceptions=True) so their cancellation completes, then `raise task.exception()`. If nothing failed, return [t.result() for t in tasks]. Wrap the body in try/finally that cancels and awaits leftovers in case run_all itself is cancelled.",
+  "common_mistakes": [
+    "Using asyncio.gather without return_exceptions: the error propagates but the other tasks keep running.",
+    "Calling task.cancel() without awaiting the tasks, so cleanup has not happened when run_all returns.",
+    "Using asyncio.TaskGroup and letting the ExceptionGroup escape instead of the original exception.",
+    "Awaiting tasks one by one in order, so a late failure in task 0 hides an early failure in task 5.",
+    "Wrapping the exception in a new one, losing its identity."
+  ],
+  "hints": [
+    "asyncio.wait(..., return_when=asyncio.FIRST_EXCEPTION) returns (done, pending) sets."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "py_async_fail_fast"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Python",
+    "Asyncio",
+    "Concurrency"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "python": "import asyncio\n\n\nasync def run_all(jobs):\n    \"\"\"Run jobs concurrently; fail fast on the first exception.\"\"\"\n    pass\n"
+  },
+  "drivers": {
+    "python": "import asyncio as _asyncio_mod\nimport asyncio.tasks as _asyncio_tasks\n\ntry:\n    # Runner consistency shim: make asyncio's task registry match the C Task implementation even if the\n    # sandbox pre-imported asyncio before its C accelerator (otherwise current_task()/wait_for misbehave).\n    import _asyncio as _asyncio_c\n    for _name in (\"_register_task\", \"_register_eager_task\", \"_unregister_task\", \"_unregister_eager_task\",\n                  \"_enter_task\", \"_leave_task\", \"_swap_current_task\", \"_scheduled_tasks\", \"_eager_tasks\",\n                  \"_current_tasks\", \"current_task\"):\n        if hasattr(_asyncio_c, _name):\n            setattr(_asyncio_tasks, _name, getattr(_asyncio_c, _name))\n    _asyncio_mod.current_task = _asyncio_tasks.current_task\nexcept ImportError:\n    pass\n\nimport asyncio as _asyncio\n\n\ndef run_jobs(jobs):\n    states = [\"pending\"] * len(jobs)\n    raised = {}\n\n    def make(i, steps, outcome):\n        async def job():\n            states[i] = \"running\"\n            try:\n                for _ in range(steps):\n                    await _asyncio.sleep(0)\n                kind, _, value = outcome.partition(\":\")\n                if kind == \"fail\":\n                    exc = {\"ValueError\": ValueError, \"KeyError\": KeyError}[value](\"job %d\" % i)\n                    raised[i] = exc\n                    states[i] = \"failed\"\n                    raise exc\n                states[i] = \"done\"\n                return value\n            except _asyncio.CancelledError:\n                states[i] = \"cancelled\"\n                raise\n        return job\n\n    async def main():\n        try:\n            result = await run_all([make(i, s, o) for i, (s, o) in enumerate(jobs)])\n            outcome = [\"ok\", result]\n        except (ValueError, KeyError) as exc:\n            same = any(exc is e for e in raised.values())\n            outcome = [\"raised\", type(exc).__name__, str(exc), same]\n        snapshot = list(states)\n        alive = [t for t in _asyncio.all_tasks() if t is not _asyncio.current_task() and not t.done()]\n        return {\"outcome\": outcome, \"states\": snapshot, \"alive\": len(alive)}\n\n    return _asyncio.run(main())\n"
+  }
+}

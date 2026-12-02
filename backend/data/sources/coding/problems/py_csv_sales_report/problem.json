@@ -1,0 +1,158 @@
+{
+  "id": "py_csv_sales_report",
+  "title": "CSV Sales Report Script With Row Validation",
+  "kind": "function",
+  "statement": "Write the core of a Python reporting script: `sales_report(csv_text)` receives the content of an exported CSV file (no\nfile access — the text is passed in; the standard `csv` module may be used) and returns the report lines.\n\n**Format**\n\n- Lines are separated by `\\n` (a trailing `\\r` is removed). Blank lines are skipped but still count for line numbers\n  (the first line is line 1).\n- The first non-blank line is the header. Column names are matched case-insensitively after stripping; the columns\n  `date`, `region`, `amount` and `qty` are required (check in that order; if one is missing return only\n  `[\"error: missing column <name>\"]`; a text without any non-blank line has an empty header). Other columns are\n  ignored; columns may appear in any order.\n- Fields are separated by commas. A field may be enclosed in double quotes, in which case it may contain commas, and\n  `\"\"` inside it stands for one `\"`. Unquoted fields are stripped of surrounding spaces. (Fields never contain newlines.)\n\n**Validation** — check in this order and report the first failure of a row as `\"line <n>: <reason>\"`:\n\n1. `field count` — the row does not have exactly as many fields as the header;\n2. `bad amount` — `amount` is not a non-negative decimal number with at most 2 decimal places (e.g. `12`, `12.5`, `0.99`);\n3. `bad qty` — `qty` is not a positive integer (digits only);\n4. `bad date` — `date` is not a valid calendar date `YYYY-MM-DD`;\n5. `empty region` — `region` is empty.\n\n**Report** — for each region (case-sensitive) with at least one valid row, a line\n`\"<region>: revenue <sum of amount*qty with 2 decimals>, orders <rows>, last <latest date>\"`, sorted by revenue\ndescending, then region ascending; followed by the error lines in line order.\n",
+  "description": null,
+  "input_format": "csv_text: the file content",
+  "output_format": "list of report lines",
+  "constraints": "at most 5000 lines of at most 500 characters",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 35,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "text_processing",
+  "topics": [
+    "text_processing",
+    "data_cleaning",
+    "python"
+  ],
+  "signature": {
+    "function": "sales_report",
+    "params": [
+      {
+        "name": "csv_text",
+        "type": "string"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "python"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "Date,Region,Customer,Amount,Qty\n2024-03-01,EU,\"Smith, J\",19.99,2\n2024-03-02,US,Acme,5,1\n\n2024-03-05,EU,\"Said \"\"Hi\"\"\",0.02,1\n"
+      ],
+      "expected": [
+        "EU: revenue 40.00, orders 2, last 2024-03-05",
+        "US: revenue 5.00, orders 1, last 2024-03-02"
+      ],
+      "explanation": "Quoted customers may contain commas and doubled quotes. EU revenue is 2*19.99 + 0.02 = 40.00 over two rows; the blank line still counts for numbering but there are no errors."
+    },
+    {
+      "args": [
+        "date,region,amount,qty\n2024-02-30,EU,1,1\n2024-03-01,EU,1.005,1\n2024-03-01, ,1,1\n2024-03-01,EU,1,0\n2024-03-01,EU,1\n"
+      ],
+      "expected": [
+        "line 2: bad date",
+        "line 3: bad amount",
+        "line 4: empty region",
+        "line 5: bad qty",
+        "line 6: field count"
+      ],
+      "explanation": "February 30 does not exist; 1.005 has three decimals; the region is empty after stripping; qty must be positive; the last row has only three fields."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        ""
+      ],
+      "expected": [
+        "error: missing column date"
+      ]
+    },
+    {
+      "args": [
+        "date,region,qty\n2024-01-01,EU,1\n"
+      ],
+      "expected": [
+        "error: missing column amount"
+      ]
+    },
+    {
+      "args": [
+        "QTY , amount , Region , DATE\n3,10.5,apac,2023-12-31\n1,100,apac,2024-01-01\n2,7.25,latam,2024-01-02\n"
+      ],
+      "expected": [
+        "apac: revenue 131.50, orders 2, last 2024-01-01",
+        "latam: revenue 14.50, orders 1, last 2024-01-02"
+      ]
+    },
+    {
+      "args": [
+        "date,region,amount,qty\r\n2024-01-01,b,1,1\r\n2024-01-01,a,1,1\r\n2024-01-03,c,0,5\r\n"
+      ],
+      "expected": [
+        "a: revenue 1.00, orders 1, last 2024-01-01",
+        "b: revenue 1.00, orders 1, last 2024-01-01",
+        "c: revenue 0.00, orders 1, last 2024-01-03"
+      ]
+    },
+    {
+      "args": [
+        "date,region,amount,qty\n2024-1-01,EU,1,1\n2024-01-01,EU,-1,1\n2024-01-01,EU,1.,1\n2024-01-01,EU,1,+2\n2024-01-01,EU,.5,1\n"
+      ],
+      "expected": [
+        "line 2: bad date",
+        "line 3: bad amount",
+        "line 4: bad amount",
+        "line 5: bad qty",
+        "line 6: bad amount"
+      ]
+    },
+    {
+      "args": [
+        "date,region,amount,qty\n2024-01-01,\"EU, North\",10,3\n2024-01-02,\"EU, North\",0.10,1\n2024-01-02,eu,30.1,1\n"
+      ],
+      "expected": [
+        "EU, North: revenue 30.10, orders 2, last 2024-01-02",
+        "eu: revenue 30.10, orders 1, last 2024-01-02"
+      ]
+    },
+    {
+      "args": [
+        "\n\ndate,region,amount,qty\n2024-01-01,X,1,1,extra\n2024-01-01,X,99999999.99,1000\n"
+      ],
+      "expected": [
+        "X: revenue 99999999990.00, orders 1, last 2024-01-01",
+        "line 4: field count"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(total characters + R log R) for R regions",
+  "reference_space_complexity": "O(R)",
+  "optimal_approach": "Split the text into lines with their numbers. Write a small state machine that splits one line into fields: outside quotes a comma ends the field; a quote at the start of a field opens a quoted field in which a doubled quote emits one quote and a single quote closes it. Map the header names to indexes, then validate each row in the documented order using regular expressions (amount \\d+(\\.\\d{1,2})?, qty \\d+ and > 0) and datetime.date.fromisoformat for the date with an exact \\d{4}-\\d{2}-\\d{2} shape. Accumulate Decimal revenue, row counts and max date per region, then sort with key (-revenue, region).",
+  "common_mistakes": [
+    "Splitting on every comma, breaking quoted fields such as \"Smith, J\".",
+    "Using float for money, producing 0.30000000000000004 style totals.",
+    "Counting line numbers without the blank lines.",
+    "Accepting dates like 2024-02-30 or amounts with three decimals.",
+    "Comparing header names case-sensitively or assuming a fixed column order."
+  ],
+  "hints": [
+    "Decimal(amount) * qty keeps exact cents; format with f'{value:.2f}'."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "py_csv_sales_report"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Data Cleaning"
+  ],
+  "exercise_type": "scripting",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "python": "import datetime\nimport re\nfrom decimal import Decimal\n\n\ndef sales_report(csv_text):\n    \"\"\"Return the region lines followed by the error lines.\"\"\"\n    report = []\n    return report\n"
+  }
+}

@@ -1,0 +1,115 @@
+{
+  "id": "dv_k8s_hpa",
+  "title": "Horizontal Pod Autoscaler Replica Decisions",
+  "kind": "function",
+  "statement": "Reproduce the decisions of a Kubernetes HorizontalPodAutoscaler that targets average CPU utilisation, so you can predict how a Deployment will scale under a load profile. This is a calculation over metric samples; no cluster is involved.\n\nEvery pod requests `request_millicores` of CPU and the target is `target_percent` % of the request. `usages[i]` is the total CPU usage (millicores) of all current pods at sync `i` (syncs happen every 15 s), or `-1` if metrics were unavailable. Start with `c = current` replicas and, for each sync in order:\n\n1. **Recommendation** `rec`:\n   - if `c` is outside `[min_replicas, max_replicas]`, `rec` is `c` clamped into that range (metrics are not consulted);\n   - else if the usage is `-1`, `rec = c` (never scale on missing data);\n   - else the ratio is `usage*100 / (target_percent * c * request_millicores)`. If it is within the **10 % tolerance** (`|ratio - 1| <= 0.1`) then `rec = c`; otherwise `rec = ceil(c * ratio) = ceil(usage*100 / (target_percent * request_millicores))`. Then clamp `rec` into `[min_replicas, max_replicas]`.\n2. Append `rec` to the recommendation history.\n3. **Scale up** (`rec > c`): limited to `max(2c, c + 4)` per sync (the default policy: +100 % or +4 pods, whichever is larger): `c = min(rec, max(2c, c + 4))`.\n4. **Scale down** (`rec < c`): use the **stabilisation window**: `c = min(c, max of the last `window` recommendations including this one)`, so a brief dip does not remove pods.\n5. Record `c`.\n\nUse exact integer arithmetic (the tolerance test is `|usage*100 - T| * 10 <= T` with `T = target_percent * c * request_millicores`). Return the recorded replica counts.",
+  "input_format": "current, min_replicas, max_replicas, target_percent, request_millicores, window: ints; usages: list of ints.",
+  "output_format": "list of ints, the replica count after each sync.",
+  "constraints": "1 <= min_replicas <= max_replicas <= 1000; 1 <= current <= 2000; 1 <= target_percent <= 1000; 1 <= request_millicores <= 64000; -1 <= usages[i] <= 10^9; 1 <= window <= 100; len(usages) <= 1000.",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "simulation",
+  "topics": ["simulation", "math", "containers", "sliding_window"],
+  "signature": {
+    "function": "hpa_replicas",
+    "params": [
+      {
+        "name": "current",
+        "type": "int"
+      },
+      {
+        "name": "min_replicas",
+        "type": "int"
+      },
+      {
+        "name": "max_replicas",
+        "type": "int"
+      },
+      {
+        "name": "target_percent",
+        "type": "int"
+      },
+      {
+        "name": "request_millicores",
+        "type": "int"
+      },
+      {
+        "name": "usages",
+        "type": "long[]"
+      },
+      {
+        "name": "window",
+        "type": "int"
+      }
+    ],
+    "returns": "int[]"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [4, 2, 10, 50, 500, [2000, 1500, 1100, 300, 1000], 3],
+      "expected": [8, 8, 8, 6, 5],
+      "explanation": "Sync 1: 2000 m over 4 pods is 100 % of request = 2x the 50 % target, so rec = 8 (within the +4 limit). Sync 2: rec 6 < 8, but the window max is 8, so stay at 8. Sync 3: rec ceil(4.4) = 5, window max 8. Sync 4: rec 2, window (6, 5, 2) max 6. Sync 5: ratio 1000/(0.5*500*6) = 0.67, rec 4, window (5, 2, 4) max 5."
+    },
+    {
+      "args": [3, 1, 20, 80, 1000, [12000, -1, 25000], 1],
+      "expected": [7, 7, 14],
+      "explanation": "rec = ceil(12000*100/80000) = 15 but scale-up is limited to max(6, 7) = 7. Missing metrics keep 7. Then rec = 32 clamped to 20, limited to max(14, 11) = 14."
+    }
+  ],
+  "tests": [
+    {
+      "args": [5, 1, 10, 50, 100, [], 5],
+      "expected": []
+    },
+    {
+      "args": [5, 1, 10, 50, 100, [275, 225, 276, 224], 1],
+      "expected": [5, 5, 6, 5]
+    },
+    {
+      "args": [12, 2, 10, 60, 200, [0, 0], 2],
+      "expected": [10, 10]
+    },
+    {
+      "args": [1, 1, 5, 50, 100, [0, 0, 0], 3],
+      "expected": [1, 1, 1]
+    },
+    {
+      "args": [2, 2, 100, 10, 1000, [1000000000, 1000000000, 1000000000, 1000000000], 1],
+      "expected": [6, 12, 24, 48]
+    },
+    {
+      "args": [10, 1, 10, 100, 100, [100, 900, 100, 100, 100, 100], 3],
+      "expected": [1, 5, 5, 5, 1, 1]
+    },
+    {
+      "args": [6, 1, 50, 70, 250, [-1, -1, 2000, 100, -1, 100, 100], 2],
+      "expected": [6, 6, 12, 12, 12, 12, 1]
+    },
+    {
+      "args": [1, 1, 1000, 1, 1, [1, 2, 3, 100000, 99999, 1], 2],
+      "expected": [5, 10, 20, 40, 80, 100]
+    }
+  ],
+  "reference_time_complexity": "O(n * window) (O(n) with a monotonic deque)",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Evaluate each sync with integer arithmetic: the tolerance check compares `usage*100` with `target*c*request` scaled by 10, and the recommendation is a ceiling division. Keep the history of clamped recommendations; scale-ups are applied immediately but capped by the rate limit, while scale-downs take the maximum recommendation in the trailing window (a monotonic deque makes that O(1) amortised).",
+  "common_mistakes": ["Using floating point for the ratio, which flips decisions right at the 10 % tolerance boundary.", "Applying the stabilisation window to scale-ups as well.", "Not limiting how fast the HPA can scale up from a small replica count.", "Treating missing metrics as zero usage and scaling down to the minimum.", "Forgetting to clamp to min/max before recording the recommendation."],
+  "hints": ["ceil(a / b) = (a + b - 1) // b for positive integers."],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "dv_k8s_hpa"
+  },
+  "version": "1.0.0",
+  "skills": ["Kubernetes", "Scalability"],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

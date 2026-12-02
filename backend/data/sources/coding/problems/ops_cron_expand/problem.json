@@ -1,0 +1,258 @@
+{
+  "id": "ops_cron_expand",
+  "title": "Expand a Cron Field",
+  "kind": "function",
+  "statement": "Expand one field of a cron schedule into the concrete values it matches.\n\nThe field is a comma-separated list of items. Each item is one of `*`, `N`, `A-B`, optionally followed by `/S`:\n- `*` means `min_value-max_value`.\n- `N` alone matches just `N`; `N/S` means `N-max_value` with step `S`.\n- `A-B` is the inclusive range from `A` to `B`; `/S` takes every `S`-th value starting at the range start.\n\nNumbers are plain decimal digits. The field is invalid if any item is empty or malformed, a step is 0, a value lies outside `[min_value, max_value]`, or `A > B`.\n\nReturn the matched values sorted ascending without duplicates, or an empty list if the field is invalid.",
+  "description": null,
+  "input_format": "field: string; min_value: int; max_value: int",
+  "output_format": "list of ints",
+  "constraints": "len(field) <= 200; 0 <= min_value <= max_value <= 1000; numbers in the field have at most 6 digits",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 20,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "automation_scripting",
+  "topics": [
+    "automation_scripting",
+    "strings",
+    "config_processing"
+  ],
+  "signature": {
+    "function": "expand_cron_field",
+    "params": [
+      {
+        "name": "field",
+        "type": "string"
+      },
+      {
+        "name": "min_value",
+        "type": "int"
+      },
+      {
+        "name": "max_value",
+        "type": "int"
+      }
+    ],
+    "returns": "int[]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "*/15",
+        0,
+        59
+      ],
+      "expected": [
+        0,
+        15,
+        30,
+        45
+      ],
+      "explanation": "Every 15th minute starting at 0."
+    },
+    {
+      "args": [
+        "1-5,3,20/10",
+        0,
+        23
+      ],
+      "expected": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        20
+      ],
+      "explanation": "1..5 plus the duplicate 3, plus 20 and then every 10th hour up to 23 (only 20)."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "*",
+        1,
+        7
+      ],
+      "expected": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "args": [
+        "5",
+        0,
+        59
+      ],
+      "expected": [
+        5
+      ]
+    },
+    {
+      "args": [
+        "60",
+        0,
+        59
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        "",
+        0,
+        59
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        "1,,2",
+        0,
+        59
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        "5-1",
+        0,
+        59
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        "*/0",
+        0,
+        59
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        "0-58/29,59",
+        0,
+        59
+      ],
+      "expected": [
+        0,
+        29,
+        58,
+        59
+      ]
+    },
+    {
+      "args": [
+        "1-31/7",
+        1,
+        31
+      ],
+      "expected": [
+        1,
+        8,
+        15,
+        22,
+        29
+      ]
+    },
+    {
+      "args": [
+        "0",
+        1,
+        31
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        "a-b",
+        0,
+        59
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        "2-",
+        0,
+        59
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        "*/100",
+        0,
+        59
+      ],
+      "expected": [
+        0
+      ]
+    },
+    {
+      "args": [
+        "10/7,*/20",
+        0,
+        59
+      ],
+      "expected": [
+        0,
+        10,
+        17,
+        20,
+        24,
+        31,
+        38,
+        40,
+        45,
+        52,
+        59
+      ]
+    },
+    {
+      "args": [
+        "1-2/x",
+        0,
+        59
+      ],
+      "expected": []
+    }
+  ],
+  "reference_time_complexity": "O(len(field) + (max_value - min_value))",
+  "reference_space_complexity": "O(max_value - min_value)",
+  "optimal_approach": "Split on commas and parse each item into (start, end, step): split off the step at `/`, map `*` to the full range and `N/S` to `N..max_value`, validate digits and bounds, and add the stepped range to a set. Any validation failure aborts the whole field. Sort the set at the end.",
+  "common_mistakes": [
+    "Treating `N/S` as just `N`, or `*/S` as starting at 0 instead of `min_value`.",
+    "Accepting a step of 0 (infinite loop).",
+    "Ignoring an invalid item instead of rejecting the whole field.",
+    "Returning duplicates or unsorted values for overlapping items.",
+    "Allowing values outside the field's range (e.g. 60 minutes, day 0)."
+  ],
+  "hints": [
+    "Normalise every item to (start, end, step) before generating values."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "ops_cron_expand"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Bash"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

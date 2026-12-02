@@ -1,0 +1,6993 @@
+{
+  "id": "ai_filtered_vector_search",
+  "title": "Vector Search With Metadata Filters",
+  "kind": "function",
+  "statement": "Vector databases let a query restrict the nearest-neighbour search with a metadata filter (for example `tenant = 'acme' AND year >= 2023`). Implement pre-filtered exact search.\n\nEach record is `{\"id\": string, \"vector\": number[], \"metadata\": object}`. Score every record whose metadata matches `filter` by the dot product `query . vector`, and return the ids of the `k` best, highest score first (ties: id ascending by character code). Return fewer if fewer records match.\n\n**Filter language** (a JSON object; `{}` matches everything):\n- Every key of a filter object must match (implicit AND).\n- `\"$and\": [f1, f2, ...]` matches if all sub-filters match; `\"$or\": [...]` if at least one does (an empty `$or` matches nothing, an empty `$and` matches everything); `\"$not\": f` if `f` does not.\n- Any other key is a metadata field name. Its value is either a literal (shorthand for `{\"$eq\": literal}`) or an operator object whose keys all start with `$`; all of its operators must hold. Operators: `$eq`, `$ne`, `$gt`, `$gte`, `$lt`, `$lte`, `$in` (list), `$nin` (list), `$exists` (bool).\n\n**Value semantics.**\n- Equality is type-strict: a boolean never equals a number (`true` is not `1`); numbers compare numerically; strings exactly; `null` equals only `null`.\n- `$gt/$gte/$lt/$lte` hold only when both sides are numbers (not booleans) or both are strings (character-code order); otherwise they are false.\n- If the field is **missing**: `$ne` and `$nin` are true, `$exists: false` is true, every other operator is false.\n- If the field value is a **list** (e.g. tags): `$eq` holds if any element equals the operand, `$in` if any element equals any listed value, `$ne` / `$nin` hold if no element would satisfy `$eq` / `$in`; range operators are false.\n- `$exists: true` holds whenever the field is present (even if its value is `null`).",
+  "description": null,
+  "input_format": "query: float[]; records: JSON list of records; filter: JSON object; k: int.",
+  "output_format": "string[] of at most k ids.",
+  "constraints": "0 <= records <= 3000; 1 <= d <= 64; filters nest at most 6 levels; metadata values are strings, numbers, booleans, null or flat lists of those; ids are unique ASCII strings; 1 <= k <= 1000.",
+  "difficulty": "hard",
+  "interview_level": "advanced",
+  "estimated_minutes": 45,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "recursion",
+  "topics": [
+    "recursion",
+    "hashing",
+    "sorting"
+  ],
+  "signature": {
+    "function": "filtered_search",
+    "params": [
+      {
+        "name": "query",
+        "type": "float[]"
+      },
+      {
+        "name": "records",
+        "type": "json"
+      },
+      {
+        "name": "filter",
+        "type": "json"
+      },
+      {
+        "name": "k",
+        "type": "int"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "python",
+    "javascript"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          1.0,
+          0.0
+        ],
+        [
+          {
+            "id": "r1",
+            "vector": [
+              1,
+              0
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2024,
+              "tags": [
+                "faq",
+                "billing"
+              ],
+              "public": true
+            }
+          },
+          {
+            "id": "r2",
+            "vector": [
+              0.9,
+              0.1
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2021,
+              "tags": [
+                "billing"
+              ],
+              "public": false
+            }
+          },
+          {
+            "id": "r3",
+            "vector": [
+              0.5,
+              0.5
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": 2024,
+              "public": true,
+              "lang": null
+            }
+          },
+          {
+            "id": "r4",
+            "vector": [
+              0,
+              1
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": "2024",
+              "tags": [],
+              "public": 1
+            }
+          }
+        ],
+        {
+          "tenant": "acme",
+          "year": {
+            "$gte": 2022
+          }
+        },
+        5
+      ],
+      "expected": [
+        "r1"
+      ],
+      "explanation": "r1 matches (acme, 2024). r2 is from 2021. r3 belongs to globex. r4's year is the string \"2024\", which is not comparable with the number 2022, so it does not match. Result: [r1]."
+    },
+    {
+      "args": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          {
+            "id": "r1",
+            "vector": [
+              1,
+              0
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2024,
+              "tags": [
+                "faq",
+                "billing"
+              ],
+              "public": true
+            }
+          },
+          {
+            "id": "r2",
+            "vector": [
+              0.9,
+              0.1
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2021,
+              "tags": [
+                "billing"
+              ],
+              "public": false
+            }
+          },
+          {
+            "id": "r3",
+            "vector": [
+              0.5,
+              0.5
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": 2024,
+              "public": true,
+              "lang": null
+            }
+          },
+          {
+            "id": "r4",
+            "vector": [
+              0,
+              1
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": "2024",
+              "tags": [],
+              "public": 1
+            }
+          },
+          {
+            "id": "r5",
+            "vector": [
+              1,
+              0
+            ],
+            "metadata": {}
+          },
+          {
+            "id": "r6",
+            "vector": [
+              0.2,
+              0.2
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "year": 2023.5,
+              "tags": [
+                "faq"
+              ],
+              "lang": "de"
+            }
+          }
+        ],
+        {
+          "$or": [
+            {
+              "tags": "faq"
+            },
+            {
+              "lang": {
+                "$exists": true
+              }
+            }
+          ],
+          "public": {
+            "$ne": false
+          }
+        },
+        3
+      ],
+      "expected": [
+        "r3",
+        "r6",
+        "r1"
+      ],
+      "explanation": "tags contains faq for r1 and r6; lang exists (even as null) for r3 and r6. public != false excludes r2 (not a candidate anyway) and keeps r6, where public is missing. Scores with query [0, 1]: r3 = 0.5, r6 = 0.2, r1 = 0. Result: [r3, r6, r1]."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          1.0,
+          0.0
+        ],
+        [],
+        {},
+        3
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        [
+          1.0,
+          0.0
+        ],
+        [
+          {
+            "id": "r1",
+            "vector": [
+              1,
+              0
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2024,
+              "tags": [
+                "faq",
+                "billing"
+              ],
+              "public": true
+            }
+          },
+          {
+            "id": "r2",
+            "vector": [
+              0.9,
+              0.1
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2021,
+              "tags": [
+                "billing"
+              ],
+              "public": false
+            }
+          },
+          {
+            "id": "r3",
+            "vector": [
+              0.5,
+              0.5
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": 2024,
+              "public": true,
+              "lang": null
+            }
+          },
+          {
+            "id": "r4",
+            "vector": [
+              0,
+              1
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": "2024",
+              "tags": [],
+              "public": 1
+            }
+          },
+          {
+            "id": "r5",
+            "vector": [
+              1,
+              0
+            ],
+            "metadata": {}
+          },
+          {
+            "id": "r6",
+            "vector": [
+              0.2,
+              0.2
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "year": 2023.5,
+              "tags": [
+                "faq"
+              ],
+              "lang": "de"
+            }
+          }
+        ],
+        {},
+        10
+      ],
+      "expected": [
+        "r1",
+        "r5",
+        "r2",
+        "r3",
+        "r6",
+        "r4"
+      ]
+    },
+    {
+      "args": [
+        [
+          1.0,
+          1.0
+        ],
+        [
+          {
+            "id": "r1",
+            "vector": [
+              1,
+              0
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2024,
+              "tags": [
+                "faq",
+                "billing"
+              ],
+              "public": true
+            }
+          },
+          {
+            "id": "r2",
+            "vector": [
+              0.9,
+              0.1
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2021,
+              "tags": [
+                "billing"
+              ],
+              "public": false
+            }
+          },
+          {
+            "id": "r3",
+            "vector": [
+              0.5,
+              0.5
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": 2024,
+              "public": true,
+              "lang": null
+            }
+          },
+          {
+            "id": "r4",
+            "vector": [
+              0,
+              1
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": "2024",
+              "tags": [],
+              "public": 1
+            }
+          },
+          {
+            "id": "r5",
+            "vector": [
+              1,
+              0
+            ],
+            "metadata": {}
+          },
+          {
+            "id": "r6",
+            "vector": [
+              0.2,
+              0.2
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "year": 2023.5,
+              "tags": [
+                "faq"
+              ],
+              "lang": "de"
+            }
+          }
+        ],
+        {
+          "public": true
+        },
+        10
+      ],
+      "expected": [
+        "r1",
+        "r3"
+      ]
+    },
+    {
+      "args": [
+        [
+          1.0,
+          1.0
+        ],
+        [
+          {
+            "id": "r1",
+            "vector": [
+              1,
+              0
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2024,
+              "tags": [
+                "faq",
+                "billing"
+              ],
+              "public": true
+            }
+          },
+          {
+            "id": "r2",
+            "vector": [
+              0.9,
+              0.1
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2021,
+              "tags": [
+                "billing"
+              ],
+              "public": false
+            }
+          },
+          {
+            "id": "r3",
+            "vector": [
+              0.5,
+              0.5
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": 2024,
+              "public": true,
+              "lang": null
+            }
+          },
+          {
+            "id": "r4",
+            "vector": [
+              0,
+              1
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": "2024",
+              "tags": [],
+              "public": 1
+            }
+          },
+          {
+            "id": "r5",
+            "vector": [
+              1,
+              0
+            ],
+            "metadata": {}
+          },
+          {
+            "id": "r6",
+            "vector": [
+              0.2,
+              0.2
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "year": 2023.5,
+              "tags": [
+                "faq"
+              ],
+              "lang": "de"
+            }
+          }
+        ],
+        {
+          "public": 1
+        },
+        10
+      ],
+      "expected": [
+        "r4"
+      ]
+    },
+    {
+      "args": [
+        [
+          1.0,
+          0.0
+        ],
+        [
+          {
+            "id": "r1",
+            "vector": [
+              1,
+              0
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2024,
+              "tags": [
+                "faq",
+                "billing"
+              ],
+              "public": true
+            }
+          },
+          {
+            "id": "r2",
+            "vector": [
+              0.9,
+              0.1
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2021,
+              "tags": [
+                "billing"
+              ],
+              "public": false
+            }
+          },
+          {
+            "id": "r3",
+            "vector": [
+              0.5,
+              0.5
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": 2024,
+              "public": true,
+              "lang": null
+            }
+          },
+          {
+            "id": "r4",
+            "vector": [
+              0,
+              1
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": "2024",
+              "tags": [],
+              "public": 1
+            }
+          },
+          {
+            "id": "r5",
+            "vector": [
+              1,
+              0
+            ],
+            "metadata": {}
+          },
+          {
+            "id": "r6",
+            "vector": [
+              0.2,
+              0.2
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "year": 2023.5,
+              "tags": [
+                "faq"
+              ],
+              "lang": "de"
+            }
+          }
+        ],
+        {
+          "tags": {
+            "$nin": [
+              "billing"
+            ]
+          }
+        },
+        10
+      ],
+      "expected": [
+        "r5",
+        "r3",
+        "r6",
+        "r4"
+      ]
+    },
+    {
+      "args": [
+        [
+          1.0,
+          0.0
+        ],
+        [
+          {
+            "id": "r1",
+            "vector": [
+              1,
+              0
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2024,
+              "tags": [
+                "faq",
+                "billing"
+              ],
+              "public": true
+            }
+          },
+          {
+            "id": "r2",
+            "vector": [
+              0.9,
+              0.1
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2021,
+              "tags": [
+                "billing"
+              ],
+              "public": false
+            }
+          },
+          {
+            "id": "r3",
+            "vector": [
+              0.5,
+              0.5
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": 2024,
+              "public": true,
+              "lang": null
+            }
+          },
+          {
+            "id": "r4",
+            "vector": [
+              0,
+              1
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": "2024",
+              "tags": [],
+              "public": 1
+            }
+          },
+          {
+            "id": "r5",
+            "vector": [
+              1,
+              0
+            ],
+            "metadata": {}
+          },
+          {
+            "id": "r6",
+            "vector": [
+              0.2,
+              0.2
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "year": 2023.5,
+              "tags": [
+                "faq"
+              ],
+              "lang": "de"
+            }
+          }
+        ],
+        {
+          "tags": {
+            "$exists": true,
+            "$ne": "faq"
+          }
+        },
+        10
+      ],
+      "expected": [
+        "r2",
+        "r4"
+      ]
+    },
+    {
+      "args": [
+        [
+          1.0,
+          0.0
+        ],
+        [
+          {
+            "id": "r1",
+            "vector": [
+              1,
+              0
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2024,
+              "tags": [
+                "faq",
+                "billing"
+              ],
+              "public": true
+            }
+          },
+          {
+            "id": "r2",
+            "vector": [
+              0.9,
+              0.1
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2021,
+              "tags": [
+                "billing"
+              ],
+              "public": false
+            }
+          },
+          {
+            "id": "r3",
+            "vector": [
+              0.5,
+              0.5
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": 2024,
+              "public": true,
+              "lang": null
+            }
+          },
+          {
+            "id": "r4",
+            "vector": [
+              0,
+              1
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": "2024",
+              "tags": [],
+              "public": 1
+            }
+          },
+          {
+            "id": "r5",
+            "vector": [
+              1,
+              0
+            ],
+            "metadata": {}
+          },
+          {
+            "id": "r6",
+            "vector": [
+              0.2,
+              0.2
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "year": 2023.5,
+              "tags": [
+                "faq"
+              ],
+              "lang": "de"
+            }
+          }
+        ],
+        {
+          "lang": null
+        },
+        10
+      ],
+      "expected": [
+        "r3"
+      ]
+    },
+    {
+      "args": [
+        [
+          1.0,
+          0.0
+        ],
+        [
+          {
+            "id": "r1",
+            "vector": [
+              1,
+              0
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2024,
+              "tags": [
+                "faq",
+                "billing"
+              ],
+              "public": true
+            }
+          },
+          {
+            "id": "r2",
+            "vector": [
+              0.9,
+              0.1
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2021,
+              "tags": [
+                "billing"
+              ],
+              "public": false
+            }
+          },
+          {
+            "id": "r3",
+            "vector": [
+              0.5,
+              0.5
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": 2024,
+              "public": true,
+              "lang": null
+            }
+          },
+          {
+            "id": "r4",
+            "vector": [
+              0,
+              1
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": "2024",
+              "tags": [],
+              "public": 1
+            }
+          },
+          {
+            "id": "r5",
+            "vector": [
+              1,
+              0
+            ],
+            "metadata": {}
+          },
+          {
+            "id": "r6",
+            "vector": [
+              0.2,
+              0.2
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "year": 2023.5,
+              "tags": [
+                "faq"
+              ],
+              "lang": "de"
+            }
+          }
+        ],
+        {
+          "year": {
+            "$gt": 2023,
+            "$lt": 2024
+          }
+        },
+        10
+      ],
+      "expected": [
+        "r6"
+      ]
+    },
+    {
+      "args": [
+        [
+          1.0,
+          0.0
+        ],
+        [
+          {
+            "id": "r1",
+            "vector": [
+              1,
+              0
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2024,
+              "tags": [
+                "faq",
+                "billing"
+              ],
+              "public": true
+            }
+          },
+          {
+            "id": "r2",
+            "vector": [
+              0.9,
+              0.1
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2021,
+              "tags": [
+                "billing"
+              ],
+              "public": false
+            }
+          },
+          {
+            "id": "r3",
+            "vector": [
+              0.5,
+              0.5
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": 2024,
+              "public": true,
+              "lang": null
+            }
+          },
+          {
+            "id": "r4",
+            "vector": [
+              0,
+              1
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": "2024",
+              "tags": [],
+              "public": 1
+            }
+          },
+          {
+            "id": "r5",
+            "vector": [
+              1,
+              0
+            ],
+            "metadata": {}
+          },
+          {
+            "id": "r6",
+            "vector": [
+              0.2,
+              0.2
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "year": 2023.5,
+              "tags": [
+                "faq"
+              ],
+              "lang": "de"
+            }
+          }
+        ],
+        {
+          "year": {
+            "$gte": "2024"
+          }
+        },
+        10
+      ],
+      "expected": [
+        "r4"
+      ]
+    },
+    {
+      "args": [
+        [
+          1.0,
+          0.0
+        ],
+        [
+          {
+            "id": "r1",
+            "vector": [
+              1,
+              0
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2024,
+              "tags": [
+                "faq",
+                "billing"
+              ],
+              "public": true
+            }
+          },
+          {
+            "id": "r2",
+            "vector": [
+              0.9,
+              0.1
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2021,
+              "tags": [
+                "billing"
+              ],
+              "public": false
+            }
+          },
+          {
+            "id": "r3",
+            "vector": [
+              0.5,
+              0.5
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": 2024,
+              "public": true,
+              "lang": null
+            }
+          },
+          {
+            "id": "r4",
+            "vector": [
+              0,
+              1
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": "2024",
+              "tags": [],
+              "public": 1
+            }
+          },
+          {
+            "id": "r5",
+            "vector": [
+              1,
+              0
+            ],
+            "metadata": {}
+          },
+          {
+            "id": "r6",
+            "vector": [
+              0.2,
+              0.2
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "year": 2023.5,
+              "tags": [
+                "faq"
+              ],
+              "lang": "de"
+            }
+          }
+        ],
+        {
+          "$or": []
+        },
+        10
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        [
+          1.0,
+          0.0
+        ],
+        [
+          {
+            "id": "r1",
+            "vector": [
+              1,
+              0
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2024,
+              "tags": [
+                "faq",
+                "billing"
+              ],
+              "public": true
+            }
+          },
+          {
+            "id": "r2",
+            "vector": [
+              0.9,
+              0.1
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2021,
+              "tags": [
+                "billing"
+              ],
+              "public": false
+            }
+          },
+          {
+            "id": "r3",
+            "vector": [
+              0.5,
+              0.5
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": 2024,
+              "public": true,
+              "lang": null
+            }
+          },
+          {
+            "id": "r4",
+            "vector": [
+              0,
+              1
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": "2024",
+              "tags": [],
+              "public": 1
+            }
+          },
+          {
+            "id": "r5",
+            "vector": [
+              1,
+              0
+            ],
+            "metadata": {}
+          },
+          {
+            "id": "r6",
+            "vector": [
+              0.2,
+              0.2
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "year": 2023.5,
+              "tags": [
+                "faq"
+              ],
+              "lang": "de"
+            }
+          }
+        ],
+        {
+          "$and": []
+        },
+        2
+      ],
+      "expected": [
+        "r1",
+        "r5"
+      ]
+    },
+    {
+      "args": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          {
+            "id": "r1",
+            "vector": [
+              1,
+              0
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2024,
+              "tags": [
+                "faq",
+                "billing"
+              ],
+              "public": true
+            }
+          },
+          {
+            "id": "r2",
+            "vector": [
+              0.9,
+              0.1
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2021,
+              "tags": [
+                "billing"
+              ],
+              "public": false
+            }
+          },
+          {
+            "id": "r3",
+            "vector": [
+              0.5,
+              0.5
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": 2024,
+              "public": true,
+              "lang": null
+            }
+          },
+          {
+            "id": "r4",
+            "vector": [
+              0,
+              1
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": "2024",
+              "tags": [],
+              "public": 1
+            }
+          },
+          {
+            "id": "r5",
+            "vector": [
+              1,
+              0
+            ],
+            "metadata": {}
+          },
+          {
+            "id": "r6",
+            "vector": [
+              0.2,
+              0.2
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "year": 2023.5,
+              "tags": [
+                "faq"
+              ],
+              "lang": "de"
+            }
+          }
+        ],
+        {
+          "$not": {
+            "$or": [
+              {
+                "tenant": "acme"
+              },
+              {
+                "tenant": {
+                  "$exists": false
+                }
+              }
+            ]
+          }
+        },
+        10
+      ],
+      "expected": [
+        "r3",
+        "r6"
+      ]
+    },
+    {
+      "args": [
+        [
+          1.0,
+          0.0
+        ],
+        [
+          {
+            "id": "r1",
+            "vector": [
+              1,
+              0
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2024,
+              "tags": [
+                "faq",
+                "billing"
+              ],
+              "public": true
+            }
+          },
+          {
+            "id": "r2",
+            "vector": [
+              0.9,
+              0.1
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2021,
+              "tags": [
+                "billing"
+              ],
+              "public": false
+            }
+          },
+          {
+            "id": "r3",
+            "vector": [
+              0.5,
+              0.5
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": 2024,
+              "public": true,
+              "lang": null
+            }
+          },
+          {
+            "id": "r4",
+            "vector": [
+              0,
+              1
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": "2024",
+              "tags": [],
+              "public": 1
+            }
+          },
+          {
+            "id": "r5",
+            "vector": [
+              1,
+              0
+            ],
+            "metadata": {}
+          },
+          {
+            "id": "r6",
+            "vector": [
+              0.2,
+              0.2
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "year": 2023.5,
+              "tags": [
+                "faq"
+              ],
+              "lang": "de"
+            }
+          }
+        ],
+        {
+          "tenant": {
+            "$in": [
+              "acme",
+              "initech"
+            ]
+          },
+          "$not": {
+            "tags": {
+              "$in": [
+                "faq"
+              ]
+            }
+          }
+        },
+        10
+      ],
+      "expected": [
+        "r2",
+        "r4"
+      ]
+    },
+    {
+      "args": [
+        [
+          1.0,
+          0.0
+        ],
+        [
+          {
+            "id": "r1",
+            "vector": [
+              1,
+              0
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2024,
+              "tags": [
+                "faq",
+                "billing"
+              ],
+              "public": true
+            }
+          },
+          {
+            "id": "r2",
+            "vector": [
+              0.9,
+              0.1
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2021,
+              "tags": [
+                "billing"
+              ],
+              "public": false
+            }
+          },
+          {
+            "id": "r3",
+            "vector": [
+              0.5,
+              0.5
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": 2024,
+              "public": true,
+              "lang": null
+            }
+          },
+          {
+            "id": "r4",
+            "vector": [
+              0,
+              1
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": "2024",
+              "tags": [],
+              "public": 1
+            }
+          },
+          {
+            "id": "r5",
+            "vector": [
+              1,
+              0
+            ],
+            "metadata": {}
+          },
+          {
+            "id": "r6",
+            "vector": [
+              0.2,
+              0.2
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "year": 2023.5,
+              "tags": [
+                "faq"
+              ],
+              "lang": "de"
+            }
+          }
+        ],
+        {
+          "tags": {
+            "$gt": "a"
+          }
+        },
+        10
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        [
+          3.0,
+          -1.0,
+          2.0,
+          0.5,
+          -2.0
+        ],
+        [
+          {
+            "id": "doc000",
+            "vector": [
+              5,
+              6,
+              5,
+              3,
+              6
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2019,
+              "tags": [
+                "hr"
+              ],
+              "score": null
+            }
+          },
+          {
+            "id": "doc001",
+            "vector": [
+              7,
+              4,
+              6,
+              3,
+              -6
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2022
+            }
+          },
+          {
+            "id": "doc002",
+            "vector": [
+              6,
+              7,
+              -3,
+              9,
+              -5
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "tags": [
+                "faq",
+                "hr",
+                "billing"
+              ],
+              "score": null
+            }
+          },
+          {
+            "id": "doc003",
+            "vector": [
+              4,
+              -5,
+              -4,
+              -6,
+              8
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2022,
+              "tags": [
+                "hr",
+                "legal",
+                "billing"
+              ]
+            }
+          },
+          {
+            "id": "doc004",
+            "vector": [
+              -3,
+              0,
+              -5,
+              2,
+              7
+            ],
+            "metadata": {
+              "tenant": "initech"
+            }
+          },
+          {
+            "id": "doc005",
+            "vector": [
+              -1,
+              -8,
+              4,
+              -1,
+              3
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2022,
+              "tags": [],
+              "score": 0
+            }
+          },
+          {
+            "id": "doc006",
+            "vector": [
+              0,
+              -6,
+              -9,
+              3,
+              1
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": "2024",
+              "tags": [],
+              "score": 0
+            }
+          },
+          {
+            "id": "doc007",
+            "vector": [
+              0,
+              -6,
+              -8,
+              -7,
+              -6
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "tags": [
+                "legal",
+                "hr",
+                "faq"
+              ]
+            }
+          },
+          {
+            "id": "doc008",
+            "vector": [
+              -7,
+              -3,
+              -9,
+              -5,
+              1
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "year": true
+            }
+          },
+          {
+            "id": "doc009",
+            "vector": [
+              -8,
+              9,
+              -4,
+              -4,
+              1
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2024,
+              "tags": [
+                "faq",
+                "legal"
+              ],
+              "score": -1
+            }
+          },
+          {
+            "id": "doc010",
+            "vector": [
+              -5,
+              3,
+              -6,
+              -6,
+              9
+            ],
+            "metadata": {
+              "year": 2020,
+              "tags": [
+                "legal"
+              ]
+            }
+          },
+          {
+            "id": "doc011",
+            "vector": [
+              2,
+              5,
+              -2,
+              -8,
+              -3
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": 2020,
+              "score": 2.5
+            }
+          },
+          {
+            "id": "doc012",
+            "vector": [
+              -9,
+              2,
+              4,
+              7,
+              -7
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2019
+            }
+          },
+          {
+            "id": "doc013",
+            "vector": [
+              -3,
+              -9,
+              0,
+              0,
+              -7
+            ],
+            "metadata": {
+              "year": 2022,
+              "tags": [
+                "hr",
+                "legal"
+              ]
+            }
+          },
+          {
+            "id": "doc014",
+            "vector": [
+              0,
+              -6,
+              -3,
+              6,
+              2
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2023,
+              "tags": [
+                "api",
+                "hr",
+                "legal"
+              ],
+              "score": 1
+            }
+          },
+          {
+            "id": "doc015",
+            "vector": [
+              -3,
+              6,
+              7,
+              7,
+              -7
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "year": "2024",
+              "tags": [
+                "hr",
+                "api"
+              ]
+            }
+          },
+          {
+            "id": "doc016",
+            "vector": [
+              -1,
+              0,
+              -1,
+              7,
+              -1
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2023
+            }
+          },
+          {
+            "id": "doc017",
+            "vector": [
+              5,
+              -2,
+              -2,
+              7,
+              -3
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2022
+            }
+          },
+          {
+            "id": "doc018",
+            "vector": [
+              -8,
+              -5,
+              -9,
+              -3,
+              -1
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": "2024",
+              "tags": [
+                "hr"
+              ]
+            }
+          },
+          {
+            "id": "doc019",
+            "vector": [
+              2,
+              -7,
+              1,
+              -8,
+              -7
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2023,
+              "score": -1
+            }
+          },
+          {
+            "id": "doc020",
+            "vector": [
+              1,
+              -2,
+              0,
+              2,
+              1
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "tags": [
+                "faq"
+              ]
+            }
+          },
+          {
+            "id": "doc021",
+            "vector": [
+              -5,
+              4,
+              -7,
+              -6,
+              8
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "tags": [
+                "billing",
+                "hr",
+                "legal"
+              ]
+            }
+          },
+          {
+            "id": "doc022",
+            "vector": [
+              -8,
+              8,
+              -4,
+              -4,
+              8
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "tags": [
+                "faq"
+              ]
+            }
+          },
+          {
+            "id": "doc023",
+            "vector": [
+              -7,
+              -5,
+              -5,
+              -2,
+              1
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "score": -1
+            }
+          },
+          {
+            "id": "doc024",
+            "vector": [
+              4,
+              9,
+              2,
+              9,
+              6
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": true,
+              "tags": [
+                "hr",
+                "api",
+                "billing"
+              ]
+            }
+          },
+          {
+            "id": "doc025",
+            "vector": [
+              -1,
+              6,
+              7,
+              8,
+              7
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": true
+            }
+          },
+          {
+            "id": "doc026",
+            "vector": [
+              6,
+              -6,
+              0,
+              3,
+              -8
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": "2024"
+            }
+          },
+          {
+            "id": "doc027",
+            "vector": [
+              -5,
+              -9,
+              -7,
+              -4,
+              5
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "year": 2023,
+              "tags": []
+            }
+          },
+          {
+            "id": "doc028",
+            "vector": [
+              -8,
+              2,
+              2,
+              -6,
+              1
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": "2024",
+              "tags": [],
+              "score": -1
+            }
+          },
+          {
+            "id": "doc029",
+            "vector": [
+              -5,
+              1,
+              -8,
+              -8,
+              -2
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2022,
+              "tags": [
+                "api",
+                "legal"
+              ],
+              "score": null
+            }
+          },
+          {
+            "id": "doc030",
+            "vector": [
+              9,
+              -1,
+              5,
+              0,
+              0
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2021,
+              "tags": [
+                "faq",
+                "legal"
+              ]
+            }
+          },
+          {
+            "id": "doc031",
+            "vector": [
+              -6,
+              2,
+              5,
+              2,
+              6
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2020,
+              "tags": [
+                "api",
+                "billing",
+                "hr"
+              ]
+            }
+          },
+          {
+            "id": "doc032",
+            "vector": [
+              -8,
+              -7,
+              8,
+              0,
+              -3
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": 2021
+            }
+          },
+          {
+            "id": "doc033",
+            "vector": [
+              -3,
+              1,
+              1,
+              -9,
+              -9
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2022,
+              "score": 2.5
+            }
+          },
+          {
+            "id": "doc034",
+            "vector": [
+              4,
+              -2,
+              -9,
+              -6,
+              7
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": 2023,
+              "tags": [
+                "api"
+              ],
+              "score": null
+            }
+          },
+          {
+            "id": "doc035",
+            "vector": [
+              4,
+              -6,
+              4,
+              7,
+              -5
+            ],
+            "metadata": {
+              "tenant": "umbrella"
+            }
+          },
+          {
+            "id": "doc036",
+            "vector": [
+              -9,
+              0,
+              -7,
+              6,
+              1
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "tags": [],
+              "score": 0
+            }
+          },
+          {
+            "id": "doc037",
+            "vector": [
+              -3,
+              -3,
+              -6,
+              6,
+              -5
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": 2023,
+              "tags": [
+                "hr",
+                "faq"
+              ],
+              "score": 0
+            }
+          },
+          {
+            "id": "doc038",
+            "vector": [
+              6,
+              -6,
+              -2,
+              7,
+              1
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "year": 2020,
+              "tags": [
+                "legal",
+                "api",
+                "hr"
+              ],
+              "score": 0
+            }
+          },
+          {
+            "id": "doc039",
+            "vector": [
+              9,
+              -1,
+              -7,
+              5,
+              1
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": 2022,
+              "tags": [
+                "api"
+              ]
+            }
+          },
+          {
+            "id": "doc040",
+            "vector": [
+              1,
+              3,
+              2,
+              0,
+              -6
+            ],
+            "metadata": {
+              "year": 2022,
+              "score": null
+            }
+          },
+          {
+            "id": "doc041",
+            "vector": [
+              7,
+              1,
+              2,
+              6,
+              9
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2019,
+              "tags": [
+                "faq"
+              ]
+            }
+          },
+          {
+            "id": "doc042",
+            "vector": [
+              -8,
+              1,
+              2,
+              3,
+              1
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": true,
+              "tags": [],
+              "score": null
+            }
+          },
+          {
+            "id": "doc043",
+            "vector": [
+              6,
+              5,
+              9,
+              -2,
+              8
+            ],
+            "metadata": {
+              "year": true,
+              "score": null
+            }
+          },
+          {
+            "id": "doc044",
+            "vector": [
+              9,
+              7,
+              -4,
+              1,
+              0
+            ],
+            "metadata": {
+              "year": 2019,
+              "tags": [
+                "legal",
+                "hr",
+                "api"
+              ],
+              "score": null
+            }
+          },
+          {
+            "id": "doc045",
+            "vector": [
+              3,
+              -1,
+              -7,
+              -2,
+              8
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": true,
+              "tags": [
+                "billing",
+                "api"
+              ],
+              "score": null
+            }
+          },
+          {
+            "id": "doc046",
+            "vector": [
+              0,
+              -7,
+              -4,
+              3,
+              -6
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2022,
+              "tags": []
+            }
+          },
+          {
+            "id": "doc047",
+            "vector": [
+              -9,
+              7,
+              2,
+              0,
+              -6
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": true,
+              "tags": [
+                "billing"
+              ],
+              "score": 2.5
+            }
+          },
+          {
+            "id": "doc048",
+            "vector": [
+              -6,
+              -3,
+              6,
+              4,
+              9
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2020,
+              "tags": [
+                "api",
+                "hr"
+              ]
+            }
+          },
+          {
+            "id": "doc049",
+            "vector": [
+              3,
+              6,
+              4,
+              -5,
+              -7
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": 2021,
+              "tags": [
+                "hr",
+                "legal"
+              ]
+            }
+          },
+          {
+            "id": "doc050",
+            "vector": [
+              -9,
+              1,
+              2,
+              -7,
+              -4
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": 2023,
+              "tags": [
+                "billing"
+              ]
+            }
+          },
+          {
+            "id": "doc051",
+            "vector": [
+              9,
+              -6,
+              -5,
+              -2,
+              -7
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "tags": [
+                "legal"
+              ]
+            }
+          },
+          {
+            "id": "doc052",
+            "vector": [
+              3,
+              5,
+              6,
+              4,
+              1
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": true,
+              "tags": [
+                "faq",
+                "legal",
+                "api"
+              ],
+              "score": null
+            }
+          },
+          {
+            "id": "doc053",
+            "vector": [
+              -6,
+              -9,
+              8,
+              2,
+              4
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": 2019
+            }
+          },
+          {
+            "id": "doc054",
+            "vector": [
+              -7,
+              8,
+              6,
+              -8,
+              7
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "score": 0
+            }
+          },
+          {
+            "id": "doc055",
+            "vector": [
+              7,
+              8,
+              2,
+              -7,
+              -2
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2022,
+              "score": 1
+            }
+          },
+          {
+            "id": "doc056",
+            "vector": [
+              -1,
+              -6,
+              4,
+              -9,
+              -3
+            ],
+            "metadata": {}
+          },
+          {
+            "id": "doc057",
+            "vector": [
+              2,
+              7,
+              3,
+              7,
+              -4
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2023,
+              "tags": []
+            }
+          },
+          {
+            "id": "doc058",
+            "vector": [
+              0,
+              -4,
+              -9,
+              -1,
+              -9
+            ],
+            "metadata": {
+              "tenant": "initech"
+            }
+          },
+          {
+            "id": "doc059",
+            "vector": [
+              -9,
+              -5,
+              -8,
+              7,
+              -5
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "year": 2023
+            }
+          },
+          {
+            "id": "doc060",
+            "vector": [
+              -2,
+              7,
+              8,
+              1,
+              -7
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2023,
+              "tags": [
+                "billing",
+                "api"
+              ],
+              "score": -1
+            }
+          },
+          {
+            "id": "doc061",
+            "vector": [
+              9,
+              5,
+              3,
+              9,
+              7
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "tags": [],
+              "score": null
+            }
+          },
+          {
+            "id": "doc062",
+            "vector": [
+              1,
+              1,
+              8,
+              -2,
+              3
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2021
+            }
+          },
+          {
+            "id": "doc063",
+            "vector": [
+              4,
+              6,
+              8,
+              3,
+              -8
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": 2023,
+              "tags": [
+                "legal",
+                "faq",
+                "billing"
+              ]
+            }
+          },
+          {
+            "id": "doc064",
+            "vector": [
+              3,
+              4,
+              1,
+              -2,
+              -1
+            ],
+            "metadata": {
+              "year": 2022
+            }
+          },
+          {
+            "id": "doc065",
+            "vector": [
+              -2,
+              9,
+              -4,
+              2,
+              -4
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "tags": [
+                "hr",
+                "api",
+                "billing"
+              ],
+              "score": 2.5
+            }
+          },
+          {
+            "id": "doc066",
+            "vector": [
+              3,
+              9,
+              7,
+              -2,
+              9
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": 2022
+            }
+          },
+          {
+            "id": "doc067",
+            "vector": [
+              7,
+              7,
+              -1,
+              -6,
+              9
+            ],
+            "metadata": {
+              "year": 2023,
+              "tags": [
+                "legal"
+              ],
+              "score": null
+            }
+          },
+          {
+            "id": "doc068",
+            "vector": [
+              -5,
+              9,
+              -8,
+              -4,
+              3
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": 2019,
+              "tags": [
+                "api",
+                "hr"
+              ]
+            }
+          },
+          {
+            "id": "doc069",
+            "vector": [
+              1,
+              0,
+              8,
+              4,
+              -5
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2024,
+              "tags": [],
+              "score": 2.5
+            }
+          },
+          {
+            "id": "doc070",
+            "vector": [
+              -1,
+              4,
+              -8,
+              -9,
+              -9
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2022,
+              "tags": [
+                "faq",
+                "legal",
+                "billing"
+              ],
+              "score": 1
+            }
+          },
+          {
+            "id": "doc071",
+            "vector": [
+              -5,
+              -4,
+              5,
+              6,
+              -7
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2022,
+              "tags": [],
+              "score": -1
+            }
+          },
+          {
+            "id": "doc072",
+            "vector": [
+              -2,
+              -8,
+              -7,
+              -2,
+              5
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "year": 2024,
+              "tags": [
+                "hr",
+                "api"
+              ],
+              "score": 0
+            }
+          },
+          {
+            "id": "doc073",
+            "vector": [
+              -6,
+              -5,
+              1,
+              4,
+              2
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2023
+            }
+          },
+          {
+            "id": "doc074",
+            "vector": [
+              6,
+              5,
+              -9,
+              -2,
+              -7
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": true,
+              "tags": [
+                "api",
+                "legal",
+                "billing"
+              ],
+              "score": 1
+            }
+          },
+          {
+            "id": "doc075",
+            "vector": [
+              7,
+              6,
+              5,
+              0,
+              -3
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2019,
+              "score": 0
+            }
+          },
+          {
+            "id": "doc076",
+            "vector": [
+              0,
+              -4,
+              3,
+              0,
+              -9
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "year": 2021,
+              "score": 1
+            }
+          },
+          {
+            "id": "doc077",
+            "vector": [
+              -6,
+              -4,
+              -1,
+              5,
+              5
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2022,
+              "tags": [
+                "hr"
+              ],
+              "score": 0
+            }
+          },
+          {
+            "id": "doc078",
+            "vector": [
+              4,
+              -9,
+              -4,
+              -9,
+              5
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "tags": [
+                "api",
+                "legal",
+                "hr"
+              ]
+            }
+          },
+          {
+            "id": "doc079",
+            "vector": [
+              4,
+              1,
+              -8,
+              4,
+              1
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": true,
+              "tags": [
+                "faq",
+                "hr"
+              ],
+              "score": 0
+            }
+          }
+        ],
+        {
+          "tenant": "acme"
+        },
+        10
+      ],
+      "expected": [
+        "doc075",
+        "doc002",
+        "doc061",
+        "doc055",
+        "doc071",
+        "doc062",
+        "doc005",
+        "doc016",
+        "doc012",
+        "doc003"
+      ]
+    },
+    {
+      "args": [
+        [
+          3.0,
+          -1.0,
+          2.0,
+          0.5,
+          -2.0
+        ],
+        [
+          {
+            "id": "doc000",
+            "vector": [
+              5,
+              6,
+              5,
+              3,
+              6
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2019,
+              "tags": [
+                "hr"
+              ],
+              "score": null
+            }
+          },
+          {
+            "id": "doc001",
+            "vector": [
+              7,
+              4,
+              6,
+              3,
+              -6
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2022
+            }
+          },
+          {
+            "id": "doc002",
+            "vector": [
+              6,
+              7,
+              -3,
+              9,
+              -5
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "tags": [
+                "faq",
+                "hr",
+                "billing"
+              ],
+              "score": null
+            }
+          },
+          {
+            "id": "doc003",
+            "vector": [
+              4,
+              -5,
+              -4,
+              -6,
+              8
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2022,
+              "tags": [
+                "hr",
+                "legal",
+                "billing"
+              ]
+            }
+          },
+          {
+            "id": "doc004",
+            "vector": [
+              -3,
+              0,
+              -5,
+              2,
+              7
+            ],
+            "metadata": {
+              "tenant": "initech"
+            }
+          },
+          {
+            "id": "doc005",
+            "vector": [
+              -1,
+              -8,
+              4,
+              -1,
+              3
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2022,
+              "tags": [],
+              "score": 0
+            }
+          },
+          {
+            "id": "doc006",
+            "vector": [
+              0,
+              -6,
+              -9,
+              3,
+              1
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": "2024",
+              "tags": [],
+              "score": 0
+            }
+          },
+          {
+            "id": "doc007",
+            "vector": [
+              0,
+              -6,
+              -8,
+              -7,
+              -6
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "tags": [
+                "legal",
+                "hr",
+                "faq"
+              ]
+            }
+          },
+          {
+            "id": "doc008",
+            "vector": [
+              -7,
+              -3,
+              -9,
+              -5,
+              1
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "year": true
+            }
+          },
+          {
+            "id": "doc009",
+            "vector": [
+              -8,
+              9,
+              -4,
+              -4,
+              1
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2024,
+              "tags": [
+                "faq",
+                "legal"
+              ],
+              "score": -1
+            }
+          },
+          {
+            "id": "doc010",
+            "vector": [
+              -5,
+              3,
+              -6,
+              -6,
+              9
+            ],
+            "metadata": {
+              "year": 2020,
+              "tags": [
+                "legal"
+              ]
+            }
+          },
+          {
+            "id": "doc011",
+            "vector": [
+              2,
+              5,
+              -2,
+              -8,
+              -3
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": 2020,
+              "score": 2.5
+            }
+          },
+          {
+            "id": "doc012",
+            "vector": [
+              -9,
+              2,
+              4,
+              7,
+              -7
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2019
+            }
+          },
+          {
+            "id": "doc013",
+            "vector": [
+              -3,
+              -9,
+              0,
+              0,
+              -7
+            ],
+            "metadata": {
+              "year": 2022,
+              "tags": [
+                "hr",
+                "legal"
+              ]
+            }
+          },
+          {
+            "id": "doc014",
+            "vector": [
+              0,
+              -6,
+              -3,
+              6,
+              2
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2023,
+              "tags": [
+                "api",
+                "hr",
+                "legal"
+              ],
+              "score": 1
+            }
+          },
+          {
+            "id": "doc015",
+            "vector": [
+              -3,
+              6,
+              7,
+              7,
+              -7
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "year": "2024",
+              "tags": [
+                "hr",
+                "api"
+              ]
+            }
+          },
+          {
+            "id": "doc016",
+            "vector": [
+              -1,
+              0,
+              -1,
+              7,
+              -1
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2023
+            }
+          },
+          {
+            "id": "doc017",
+            "vector": [
+              5,
+              -2,
+              -2,
+              7,
+              -3
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2022
+            }
+          },
+          {
+            "id": "doc018",
+            "vector": [
+              -8,
+              -5,
+              -9,
+              -3,
+              -1
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": "2024",
+              "tags": [
+                "hr"
+              ]
+            }
+          },
+          {
+            "id": "doc019",
+            "vector": [
+              2,
+              -7,
+              1,
+              -8,
+              -7
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2023,
+              "score": -1
+            }
+          },
+          {
+            "id": "doc020",
+            "vector": [
+              1,
+              -2,
+              0,
+              2,
+              1
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "tags": [
+                "faq"
+              ]
+            }
+          },
+          {
+            "id": "doc021",
+            "vector": [
+              -5,
+              4,
+              -7,
+              -6,
+              8
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "tags": [
+                "billing",
+                "hr",
+                "legal"
+              ]
+            }
+          },
+          {
+            "id": "doc022",
+            "vector": [
+              -8,
+              8,
+              -4,
+              -4,
+              8
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "tags": [
+                "faq"
+              ]
+            }
+          },
+          {
+            "id": "doc023",
+            "vector": [
+              -7,
+              -5,
+              -5,
+              -2,
+              1
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "score": -1
+            }
+          },
+          {
+            "id": "doc024",
+            "vector": [
+              4,
+              9,
+              2,
+              9,
+              6
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": true,
+              "tags": [
+                "hr",
+                "api",
+                "billing"
+              ]
+            }
+          },
+          {
+            "id": "doc025",
+            "vector": [
+              -1,
+              6,
+              7,
+              8,
+              7
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": true
+            }
+          },
+          {
+            "id": "doc026",
+            "vector": [
+              6,
+              -6,
+              0,
+              3,
+              -8
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": "2024"
+            }
+          },
+          {
+            "id": "doc027",
+            "vector": [
+              -5,
+              -9,
+              -7,
+              -4,
+              5
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "year": 2023,
+              "tags": []
+            }
+          },
+          {
+            "id": "doc028",
+            "vector": [
+              -8,
+              2,
+              2,
+              -6,
+              1
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": "2024",
+              "tags": [],
+              "score": -1
+            }
+          },
+          {
+            "id": "doc029",
+            "vector": [
+              -5,
+              1,
+              -8,
+              -8,
+              -2
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2022,
+              "tags": [
+                "api",
+                "legal"
+              ],
+              "score": null
+            }
+          },
+          {
+            "id": "doc030",
+            "vector": [
+              9,
+              -1,
+              5,
+              0,
+              0
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2021,
+              "tags": [
+                "faq",
+                "legal"
+              ]
+            }
+          },
+          {
+            "id": "doc031",
+            "vector": [
+              -6,
+              2,
+              5,
+              2,
+              6
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2020,
+              "tags": [
+                "api",
+                "billing",
+                "hr"
+              ]
+            }
+          },
+          {
+            "id": "doc032",
+            "vector": [
+              -8,
+              -7,
+              8,
+              0,
+              -3
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": 2021
+            }
+          },
+          {
+            "id": "doc033",
+            "vector": [
+              -3,
+              1,
+              1,
+              -9,
+              -9
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2022,
+              "score": 2.5
+            }
+          },
+          {
+            "id": "doc034",
+            "vector": [
+              4,
+              -2,
+              -9,
+              -6,
+              7
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": 2023,
+              "tags": [
+                "api"
+              ],
+              "score": null
+            }
+          },
+          {
+            "id": "doc035",
+            "vector": [
+              4,
+              -6,
+              4,
+              7,
+              -5
+            ],
+            "metadata": {
+              "tenant": "umbrella"
+            }
+          },
+          {
+            "id": "doc036",
+            "vector": [
+              -9,
+              0,
+              -7,
+              6,
+              1
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "tags": [],
+              "score": 0
+            }
+          },
+          {
+            "id": "doc037",
+            "vector": [
+              -3,
+              -3,
+              -6,
+              6,
+              -5
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": 2023,
+              "tags": [
+                "hr",
+                "faq"
+              ],
+              "score": 0
+            }
+          },
+          {
+            "id": "doc038",
+            "vector": [
+              6,
+              -6,
+              -2,
+              7,
+              1
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "year": 2020,
+              "tags": [
+                "legal",
+                "api",
+                "hr"
+              ],
+              "score": 0
+            }
+          },
+          {
+            "id": "doc039",
+            "vector": [
+              9,
+              -1,
+              -7,
+              5,
+              1
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": 2022,
+              "tags": [
+                "api"
+              ]
+            }
+          },
+          {
+            "id": "doc040",
+            "vector": [
+              1,
+              3,
+              2,
+              0,
+              -6
+            ],
+            "metadata": {
+              "year": 2022,
+              "score": null
+            }
+          },
+          {
+            "id": "doc041",
+            "vector": [
+              7,
+              1,
+              2,
+              6,
+              9
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2019,
+              "tags": [
+                "faq"
+              ]
+            }
+          },
+          {
+            "id": "doc042",
+            "vector": [
+              -8,
+              1,
+              2,
+              3,
+              1
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": true,
+              "tags": [],
+              "score": null
+            }
+          },
+          {
+            "id": "doc043",
+            "vector": [
+              6,
+              5,
+              9,
+              -2,
+              8
+            ],
+            "metadata": {
+              "year": true,
+              "score": null
+            }
+          },
+          {
+            "id": "doc044",
+            "vector": [
+              9,
+              7,
+              -4,
+              1,
+              0
+            ],
+            "metadata": {
+              "year": 2019,
+              "tags": [
+                "legal",
+                "hr",
+                "api"
+              ],
+              "score": null
+            }
+          },
+          {
+            "id": "doc045",
+            "vector": [
+              3,
+              -1,
+              -7,
+              -2,
+              8
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": true,
+              "tags": [
+                "billing",
+                "api"
+              ],
+              "score": null
+            }
+          },
+          {
+            "id": "doc046",
+            "vector": [
+              0,
+              -7,
+              -4,
+              3,
+              -6
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2022,
+              "tags": []
+            }
+          },
+          {
+            "id": "doc047",
+            "vector": [
+              -9,
+              7,
+              2,
+              0,
+              -6
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": true,
+              "tags": [
+                "billing"
+              ],
+              "score": 2.5
+            }
+          },
+          {
+            "id": "doc048",
+            "vector": [
+              -6,
+              -3,
+              6,
+              4,
+              9
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2020,
+              "tags": [
+                "api",
+                "hr"
+              ]
+            }
+          },
+          {
+            "id": "doc049",
+            "vector": [
+              3,
+              6,
+              4,
+              -5,
+              -7
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": 2021,
+              "tags": [
+                "hr",
+                "legal"
+              ]
+            }
+          },
+          {
+            "id": "doc050",
+            "vector": [
+              -9,
+              1,
+              2,
+              -7,
+              -4
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": 2023,
+              "tags": [
+                "billing"
+              ]
+            }
+          },
+          {
+            "id": "doc051",
+            "vector": [
+              9,
+              -6,
+              -5,
+              -2,
+              -7
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "tags": [
+                "legal"
+              ]
+            }
+          },
+          {
+            "id": "doc052",
+            "vector": [
+              3,
+              5,
+              6,
+              4,
+              1
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": true,
+              "tags": [
+                "faq",
+                "legal",
+                "api"
+              ],
+              "score": null
+            }
+          },
+          {
+            "id": "doc053",
+            "vector": [
+              -6,
+              -9,
+              8,
+              2,
+              4
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": 2019
+            }
+          },
+          {
+            "id": "doc054",
+            "vector": [
+              -7,
+              8,
+              6,
+              -8,
+              7
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "score": 0
+            }
+          },
+          {
+            "id": "doc055",
+            "vector": [
+              7,
+              8,
+              2,
+              -7,
+              -2
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2022,
+              "score": 1
+            }
+          },
+          {
+            "id": "doc056",
+            "vector": [
+              -1,
+              -6,
+              4,
+              -9,
+              -3
+            ],
+            "metadata": {}
+          },
+          {
+            "id": "doc057",
+            "vector": [
+              2,
+              7,
+              3,
+              7,
+              -4
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2023,
+              "tags": []
+            }
+          },
+          {
+            "id": "doc058",
+            "vector": [
+              0,
+              -4,
+              -9,
+              -1,
+              -9
+            ],
+            "metadata": {
+              "tenant": "initech"
+            }
+          },
+          {
+            "id": "doc059",
+            "vector": [
+              -9,
+              -5,
+              -8,
+              7,
+              -5
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "year": 2023
+            }
+          },
+          {
+            "id": "doc060",
+            "vector": [
+              -2,
+              7,
+              8,
+              1,
+              -7
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2023,
+              "tags": [
+                "billing",
+                "api"
+              ],
+              "score": -1
+            }
+          },
+          {
+            "id": "doc061",
+            "vector": [
+              9,
+              5,
+              3,
+              9,
+              7
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "tags": [],
+              "score": null
+            }
+          },
+          {
+            "id": "doc062",
+            "vector": [
+              1,
+              1,
+              8,
+              -2,
+              3
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2021
+            }
+          },
+          {
+            "id": "doc063",
+            "vector": [
+              4,
+              6,
+              8,
+              3,
+              -8
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": 2023,
+              "tags": [
+                "legal",
+                "faq",
+                "billing"
+              ]
+            }
+          },
+          {
+            "id": "doc064",
+            "vector": [
+              3,
+              4,
+              1,
+              -2,
+              -1
+            ],
+            "metadata": {
+              "year": 2022
+            }
+          },
+          {
+            "id": "doc065",
+            "vector": [
+              -2,
+              9,
+              -4,
+              2,
+              -4
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "tags": [
+                "hr",
+                "api",
+                "billing"
+              ],
+              "score": 2.5
+            }
+          },
+          {
+            "id": "doc066",
+            "vector": [
+              3,
+              9,
+              7,
+              -2,
+              9
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": 2022
+            }
+          },
+          {
+            "id": "doc067",
+            "vector": [
+              7,
+              7,
+              -1,
+              -6,
+              9
+            ],
+            "metadata": {
+              "year": 2023,
+              "tags": [
+                "legal"
+              ],
+              "score": null
+            }
+          },
+          {
+            "id": "doc068",
+            "vector": [
+              -5,
+              9,
+              -8,
+              -4,
+              3
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": 2019,
+              "tags": [
+                "api",
+                "hr"
+              ]
+            }
+          },
+          {
+            "id": "doc069",
+            "vector": [
+              1,
+              0,
+              8,
+              4,
+              -5
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2024,
+              "tags": [],
+              "score": 2.5
+            }
+          },
+          {
+            "id": "doc070",
+            "vector": [
+              -1,
+              4,
+              -8,
+              -9,
+              -9
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2022,
+              "tags": [
+                "faq",
+                "legal",
+                "billing"
+              ],
+              "score": 1
+            }
+          },
+          {
+            "id": "doc071",
+            "vector": [
+              -5,
+              -4,
+              5,
+              6,
+              -7
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2022,
+              "tags": [],
+              "score": -1
+            }
+          },
+          {
+            "id": "doc072",
+            "vector": [
+              -2,
+              -8,
+              -7,
+              -2,
+              5
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "year": 2024,
+              "tags": [
+                "hr",
+                "api"
+              ],
+              "score": 0
+            }
+          },
+          {
+            "id": "doc073",
+            "vector": [
+              -6,
+              -5,
+              1,
+              4,
+              2
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2023
+            }
+          },
+          {
+            "id": "doc074",
+            "vector": [
+              6,
+              5,
+              -9,
+              -2,
+              -7
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": true,
+              "tags": [
+                "api",
+                "legal",
+                "billing"
+              ],
+              "score": 1
+            }
+          },
+          {
+            "id": "doc075",
+            "vector": [
+              7,
+              6,
+              5,
+              0,
+              -3
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2019,
+              "score": 0
+            }
+          },
+          {
+            "id": "doc076",
+            "vector": [
+              0,
+              -4,
+              3,
+              0,
+              -9
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "year": 2021,
+              "score": 1
+            }
+          },
+          {
+            "id": "doc077",
+            "vector": [
+              -6,
+              -4,
+              -1,
+              5,
+              5
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2022,
+              "tags": [
+                "hr"
+              ],
+              "score": 0
+            }
+          },
+          {
+            "id": "doc078",
+            "vector": [
+              4,
+              -9,
+              -4,
+              -9,
+              5
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "tags": [
+                "api",
+                "legal",
+                "hr"
+              ]
+            }
+          },
+          {
+            "id": "doc079",
+            "vector": [
+              4,
+              1,
+              -8,
+              4,
+              1
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": true,
+              "tags": [
+                "faq",
+                "hr"
+              ],
+              "score": 0
+            }
+          }
+        ],
+        {
+          "$or": [
+            {
+              "tags": {
+                "$in": [
+                  "api",
+                  "legal"
+                ]
+              }
+            },
+            {
+              "year": {
+                "$lte": 2020
+              }
+            }
+          ],
+          "score": {
+            "$ne": null
+          }
+        },
+        15
+      ],
+      "expected": [
+        "doc063",
+        "doc030",
+        "doc051",
+        "doc075",
+        "doc049",
+        "doc038",
+        "doc060",
+        "doc015",
+        "doc039",
+        "doc013",
+        "doc041",
+        "doc074",
+        "doc053",
+        "doc024",
+        "doc011"
+      ]
+    },
+    {
+      "args": [
+        [
+          3.0,
+          -1.0,
+          2.0,
+          0.5,
+          -2.0
+        ],
+        [
+          {
+            "id": "doc000",
+            "vector": [
+              5,
+              6,
+              5,
+              3,
+              6
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2019,
+              "tags": [
+                "hr"
+              ],
+              "score": null
+            }
+          },
+          {
+            "id": "doc001",
+            "vector": [
+              7,
+              4,
+              6,
+              3,
+              -6
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2022
+            }
+          },
+          {
+            "id": "doc002",
+            "vector": [
+              6,
+              7,
+              -3,
+              9,
+              -5
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "tags": [
+                "faq",
+                "hr",
+                "billing"
+              ],
+              "score": null
+            }
+          },
+          {
+            "id": "doc003",
+            "vector": [
+              4,
+              -5,
+              -4,
+              -6,
+              8
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2022,
+              "tags": [
+                "hr",
+                "legal",
+                "billing"
+              ]
+            }
+          },
+          {
+            "id": "doc004",
+            "vector": [
+              -3,
+              0,
+              -5,
+              2,
+              7
+            ],
+            "metadata": {
+              "tenant": "initech"
+            }
+          },
+          {
+            "id": "doc005",
+            "vector": [
+              -1,
+              -8,
+              4,
+              -1,
+              3
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2022,
+              "tags": [],
+              "score": 0
+            }
+          },
+          {
+            "id": "doc006",
+            "vector": [
+              0,
+              -6,
+              -9,
+              3,
+              1
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": "2024",
+              "tags": [],
+              "score": 0
+            }
+          },
+          {
+            "id": "doc007",
+            "vector": [
+              0,
+              -6,
+              -8,
+              -7,
+              -6
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "tags": [
+                "legal",
+                "hr",
+                "faq"
+              ]
+            }
+          },
+          {
+            "id": "doc008",
+            "vector": [
+              -7,
+              -3,
+              -9,
+              -5,
+              1
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "year": true
+            }
+          },
+          {
+            "id": "doc009",
+            "vector": [
+              -8,
+              9,
+              -4,
+              -4,
+              1
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2024,
+              "tags": [
+                "faq",
+                "legal"
+              ],
+              "score": -1
+            }
+          },
+          {
+            "id": "doc010",
+            "vector": [
+              -5,
+              3,
+              -6,
+              -6,
+              9
+            ],
+            "metadata": {
+              "year": 2020,
+              "tags": [
+                "legal"
+              ]
+            }
+          },
+          {
+            "id": "doc011",
+            "vector": [
+              2,
+              5,
+              -2,
+              -8,
+              -3
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": 2020,
+              "score": 2.5
+            }
+          },
+          {
+            "id": "doc012",
+            "vector": [
+              -9,
+              2,
+              4,
+              7,
+              -7
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2019
+            }
+          },
+          {
+            "id": "doc013",
+            "vector": [
+              -3,
+              -9,
+              0,
+              0,
+              -7
+            ],
+            "metadata": {
+              "year": 2022,
+              "tags": [
+                "hr",
+                "legal"
+              ]
+            }
+          },
+          {
+            "id": "doc014",
+            "vector": [
+              0,
+              -6,
+              -3,
+              6,
+              2
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2023,
+              "tags": [
+                "api",
+                "hr",
+                "legal"
+              ],
+              "score": 1
+            }
+          },
+          {
+            "id": "doc015",
+            "vector": [
+              -3,
+              6,
+              7,
+              7,
+              -7
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "year": "2024",
+              "tags": [
+                "hr",
+                "api"
+              ]
+            }
+          },
+          {
+            "id": "doc016",
+            "vector": [
+              -1,
+              0,
+              -1,
+              7,
+              -1
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2023
+            }
+          },
+          {
+            "id": "doc017",
+            "vector": [
+              5,
+              -2,
+              -2,
+              7,
+              -3
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2022
+            }
+          },
+          {
+            "id": "doc018",
+            "vector": [
+              -8,
+              -5,
+              -9,
+              -3,
+              -1
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": "2024",
+              "tags": [
+                "hr"
+              ]
+            }
+          },
+          {
+            "id": "doc019",
+            "vector": [
+              2,
+              -7,
+              1,
+              -8,
+              -7
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2023,
+              "score": -1
+            }
+          },
+          {
+            "id": "doc020",
+            "vector": [
+              1,
+              -2,
+              0,
+              2,
+              1
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "tags": [
+                "faq"
+              ]
+            }
+          },
+          {
+            "id": "doc021",
+            "vector": [
+              -5,
+              4,
+              -7,
+              -6,
+              8
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "tags": [
+                "billing",
+                "hr",
+                "legal"
+              ]
+            }
+          },
+          {
+            "id": "doc022",
+            "vector": [
+              -8,
+              8,
+              -4,
+              -4,
+              8
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "tags": [
+                "faq"
+              ]
+            }
+          },
+          {
+            "id": "doc023",
+            "vector": [
+              -7,
+              -5,
+              -5,
+              -2,
+              1
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "score": -1
+            }
+          },
+          {
+            "id": "doc024",
+            "vector": [
+              4,
+              9,
+              2,
+              9,
+              6
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": true,
+              "tags": [
+                "hr",
+                "api",
+                "billing"
+              ]
+            }
+          },
+          {
+            "id": "doc025",
+            "vector": [
+              -1,
+              6,
+              7,
+              8,
+              7
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": true
+            }
+          },
+          {
+            "id": "doc026",
+            "vector": [
+              6,
+              -6,
+              0,
+              3,
+              -8
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": "2024"
+            }
+          },
+          {
+            "id": "doc027",
+            "vector": [
+              -5,
+              -9,
+              -7,
+              -4,
+              5
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "year": 2023,
+              "tags": []
+            }
+          },
+          {
+            "id": "doc028",
+            "vector": [
+              -8,
+              2,
+              2,
+              -6,
+              1
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": "2024",
+              "tags": [],
+              "score": -1
+            }
+          },
+          {
+            "id": "doc029",
+            "vector": [
+              -5,
+              1,
+              -8,
+              -8,
+              -2
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2022,
+              "tags": [
+                "api",
+                "legal"
+              ],
+              "score": null
+            }
+          },
+          {
+            "id": "doc030",
+            "vector": [
+              9,
+              -1,
+              5,
+              0,
+              0
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2021,
+              "tags": [
+                "faq",
+                "legal"
+              ]
+            }
+          },
+          {
+            "id": "doc031",
+            "vector": [
+              -6,
+              2,
+              5,
+              2,
+              6
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2020,
+              "tags": [
+                "api",
+                "billing",
+                "hr"
+              ]
+            }
+          },
+          {
+            "id": "doc032",
+            "vector": [
+              -8,
+              -7,
+              8,
+              0,
+              -3
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": 2021
+            }
+          },
+          {
+            "id": "doc033",
+            "vector": [
+              -3,
+              1,
+              1,
+              -9,
+              -9
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2022,
+              "score": 2.5
+            }
+          },
+          {
+            "id": "doc034",
+            "vector": [
+              4,
+              -2,
+              -9,
+              -6,
+              7
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": 2023,
+              "tags": [
+                "api"
+              ],
+              "score": null
+            }
+          },
+          {
+            "id": "doc035",
+            "vector": [
+              4,
+              -6,
+              4,
+              7,
+              -5
+            ],
+            "metadata": {
+              "tenant": "umbrella"
+            }
+          },
+          {
+            "id": "doc036",
+            "vector": [
+              -9,
+              0,
+              -7,
+              6,
+              1
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "tags": [],
+              "score": 0
+            }
+          },
+          {
+            "id": "doc037",
+            "vector": [
+              -3,
+              -3,
+              -6,
+              6,
+              -5
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": 2023,
+              "tags": [
+                "hr",
+                "faq"
+              ],
+              "score": 0
+            }
+          },
+          {
+            "id": "doc038",
+            "vector": [
+              6,
+              -6,
+              -2,
+              7,
+              1
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "year": 2020,
+              "tags": [
+                "legal",
+                "api",
+                "hr"
+              ],
+              "score": 0
+            }
+          },
+          {
+            "id": "doc039",
+            "vector": [
+              9,
+              -1,
+              -7,
+              5,
+              1
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": 2022,
+              "tags": [
+                "api"
+              ]
+            }
+          },
+          {
+            "id": "doc040",
+            "vector": [
+              1,
+              3,
+              2,
+              0,
+              -6
+            ],
+            "metadata": {
+              "year": 2022,
+              "score": null
+            }
+          },
+          {
+            "id": "doc041",
+            "vector": [
+              7,
+              1,
+              2,
+              6,
+              9
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2019,
+              "tags": [
+                "faq"
+              ]
+            }
+          },
+          {
+            "id": "doc042",
+            "vector": [
+              -8,
+              1,
+              2,
+              3,
+              1
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": true,
+              "tags": [],
+              "score": null
+            }
+          },
+          {
+            "id": "doc043",
+            "vector": [
+              6,
+              5,
+              9,
+              -2,
+              8
+            ],
+            "metadata": {
+              "year": true,
+              "score": null
+            }
+          },
+          {
+            "id": "doc044",
+            "vector": [
+              9,
+              7,
+              -4,
+              1,
+              0
+            ],
+            "metadata": {
+              "year": 2019,
+              "tags": [
+                "legal",
+                "hr",
+                "api"
+              ],
+              "score": null
+            }
+          },
+          {
+            "id": "doc045",
+            "vector": [
+              3,
+              -1,
+              -7,
+              -2,
+              8
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": true,
+              "tags": [
+                "billing",
+                "api"
+              ],
+              "score": null
+            }
+          },
+          {
+            "id": "doc046",
+            "vector": [
+              0,
+              -7,
+              -4,
+              3,
+              -6
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2022,
+              "tags": []
+            }
+          },
+          {
+            "id": "doc047",
+            "vector": [
+              -9,
+              7,
+              2,
+              0,
+              -6
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": true,
+              "tags": [
+                "billing"
+              ],
+              "score": 2.5
+            }
+          },
+          {
+            "id": "doc048",
+            "vector": [
+              -6,
+              -3,
+              6,
+              4,
+              9
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2020,
+              "tags": [
+                "api",
+                "hr"
+              ]
+            }
+          },
+          {
+            "id": "doc049",
+            "vector": [
+              3,
+              6,
+              4,
+              -5,
+              -7
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": 2021,
+              "tags": [
+                "hr",
+                "legal"
+              ]
+            }
+          },
+          {
+            "id": "doc050",
+            "vector": [
+              -9,
+              1,
+              2,
+              -7,
+              -4
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": 2023,
+              "tags": [
+                "billing"
+              ]
+            }
+          },
+          {
+            "id": "doc051",
+            "vector": [
+              9,
+              -6,
+              -5,
+              -2,
+              -7
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "tags": [
+                "legal"
+              ]
+            }
+          },
+          {
+            "id": "doc052",
+            "vector": [
+              3,
+              5,
+              6,
+              4,
+              1
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": true,
+              "tags": [
+                "faq",
+                "legal",
+                "api"
+              ],
+              "score": null
+            }
+          },
+          {
+            "id": "doc053",
+            "vector": [
+              -6,
+              -9,
+              8,
+              2,
+              4
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": 2019
+            }
+          },
+          {
+            "id": "doc054",
+            "vector": [
+              -7,
+              8,
+              6,
+              -8,
+              7
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "score": 0
+            }
+          },
+          {
+            "id": "doc055",
+            "vector": [
+              7,
+              8,
+              2,
+              -7,
+              -2
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2022,
+              "score": 1
+            }
+          },
+          {
+            "id": "doc056",
+            "vector": [
+              -1,
+              -6,
+              4,
+              -9,
+              -3
+            ],
+            "metadata": {}
+          },
+          {
+            "id": "doc057",
+            "vector": [
+              2,
+              7,
+              3,
+              7,
+              -4
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2023,
+              "tags": []
+            }
+          },
+          {
+            "id": "doc058",
+            "vector": [
+              0,
+              -4,
+              -9,
+              -1,
+              -9
+            ],
+            "metadata": {
+              "tenant": "initech"
+            }
+          },
+          {
+            "id": "doc059",
+            "vector": [
+              -9,
+              -5,
+              -8,
+              7,
+              -5
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "year": 2023
+            }
+          },
+          {
+            "id": "doc060",
+            "vector": [
+              -2,
+              7,
+              8,
+              1,
+              -7
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2023,
+              "tags": [
+                "billing",
+                "api"
+              ],
+              "score": -1
+            }
+          },
+          {
+            "id": "doc061",
+            "vector": [
+              9,
+              5,
+              3,
+              9,
+              7
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "tags": [],
+              "score": null
+            }
+          },
+          {
+            "id": "doc062",
+            "vector": [
+              1,
+              1,
+              8,
+              -2,
+              3
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2021
+            }
+          },
+          {
+            "id": "doc063",
+            "vector": [
+              4,
+              6,
+              8,
+              3,
+              -8
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": 2023,
+              "tags": [
+                "legal",
+                "faq",
+                "billing"
+              ]
+            }
+          },
+          {
+            "id": "doc064",
+            "vector": [
+              3,
+              4,
+              1,
+              -2,
+              -1
+            ],
+            "metadata": {
+              "year": 2022
+            }
+          },
+          {
+            "id": "doc065",
+            "vector": [
+              -2,
+              9,
+              -4,
+              2,
+              -4
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "tags": [
+                "hr",
+                "api",
+                "billing"
+              ],
+              "score": 2.5
+            }
+          },
+          {
+            "id": "doc066",
+            "vector": [
+              3,
+              9,
+              7,
+              -2,
+              9
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": 2022
+            }
+          },
+          {
+            "id": "doc067",
+            "vector": [
+              7,
+              7,
+              -1,
+              -6,
+              9
+            ],
+            "metadata": {
+              "year": 2023,
+              "tags": [
+                "legal"
+              ],
+              "score": null
+            }
+          },
+          {
+            "id": "doc068",
+            "vector": [
+              -5,
+              9,
+              -8,
+              -4,
+              3
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": 2019,
+              "tags": [
+                "api",
+                "hr"
+              ]
+            }
+          },
+          {
+            "id": "doc069",
+            "vector": [
+              1,
+              0,
+              8,
+              4,
+              -5
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2024,
+              "tags": [],
+              "score": 2.5
+            }
+          },
+          {
+            "id": "doc070",
+            "vector": [
+              -1,
+              4,
+              -8,
+              -9,
+              -9
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2022,
+              "tags": [
+                "faq",
+                "legal",
+                "billing"
+              ],
+              "score": 1
+            }
+          },
+          {
+            "id": "doc071",
+            "vector": [
+              -5,
+              -4,
+              5,
+              6,
+              -7
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2022,
+              "tags": [],
+              "score": -1
+            }
+          },
+          {
+            "id": "doc072",
+            "vector": [
+              -2,
+              -8,
+              -7,
+              -2,
+              5
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "year": 2024,
+              "tags": [
+                "hr",
+                "api"
+              ],
+              "score": 0
+            }
+          },
+          {
+            "id": "doc073",
+            "vector": [
+              -6,
+              -5,
+              1,
+              4,
+              2
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2023
+            }
+          },
+          {
+            "id": "doc074",
+            "vector": [
+              6,
+              5,
+              -9,
+              -2,
+              -7
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": true,
+              "tags": [
+                "api",
+                "legal",
+                "billing"
+              ],
+              "score": 1
+            }
+          },
+          {
+            "id": "doc075",
+            "vector": [
+              7,
+              6,
+              5,
+              0,
+              -3
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2019,
+              "score": 0
+            }
+          },
+          {
+            "id": "doc076",
+            "vector": [
+              0,
+              -4,
+              3,
+              0,
+              -9
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "year": 2021,
+              "score": 1
+            }
+          },
+          {
+            "id": "doc077",
+            "vector": [
+              -6,
+              -4,
+              -1,
+              5,
+              5
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2022,
+              "tags": [
+                "hr"
+              ],
+              "score": 0
+            }
+          },
+          {
+            "id": "doc078",
+            "vector": [
+              4,
+              -9,
+              -4,
+              -9,
+              5
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "tags": [
+                "api",
+                "legal",
+                "hr"
+              ]
+            }
+          },
+          {
+            "id": "doc079",
+            "vector": [
+              4,
+              1,
+              -8,
+              4,
+              1
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": true,
+              "tags": [
+                "faq",
+                "hr"
+              ],
+              "score": 0
+            }
+          }
+        ],
+        {
+          "$and": [
+            {
+              "year": {
+                "$exists": true
+              }
+            },
+            {
+              "$not": {
+                "year": {
+                  "$gte": 2019
+                }
+              }
+            }
+          ]
+        },
+        20
+      ],
+      "expected": [
+        "doc026",
+        "doc015",
+        "doc052",
+        "doc043",
+        "doc074",
+        "doc024",
+        "doc025",
+        "doc079",
+        "doc006",
+        "doc047",
+        "doc045",
+        "doc042",
+        "doc028",
+        "doc018",
+        "doc008"
+      ]
+    },
+    {
+      "args": [
+        [
+          3.0,
+          -1.0,
+          2.0,
+          0.5,
+          -2.0
+        ],
+        [
+          {
+            "id": "doc000",
+            "vector": [
+              5,
+              6,
+              5,
+              3,
+              6
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2019,
+              "tags": [
+                "hr"
+              ],
+              "score": null
+            }
+          },
+          {
+            "id": "doc001",
+            "vector": [
+              7,
+              4,
+              6,
+              3,
+              -6
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2022
+            }
+          },
+          {
+            "id": "doc002",
+            "vector": [
+              6,
+              7,
+              -3,
+              9,
+              -5
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "tags": [
+                "faq",
+                "hr",
+                "billing"
+              ],
+              "score": null
+            }
+          },
+          {
+            "id": "doc003",
+            "vector": [
+              4,
+              -5,
+              -4,
+              -6,
+              8
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2022,
+              "tags": [
+                "hr",
+                "legal",
+                "billing"
+              ]
+            }
+          },
+          {
+            "id": "doc004",
+            "vector": [
+              -3,
+              0,
+              -5,
+              2,
+              7
+            ],
+            "metadata": {
+              "tenant": "initech"
+            }
+          },
+          {
+            "id": "doc005",
+            "vector": [
+              -1,
+              -8,
+              4,
+              -1,
+              3
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2022,
+              "tags": [],
+              "score": 0
+            }
+          },
+          {
+            "id": "doc006",
+            "vector": [
+              0,
+              -6,
+              -9,
+              3,
+              1
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": "2024",
+              "tags": [],
+              "score": 0
+            }
+          },
+          {
+            "id": "doc007",
+            "vector": [
+              0,
+              -6,
+              -8,
+              -7,
+              -6
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "tags": [
+                "legal",
+                "hr",
+                "faq"
+              ]
+            }
+          },
+          {
+            "id": "doc008",
+            "vector": [
+              -7,
+              -3,
+              -9,
+              -5,
+              1
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "year": true
+            }
+          },
+          {
+            "id": "doc009",
+            "vector": [
+              -8,
+              9,
+              -4,
+              -4,
+              1
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2024,
+              "tags": [
+                "faq",
+                "legal"
+              ],
+              "score": -1
+            }
+          },
+          {
+            "id": "doc010",
+            "vector": [
+              -5,
+              3,
+              -6,
+              -6,
+              9
+            ],
+            "metadata": {
+              "year": 2020,
+              "tags": [
+                "legal"
+              ]
+            }
+          },
+          {
+            "id": "doc011",
+            "vector": [
+              2,
+              5,
+              -2,
+              -8,
+              -3
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": 2020,
+              "score": 2.5
+            }
+          },
+          {
+            "id": "doc012",
+            "vector": [
+              -9,
+              2,
+              4,
+              7,
+              -7
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2019
+            }
+          },
+          {
+            "id": "doc013",
+            "vector": [
+              -3,
+              -9,
+              0,
+              0,
+              -7
+            ],
+            "metadata": {
+              "year": 2022,
+              "tags": [
+                "hr",
+                "legal"
+              ]
+            }
+          },
+          {
+            "id": "doc014",
+            "vector": [
+              0,
+              -6,
+              -3,
+              6,
+              2
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2023,
+              "tags": [
+                "api",
+                "hr",
+                "legal"
+              ],
+              "score": 1
+            }
+          },
+          {
+            "id": "doc015",
+            "vector": [
+              -3,
+              6,
+              7,
+              7,
+              -7
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "year": "2024",
+              "tags": [
+                "hr",
+                "api"
+              ]
+            }
+          },
+          {
+            "id": "doc016",
+            "vector": [
+              -1,
+              0,
+              -1,
+              7,
+              -1
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2023
+            }
+          },
+          {
+            "id": "doc017",
+            "vector": [
+              5,
+              -2,
+              -2,
+              7,
+              -3
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2022
+            }
+          },
+          {
+            "id": "doc018",
+            "vector": [
+              -8,
+              -5,
+              -9,
+              -3,
+              -1
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": "2024",
+              "tags": [
+                "hr"
+              ]
+            }
+          },
+          {
+            "id": "doc019",
+            "vector": [
+              2,
+              -7,
+              1,
+              -8,
+              -7
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2023,
+              "score": -1
+            }
+          },
+          {
+            "id": "doc020",
+            "vector": [
+              1,
+              -2,
+              0,
+              2,
+              1
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "tags": [
+                "faq"
+              ]
+            }
+          },
+          {
+            "id": "doc021",
+            "vector": [
+              -5,
+              4,
+              -7,
+              -6,
+              8
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "tags": [
+                "billing",
+                "hr",
+                "legal"
+              ]
+            }
+          },
+          {
+            "id": "doc022",
+            "vector": [
+              -8,
+              8,
+              -4,
+              -4,
+              8
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "tags": [
+                "faq"
+              ]
+            }
+          },
+          {
+            "id": "doc023",
+            "vector": [
+              -7,
+              -5,
+              -5,
+              -2,
+              1
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "score": -1
+            }
+          },
+          {
+            "id": "doc024",
+            "vector": [
+              4,
+              9,
+              2,
+              9,
+              6
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": true,
+              "tags": [
+                "hr",
+                "api",
+                "billing"
+              ]
+            }
+          },
+          {
+            "id": "doc025",
+            "vector": [
+              -1,
+              6,
+              7,
+              8,
+              7
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": true
+            }
+          },
+          {
+            "id": "doc026",
+            "vector": [
+              6,
+              -6,
+              0,
+              3,
+              -8
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": "2024"
+            }
+          },
+          {
+            "id": "doc027",
+            "vector": [
+              -5,
+              -9,
+              -7,
+              -4,
+              5
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "year": 2023,
+              "tags": []
+            }
+          },
+          {
+            "id": "doc028",
+            "vector": [
+              -8,
+              2,
+              2,
+              -6,
+              1
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": "2024",
+              "tags": [],
+              "score": -1
+            }
+          },
+          {
+            "id": "doc029",
+            "vector": [
+              -5,
+              1,
+              -8,
+              -8,
+              -2
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2022,
+              "tags": [
+                "api",
+                "legal"
+              ],
+              "score": null
+            }
+          },
+          {
+            "id": "doc030",
+            "vector": [
+              9,
+              -1,
+              5,
+              0,
+              0
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2021,
+              "tags": [
+                "faq",
+                "legal"
+              ]
+            }
+          },
+          {
+            "id": "doc031",
+            "vector": [
+              -6,
+              2,
+              5,
+              2,
+              6
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2020,
+              "tags": [
+                "api",
+                "billing",
+                "hr"
+              ]
+            }
+          },
+          {
+            "id": "doc032",
+            "vector": [
+              -8,
+              -7,
+              8,
+              0,
+              -3
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": 2021
+            }
+          },
+          {
+            "id": "doc033",
+            "vector": [
+              -3,
+              1,
+              1,
+              -9,
+              -9
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2022,
+              "score": 2.5
+            }
+          },
+          {
+            "id": "doc034",
+            "vector": [
+              4,
+              -2,
+              -9,
+              -6,
+              7
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": 2023,
+              "tags": [
+                "api"
+              ],
+              "score": null
+            }
+          },
+          {
+            "id": "doc035",
+            "vector": [
+              4,
+              -6,
+              4,
+              7,
+              -5
+            ],
+            "metadata": {
+              "tenant": "umbrella"
+            }
+          },
+          {
+            "id": "doc036",
+            "vector": [
+              -9,
+              0,
+              -7,
+              6,
+              1
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "tags": [],
+              "score": 0
+            }
+          },
+          {
+            "id": "doc037",
+            "vector": [
+              -3,
+              -3,
+              -6,
+              6,
+              -5
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": 2023,
+              "tags": [
+                "hr",
+                "faq"
+              ],
+              "score": 0
+            }
+          },
+          {
+            "id": "doc038",
+            "vector": [
+              6,
+              -6,
+              -2,
+              7,
+              1
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "year": 2020,
+              "tags": [
+                "legal",
+                "api",
+                "hr"
+              ],
+              "score": 0
+            }
+          },
+          {
+            "id": "doc039",
+            "vector": [
+              9,
+              -1,
+              -7,
+              5,
+              1
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": 2022,
+              "tags": [
+                "api"
+              ]
+            }
+          },
+          {
+            "id": "doc040",
+            "vector": [
+              1,
+              3,
+              2,
+              0,
+              -6
+            ],
+            "metadata": {
+              "year": 2022,
+              "score": null
+            }
+          },
+          {
+            "id": "doc041",
+            "vector": [
+              7,
+              1,
+              2,
+              6,
+              9
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2019,
+              "tags": [
+                "faq"
+              ]
+            }
+          },
+          {
+            "id": "doc042",
+            "vector": [
+              -8,
+              1,
+              2,
+              3,
+              1
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": true,
+              "tags": [],
+              "score": null
+            }
+          },
+          {
+            "id": "doc043",
+            "vector": [
+              6,
+              5,
+              9,
+              -2,
+              8
+            ],
+            "metadata": {
+              "year": true,
+              "score": null
+            }
+          },
+          {
+            "id": "doc044",
+            "vector": [
+              9,
+              7,
+              -4,
+              1,
+              0
+            ],
+            "metadata": {
+              "year": 2019,
+              "tags": [
+                "legal",
+                "hr",
+                "api"
+              ],
+              "score": null
+            }
+          },
+          {
+            "id": "doc045",
+            "vector": [
+              3,
+              -1,
+              -7,
+              -2,
+              8
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": true,
+              "tags": [
+                "billing",
+                "api"
+              ],
+              "score": null
+            }
+          },
+          {
+            "id": "doc046",
+            "vector": [
+              0,
+              -7,
+              -4,
+              3,
+              -6
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2022,
+              "tags": []
+            }
+          },
+          {
+            "id": "doc047",
+            "vector": [
+              -9,
+              7,
+              2,
+              0,
+              -6
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": true,
+              "tags": [
+                "billing"
+              ],
+              "score": 2.5
+            }
+          },
+          {
+            "id": "doc048",
+            "vector": [
+              -6,
+              -3,
+              6,
+              4,
+              9
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2020,
+              "tags": [
+                "api",
+                "hr"
+              ]
+            }
+          },
+          {
+            "id": "doc049",
+            "vector": [
+              3,
+              6,
+              4,
+              -5,
+              -7
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": 2021,
+              "tags": [
+                "hr",
+                "legal"
+              ]
+            }
+          },
+          {
+            "id": "doc050",
+            "vector": [
+              -9,
+              1,
+              2,
+              -7,
+              -4
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": 2023,
+              "tags": [
+                "billing"
+              ]
+            }
+          },
+          {
+            "id": "doc051",
+            "vector": [
+              9,
+              -6,
+              -5,
+              -2,
+              -7
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "tags": [
+                "legal"
+              ]
+            }
+          },
+          {
+            "id": "doc052",
+            "vector": [
+              3,
+              5,
+              6,
+              4,
+              1
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": true,
+              "tags": [
+                "faq",
+                "legal",
+                "api"
+              ],
+              "score": null
+            }
+          },
+          {
+            "id": "doc053",
+            "vector": [
+              -6,
+              -9,
+              8,
+              2,
+              4
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": 2019
+            }
+          },
+          {
+            "id": "doc054",
+            "vector": [
+              -7,
+              8,
+              6,
+              -8,
+              7
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "score": 0
+            }
+          },
+          {
+            "id": "doc055",
+            "vector": [
+              7,
+              8,
+              2,
+              -7,
+              -2
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2022,
+              "score": 1
+            }
+          },
+          {
+            "id": "doc056",
+            "vector": [
+              -1,
+              -6,
+              4,
+              -9,
+              -3
+            ],
+            "metadata": {}
+          },
+          {
+            "id": "doc057",
+            "vector": [
+              2,
+              7,
+              3,
+              7,
+              -4
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2023,
+              "tags": []
+            }
+          },
+          {
+            "id": "doc058",
+            "vector": [
+              0,
+              -4,
+              -9,
+              -1,
+              -9
+            ],
+            "metadata": {
+              "tenant": "initech"
+            }
+          },
+          {
+            "id": "doc059",
+            "vector": [
+              -9,
+              -5,
+              -8,
+              7,
+              -5
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "year": 2023
+            }
+          },
+          {
+            "id": "doc060",
+            "vector": [
+              -2,
+              7,
+              8,
+              1,
+              -7
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2023,
+              "tags": [
+                "billing",
+                "api"
+              ],
+              "score": -1
+            }
+          },
+          {
+            "id": "doc061",
+            "vector": [
+              9,
+              5,
+              3,
+              9,
+              7
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "tags": [],
+              "score": null
+            }
+          },
+          {
+            "id": "doc062",
+            "vector": [
+              1,
+              1,
+              8,
+              -2,
+              3
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2021
+            }
+          },
+          {
+            "id": "doc063",
+            "vector": [
+              4,
+              6,
+              8,
+              3,
+              -8
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": 2023,
+              "tags": [
+                "legal",
+                "faq",
+                "billing"
+              ]
+            }
+          },
+          {
+            "id": "doc064",
+            "vector": [
+              3,
+              4,
+              1,
+              -2,
+              -1
+            ],
+            "metadata": {
+              "year": 2022
+            }
+          },
+          {
+            "id": "doc065",
+            "vector": [
+              -2,
+              9,
+              -4,
+              2,
+              -4
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "tags": [
+                "hr",
+                "api",
+                "billing"
+              ],
+              "score": 2.5
+            }
+          },
+          {
+            "id": "doc066",
+            "vector": [
+              3,
+              9,
+              7,
+              -2,
+              9
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": 2022
+            }
+          },
+          {
+            "id": "doc067",
+            "vector": [
+              7,
+              7,
+              -1,
+              -6,
+              9
+            ],
+            "metadata": {
+              "year": 2023,
+              "tags": [
+                "legal"
+              ],
+              "score": null
+            }
+          },
+          {
+            "id": "doc068",
+            "vector": [
+              -5,
+              9,
+              -8,
+              -4,
+              3
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": 2019,
+              "tags": [
+                "api",
+                "hr"
+              ]
+            }
+          },
+          {
+            "id": "doc069",
+            "vector": [
+              1,
+              0,
+              8,
+              4,
+              -5
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2024,
+              "tags": [],
+              "score": 2.5
+            }
+          },
+          {
+            "id": "doc070",
+            "vector": [
+              -1,
+              4,
+              -8,
+              -9,
+              -9
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": 2022,
+              "tags": [
+                "faq",
+                "legal",
+                "billing"
+              ],
+              "score": 1
+            }
+          },
+          {
+            "id": "doc071",
+            "vector": [
+              -5,
+              -4,
+              5,
+              6,
+              -7
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2022,
+              "tags": [],
+              "score": -1
+            }
+          },
+          {
+            "id": "doc072",
+            "vector": [
+              -2,
+              -8,
+              -7,
+              -2,
+              5
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "year": 2024,
+              "tags": [
+                "hr",
+                "api"
+              ],
+              "score": 0
+            }
+          },
+          {
+            "id": "doc073",
+            "vector": [
+              -6,
+              -5,
+              1,
+              4,
+              2
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2023
+            }
+          },
+          {
+            "id": "doc074",
+            "vector": [
+              6,
+              5,
+              -9,
+              -2,
+              -7
+            ],
+            "metadata": {
+              "tenant": "umbrella",
+              "year": true,
+              "tags": [
+                "api",
+                "legal",
+                "billing"
+              ],
+              "score": 1
+            }
+          },
+          {
+            "id": "doc075",
+            "vector": [
+              7,
+              6,
+              5,
+              0,
+              -3
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2019,
+              "score": 0
+            }
+          },
+          {
+            "id": "doc076",
+            "vector": [
+              0,
+              -4,
+              3,
+              0,
+              -9
+            ],
+            "metadata": {
+              "tenant": "initech",
+              "year": 2021,
+              "score": 1
+            }
+          },
+          {
+            "id": "doc077",
+            "vector": [
+              -6,
+              -4,
+              -1,
+              5,
+              5
+            ],
+            "metadata": {
+              "tenant": "acme",
+              "year": 2022,
+              "tags": [
+                "hr"
+              ],
+              "score": 0
+            }
+          },
+          {
+            "id": "doc078",
+            "vector": [
+              4,
+              -9,
+              -4,
+              -9,
+              5
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "tags": [
+                "api",
+                "legal",
+                "hr"
+              ]
+            }
+          },
+          {
+            "id": "doc079",
+            "vector": [
+              4,
+              1,
+              -8,
+              4,
+              1
+            ],
+            "metadata": {
+              "tenant": "globex",
+              "year": true,
+              "tags": [
+                "faq",
+                "hr"
+              ],
+              "score": 0
+            }
+          }
+        ],
+        {
+          "tenant": {
+            "$nin": [
+              "acme",
+              "globex"
+            ]
+          },
+          "tags": {
+            "$ne": "hr"
+          },
+          "score": {
+            "$gte": 0
+          }
+        },
+        12
+      ],
+      "expected": [
+        "doc069",
+        "doc076",
+        "doc074",
+        "doc033",
+        "doc070",
+        "doc006",
+        "doc054",
+        "doc036"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(n * (d + f) + m log m) for n records, filter size f and m matches",
+  "reference_space_complexity": "O(m)",
+  "optimal_approach": "Write a recursive matcher: a filter object is the AND of its keys; $and/$or/$not recurse; a field key normalises a literal to {$eq: literal} and checks every operator. Centralise value semantics in two helpers, a type-strict equality (booleans are not numbers) and an ordered comparison that only accepts number/number or string/string, and handle missing fields and list-valued fields before dispatching on the operator. Then score the matching records and sort by (-score, id).",
+  "common_mistakes": [
+    "Letting true == 1 (Python bool is an int subclass) or comparing a string with a number.",
+    "Treating a missing field as null, so $eq: null or $exists behave wrongly.",
+    "Making $ne false for a missing field.",
+    "Not handling list-valued fields, or making $ne true when only some list elements differ.",
+    "Returning true for an empty $or.",
+    "Scoring before filtering and then taking the top k (post-filtering returns fewer than k results)."
+  ],
+  "hints": [
+    "Normalise `field: literal` into `field: {\"$eq\": literal}` before evaluating."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "ai_filtered_vector_search"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Vector Databases"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

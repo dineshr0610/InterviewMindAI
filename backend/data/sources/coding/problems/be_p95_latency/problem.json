@@ -1,0 +1,228 @@
+{
+  "id": "be_p95_latency",
+  "title": "Per-Endpoint p95 Latency From Access Logs",
+  "kind": "function",
+  "statement": "Summarise access-log lines into a per-endpoint latency report.\n\nA well-formed line has exactly four fields separated by single spaces: `METHOD PATH STATUS LATENCY_MS`, where `METHOD` is non-empty, `PATH` starts with `/`, and `STATUS` and `LATENCY_MS` are 1-9 ASCII digits. Skip every other line.\n\nNormalise the path: drop the query string (from the first `?`), drop empty segments, and replace every segment consisting only of digits with `{id}`; the result is `/` followed by the segments joined with `/` (just `/` if there are none). The endpoint key is `METHOD + \" \" + normalised path`.\n\nFor each endpoint compute `count`, the nearest-rank 95th percentile latency (sort ascending and take the value at 1-based rank `ceil(0.95 * count)`), and `errors` = number of lines with status >= 500.\n\nReturn lines `\"<key> count=<c> p95=<p> errors=<e>\"` sorted by key (ascending character order).",
+  "description": null,
+  "input_format": "lines: list of strings",
+  "output_format": "list of strings sorted by endpoint key",
+  "constraints": "0 <= len(lines) <= 10^5; each line has at most 300 ASCII characters",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 25,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "log_processing",
+  "topics": [
+    "log_processing",
+    "backend_logic",
+    "sorting",
+    "strings"
+  ],
+  "signature": {
+    "function": "latency_report",
+    "params": [
+      {
+        "name": "lines",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "GET /users/12 200 30",
+          "GET /users/7?full=1 200 50",
+          "GET /users/9/ 500 400",
+          "POST /users 201 80"
+        ]
+      ],
+      "expected": [
+        "GET /users/{id} count=3 p95=400 errors=1",
+        "POST /users count=1 p95=80 errors=0"
+      ],
+      "explanation": "The three GET lines normalise to `/users/{id}`; nearest rank ceil(0.95 * 3) = 3 picks 400."
+    },
+    {
+      "args": [
+        [
+          "GET /health 200 1",
+          "GET  /health 200 2",
+          "GET /health 2OO 3",
+          "BROKEN",
+          "GET /health 200 9"
+        ]
+      ],
+      "expected": [
+        "GET /health count=2 p95=9 errors=0"
+      ],
+      "explanation": "The double space and the letter O make two lines malformed; only latencies 1 and 9 count."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        []
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        [
+          "",
+          " ",
+          "GET health 200 5",
+          "GET /a 200 -5",
+          "GET /a 200 5 extra"
+        ]
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        [
+          "GET / 200 7",
+          "GET /?q=1 404 3",
+          "GET // 503 10"
+        ]
+      ],
+      "expected": [
+        "GET / count=3 p95=10 errors=1"
+      ]
+    },
+    {
+      "args": [
+        [
+          "GET /a 200 1",
+          "GET /a 200 2",
+          "GET /a 200 3",
+          "GET /a 200 4",
+          "GET /a 200 5",
+          "GET /a 200 6",
+          "GET /a 200 7",
+          "GET /a 200 8",
+          "GET /a 200 9",
+          "GET /a 200 10",
+          "GET /a 200 11",
+          "GET /a 200 12",
+          "GET /a 200 13",
+          "GET /a 200 14",
+          "GET /a 200 15",
+          "GET /a 200 16",
+          "GET /a 200 17",
+          "GET /a 200 18",
+          "GET /a 200 19",
+          "GET /a 200 20"
+        ]
+      ],
+      "expected": [
+        "GET /a count=20 p95=19 errors=0"
+      ]
+    },
+    {
+      "args": [
+        [
+          "GET /a 200 1",
+          "GET /a 200 2",
+          "GET /a 200 3",
+          "GET /a 200 4",
+          "GET /a 200 5",
+          "GET /a 200 6",
+          "GET /a 200 7",
+          "GET /a 200 8",
+          "GET /a 200 9",
+          "GET /a 200 10",
+          "GET /a 200 11",
+          "GET /a 200 12",
+          "GET /a 200 13",
+          "GET /a 200 14",
+          "GET /a 200 15",
+          "GET /a 200 16",
+          "GET /a 200 17",
+          "GET /a 200 18",
+          "GET /a 200 19",
+          "GET /a 200 20",
+          "GET /a 200 21",
+          "POST /a 500 1"
+        ]
+      ],
+      "expected": [
+        "GET /a count=21 p95=20 errors=0",
+        "POST /a count=1 p95=1 errors=1"
+      ]
+    },
+    {
+      "args": [
+        [
+          "DELETE /v2/items/0042 204 15",
+          "DELETE /v2/items/abc 204 20",
+          "DELETE /v2/items/42x 500 99",
+          "delete /v2/items/1 204 1"
+        ]
+      ],
+      "expected": [
+        "DELETE /v2/items/42x count=1 p95=99 errors=1",
+        "DELETE /v2/items/abc count=1 p95=20 errors=0",
+        "DELETE /v2/items/{id} count=1 p95=15 errors=0",
+        "delete /v2/items/{id} count=1 p95=1 errors=0"
+      ]
+    },
+    {
+      "args": [
+        [
+          "GET /x 599 1000000000",
+          "GET /x 499 0",
+          "GET /x 500 999999999"
+        ]
+      ],
+      "expected": [
+        "GET /x count=2 p95=999999999 errors=1"
+      ]
+    },
+    {
+      "args": [
+        [
+          "PUT /a/1/b/2 200 5",
+          "PUT /a/3/b/4/ 200 6",
+          "PUT /a//b 200 7"
+        ]
+      ],
+      "expected": [
+        "PUT /a/b count=1 p95=7 errors=0",
+        "PUT /a/{id}/b/{id} count=2 p95=6 errors=0"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(n log n)",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Validate and parse each line with a strict split, normalise the path, and append the latency to a hash map of lists keyed by endpoint while counting 5xx statuses. Then sort the keys, sort each latency list and index it at `ceil(0.95 * n) - 1`, computed with integer arithmetic `(95 * n + 99) // 100` to avoid floating-point error.",
+  "common_mistakes": [
+    "Computing ceil(0.95 * n) in floating point (0.95 * 20 is not exactly 19).",
+    "Using an interpolated percentile instead of nearest rank.",
+    "Collapsing repeated spaces with a whitespace split instead of rejecting the line.",
+    "Leaving a trailing slash or query string in the endpoint key.",
+    "Replacing segments that only contain some digits (like `42x`)."
+  ],
+  "hints": [
+    "Integer arithmetic: ceil(95n/100) = (95n + 99) // 100."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "be_p95_latency"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Observability"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

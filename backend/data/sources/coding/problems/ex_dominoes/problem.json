@@ -1,0 +1,343 @@
+{
+  "id": "ex_dominoes",
+  "title": "Domino Chain",
+  "kind": "function",
+  "statement": "Given a set of dominoes, decide whether **all** of them can be arranged in a single closed chain: each domino may be\nflipped, adjacent halves must show the same number, and the number on the first half of the first domino must equal the\nnumber on the second half of the last domino.\n\nReturn true if such a chain exists. An empty set forms a (trivial) chain; a single domino forms a chain only if both\nhalves are equal.",
+  "input_format": "dominoes: int[][] (each element is a pair [a, b])",
+  "output_format": "bool",
+  "constraints": "0 <= number of dominoes <= 1000; 0 <= a, b <= 100",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "graphs",
+  "topics": [
+    "graphs",
+    "backtracking"
+  ],
+  "signature": {
+    "function": "can_chain",
+    "params": [
+      {
+        "name": "dominoes",
+        "type": "int[][]"
+      }
+    ],
+    "returns": "bool"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        []
+      ],
+      "expected": true,
+      "explanation": "Empty input = empty output."
+    },
+    {
+      "args": [
+        [
+          [
+            1,
+            1
+          ]
+        ]
+      ],
+      "expected": true,
+      "explanation": "Singleton input = singleton output."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          [
+            1,
+            2
+          ]
+        ]
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        [
+          [
+            1,
+            2
+          ],
+          [
+            3,
+            1
+          ],
+          [
+            2,
+            3
+          ]
+        ]
+      ],
+      "expected": true
+    },
+    {
+      "args": [
+        [
+          [
+            1,
+            2
+          ],
+          [
+            1,
+            3
+          ],
+          [
+            2,
+            3
+          ]
+        ]
+      ],
+      "expected": true
+    },
+    {
+      "args": [
+        [
+          [
+            1,
+            2
+          ],
+          [
+            4,
+            1
+          ],
+          [
+            2,
+            3
+          ]
+        ]
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        [
+          [
+            1,
+            1
+          ],
+          [
+            2,
+            2
+          ]
+        ]
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        [
+          [
+            1,
+            2
+          ],
+          [
+            2,
+            1
+          ],
+          [
+            3,
+            4
+          ],
+          [
+            4,
+            3
+          ]
+        ]
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        [
+          [
+            1,
+            2
+          ],
+          [
+            2,
+            3
+          ],
+          [
+            3,
+            1
+          ],
+          [
+            4,
+            4
+          ]
+        ]
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        [
+          [
+            1,
+            2
+          ],
+          [
+            2,
+            3
+          ],
+          [
+            3,
+            1
+          ],
+          [
+            2,
+            4
+          ],
+          [
+            2,
+            4
+          ]
+        ]
+      ],
+      "expected": true
+    },
+    {
+      "args": [
+        [
+          [
+            1,
+            2
+          ],
+          [
+            2,
+            3
+          ],
+          [
+            3,
+            1
+          ],
+          [
+            1,
+            1
+          ],
+          [
+            2,
+            2
+          ],
+          [
+            3,
+            3
+          ]
+        ]
+      ],
+      "expected": true
+    },
+    {
+      "args": [
+        [
+          [
+            1,
+            2
+          ],
+          [
+            5,
+            3
+          ],
+          [
+            3,
+            1
+          ],
+          [
+            1,
+            2
+          ],
+          [
+            2,
+            4
+          ],
+          [
+            1,
+            6
+          ],
+          [
+            2,
+            3
+          ],
+          [
+            3,
+            4
+          ],
+          [
+            5,
+            6
+          ]
+        ]
+      ],
+      "expected": true
+    },
+    {
+      "args": [
+        [
+          [
+            1,
+            2
+          ],
+          [
+            2,
+            3
+          ],
+          [
+            3,
+            1
+          ],
+          [
+            4,
+            5
+          ],
+          [
+            5,
+            6
+          ],
+          [
+            6,
+            4
+          ]
+        ]
+      ],
+      "expected": false
+    }
+  ],
+  "reference_time_complexity": "O(V + E)",
+  "reference_space_complexity": "O(V + E)",
+  "optimal_approach": "Treat numbers as vertices and dominoes as undirected edges. A closed chain using every domino is an Eulerian circuit, which exists exactly when every vertex has even degree (a double counts twice for its number) and all vertices that have edges are connected. Check degrees and run one DFS/union-find for connectivity.",
+  "common_mistakes": [
+    "Only checking that endpoints match pairwise without requiring a single closed loop",
+    "Accepting two separate cycles (disconnected components)",
+    "Exponential backtracking over all orderings for large inputs",
+    "Mishandling the empty list or a single non-double domino"
+  ],
+  "hints": [
+    "Think of each domino as an edge between two numbers.",
+    "Euler: even degrees plus connectivity."
+  ],
+  "source": {
+    "id": "exercism_problem_specifications",
+    "url": "https://github.com/exercism/problem-specifications/tree/58a752d5d7678acddf1e8b11009319eaec364520/exercises/dominoes",
+    "attribution": "Adapted from exercism/problem-specifications (dominoes), Copyright (c) Exercism, MIT License.",
+    "original_id": "problem-specifications/dominoes@58a752d5d7678acddf1e8b11009319eaec364520",
+    "license_url": "https://github.com/exercism/problem-specifications/blob/58a752d5d7678acddf1e8b11009319eaec364520/LICENSE"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Algorithms"
+  ],
+  "exercise_type": "dsa",
+  "content_type": "external",
+  "collected_on": "2026-12-01"
+}

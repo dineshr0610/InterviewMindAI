@@ -1,0 +1,316 @@
+{
+  "id": "fe_json_diff_paths",
+  "title": "Changed Paths Between Two JSON Values",
+  "kind": "function",
+  "statement": "A form library needs to know which fields changed between the initial and the current state. Given two JSON values, return the paths at which they differ.\n\nPaths start at `$`; an object key `k` appends `.k` and an array index `i` appends `[i]` (for example `$.user.tags[2]`).\n\nComparison rules, starting at the root:\n- Values of different kinds (null, boolean, number, string, array, object) differ at the current path.\n- Numbers are compared by numeric value (`1` equals `1.0`); booleans are never equal to numbers.\n- Strings, numbers, booleans and null that differ are reported at the current path.\n- Objects: a key present in only one of them is reported at that key's path; keys present in both are compared recursively. Key order does not matter.\n- Arrays are compared index by index; an index present in only one array is reported at that index.\n\nReturn the reported paths sorted in ascending lexicographic (character code) order.",
+  "description": null,
+  "input_format": "left: any JSON value; right: any JSON value",
+  "output_format": "list of path strings, sorted ascending",
+  "constraints": "total number of values in both inputs <= 10^4; nesting depth <= 50; object keys are non-empty and use only ASCII letters, digits and underscores",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 25,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "state_management",
+  "topics": [
+    "state_management",
+    "javascript",
+    "recursion"
+  ],
+  "signature": {
+    "function": "json_diff_paths",
+    "params": [
+      {
+        "name": "left",
+        "type": "json"
+      },
+      {
+        "name": "right",
+        "type": "json"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "python",
+    "javascript",
+    "typescript"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        {
+          "name": "Ana",
+          "tags": [
+            "a",
+            "b"
+          ],
+          "age": 30
+        },
+        {
+          "name": "Ana",
+          "tags": [
+            "a",
+            "c",
+            "d"
+          ],
+          "city": "Pune"
+        }
+      ],
+      "expected": [
+        "$.age",
+        "$.city",
+        "$.tags[1]",
+        "$.tags[2]"
+      ],
+      "explanation": "`tags[1]` changed, `tags[2]` was added, `age` was removed and `city` was added."
+    },
+    {
+      "args": [
+        {
+          "a": {
+            "b": [
+              1,
+              {
+                "c": null
+              }
+            ]
+          }
+        },
+        {
+          "a": {
+            "b": [
+              1.0,
+              {
+                "c": false
+              }
+            ],
+            "d": 1
+          }
+        }
+      ],
+      "expected": [
+        "$.a.b[1].c",
+        "$.a.d"
+      ],
+      "explanation": "`1` and `1.0` are equal; `null` vs `false` differ in kind; `d` exists only on the right."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        {
+          "x": [
+            1,
+            2,
+            {
+              "y": "z"
+            }
+          ]
+        },
+        {
+          "x": [
+            1,
+            2,
+            {
+              "y": "z"
+            }
+          ]
+        }
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        {
+          "x": 1,
+          "y": 2
+        },
+        {
+          "y": 2,
+          "x": 1
+        }
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        true,
+        1
+      ],
+      "expected": [
+        "$"
+      ]
+    },
+    {
+      "args": [
+        null,
+        {}
+      ],
+      "expected": [
+        "$"
+      ]
+    },
+    {
+      "args": [
+        {},
+        []
+      ],
+      "expected": [
+        "$"
+      ]
+    },
+    {
+      "args": [
+        [
+          1,
+          2,
+          3
+        ],
+        [
+          1
+        ]
+      ],
+      "expected": [
+        "$[1]",
+        "$[2]"
+      ]
+    },
+    {
+      "args": [
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          9,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ]
+      ],
+      "expected": [
+        "$[10]",
+        "$[2]"
+      ]
+    },
+    {
+      "args": [
+        "a",
+        "A"
+      ],
+      "expected": [
+        "$"
+      ]
+    },
+    {
+      "args": [
+        {
+          "user": {
+            "profile": {
+              "email": "a@x.io",
+              "phones": [
+                "1",
+                "2"
+              ]
+            }
+          }
+        },
+        {
+          "user": {
+            "profile": {
+              "email": "a@x.io",
+              "phones": [
+                "1"
+              ]
+            },
+            "active": true
+          }
+        }
+      ],
+      "expected": [
+        "$.user.active",
+        "$.user.profile.phones[1]"
+      ]
+    },
+    {
+      "args": [
+        [],
+        []
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        {
+          "n": 0.5,
+          "flags": [
+            true,
+            false
+          ]
+        },
+        {
+          "n": 0.25,
+          "flags": [
+            false,
+            false,
+            null
+          ]
+        }
+      ],
+      "expected": [
+        "$.flags[0]",
+        "$.flags[2]",
+        "$.n"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(n + p log p) for n values and p reported paths",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Walk both values together with a recursive (or explicit-stack) traversal that carries the current path. Classify each value by kind, being careful that booleans are not treated as numbers. Report a path when kinds or primitive values differ, recurse into the union of object keys and into the index range up to the longer array, and finally sort the collected paths.",
+  "common_mistakes": [
+    "Treating `true` and `1` as equal (in Python `True == 1`).",
+    "Reporting every descendant of a missing key instead of just the key's own path.",
+    "Comparing objects by key order or by serialised string.",
+    "Forgetting to sort the output, or sorting `[10]` numerically instead of lexicographically.",
+    "Treating `null` as an empty object."
+  ],
+  "hints": [
+    "Define a `kind(value)` helper first; most of the logic follows from it."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "fe_json_diff_paths"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Algorithms"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

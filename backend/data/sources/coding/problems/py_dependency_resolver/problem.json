@@ -1,0 +1,445 @@
+{
+  "id": "py_dependency_resolver",
+  "title": "Backtracking Dependency Resolver With Install Order",
+  "kind": "function",
+  "statement": "Implement the core of a small package installer. Given a package `index` and the project's `requirements`, pick one\nversion per needed package so that every constraint is satisfied, then return the install order.\n\n- `index` maps a package name to its versions; each version maps to its own dependencies `{name: spec}`.\n- Versions are `MAJOR.MINOR.PATCH`. A `spec` is `*` (any version) or one or more comma-separated clauses:\n  `>=V`, `<V`, `==V` (partial versions padded with zeros, e.g. `<2` is `<2.0.0`) or `^X.Y.Z`\n  (`>=X.Y.Z` and `<(X+1).0.0` if `X > 0`, `<0.(Y+1).0` if `X == 0 < Y`, `<0.0.(Z+1)` otherwise).\n- **Resolution (deterministic backtracking)**: keep the set of chosen versions and, per package, the list of specs that\n  apply to it (from `requirements` and from the dependencies of chosen versions). Repeatedly take the **alphabetically\n  smallest** package that has specs but no chosen version; try its versions from **highest to lowest**, skipping any\n  that violate one of its specs. Choosing a version adds its dependencies' specs; the choice is rejected immediately if\n  one of those specs is violated by an already chosen version. Recurse; if no version leads to a complete solution,\n  backtrack. A package that is missing from the index has no versions.\n- **Install order**: dependencies before dependents (edges from the chosen versions' dependencies); among packages whose\n  dependencies are all installed, install the alphabetically smallest first. The chosen dependency graph is acyclic in\n  all tests.\n- Return the list `\"name==version\"` in install order, or `[\"conflict\"]` if no resolution exists.\n",
+  "description": null,
+  "input_format": "index: object name -> version -> {dependency: spec}; requirements: object name -> spec",
+  "output_format": "list of \"name==version\" strings in install order, or [\"conflict\"]",
+  "constraints": "at most 15 packages, 8 versions per package, 6 dependencies per version",
+  "difficulty": "hard",
+  "interview_level": "advanced",
+  "estimated_minutes": 60,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "versioning",
+  "topics": [
+    "versioning",
+    "graphs",
+    "backtracking"
+  ],
+  "signature": {
+    "function": "resolve",
+    "params": [
+      {
+        "name": "index",
+        "type": "json"
+      },
+      {
+        "name": "requirements",
+        "type": "json"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "python",
+    "javascript"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        {
+          "web": {
+            "2.1.0": {
+              "http": "^1.4.0",
+              "json": ">=2"
+            },
+            "2.0.0": {
+              "http": "^1.0.0",
+              "json": ">=1.5"
+            }
+          },
+          "http": {
+            "1.6.0": {
+              "tls": ">=3.0.0"
+            },
+            "1.5.2": {
+              "tls": ">=2.1, <3"
+            },
+            "1.3.0": {}
+          },
+          "json": {
+            "2.2.0": {},
+            "1.9.0": {}
+          },
+          "tls": {
+            "3.1.0": {},
+            "2.4.0": {}
+          }
+        },
+        {
+          "web": "*"
+        }
+      ],
+      "expected": [
+        "json==2.2.0",
+        "tls==3.1.0",
+        "http==1.6.0",
+        "web==2.1.0"
+      ],
+      "explanation": "The highest versions work together: web 2.1.0 needs http ^1.4.0 (1.6.0 is highest) which needs tls >=3. Install order puts dependencies first, breaking ties alphabetically (json before tls)."
+    },
+    {
+      "args": [
+        {
+          "web": {
+            "2.1.0": {
+              "http": "^1.4.0",
+              "json": ">=2"
+            },
+            "2.0.0": {
+              "http": "^1.0.0",
+              "json": ">=1.5"
+            }
+          },
+          "http": {
+            "1.6.0": {
+              "tls": ">=3.0.0"
+            },
+            "1.5.2": {
+              "tls": ">=2.1, <3"
+            },
+            "1.3.0": {}
+          },
+          "json": {
+            "2.2.0": {},
+            "1.9.0": {}
+          },
+          "tls": {
+            "3.1.0": {},
+            "2.4.0": {}
+          }
+        },
+        {
+          "web": "*",
+          "tls": "<3"
+        }
+      ],
+      "expected": [
+        "json==2.2.0",
+        "tls==2.4.0",
+        "http==1.5.2",
+        "web==2.1.0"
+      ],
+      "explanation": "tls must stay below 3, so http 1.6.0 is rejected when it is tried and http 1.5.2 is chosen instead."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        {},
+        {}
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        {
+          "web": {
+            "2.1.0": {
+              "http": "^1.4.0",
+              "json": ">=2"
+            },
+            "2.0.0": {
+              "http": "^1.0.0",
+              "json": ">=1.5"
+            }
+          },
+          "http": {
+            "1.6.0": {
+              "tls": ">=3.0.0"
+            },
+            "1.5.2": {
+              "tls": ">=2.1, <3"
+            },
+            "1.3.0": {}
+          },
+          "json": {
+            "2.2.0": {},
+            "1.9.0": {}
+          },
+          "tls": {
+            "3.1.0": {},
+            "2.4.0": {}
+          }
+        },
+        {
+          "nope": "*"
+        }
+      ],
+      "expected": [
+        "conflict"
+      ]
+    },
+    {
+      "args": [
+        {
+          "web": {
+            "2.1.0": {
+              "http": "^1.4.0",
+              "json": ">=2"
+            },
+            "2.0.0": {
+              "http": "^1.0.0",
+              "json": ">=1.5"
+            }
+          },
+          "http": {
+            "1.6.0": {
+              "tls": ">=3.0.0"
+            },
+            "1.5.2": {
+              "tls": ">=2.1, <3"
+            },
+            "1.3.0": {}
+          },
+          "json": {
+            "2.2.0": {},
+            "1.9.0": {}
+          },
+          "tls": {
+            "3.1.0": {},
+            "2.4.0": {}
+          }
+        },
+        {
+          "http": "==1.3",
+          "web": ">=2.1"
+        }
+      ],
+      "expected": [
+        "conflict"
+      ]
+    },
+    {
+      "args": [
+        {
+          "web": {
+            "2.1.0": {
+              "http": "^1.4.0",
+              "json": ">=2"
+            },
+            "2.0.0": {
+              "http": "^1.0.0",
+              "json": ">=1.5"
+            }
+          },
+          "http": {
+            "1.6.0": {
+              "tls": ">=3.0.0"
+            },
+            "1.5.2": {
+              "tls": ">=2.1, <3"
+            },
+            "1.3.0": {}
+          },
+          "json": {
+            "2.2.0": {},
+            "1.9.0": {}
+          },
+          "tls": {
+            "3.1.0": {},
+            "2.4.0": {}
+          }
+        },
+        {
+          "web": "==2.0.0",
+          "json": "<2"
+        }
+      ],
+      "expected": [
+        "json==1.9.0",
+        "tls==3.1.0",
+        "http==1.6.0",
+        "web==2.0.0"
+      ]
+    },
+    {
+      "args": [
+        {
+          "a": {
+            "1.0.0": {
+              "b": "^0.2.0"
+            },
+            "2.0.0": {
+              "b": "^0.3.0"
+            }
+          },
+          "b": {
+            "0.2.5": {
+              "c": "==1.0.0"
+            },
+            "0.3.1": {
+              "c": "==2.0.0"
+            }
+          },
+          "c": {
+            "1.0.0": {},
+            "2.0.0": {
+              "d": "*"
+            }
+          }
+        },
+        {
+          "a": "*"
+        }
+      ],
+      "expected": [
+        "c==1.0.0",
+        "b==0.2.5",
+        "a==1.0.0"
+      ]
+    },
+    {
+      "args": [
+        {
+          "app": {
+            "1.0.0": {
+              "log": ">=1",
+              "db": "*"
+            }
+          },
+          "db": {
+            "3.0.0": {
+              "log": "<1.5"
+            },
+            "2.0.0": {
+              "log": "<3"
+            }
+          },
+          "log": {
+            "1.9.0": {},
+            "1.4.0": {},
+            "0.9.0": {}
+          }
+        },
+        {
+          "app": "*"
+        }
+      ],
+      "expected": [
+        "log==1.4.0",
+        "db==3.0.0",
+        "app==1.0.0"
+      ]
+    },
+    {
+      "args": [
+        {
+          "x": {
+            "0.0.3": {},
+            "0.0.4": {},
+            "0.1.0": {}
+          }
+        },
+        {
+          "x": "^0.0.3"
+        }
+      ],
+      "expected": [
+        "x==0.0.3"
+      ]
+    },
+    {
+      "args": [
+        {
+          "p": {
+            "1.0.0": {
+              "q": ">=1"
+            }
+          },
+          "q": {
+            "0.5.0": {}
+          }
+        },
+        {
+          "p": "*"
+        }
+      ],
+      "expected": [
+        "conflict"
+      ]
+    },
+    {
+      "args": [
+        {
+          "z": {
+            "1.0.0": {}
+          },
+          "y": {
+            "1.0.0": {
+              "z": "*"
+            }
+          },
+          "x": {
+            "1.0.0": {}
+          },
+          "w": {
+            "1.0.0": {
+              "x": "*",
+              "z": "*"
+            }
+          }
+        },
+        {
+          "w": "*",
+          "y": "*"
+        }
+      ],
+      "expected": [
+        "x==1.0.0",
+        "z==1.0.0",
+        "w==1.0.0",
+        "y==1.0.0"
+      ]
+    },
+    {
+      "args": [
+        {
+          "lib": {
+            "1.10.0": {},
+            "1.9.0": {},
+            "1.2.0": {}
+          }
+        },
+        {
+          "lib": ">=1.2, <1.10"
+        }
+      ],
+      "expected": [
+        "lib==1.9.0"
+      ]
+    }
+  ],
+  "reference_time_complexity": "exponential in the worst case (backtracking); O(P^2 * V) per resolution step in practice",
+  "reference_space_complexity": "O(P * V) for the recursion and constraint lists",
+  "optimal_approach": "Parse every spec into a predicate over (major, minor, patch). Write a recursive solve(chosen, specs) that finds the alphabetically smallest package with specs but no choice, iterates its versions sorted descending, filters by its specs, and for each candidate checks that its dependency specs are satisfied by already-chosen packages before recursing with the extended state (copies or undo on return). When nothing is pending, return the choice. Then run Kahn's algorithm with a min-heap of package names to produce the install order.",
+  "common_mistakes": [
+    "Greedily picking the highest version without backtracking when a later package conflicts.",
+    "Sorting versions as strings (1.10.0 < 1.9.0).",
+    "Forgetting to re-check already chosen packages against newly added dependency specs.",
+    "Leaking specs from an abandoned branch into the next attempt (mutating shared state without undoing).",
+    "Producing a topological order with arbitrary tie-breaking instead of alphabetical."
+  ],
+  "hints": [
+    "Represent the state as (dict of chosen versions, dict of name -> list of predicates) and copy it per branch."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "py_dependency_resolver"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Dependency Management",
+    "Algorithms"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

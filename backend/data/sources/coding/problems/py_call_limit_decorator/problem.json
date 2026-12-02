@@ -1,0 +1,340 @@
+{
+  "id": "py_call_limit_decorator",
+  "title": "Call-Limit Decorator With Arguments",
+  "kind": "function",
+  "statement": "Write a **decorator factory** `limit_calls(max_calls)` for a Python service that must protect an expensive function\nfrom being invoked too often during one request.\n\n`limit_calls(max_calls)` returns a decorator. Requirements:\n\n- If `max_calls < 1`, `limit_calls` itself raises `ValueError` (at decoration time, before any function is wrapped).\n- The wrapped function accepts and forwards any positional and keyword arguments and returns the original result.\n- Every call that reaches the original function counts, **even if the function raises** (its exception propagates unchanged).\n- Once `max_calls` calls have been made, further calls do **not** invoke the original function and raise\n  `CallLimitExceeded` with the message `\"<function name> exceeded <max_calls> calls\"`. Define\n  `class CallLimitExceeded(RuntimeError)` yourself.\n- Each decorated function has its **own** counter, even when the same decorator object is applied to two functions.\n- The wrapper exposes an integer attribute `calls` (calls that reached the original function since the last reset)\n  and a method-like attribute `reset()` that sets the counter back to 0.\n- The wrapper must look like the original: same `__name__` and `__doc__`, and `__wrapped__` pointing to the original\n  function (use `functools.wraps`).\n\nA hidden checker decorates sample functions and runs a script of operations. The examples show the script\n(`max_calls`, `ops`) and the observations it records:\n\n- `\"call X\"` / `\"call X B\"` calls `double(X, bonus=B)` (which returns `2*X + B` and raises `ValueError` when `X < 0`);\n  records the result, `\"ValueError\"` or `\"limit: <message>\"`.\n- `\"other\"` calls a second function decorated with the **same** decorator object; records its result or the limit message.\n- `\"calls\"` records `calls=<double.calls>`; `\"reset\"` calls `double.reset()`; `\"runs\"` records how many times the original\n  `double` body actually executed; `\"meta\"` records `__name__|__doc__|__wrapped__ is original`.\n",
+  "description": null,
+  "input_format": "max_calls: integer; ops: list of operation strings run by the hidden checker",
+  "output_format": "list of observation strings (or [\"ValueError\"] if limit_calls rejects max_calls)",
+  "constraints": "-2 <= max_calls <= 50; 0 <= len(ops) <= 200",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 15,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "python",
+  "topics": [
+    "python",
+    "functional"
+  ],
+  "signature": {
+    "function": "run_limited",
+    "params": [
+      {
+        "name": "max_calls",
+        "type": "int"
+      },
+      {
+        "name": "ops",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "python"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        2,
+        [
+          "call 3",
+          "call 4 1",
+          "call 5",
+          "calls",
+          "runs",
+          "reset",
+          "call 6",
+          "meta"
+        ]
+      ],
+      "expected": [
+        "6",
+        "9",
+        "limit: double exceeded 2 calls",
+        "calls=2",
+        "runs=2",
+        "reset",
+        "12",
+        "double|Double x and add a bonus.|True"
+      ],
+      "explanation": "Two calls are allowed: 6 and 9. The third raises CallLimitExceeded without running the body (runs=2). After reset, the counter starts again; the wrapper keeps the name, docstring and __wrapped__."
+    },
+    {
+      "args": [
+        0,
+        [
+          "call 1"
+        ]
+      ],
+      "expected": [
+        "ValueError"
+      ],
+      "explanation": "limit_calls(0) is rejected with ValueError before anything is decorated."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        1,
+        [
+          "call -1",
+          "call 2",
+          "runs",
+          "calls"
+        ]
+      ],
+      "expected": [
+        "ValueError",
+        "limit: double exceeded 1 calls",
+        "runs=1",
+        "calls=1"
+      ]
+    },
+    {
+      "args": [
+        2,
+        [
+          "call 1",
+          "other",
+          "other",
+          "other",
+          "call 2",
+          "call 3"
+        ]
+      ],
+      "expected": [
+        "2",
+        "other",
+        "other",
+        "limit: other exceeded 2 calls",
+        "4",
+        "limit: double exceeded 2 calls"
+      ]
+    },
+    {
+      "args": [
+        3,
+        []
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        -2,
+        [
+          "meta"
+        ]
+      ],
+      "expected": [
+        "ValueError"
+      ]
+    },
+    {
+      "args": [
+        1,
+        [
+          "meta",
+          "call 7 3",
+          "reset",
+          "reset",
+          "call 8",
+          "call 9",
+          "calls",
+          "runs"
+        ]
+      ],
+      "expected": [
+        "double|Double x and add a bonus.|True",
+        "17",
+        "reset",
+        "reset",
+        "16",
+        "limit: double exceeded 1 calls",
+        "calls=1",
+        "runs=2"
+      ]
+    },
+    {
+      "args": [
+        3,
+        [
+          "call -5",
+          "call -5",
+          "call -5",
+          "call -5",
+          "calls",
+          "runs",
+          "reset",
+          "calls",
+          "call 0 -4"
+        ]
+      ],
+      "expected": [
+        "ValueError",
+        "ValueError",
+        "ValueError",
+        "limit: double exceeded 3 calls",
+        "calls=3",
+        "runs=3",
+        "reset",
+        "calls=0",
+        "-4"
+      ]
+    },
+    {
+      "args": [
+        50,
+        [
+          "call 0",
+          "call 1",
+          "call 2",
+          "call 3",
+          "call 4",
+          "call 5",
+          "call 6",
+          "call 7",
+          "call 8",
+          "call 9",
+          "call 10",
+          "call 11",
+          "call 12",
+          "call 13",
+          "call 14",
+          "call 15",
+          "call 16",
+          "call 17",
+          "call 18",
+          "call 19",
+          "call 20",
+          "call 21",
+          "call 22",
+          "call 23",
+          "call 24",
+          "call 25",
+          "call 26",
+          "call 27",
+          "call 28",
+          "call 29",
+          "call 30",
+          "call 31",
+          "call 32",
+          "call 33",
+          "call 34",
+          "call 35",
+          "call 36",
+          "call 37",
+          "call 38",
+          "call 39",
+          "call 40",
+          "call 41",
+          "call 42",
+          "call 43",
+          "call 44",
+          "call 45",
+          "call 46",
+          "call 47",
+          "call 48",
+          "call 49",
+          "call 50",
+          "call 51",
+          "calls",
+          "runs"
+        ]
+      ],
+      "expected": [
+        "0",
+        "2",
+        "4",
+        "6",
+        "8",
+        "10",
+        "12",
+        "14",
+        "16",
+        "18",
+        "20",
+        "22",
+        "24",
+        "26",
+        "28",
+        "30",
+        "32",
+        "34",
+        "36",
+        "38",
+        "40",
+        "42",
+        "44",
+        "46",
+        "48",
+        "50",
+        "52",
+        "54",
+        "56",
+        "58",
+        "60",
+        "62",
+        "64",
+        "66",
+        "68",
+        "70",
+        "72",
+        "74",
+        "76",
+        "78",
+        "80",
+        "82",
+        "84",
+        "86",
+        "88",
+        "90",
+        "92",
+        "94",
+        "96",
+        "98",
+        "limit: double exceeded 50 calls",
+        "limit: double exceeded 50 calls",
+        "calls=50",
+        "runs=50"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(1) per call",
+  "reference_space_complexity": "O(1) per decorated function",
+  "optimal_approach": "Validate max_calls in the factory, then return a decorator that creates a fresh counter for every function it wraps (a closure with nonlocal, or attributes on the wrapper). The wrapper checks the counter before calling, increments it before delegating so raising calls count, and raises CallLimitExceeded when the budget is used up. functools.wraps copies __name__/__doc__ and sets __wrapped__; reset is a small closure attached to the wrapper.",
+  "common_mistakes": [
+    "Keeping the counter in the factory scope so two functions decorated by the same decorator share it.",
+    "Counting only successful calls (incrementing after the call returns).",
+    "Forgetting functools.wraps, so __name__/__doc__ show 'wrapper'.",
+    "Validating max_calls lazily inside the wrapper instead of in limit_calls.",
+    "Dropping keyword arguments when forwarding."
+  ],
+  "hints": [
+    "A decorator with arguments is three nested functions: factory -> decorator -> wrapper.",
+    "Create the counter inside the decorator (once per wrapped function), not inside the factory."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "py_call_limit_decorator"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Python"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "python": "import functools\n\n\nclass CallLimitExceeded(RuntimeError):\n    pass\n\n\ndef limit_calls(max_calls):\n    \"\"\"Return a decorator that allows at most max_calls calls of the wrapped function.\"\"\"\n    pass\n"
+  },
+  "drivers": {
+    "python": "def run_limited(max_calls, ops):\n    try:\n        deco = limit_calls(max_calls)\n    except ValueError:\n        return [\"ValueError\"]\n    runs = []\n\n    def double(x, *, bonus=0):\n        \"\"\"Double x and add a bonus.\"\"\"\n        runs.append(x)\n        if x < 0:\n            raise ValueError(\"negative\")\n        return 2 * x + bonus\n\n    def other():\n        \"\"\"Other.\"\"\"\n        return \"other\"\n\n    original = double\n    wrapped = deco(double)\n    wrapped_other = deco(other)\n    out = []\n    for op in ops:\n        parts = op.split()\n        if parts[0] == \"call\":\n            kwargs = {\"bonus\": int(parts[2])} if len(parts) > 2 else {}\n            try:\n                out.append(str(wrapped(int(parts[1]), **kwargs)))\n            except CallLimitExceeded as exc:\n                out.append(\"limit: \" + str(exc) if isinstance(exc, RuntimeError) else \"bad exception type\")\n            except ValueError:\n                out.append(\"ValueError\")\n        elif parts[0] == \"other\":\n            try:\n                out.append(wrapped_other())\n            except CallLimitExceeded as exc:\n                out.append(\"limit: \" + str(exc))\n        elif parts[0] == \"calls\":\n            out.append(\"calls=%d\" % wrapped.calls)\n        elif parts[0] == \"reset\":\n            wrapped.reset()\n            out.append(\"reset\")\n        elif parts[0] == \"runs\":\n            out.append(\"runs=%d\" % len(runs))\n        elif parts[0] == \"meta\":\n            out.append(\"%s|%s|%s\" % (wrapped.__name__, wrapped.__doc__, getattr(wrapped, \"__wrapped__\", None) is original))\n    return out\n"
+  }
+}

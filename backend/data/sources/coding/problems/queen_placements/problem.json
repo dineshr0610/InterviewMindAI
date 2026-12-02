@@ -1,0 +1,96 @@
+{
+  "id": "queen_placements",
+  "title": "Count Non-Attacking Queen Placements",
+  "kind": "function",
+  "statement": "Place `n` queens on an `n x n` chessboard so that no two share a row, a column or a diagonal. Return the number of different placements. Two placements are different if some square holds a queen in one but not in the other (rotations and reflections count as different).",
+  "description": null,
+  "input_format": "n: integer",
+  "output_format": "integer",
+  "constraints": "1 <= n <= 11",
+  "difficulty": "hard",
+  "interview_level": "advanced",
+  "estimated_minutes": 40,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "backtracking",
+  "topics": ["backtracking", "recursion", "bit_manipulation"],
+  "signature": {
+    "function": "count_queen_placements",
+    "params": [
+      {
+        "name": "n",
+        "type": "int"
+      }
+    ],
+    "returns": "int"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [4],
+      "expected": 2,
+      "explanation": "There are exactly two ways to place 4 non-attacking queens on a 4x4 board; they are mirror images of each other."
+    },
+    {
+      "args": [3],
+      "expected": 0,
+      "explanation": "On a 3x3 board any two queens attack each other somewhere, so there is no placement."
+    }
+  ],
+  "tests": [
+    {
+      "args": [1],
+      "expected": 1
+    },
+    {
+      "args": [2],
+      "expected": 0
+    },
+    {
+      "args": [5],
+      "expected": 10
+    },
+    {
+      "args": [6],
+      "expected": 4
+    },
+    {
+      "args": [8],
+      "expected": 92
+    },
+    {
+      "args": [9],
+      "expected": 352
+    },
+    {
+      "args": [10],
+      "expected": 724
+    },
+    {
+      "args": [11],
+      "expected": 2680
+    },
+    {
+      "args": [7],
+      "expected": 40
+    }
+  ],
+  "reference_time_complexity": "O(n!) in the worst case, far less with pruning",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Place one queen per row with backtracking. Keep the occupied columns and both diagonal directions as sets (or bitmasks): a square (r, c) is free if column c, diagonal r - c and anti-diagonal r + c are unused. With bitmasks, the free squares of the next row are ~(cols | diag1 | diag2) and the diagonal masks shift by one bit per row, so each step is O(1).",
+  "common_mistakes": ["Enumerating every subset or permutation and checking afterwards (too slow for n = 11).", "Checking only one diagonal direction.", "Counting only placements that are unique up to symmetry.", "Forgetting that n = 1 has one placement while n = 2 and n = 3 have none."],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": null,
+    "original_id": "queen_placements"
+  },
+  "version": "1.0.1",
+  "skills": ["Algorithms"],
+  "exercise_type": "dsa",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

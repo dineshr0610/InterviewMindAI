@@ -1,0 +1,115 @@
+{
+  "id": "db_sql_bonus_changes_null_safe",
+  "title": "Null-Safe Bonus Change Report",
+  "kind": "sql",
+  "statement": "Payroll compares last year's bonus table with this year's to audit changes. Write one query (SQLite dialect).\n\nFor every employee present in **both** tables, report the row if the bonus changed. `NULL` means no bonus was decided and must be treated as a value of its own: `NULL` -> `300` and `500` -> `NULL` are changes, `NULL` -> `NULL` is not, and `0` is different from `NULL`.\n\nReturn `employee_id`, `old_bonus` (2025) and `new_bonus` (2026). Row order does not matter.",
+  "description": null,
+  "input_format": "Tables `bonus_2025(employee_id, bonus)` and `bonus_2026(employee_id, bonus)`.",
+  "output_format": "Columns: employee_id, old_bonus, new_bonus. Any row order.",
+  "constraints": "At most 100000 rows per table.",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 8,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "sql_basics",
+  "topics": ["sql_basics", "sql_joins"],
+  "sql": {
+    "schema": "CREATE TABLE bonus_2025 (\n  employee_id INTEGER PRIMARY KEY,\n  bonus INTEGER                 -- NULL = no bonus decided\n);\nCREATE TABLE bonus_2026 (\n  employee_id INTEGER PRIMARY KEY,\n  bonus INTEGER\n);"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "sql_rows",
+    "order_matters": false
+  },
+  "examples": [
+    {
+      "data": "INSERT INTO bonus_2025 (employee_id, bonus) VALUES\n  (1, 1000),\n  (2, NULL),\n  (3, 500),\n  (4, NULL),\n  (5, 700);\nINSERT INTO bonus_2026 (employee_id, bonus) VALUES\n  (1, 1200),\n  (2, 300),\n  (3, NULL),\n  (4, NULL),\n  (5, 700),\n  (6, 900);",
+      "expected": {
+        "columns": ["employee_id", "old_bonus", "new_bonus"],
+        "rows": [
+          [1, 1000, 1200],
+          [2, null, 300],
+          [3, 500, null]
+        ]
+      },
+      "explanation": "1 changed 1000 -> 1200; 2 went from no bonus to 300; 3 lost the bonus (500 -> NULL). 4 stayed NULL and 5 stayed 700, so they are unchanged. 6 is new in 2026 and not compared."
+    },
+    {
+      "data": "INSERT INTO bonus_2025 (employee_id, bonus) VALUES\n  (10, 0),\n  (11, NULL);\nINSERT INTO bonus_2026 (employee_id, bonus) VALUES\n  (10, NULL),\n  (11, 0);",
+      "expected": {
+        "columns": ["employee_id", "old_bonus", "new_bonus"],
+        "rows": [
+          [10, 0, null],
+          [11, null, 0]
+        ]
+      },
+      "explanation": "0 and NULL are different: a zero bonus is a decision, NULL means none was decided. Both rows changed."
+    }
+  ],
+  "tests": [
+    {
+      "data": "INSERT INTO bonus_2026 (employee_id, bonus) VALUES\n  (1, 5);",
+      "expected": {
+        "columns": ["employee_id", "old_bonus", "new_bonus"],
+        "rows": []
+      }
+    },
+    {
+      "data": "INSERT INTO bonus_2025 (employee_id, bonus) VALUES\n  (1, NULL),\n  (2, NULL);\nINSERT INTO bonus_2026 (employee_id, bonus) VALUES\n  (1, NULL),\n  (2, NULL);",
+      "expected": {
+        "columns": ["employee_id", "old_bonus", "new_bonus"],
+        "rows": []
+      }
+    },
+    {
+      "data": "INSERT INTO bonus_2025 (employee_id, bonus) VALUES\n  (1, 100),\n  (2, 200),\n  (3, 300),\n  (4, NULL),\n  (5, 500),\n  (6, 600),\n  (7, 700),\n  (8, NULL),\n  (9, 900),\n  (10, 1000),\n  (11, 1100),\n  (12, NULL),\n  (13, 1300),\n  (14, 1400),\n  (15, 1500),\n  (16, NULL),\n  (17, 1700),\n  (18, 1800),\n  (19, 1900),\n  (20, NULL);\nINSERT INTO bonus_2026 (employee_id, bonus) VALUES\n  (5, 500),\n  (6, NULL),\n  (7, 700),\n  (8, 880),\n  (9, NULL),\n  (10, 1100),\n  (11, 1100),\n  (12, NULL),\n  (13, 1300),\n  (14, 1540),\n  (15, NULL),\n  (16, 1760),\n  (17, 1700),\n  (18, NULL),\n  (19, 1900),\n  (20, 2200),\n  (21, NULL),\n  (22, 2420),\n  (23, 2300),\n  (24, NULL),\n  (25, 2500);",
+      "expected": {
+        "columns": ["employee_id", "old_bonus", "new_bonus"],
+        "rows": [
+          [6, 600, null],
+          [8, null, 880],
+          [9, 900, null],
+          [10, 1000, 1100],
+          [14, 1400, 1540],
+          [15, 1500, null],
+          [16, null, 1760],
+          [18, 1800, null],
+          [20, null, 2200]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO bonus_2025 (employee_id, bonus) VALUES\n  (7, 300);\nINSERT INTO bonus_2026 (employee_id, bonus) VALUES\n  (8, 300);",
+      "expected": {
+        "columns": ["employee_id", "old_bonus", "new_bonus"],
+        "rows": []
+      }
+    },
+    {
+      "data": "INSERT INTO bonus_2025 (employee_id, bonus) VALUES\n  (1, -50),\n  (2, 2147483647);\nINSERT INTO bonus_2026 (employee_id, bonus) VALUES\n  (1, -50),\n  (2, 2147483646);",
+      "expected": {
+        "columns": ["employee_id", "old_bonus", "new_bonus"],
+        "rows": [
+          [2, 2147483647, 2147483646]
+        ]
+      }
+    }
+  ],
+  "reference_time_complexity": "O(n)",
+  "reference_space_complexity": "O(1) beyond the join",
+  "optimal_approach": "Inner join the two tables on employee_id and keep rows where the values are distinct in a NULL-aware way. SQLite's `a IS NOT b` is exactly IS DISTINCT FROM: it is true for NULL vs value and false for NULL vs NULL. A portable alternative is `a <> b OR (a IS NULL) <> (b IS NULL)`.",
+  "common_mistakes": ["Using `o.bonus <> n.bonus`, which evaluates to NULL (not true) whenever one side is NULL, hiding the changes involving NULL.", "Wrapping both sides in COALESCE(bonus, 0), which treats NULL as equal to a real zero bonus.", "Using a LEFT/FULL join and reporting employees missing from one year."],
+  "hints": ["What does `NULL <> 5` evaluate to?"],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "db_sql_bonus_changes_null_safe"
+  },
+  "version": "1.0.0",
+  "skills": ["SQL"],
+  "exercise_type": "sql",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

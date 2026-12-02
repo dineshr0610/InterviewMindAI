@@ -1,0 +1,218 @@
+{
+  "id": "db_best_composite_index",
+  "title": "Pick the Best Composite Index for a Query",
+  "kind": "function",
+  "statement": "A simplified query planner chooses among B-tree composite indexes using the **leftmost-prefix rule**.\n\nEach index is `\"name:col1,col2,...\"`. The query filters with equality on the columns in `equality_cols` (any order), optionally with a range condition on `range_col` (`\"\"` = none), and optionally sorts by `order_by` (`\"\"` = none; it is never one of the equality columns).\n\nFor an index, walk its columns from the left: count columns while they are equality columns; then, if the next column is the range column, count it too and stop. That count is the **usable prefix** (0 means the index cannot be used). The index **avoids the sort** if `order_by` is not empty and the column right after the leading run of equality columns is `order_by`.\n\nPick the usable index with the longest usable prefix; ties are broken by avoiding the sort, then by fewer index columns, then by earlier position in `indexes`. Return `[name, used columns joined by \",\"]`, or `[\"FULL_SCAN\", \"\"]` if no index is usable.",
+  "description": null,
+  "input_format": "indexes: list of `\"name:cols\"`; equality_cols: list of column names; range_col, order_by: column name or empty string.",
+  "output_format": "A list of two strings: the chosen index name and its used prefix columns.",
+  "constraints": "0 <= len(indexes) <= 1000; each index has 1-16 distinct columns; 0 <= len(equality_cols) <= 16; names are [a-z0-9_].",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 20,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "query_optimization",
+  "topics": ["query_optimization", "strings"],
+  "signature": {
+    "function": "choose_index",
+    "params": [
+      {
+        "name": "indexes",
+        "type": "string[]"
+      },
+      {
+        "name": "equality_cols",
+        "type": "string[]"
+      },
+      {
+        "name": "range_col",
+        "type": "string"
+      },
+      {
+        "name": "order_by",
+        "type": "string"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        ["ix_status:status", "ix_tenant_created:tenant_id,created_at", "ix_tenant_status_created:tenant_id,status,created_at"],
+        ["tenant_id", "status"],
+        "created_at",
+        ""
+      ],
+      "expected": ["ix_tenant_status_created", "tenant_id,status,created_at"],
+      "explanation": "ix_tenant_status_created matches tenant_id and status by equality and then the range on created_at: prefix 3, better than ix_tenant_created (2) and ix_status (1)."
+    },
+    {
+      "args": [
+        ["ix_a:customer_id,created_at", "ix_b:customer_id,status,amount"],
+        ["customer_id"],
+        "",
+        "created_at"
+      ],
+      "expected": ["ix_a", "customer_id"],
+      "explanation": "Both indexes have a usable prefix of 1 (customer_id). ix_a continues with created_at, the ORDER BY column, so it avoids a sort and wins the tie."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        ["ix_created:created_at,tenant_id"],
+        ["tenant_id"],
+        "",
+        ""
+      ],
+      "expected": ["FULL_SCAN", ""]
+    },
+    {
+      "args": [
+        [],
+        ["a"],
+        "b",
+        "c"
+      ],
+      "expected": ["FULL_SCAN", ""]
+    },
+    {
+      "args": [
+        ["ix1:region,amount", "ix2:region,priority"],
+        ["region"],
+        "amount",
+        "priority"
+      ],
+      "expected": ["ix1", "region,amount"]
+    },
+    {
+      "args": [
+        ["ix1:region,priority,amount", "ix2:region,amount"],
+        ["region"],
+        "amount",
+        "amount"
+      ],
+      "expected": ["ix2", "region,amount"]
+    },
+    {
+      "args": [
+        ["wide:a,b,c,d", "narrow:a,b", "dup:a,b"],
+        ["a", "b"],
+        "",
+        ""
+      ],
+      "expected": ["narrow", "a,b"]
+    },
+    {
+      "args": [
+        ["ix:status"],
+        [],
+        "status",
+        "status"
+      ],
+      "expected": ["ix", "status"]
+    },
+    {
+      "args": [
+        ["ix_r:region", "ix_rp:region,priority"],
+        ["region", "priority"],
+        "",
+        ""
+      ],
+      "expected": ["ix_rp", "region,priority"]
+    },
+    {
+      "args": [
+        ["ix_0:created_at", "ix_1:customer_id", "ix_2:customer_id,priority,amount,status", "ix_3:customer_id", "ix_4:amount"],
+        ["customer_id", "region", "tenant_id"],
+        "amount",
+        "priority"
+      ],
+      "expected": ["ix_2", "customer_id"]
+    },
+    {
+      "args": [
+        ["ix_0:tenant_id", "ix_1:amount,status,created_at", "ix_2:region,status,amount"],
+        [],
+        "created_at",
+        "amount"
+      ],
+      "expected": ["FULL_SCAN", ""]
+    },
+    {
+      "args": [
+        ["ix_0:created_at,region", "ix_1:priority,region,tenant_id,amount", "ix_2:created_at,region,status,priority", "ix_3:region,amount,customer_id,priority", "ix_4:status,priority", "ix_5:amount,region"],
+        ["priority", "tenant_id", "amount"],
+        "created_at",
+        ""
+      ],
+      "expected": ["ix_0", "created_at"]
+    },
+    {
+      "args": [
+        ["ix_0:tenant_id,priority,customer_id", "ix_1:status,tenant_id,priority,region", "ix_2:region,created_at,tenant_id,status", "ix_3:created_at,status,tenant_id", "ix_4:status,tenant_id,created_at", "ix_5:status,amount,created_at"],
+        ["priority", "amount"],
+        "created_at",
+        "tenant_id"
+      ],
+      "expected": ["ix_3", "created_at"]
+    },
+    {
+      "args": [
+        ["ix_0:priority,created_at,region", "ix_1:amount", "ix_2:amount,status,tenant_id,priority", "ix_3:created_at", "ix_4:amount,status,customer_id,tenant_id", "ix_5:tenant_id,priority", "ix_6:customer_id,created_at", "ix_7:amount,customer_id", "ix_8:amount,tenant_id", "ix_9:region,amount", "ix_10:status,amount,tenant_id,region", "ix_11:amount,status"],
+        ["amount"],
+        "status",
+        "created_at"
+      ],
+      "expected": ["ix_11", "amount,status"]
+    },
+    {
+      "args": [
+        ["ix_0:customer_id", "ix_1:tenant_id,amount,status", "ix_2:amount,priority,created_at,region", "ix_3:created_at", "ix_4:amount,status,customer_id,tenant_id", "ix_5:region,amount", "ix_6:priority,region,tenant_id", "ix_7:created_at,tenant_id,amount,customer_id", "ix_8:customer_id,priority,tenant_id", "ix_9:priority,amount", "ix_10:tenant_id,amount,region", "ix_11:amount,priority"],
+        ["customer_id", "status"],
+        "amount",
+        "amount"
+      ],
+      "expected": ["ix_11", "amount"]
+    },
+    {
+      "args": [
+        ["ix_0:customer_id,priority", "ix_1:tenant_id", "ix_2:created_at", "ix_3:region", "ix_4:tenant_id,amount", "ix_5:customer_id,tenant_id,status,priority", "ix_6:tenant_id,region,amount,status", "ix_7:region"],
+        ["tenant_id", "status", "amount"],
+        "",
+        "customer_id"
+      ],
+      "expected": ["ix_4", "tenant_id,amount"]
+    },
+    {
+      "args": [
+        ["ix_0:customer_id,status,priority", "ix_1:tenant_id", "ix_2:status,region", "ix_3:customer_id,priority", "ix_4:customer_id", "ix_5:customer_id,amount,priority,status"],
+        ["tenant_id", "customer_id", "status"],
+        "created_at",
+        "priority"
+      ],
+      "expected": ["ix_0", "customer_id,status"]
+    }
+  ],
+  "reference_time_complexity": "O(total index columns)",
+  "reference_space_complexity": "O(e)",
+  "optimal_approach": "For each index scan its columns left to right against a hash set of equality columns; the run of equality matches is followed by at most one range column, after which a B-tree cannot keep seeking. Compare candidates with the tuple (usable prefix, avoids sort, fewer columns, position) and keep the best.",
+  "common_mistakes": ["Counting equality columns that appear anywhere in the index rather than as a contiguous leading run.", "Continuing to match columns after the range column.", "Treating an index whose first column is not filtered as usable.", "Ignoring the sort-avoidance tie-breaker."],
+  "hints": ["A range condition ends the seekable prefix."],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "db_best_composite_index"
+  },
+  "version": "1.0.0",
+  "skills": ["Indexing", "Query Optimization"],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

@@ -1,0 +1,501 @@
+{
+  "id": "mongo_category_revenue",
+  "title": "Revenue per Product Category",
+  "statement": "Write the answer in MongoDB query syntax (find or aggregation pipeline): submit one JSON document.\n\nEach document in `sales` is one order line: `_id`, `category`, `price`, `qty` and `status`.\n\nConsidering only lines whose `status` is `\"completed\"`, compute for every category:\n\n- `category`: the category name (lines without a `category` field are grouped under `category: null`);\n- `revenue`: the sum of `price * qty` over its completed lines;\n- `orders`: the number of completed lines.\n\nReturn one document per category with exactly the fields `category`, `revenue`, `orders` (no `_id`), sorted by `revenue` descending, ties broken by `category` ascending (`null` sorts before any string). Categories with no completed line do not appear.",
+  "input_format": "Collection `sales`: documents `{_id: int, category?: string, price: int, qty: int, status: string}`.",
+  "output_format": "Array of `{category, revenue, orders}` documents sorted by revenue desc, then category asc.",
+  "constraints": "0 <= number of lines <= 20000; 0 <= price <= 10^5; 1 <= qty <= 1000; price and qty are always present integers.",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 15,
+  "primary_topic": "data_manipulation",
+  "topics": [
+    "data_manipulation",
+    "backend_logic",
+    "query_optimization"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "reference_time_complexity": "O(n + g log g)",
+  "reference_space_complexity": "O(g)",
+  "optimal_approach": "Pipeline: `$match` the completed lines first (so an index on status can be used and less data flows downstream), `$group` by `$category` with `revenue: {$sum: {$multiply: [\"$price\", \"$qty\"]}}` and `orders: {$sum: 1}`, `$project` to rename `_id` to `category` and drop `_id`, then `$sort` by `{revenue: -1, category: 1}`.",
+  "common_mistakes": [
+    "Summing `$price` only, ignoring quantity.",
+    "Filtering after `$group` (the status is no longer available) or not filtering at all.",
+    "Leaving the group key in `_id` instead of renaming it to `category`.",
+    "Sorting only by revenue so ties come out in arbitrary order."
+  ],
+  "hints": [
+    "`$sum` accepts an expression such as `$multiply`.",
+    "`$project` can compute `category: \"$_id\"`."
+  ],
+  "kind": "mongo",
+  "description": "Submit one JSON document in MongoDB query syntax: either a find query `{\"collection\": ..., \"find\": {...}, \"projection\": {...}, \"sort\": {...}, \"skip\": n, \"limit\": n}` or an aggregation `{\"collection\": ..., \"aggregate\": [stages...]}`. The query runs against an in-sandbox MongoDB-compatible engine that supports a documented subset: query operators $eq $ne $gt $gte $lt $lte $in $nin $and $or $nor $not $exists $size $all $elemMatch $regex (with $options), dotted paths, inclusion or exclusion projections, sort/skip/limit, and the stages $match $project $addFields/$set $group ($sum $avg $min $max $first $last $push $addToSet $count) $sort $skip $limit $unwind $count, with field references and the expressions $add $subtract $multiply $divide $concat $toUpper $toLower $size $cond $ifNull $round and comparison expressions.",
+  "examples": [
+    {
+      "data": {
+        "sales": [
+          {
+            "_id": 1,
+            "category": "books",
+            "price": 12,
+            "qty": 2,
+            "status": "completed"
+          },
+          {
+            "_id": 2,
+            "category": "games",
+            "price": 60,
+            "qty": 1,
+            "status": "completed"
+          },
+          {
+            "_id": 3,
+            "category": "books",
+            "price": 30,
+            "qty": 1,
+            "status": "completed"
+          },
+          {
+            "_id": 4,
+            "category": "games",
+            "price": 60,
+            "qty": 3,
+            "status": "refunded"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "category": "games",
+          "revenue": 60,
+          "orders": 1
+        },
+        {
+          "category": "books",
+          "revenue": 54,
+          "orders": 2
+        }
+      ],
+      "explanation": "books: 12*2 + 30*1 = 54 over 2 lines; games: only line 2 is completed, 60 over 1 line. Sorted by revenue: games, books."
+    },
+    {
+      "data": {
+        "sales": [
+          {
+            "_id": 1,
+            "category": "toys",
+            "price": 5,
+            "qty": 4,
+            "status": "completed"
+          },
+          {
+            "_id": 2,
+            "category": "art",
+            "price": 10,
+            "qty": 2,
+            "status": "completed"
+          },
+          {
+            "_id": 3,
+            "price": 1,
+            "qty": 3,
+            "status": "completed"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "category": "art",
+          "revenue": 20,
+          "orders": 1
+        },
+        {
+          "category": "toys",
+          "revenue": 20,
+          "orders": 1
+        },
+        {
+          "category": null,
+          "revenue": 3,
+          "orders": 1
+        }
+      ],
+      "explanation": "toys and art both earn 20, so the tie is broken alphabetically (art first). The line without a category forms the null group with revenue 3."
+    }
+  ],
+  "tests": [
+    {
+      "data": {
+        "sales": []
+      },
+      "expected": []
+    },
+    {
+      "data": {
+        "sales": [
+          {
+            "_id": 1,
+            "category": "a",
+            "price": 10,
+            "qty": 1,
+            "status": "pending"
+          },
+          {
+            "_id": 2,
+            "category": "b",
+            "price": 10,
+            "qty": 1,
+            "status": "cancelled"
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "data": {
+        "sales": [
+          {
+            "_id": 1,
+            "category": "garden",
+            "price": 0,
+            "qty": 5,
+            "status": "completed"
+          },
+          {
+            "_id": 2,
+            "category": "kitchen",
+            "price": 7,
+            "qty": 3,
+            "status": "completed"
+          },
+          {
+            "_id": 3,
+            "category": "kitchen",
+            "price": 7,
+            "qty": 3,
+            "status": "completed"
+          },
+          {
+            "_id": 4,
+            "price": 21,
+            "qty": 2,
+            "status": "completed"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "category": null,
+          "revenue": 42,
+          "orders": 1
+        },
+        {
+          "category": "kitchen",
+          "revenue": 42,
+          "orders": 2
+        },
+        {
+          "category": "garden",
+          "revenue": 0,
+          "orders": 1
+        }
+      ]
+    },
+    {
+      "data": {
+        "sales": [
+          {
+            "_id": 1,
+            "category": "x",
+            "price": 100000,
+            "qty": 1000,
+            "status": "completed"
+          },
+          {
+            "_id": 2,
+            "category": "y",
+            "price": 99999,
+            "qty": 1000,
+            "status": "completed"
+          },
+          {
+            "_id": 3,
+            "category": "y",
+            "price": 1,
+            "qty": 1000,
+            "status": "completed"
+          },
+          {
+            "_id": 4,
+            "category": "z",
+            "price": 5,
+            "qty": 1,
+            "status": "Completed"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "category": "x",
+          "revenue": 100000000,
+          "orders": 1
+        },
+        {
+          "category": "y",
+          "revenue": 100000000,
+          "orders": 2
+        }
+      ]
+    },
+    {
+      "data": {
+        "sales": [
+          {
+            "_id": 1,
+            "category": "video",
+            "price": 38,
+            "qty": 2,
+            "status": "completed"
+          },
+          {
+            "_id": 2,
+            "category": "photo",
+            "price": 75,
+            "qty": 3,
+            "status": "completed"
+          },
+          {
+            "_id": 3,
+            "category": "audio",
+            "price": 22,
+            "qty": 4,
+            "status": "completed"
+          },
+          {
+            "_id": 4,
+            "category": "audio",
+            "price": 59,
+            "qty": 5,
+            "status": "completed"
+          },
+          {
+            "_id": 5,
+            "category": "video",
+            "price": 6,
+            "qty": 1,
+            "status": "completed"
+          },
+          {
+            "_id": 6,
+            "category": "photo",
+            "price": 43,
+            "qty": 2,
+            "status": "returned"
+          },
+          {
+            "_id": 7,
+            "category": "audio",
+            "price": 80,
+            "qty": 3,
+            "status": "completed"
+          },
+          {
+            "_id": 8,
+            "category": "audio",
+            "price": 27,
+            "qty": 4,
+            "status": "completed"
+          },
+          {
+            "_id": 9,
+            "category": "video",
+            "price": 64,
+            "qty": 5,
+            "status": "completed"
+          },
+          {
+            "_id": 10,
+            "category": "photo",
+            "price": 11,
+            "qty": 1,
+            "status": "completed"
+          },
+          {
+            "_id": 11,
+            "category": "audio",
+            "price": 48,
+            "qty": 2,
+            "status": "completed"
+          },
+          {
+            "_id": 12,
+            "category": "audio",
+            "price": 85,
+            "qty": 3,
+            "status": "returned"
+          },
+          {
+            "_id": 13,
+            "category": "video",
+            "price": 32,
+            "qty": 4,
+            "status": "completed"
+          },
+          {
+            "_id": 14,
+            "category": "photo",
+            "price": 69,
+            "qty": 5,
+            "status": "completed"
+          },
+          {
+            "_id": 15,
+            "category": "audio",
+            "price": 16,
+            "qty": 1,
+            "status": "completed"
+          },
+          {
+            "_id": 16,
+            "category": "audio",
+            "price": 53,
+            "qty": 2,
+            "status": "completed"
+          },
+          {
+            "_id": 17,
+            "category": "video",
+            "price": 90,
+            "qty": 3,
+            "status": "completed"
+          },
+          {
+            "_id": 18,
+            "category": "photo",
+            "price": 37,
+            "qty": 4,
+            "status": "returned"
+          },
+          {
+            "_id": 19,
+            "category": "audio",
+            "price": 74,
+            "qty": 5,
+            "status": "completed"
+          },
+          {
+            "_id": 20,
+            "category": "audio",
+            "price": 21,
+            "qty": 1,
+            "status": "completed"
+          },
+          {
+            "_id": 21,
+            "category": "video",
+            "price": 58,
+            "qty": 2,
+            "status": "completed"
+          },
+          {
+            "_id": 22,
+            "category": "photo",
+            "price": 5,
+            "qty": 3,
+            "status": "completed"
+          },
+          {
+            "_id": 23,
+            "category": "audio",
+            "price": 42,
+            "qty": 4,
+            "status": "completed"
+          },
+          {
+            "_id": 24,
+            "category": "audio",
+            "price": 79,
+            "qty": 5,
+            "status": "returned"
+          },
+          {
+            "_id": 25,
+            "category": "video",
+            "price": 26,
+            "qty": 1,
+            "status": "completed"
+          },
+          {
+            "_id": 26,
+            "category": "photo",
+            "price": 63,
+            "qty": 2,
+            "status": "completed"
+          },
+          {
+            "_id": 27,
+            "category": "audio",
+            "price": 10,
+            "qty": 3,
+            "status": "completed"
+          },
+          {
+            "_id": 28,
+            "category": "audio",
+            "price": 47,
+            "qty": 4,
+            "status": "completed"
+          },
+          {
+            "_id": 29,
+            "category": "video",
+            "price": 84,
+            "qty": 5,
+            "status": "completed"
+          },
+          {
+            "_id": 30,
+            "category": "photo",
+            "price": 31,
+            "qty": 1,
+            "status": "returned"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "category": "audio",
+          "revenue": 1726,
+          "orders": 12
+        },
+        {
+          "category": "video",
+          "revenue": 1362,
+          "orders": 8
+        },
+        {
+          "category": "photo",
+          "revenue": 722,
+          "orders": 5
+        }
+      ]
+    }
+  ],
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": null,
+    "original_id": null
+  },
+  "version": "1.0.0",
+  "skills": [
+    "MongoDB"
+  ],
+  "exercise_type": "mongodb",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

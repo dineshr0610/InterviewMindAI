@@ -1,0 +1,335 @@
+{
+  "id": "js_retry_backoff",
+  "title": "Async Retry With Exponential Backoff",
+  "kind": "function",
+  "statement": "Implement `async function retry(task, options)` that runs an async operation again when it fails.\n\n`options = { retries, baseMs, factor = 2, maxMs = Infinity, shouldRetry = () => true, sleep, signal }`:\n- `task(attempt)` is called with the attempt number (1, 2, ...). If its promise fulfils (or it returns a plain value), `retry` resolves with that value.\n- If the attempt fails (the promise rejects **or `task` throws synchronously**) and fewer than `retries` retries have been made and `shouldRetry(error, attempt)` returns `true`, wait and try again; otherwise reject with **that** error.\n- The wait before retry number `k` (k = 1, 2, ...) is `min(maxMs, baseMs * factor ** (k - 1))`. If the error has a numeric `retryAfterMs` property, wait `min(maxMs, retryAfterMs)` instead (a server's Retry-After hint).\n- Waiting is done **only** through `await options.sleep(ms)` (the hidden driver supplies a fake sleep that records the delays; do not use `setTimeout`).\n- `signal` (optional `AbortSignal`): if it is aborted before an attempt starts or when a wait finishes, reject with `signal.reason` without calling `task` again.\n\nThe hidden driver gives a script of attempt outcomes: `\"ok:v\"` (fulfil with v), `\"fail:CODE\"` (reject with an error whose `code` is CODE), `\"fail:CODE:ra=N\"` (also `retryAfterMs = N`), `\"throw:CODE\"` (throw synchronously), `\"abort:CODE\"` (abort the signal during this attempt, then reject). `shouldRetry` returns `false` for the code given as `fatal_code`. It reports the outcome, the attempts made, the recorded sleeps and the event order (`call<n>`, `sleep<ms>`, `wake`).",
+  "description": null,
+  "input_format": "script: attempt outcomes in order (attempts past the end of the script fail with code `EXTRA`); retries, base_ms, max_ms (0 means no maxMs): integers; fatal_code: string",
+  "output_format": "list of strings: outcome, attempts, sleeps, event log",
+  "constraints": "0 <= retries <= 20; 1 <= base_ms <= 10^4; factor is 2; 0 <= max_ms <= 10^6",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "async_programming",
+  "topics": [
+    "async_programming",
+    "javascript",
+    "rest_api"
+  ],
+  "signature": {
+    "function": "run_retry",
+    "params": [
+      {
+        "name": "script",
+        "type": "string[]"
+      },
+      {
+        "name": "retries",
+        "type": "int"
+      },
+      {
+        "name": "base_ms",
+        "type": "int"
+      },
+      {
+        "name": "max_ms",
+        "type": "int"
+      },
+      {
+        "name": "fatal_code",
+        "type": "string"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "javascript",
+    "typescript"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "fail:E1",
+          "fail:E2",
+          "ok:done"
+        ],
+        3,
+        100,
+        0,
+        "FATAL"
+      ],
+      "expected": [
+        "resolved done",
+        "attempts=3",
+        "sleeps=100,200",
+        "call1 sleep100 wake call2 sleep200 wake call3"
+      ],
+      "explanation": "Two failures wait 100 ms and 200 ms; the third attempt succeeds."
+    },
+    {
+      "args": [
+        [
+          "fail:E1",
+          "fail:E2:ra=50",
+          "fail:E3",
+          "fail:E4"
+        ],
+        3,
+        100,
+        150,
+        "FATAL"
+      ],
+      "expected": [
+        "rejected E4",
+        "attempts=4",
+        "sleeps=100,50,150",
+        "call1 sleep100 wake call2 sleep50 wake call3 sleep150 wake call4"
+      ],
+      "explanation": "Waits are 100, then the server hint 50, then min(150, 400) = 150; after 3 retries the last error E4 is returned."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          "ok:first"
+        ],
+        5,
+        10,
+        0,
+        "FATAL"
+      ],
+      "expected": [
+        "resolved first",
+        "attempts=1",
+        "sleeps=",
+        "call1"
+      ]
+    },
+    {
+      "args": [
+        [
+          "fail:A"
+        ],
+        0,
+        10,
+        0,
+        "FATAL"
+      ],
+      "expected": [
+        "rejected A",
+        "attempts=1",
+        "sleeps=",
+        "call1"
+      ]
+    },
+    {
+      "args": [
+        [
+          "fail:A",
+          "fail:FATAL",
+          "ok:never"
+        ],
+        5,
+        10,
+        0,
+        "FATAL"
+      ],
+      "expected": [
+        "rejected FATAL",
+        "attempts=2",
+        "sleeps=10",
+        "call1 sleep10 wake call2"
+      ]
+    },
+    {
+      "args": [
+        [
+          "throw:SYNC",
+          "ok:after-throw"
+        ],
+        1,
+        7,
+        0,
+        "FATAL"
+      ],
+      "expected": [
+        "resolved after-throw",
+        "attempts=2",
+        "sleeps=7",
+        "call1 sleep7 wake call2"
+      ]
+    },
+    {
+      "args": [
+        [
+          "fail:A",
+          "abort:B",
+          "ok:never"
+        ],
+        5,
+        10,
+        0,
+        "FATAL"
+      ],
+      "expected": [
+        "rejected ABORTED",
+        "attempts=2",
+        "sleeps=10,20",
+        "call1 sleep10 wake call2 sleep20 wake"
+      ]
+    },
+    {
+      "args": [
+        [
+          "fail:A",
+          "fail:B",
+          "fail:C",
+          "fail:D",
+          "fail:E",
+          "fail:F",
+          "ok:z"
+        ],
+        6,
+        1000,
+        5000,
+        "FATAL"
+      ],
+      "expected": [
+        "resolved z",
+        "attempts=7",
+        "sleeps=1000,2000,4000,5000,5000,5000",
+        "call1 sleep1000 wake call2 sleep2000 wake call3 sleep4000 wake call4 sleep5000 wake call5 sleep5000 wake call6 sleep5000 wake call7"
+      ]
+    },
+    {
+      "args": [
+        [
+          "fail:A:ra=0",
+          "fail:B:ra=99999",
+          "ok:x"
+        ],
+        2,
+        10,
+        2000,
+        "FATAL"
+      ],
+      "expected": [
+        "resolved x",
+        "attempts=3",
+        "sleeps=0,2000",
+        "call1 sleep0 wake call2 sleep2000 wake call3"
+      ]
+    },
+    {
+      "args": [
+        [
+          "fail:FATAL"
+        ],
+        3,
+        10,
+        0,
+        "FATAL"
+      ],
+      "expected": [
+        "rejected FATAL",
+        "attempts=1",
+        "sleeps=",
+        "call1"
+      ]
+    },
+    {
+      "args": [
+        [],
+        2,
+        5,
+        0,
+        "FATAL"
+      ],
+      "expected": [
+        "rejected EXTRA",
+        "attempts=3",
+        "sleeps=5,10",
+        "call1 sleep5 wake call2 sleep10 wake call3"
+      ]
+    },
+    {
+      "args": [
+        [
+          "fail:A",
+          "fail:A",
+          "fail:A",
+          "fail:A",
+          "fail:A",
+          "fail:A",
+          "fail:A",
+          "fail:A",
+          "fail:A",
+          "fail:A",
+          "fail:A",
+          "fail:A",
+          "fail:A",
+          "fail:A",
+          "fail:A",
+          "fail:A",
+          "fail:A",
+          "fail:A",
+          "fail:A",
+          "fail:A",
+          "ok:end"
+        ],
+        20,
+        1,
+        0,
+        "FATAL"
+      ],
+      "expected": [
+        "resolved end",
+        "attempts=21",
+        "sleeps=1,2,4,8,16,32,64,128,256,512,1024,2048,4096,8192,16384,32768,65536,131072,262144,524288",
+        "call1 sleep1 wake call2 sleep2 wake call3 sleep4 wake call4 sleep8 wake call5 sleep16 wake call6 sleep32 wake call7 sleep64 wake call8 sleep128 wake call9 sleep256 wake call10 sleep512 wake call11 sleep1024 wake call12 sleep2048 wake call13 sleep4096 wake call14 sleep8192 wake call15 sleep16384 wake call16 sleep32768 wake call17 sleep65536 wake call18 sleep131072 wake call19 sleep262144 wake call20 sleep524288 wake call21"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(retries) awaits",
+  "reference_space_complexity": "O(1)",
+  "optimal_approach": "Loop over attempt = 1, 2, ...: check the signal, then `try { return await task(attempt); } catch (err) { ... }` (await inside try also catches synchronous throws because task is called inside the try). On failure, stop and rethrow if attempt > retries or shouldRetry says no; otherwise compute the delay from retryAfterMs or the exponential formula, cap it with maxMs, await sleep(delay) and check the signal again.",
+  "common_mistakes": [
+    "`return task()` without await inside try, so rejections escape the catch.",
+    "Calling sleep without awaiting it, so the next attempt starts before the delay finished.",
+    "Off-by-one: making `retries` total attempts instead of `retries` additional attempts.",
+    "Rejecting with the first error instead of the last one.",
+    "Ignoring the abort signal after a wait."
+  ],
+  "hints": [
+    "`for (let attempt = 1; ; attempt++)` with a try/catch around `await task(attempt)` keeps the logic flat."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "js_retry_backoff"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Asynchronous JavaScript",
+    "Promises"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "drivers": {
+    "javascript": "async function runRetry(script, retries, baseMs, maxMs, fatalCode) {\n  const log = [];\n  const sleeps = [];\n  let calls = 0;\n  const ctrl = new AbortController();\n  const mkErr = (code, extra) => { const e = new Error(\"failed \" + code); e.code = code; if (extra) Object.assign(e, extra); return e; };\n  const task = (attempt) => {\n    calls++;\n    log.push(\"call\" + attempt);\n    const spec = script[attempt - 1] || \"fail:EXTRA\";\n    const [kind, code, extra] = spec.split(\":\");\n    if (kind === \"throw\") throw mkErr(code);\n    return new Promise((resolve, reject) => {\n      setImmediate(() => {\n        if (kind === \"ok\") return resolve(code);\n        if (kind === \"abort\") { ctrl.abort(mkErr(\"ABORTED\")); return reject(mkErr(code)); }\n        const info = extra && extra.startsWith(\"ra=\") ? { retryAfterMs: Number(extra.slice(3)) } : null;\n        reject(mkErr(code, info));\n      });\n    });\n  };\n  const sleep = (ms) => {\n    sleeps.push(ms);\n    log.push(\"sleep\" + ms);\n    return new Promise((r) => setImmediate(() => { log.push(\"wake\"); r(); }));\n  };\n  const options = { retries, baseMs, sleep, signal: ctrl.signal, shouldRetry: (err) => err.code !== fatalCode };\n  if (maxMs > 0) options.maxMs = maxMs;\n  let outcome;\n  try {\n    const v = await retry(task, options);\n    outcome = \"resolved \" + v;\n  } catch (e) {\n    outcome = \"rejected \" + (e && e.code);\n  }\n  await new Promise((r) => setImmediate(r));\n  return [outcome, \"attempts=\" + calls, \"sleeps=\" + sleeps.join(\",\"), log.join(\" \")];\n}\n",
+    "typescript": "async function runRetry(script, retries, baseMs, maxMs, fatalCode) {\n  const log = [];\n  const sleeps = [];\n  let calls = 0;\n  const ctrl = new AbortController();\n  const mkErr = (code, extra) => { const e = new Error(\"failed \" + code); e.code = code; if (extra) Object.assign(e, extra); return e; };\n  const task = (attempt) => {\n    calls++;\n    log.push(\"call\" + attempt);\n    const spec = script[attempt - 1] || \"fail:EXTRA\";\n    const [kind, code, extra] = spec.split(\":\");\n    if (kind === \"throw\") throw mkErr(code);\n    return new Promise((resolve, reject) => {\n      setImmediate(() => {\n        if (kind === \"ok\") return resolve(code);\n        if (kind === \"abort\") { ctrl.abort(mkErr(\"ABORTED\")); return reject(mkErr(code)); }\n        const info = extra && extra.startsWith(\"ra=\") ? { retryAfterMs: Number(extra.slice(3)) } : null;\n        reject(mkErr(code, info));\n      });\n    });\n  };\n  const sleep = (ms) => {\n    sleeps.push(ms);\n    log.push(\"sleep\" + ms);\n    return new Promise((r) => setImmediate(() => { log.push(\"wake\"); r(); }));\n  };\n  const options = { retries, baseMs, sleep, signal: ctrl.signal, shouldRetry: (err) => err.code !== fatalCode };\n  if (maxMs > 0) options.maxMs = maxMs;\n  let outcome;\n  try {\n    const v = await retry(task, options);\n    outcome = \"resolved \" + v;\n  } catch (e) {\n    outcome = \"rejected \" + (e && e.code);\n  }\n  await new Promise((r) => setImmediate(r));\n  return [outcome, \"attempts=\" + calls, \"sleeps=\" + sleeps.join(\",\"), log.join(\" \")];\n}\n"
+  },
+  "starter_overrides": {
+    "javascript": "/**\n * @param {(attempt: number) => Promise<any>} task\n * @param {{retries: number, baseMs: number, factor?: number, maxMs?: number,\n *          shouldRetry?: (err: any, attempt: number) => boolean,\n *          sleep: (ms: number) => Promise<void>, signal?: AbortSignal}} options\n */\nasync function retry(task, options) {\n  // TODO\n}\n",
+    "typescript": "interface RetryOptions {\n  retries: number;\n  baseMs: number;\n  factor?: number;\n  maxMs?: number;\n  shouldRetry?: (err: any, attempt: number) => boolean;\n  sleep: (ms: number) => Promise<void>;\n  signal?: AbortSignal;\n}\n\nasync function retry<T>(task: (attempt: number) => Promise<T> | T, options: RetryOptions): Promise<T> {\n  // TODO\n  throw new Error(\"not implemented\");\n}\n"
+  }
+}

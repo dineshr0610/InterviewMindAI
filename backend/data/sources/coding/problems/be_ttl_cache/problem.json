@@ -1,0 +1,502 @@
+{
+  "id": "be_ttl_cache",
+  "title": "TTL Cache With LRU Eviction",
+  "kind": "function",
+  "statement": "Simulate an in-memory cache whose entries expire and which evicts the least recently used entry when full.\n\nOperations are string rows with non-decreasing integer time `t` (ms):\n- `[\"set\", t, key, value, ttl]`: store `value` under `key`. With `ttl > 0` the entry expires at `t + ttl` (it is gone at any time `>= t + ttl`); `ttl = 0` means it never expires. Setting an existing live key replaces its value and expiry. Setting a new key when the cache already holds `capacity` live entries first evicts the least recently used live entry.\n- `[\"get\", t, key]`: output the value, or `\"null\"` if the key is absent or expired.\n- `[\"del\", t, key]`: remove the key; output `\"1\"` if a live entry was removed, else `\"0\"`.\n- `[\"size\", t]`: output the number of live entries.\n\nA successful `set` or `get` marks the key as most recently used. Expired entries never count towards capacity. Return the outputs of `get`, `del` and `size` in order (`set` produces no output).",
+  "description": null,
+  "input_format": "capacity: int; operations: list of string rows",
+  "output_format": "list of strings",
+  "constraints": "1 <= capacity <= 1000; 0 <= len(operations) <= 10^4; 0 <= t, ttl <= 10^9; keys and values are non-empty",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 35,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "caching",
+  "topics": [
+    "caching",
+    "hashing",
+    "linked_lists"
+  ],
+  "signature": {
+    "function": "ttl_cache",
+    "params": [
+      {
+        "name": "capacity",
+        "type": "int"
+      },
+      {
+        "name": "operations",
+        "type": "string[][]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        2,
+        [
+          [
+            "set",
+            "0",
+            "a",
+            "1",
+            "100"
+          ],
+          [
+            "set",
+            "10",
+            "b",
+            "2",
+            "0"
+          ],
+          [
+            "get",
+            "50",
+            "a"
+          ],
+          [
+            "get",
+            "100",
+            "a"
+          ],
+          [
+            "size",
+            "100"
+          ]
+        ]
+      ],
+      "expected": [
+        "1",
+        "null",
+        "1"
+      ],
+      "explanation": "`a` is readable at 50 but expired at exactly 100; only `b` remains live."
+    },
+    {
+      "args": [
+        2,
+        [
+          [
+            "set",
+            "0",
+            "a",
+            "x",
+            "0"
+          ],
+          [
+            "set",
+            "1",
+            "b",
+            "y",
+            "0"
+          ],
+          [
+            "get",
+            "2",
+            "a"
+          ],
+          [
+            "set",
+            "3",
+            "c",
+            "z",
+            "0"
+          ],
+          [
+            "get",
+            "4",
+            "b"
+          ],
+          [
+            "get",
+            "5",
+            "a"
+          ],
+          [
+            "del",
+            "6",
+            "c"
+          ],
+          [
+            "del",
+            "7",
+            "c"
+          ]
+        ]
+      ],
+      "expected": [
+        "x",
+        "null",
+        "x",
+        "1",
+        "0"
+      ],
+      "explanation": "Reading `a` makes `b` the least recently used entry, so adding `c` evicts `b`. The second delete finds nothing."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        1,
+        []
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        1,
+        [
+          [
+            "get",
+            "0",
+            "missing"
+          ],
+          [
+            "size",
+            "0"
+          ],
+          [
+            "del",
+            "0",
+            "missing"
+          ]
+        ]
+      ],
+      "expected": [
+        "null",
+        "0",
+        "0"
+      ]
+    },
+    {
+      "args": [
+        2,
+        [
+          [
+            "set",
+            "0",
+            "a",
+            "1",
+            "10"
+          ],
+          [
+            "set",
+            "0",
+            "b",
+            "2",
+            "0"
+          ],
+          [
+            "set",
+            "10",
+            "c",
+            "3",
+            "0"
+          ],
+          [
+            "get",
+            "10",
+            "b"
+          ],
+          [
+            "get",
+            "10",
+            "c"
+          ],
+          [
+            "size",
+            "10"
+          ]
+        ]
+      ],
+      "expected": [
+        "2",
+        "3",
+        "2"
+      ]
+    },
+    {
+      "args": [
+        2,
+        [
+          [
+            "set",
+            "0",
+            "a",
+            "1",
+            "0"
+          ],
+          [
+            "set",
+            "1",
+            "a",
+            "2",
+            "5"
+          ],
+          [
+            "get",
+            "5",
+            "a"
+          ],
+          [
+            "get",
+            "6",
+            "a"
+          ],
+          [
+            "size",
+            "6"
+          ]
+        ]
+      ],
+      "expected": [
+        "2",
+        "null",
+        "0"
+      ]
+    },
+    {
+      "args": [
+        3,
+        [
+          [
+            "set",
+            "0",
+            "k1",
+            "v1",
+            "0"
+          ],
+          [
+            "set",
+            "1",
+            "k2",
+            "v2",
+            "0"
+          ],
+          [
+            "set",
+            "2",
+            "k3",
+            "v3",
+            "0"
+          ],
+          [
+            "set",
+            "3",
+            "k1",
+            "v1b",
+            "0"
+          ],
+          [
+            "set",
+            "4",
+            "k4",
+            "v4",
+            "0"
+          ],
+          [
+            "get",
+            "5",
+            "k2"
+          ],
+          [
+            "get",
+            "5",
+            "k1"
+          ],
+          [
+            "get",
+            "5",
+            "k3"
+          ],
+          [
+            "get",
+            "5",
+            "k4"
+          ]
+        ]
+      ],
+      "expected": [
+        "null",
+        "v1b",
+        "v3",
+        "v4"
+      ]
+    },
+    {
+      "args": [
+        2,
+        [
+          [
+            "set",
+            "0",
+            "a",
+            "1",
+            "0"
+          ],
+          [
+            "set",
+            "0",
+            "b",
+            "2",
+            "0"
+          ],
+          [
+            "get",
+            "1",
+            "zz"
+          ],
+          [
+            "set",
+            "2",
+            "c",
+            "3",
+            "0"
+          ],
+          [
+            "get",
+            "3",
+            "a"
+          ],
+          [
+            "get",
+            "3",
+            "b"
+          ],
+          [
+            "get",
+            "3",
+            "c"
+          ]
+        ]
+      ],
+      "expected": [
+        "null",
+        "null",
+        "2",
+        "3"
+      ]
+    },
+    {
+      "args": [
+        2,
+        [
+          [
+            "set",
+            "0",
+            "a",
+            "1",
+            "5"
+          ],
+          [
+            "del",
+            "5",
+            "a"
+          ],
+          [
+            "set",
+            "6",
+            "b",
+            "2",
+            "1000000000"
+          ],
+          [
+            "size",
+            "999999999"
+          ],
+          [
+            "get",
+            "1000000005",
+            "b"
+          ],
+          [
+            "get",
+            "1000000006",
+            "b"
+          ]
+        ]
+      ],
+      "expected": [
+        "0",
+        "1",
+        "2",
+        "null"
+      ]
+    },
+    {
+      "args": [
+        1,
+        [
+          [
+            "set",
+            "0",
+            "a",
+            "1",
+            "0"
+          ],
+          [
+            "set",
+            "1",
+            "b",
+            "2",
+            "0"
+          ],
+          [
+            "set",
+            "2",
+            "b",
+            "3",
+            "0"
+          ],
+          [
+            "get",
+            "3",
+            "a"
+          ],
+          [
+            "get",
+            "3",
+            "b"
+          ]
+        ]
+      ],
+      "expected": [
+        "null",
+        "3"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(1) per get/set amortised plus O(capacity) when purging expired entries",
+  "reference_space_complexity": "O(capacity)",
+  "optimal_approach": "Use an insertion/access-ordered hash map (OrderedDict, LinkedHashMap, or a hash map plus doubly linked list) holding value and expiry. Check expiry lazily whenever a key is touched. Before inserting a new key into a full cache, drop expired entries, then evict from the least-recently-used end if still full. A min-heap on expiry time can make purging cheaper for large caches.",
+  "common_mistakes": [
+    "Treating an entry as live at exactly `t + ttl`.",
+    "Evicting a live entry when an expired entry could have been dropped instead.",
+    "Not refreshing recency on a successful `get` or on overwriting `set`.",
+    "Evicting when overwriting an existing key in a full cache.",
+    "Counting expired entries in `size`."
+  ],
+  "hints": [
+    "Expiry can be checked lazily; only `size` and inserts into a full cache need a sweep."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "be_ttl_cache"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Caching",
+    "Data Structures"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

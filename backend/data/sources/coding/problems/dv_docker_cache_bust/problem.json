@@ -1,0 +1,165 @@
+{
+  "id": "dv_docker_cache_bust",
+  "title": "Predict the First Docker Build Cache Miss",
+  "kind": "function",
+  "statement": "Slow CI builds are often caused by a Dockerfile layout that invalidates the layer cache too early. Write `first_cache_miss(instructions, changed_files, changed_args, dockerignore)` that predicts, for a single-stage Dockerfile, the 1-based index of the first instruction that the builder cannot take from cache, or 0 if the whole build is cached. This is a static simulation of Docker's cache rules (no Docker daemon is involved). Once an instruction misses, every later one is rebuilt, so only the first miss matters.\n\n**Input.** `instructions`: one instruction per element, `KEYWORD arguments` in shell form (keyword case-insensitive, tokens separated by whitespace, no line continuations). `changed_files`: build-context paths (relative, `/`-separated, no `./`) whose content changed since the cached build. `changed_args`: names of build arguments whose value changed. `dockerignore`: lines of `.dockerignore`.\n\n**Path patterns** (used by `.dockerignore` and by COPY/ADD sources): strip leading/trailing `/` and a leading `./`. The pattern `.` (or an empty pattern) matches every path. Otherwise `**` matches any characters including `/`, `*` any characters except `/`, `?` one character except `/`; everything else is literal. A pattern matches a path if it matches the whole path **or any leading directory prefix** of it (so `src` matches `src/app/main.py`).\n\n**.dockerignore**: skip blank lines and lines starting with `#`; a line starting with `!` re-includes. Evaluate all rules in order: the last rule matching a path decides (excluded unless that rule is a `!` rule). Excluded files are not in the build context, so their changes never matter.\n\n**Cache rules**, checked for each instruction in order:\n\n1. *Build args*: after `ARG NAME` or `ARG NAME=default` has been declared (on an earlier line) and `NAME` is in `changed_args`, the instruction misses if it is a `RUN` (every RUN sees all declared args as environment variables) or if its text references `${NAME}` or `$NAME` (not followed by a letter, digit or `_`). The ARG line itself never misses.\n2. *COPY / ADD*: arguments starting with `--` are flags and are ignored; of the remaining arguments the last is the destination and the others are sources. Sources starting with `http://` or `https://` are ignored. The instruction misses if any source pattern matches any changed, non-ignored file.\n3. Any other instruction is a cache hit.",
+  "input_format": "instructions, changed_files, changed_args, dockerignore: lists of strings.",
+  "output_format": "integer: 1-based index of the first cache miss, or 0.",
+  "constraints": "1 <= len(instructions) <= 200, first instruction is FROM; len(changed_files) <= 500; paths <= 200 characters without spaces; <= 200 .dockerignore lines.",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 35,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "containers",
+  "topics": ["containers", "strings", "simulation", "config_processing"],
+  "signature": {
+    "function": "first_cache_miss",
+    "params": [
+      {
+        "name": "instructions",
+        "type": "string[]"
+      },
+      {
+        "name": "changed_files",
+        "type": "string[]"
+      },
+      {
+        "name": "changed_args",
+        "type": "string[]"
+      },
+      {
+        "name": "dockerignore",
+        "type": "string[]"
+      }
+    ],
+    "returns": "int"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        ["FROM python:3.12-slim", "WORKDIR /app", "COPY requirements.txt .", "RUN pip install -r requirements.txt", "COPY src/ ./src/", "ARG GIT_SHA", "LABEL revision=$GIT_SHA", "CMD [\"python\", \"-m\", \"src.main\"]"],
+        ["src/app/main.py"],
+        [],
+        []
+      ],
+      "expected": 5,
+      "explanation": "Only application code changed: dependencies stay cached and the first miss is `COPY src/ ./src/` (instruction 5)."
+    },
+    {
+      "args": [
+        ["FROM python:3.12-slim", "WORKDIR /app", "COPY requirements.txt .", "RUN pip install -r requirements.txt", "COPY src/ ./src/", "ARG GIT_SHA", "LABEL revision=$GIT_SHA", "CMD [\"python\", \"-m\", \"src.main\"]"],
+        ["README.md", "logs/today.log"],
+        ["GIT_SHA"],
+        ["*.md", "logs"]
+      ],
+      "expected": 7,
+      "explanation": "Both changed files are ignored. GIT_SHA changed: instruction 7 references `$GIT_SHA` after the ARG on line 6, so 7 is the first miss."
+    }
+  ],
+  "tests": [
+    {
+      "args": [["FROM scratch"], [], [], []],
+      "expected": 0
+    },
+    {
+      "args": [
+        ["from node:20 AS base", "ARG NPM_TOKEN", "WORKDIR /srv", "COPY --chown=node:node package.json package-lock.json ./", "RUN npm ci", "COPY . .", "RUN npm run build"],
+        [],
+        ["NPM_TOKEN"],
+        []
+      ],
+      "expected": 5
+    },
+    {
+      "args": [
+        ["from node:20 AS base", "ARG NPM_TOKEN", "WORKDIR /srv", "COPY --chown=node:node package.json package-lock.json ./", "RUN npm ci", "COPY . .", "RUN npm run build"],
+        ["package-lock.json"],
+        [],
+        []
+      ],
+      "expected": 4
+    },
+    {
+      "args": [
+        ["from node:20 AS base", "ARG NPM_TOKEN", "WORKDIR /srv", "COPY --chown=node:node package.json package-lock.json ./", "RUN npm ci", "COPY . .", "RUN npm run build"],
+        ["web/index.html"],
+        [],
+        ["web", "!web/index.html"]
+      ],
+      "expected": 6
+    },
+    {
+      "args": [
+        ["from node:20 AS base", "ARG NPM_TOKEN", "WORKDIR /srv", "COPY --chown=node:node package.json package-lock.json ./", "RUN npm ci", "COPY . .", "RUN npm run build"],
+        ["web/index.html", "web/b.css"],
+        [],
+        ["!web/index.html", "web"]
+      ],
+      "expected": 0
+    },
+    {
+      "args": [
+        ["FROM alpine:3.20", "ENV MODE=${MODE}", "ARG MODE=prod", "ENV X=$MODEL", "ENV Y=$MODE_2", "COPY ./config/*.yaml /etc/app/", "ADD https://example.com/tool.tgz /opt/", "copy docs /docs", "ENV Z=${MODE}"],
+        ["config/sub/app.yaml", "config/app.yml", "tool.tgz"],
+        ["MODE"],
+        []
+      ],
+      "expected": 9
+    },
+    {
+      "args": [
+        ["FROM alpine:3.20", "ENV MODE=${MODE}", "ARG MODE=prod", "ENV X=$MODEL", "ENV Y=$MODE_2", "COPY ./config/*.yaml /etc/app/", "ADD https://example.com/tool.tgz /opt/", "copy docs /docs", "ENV Z=${MODE}"],
+        ["config/app.yaml"],
+        ["MODEL", "MODE_2"],
+        []
+      ],
+      "expected": 6
+    },
+    {
+      "args": [
+        ["FROM alpine:3.20", "ENV MODE=${MODE}", "ARG MODE=prod", "ENV X=$MODEL", "ENV Y=$MODE_2", "COPY ./config/*.yaml /etc/app/", "ADD https://example.com/tool.tgz /opt/", "copy docs /docs", "ENV Z=${MODE}"],
+        ["docs/a/b/c.txt"],
+        [],
+        ["**/*.txt", "!docs/**/c.txt"]
+      ],
+      "expected": 8
+    },
+    {
+      "args": [
+        ["FROM alpine:3.20", "ENV MODE=${MODE}", "ARG MODE=prod", "ENV X=$MODEL", "ENV Y=$MODE_2", "COPY ./config/*.yaml /etc/app/", "ADD https://example.com/tool.tgz /opt/", "copy docs /docs", "ENV Z=${MODE}"],
+        ["docs/a/b/c.txt"],
+        [],
+        ["docs/*/c.txt"]
+      ],
+      "expected": 8
+    },
+    {
+      "args": [["FROM busybox", "COPY a?c /x", "COPY ./ /y"], ["abc/d"], [], ["/abc/"]],
+      "expected": 0
+    },
+    {
+      "args": [["FROM busybox", "COPY a?c /x", "COPY data/** /y"], ["a/c", "data"], [], []],
+      "expected": 0
+    }
+  ],
+  "reference_time_complexity": "O(I * F * P) for I instructions, F changed files and P path length",
+  "reference_space_complexity": "O(F)",
+  "optimal_approach": "First filter the changed files through the .dockerignore rules (last match wins). Then walk the instructions once, keeping the set of declared build args that changed: a RUN or an explicit `$NAME` reference after the declaration is the first miss. For COPY/ADD compile each source into a glob matcher and test it against every directory prefix of each remaining changed file. Return the first index that misses.",
+  "common_mistakes": ["Treating a changed ARG as a miss at the ARG line itself, or before it is declared.", "Forgetting that RUN instructions consume all declared build args implicitly.", "Not letting a later `!pattern` re-include files excluded by an earlier .dockerignore rule.", "Treating the COPY destination or `--chown` flag as a source.", "Letting `*` match across `/`, or not matching directory sources against files inside them."],
+  "hints": ["Match a pattern against each directory prefix of a path.", "Only the first miss matters; return as soon as you find it."],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "dv_docker_cache_bust"
+  },
+  "version": "1.0.0",
+  "skills": ["Docker", "Containerization"],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

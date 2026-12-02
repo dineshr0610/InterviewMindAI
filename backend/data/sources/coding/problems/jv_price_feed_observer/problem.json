@@ -1,0 +1,257 @@
+{
+  "id": "jv_price_feed_observer",
+  "title": "Price Feed Observers With Snapshot Notification",
+  "kind": "function",
+  "statement": "A trading dashboard reacts to price changes through the **observer** pattern. Listeners may unsubscribe themselves, unsubscribe others or subscribe new listeners while being notified, so the notification semantics must be precise. Implement (declare top-level types without `public`):\n\n- `@FunctionalInterface interface PriceListener { void onPrice(String symbol, long oldCents, long newCents); }`\n- `interface Subscription { void cancel(); }` — idempotent.\n- `class PriceFeed`\n  - `Subscription subscribe(String symbol, PriceListener listener)` — `symbol` `\"*\"` receives every symbol.\n  - `void publish(String symbol, long cents)` — the first price of a symbol is only stored (no notification); publishing the same price again does nothing; otherwise the price is stored and the listeners for that symbol and for `\"*\"` are notified **in subscription order**.\n    - **Snapshot semantics:** exactly the listeners subscribed when `publish` starts are notified — also those cancelled by another listener during this publish; listeners subscribed during the publish are not notified until the next one.\n    - A listener that throws a `RuntimeException` is **evicted** (unsubscribed); the remaining listeners are still notified.\n  - `Optional<Long> last(String symbol)` and `int evicted()` (number of evicted listeners so far).\n\nA hidden driver returns one line per op: `\"sub <kind> <name> <symbol> [<victim>]\"` -> `\"ok\"`, with kinds `log` (records `\"<name>:<symbol> <old>-><new>\"`), `once` (records, then cancels itself), `kill` (records, then cancels `<victim>`'s subscription), `spawn` (records, then subscribes a `log` listener `<name>+` to the same symbol), `boom` (records, then throws); `\"unsub <name>\"` -> `\"ok\"`; `\"pub <symbol> <cents>\"` -> the records of this publish joined by `\"; \"` or `\"-\"`; `\"last <symbol>\"` -> the price or `\"none\"`; `\"evicted\"`.",
+  "description": null,
+  "input_format": "ops: list of operation strings",
+  "output_format": "list of strings, one per op",
+  "constraints": "1 <= len(ops) <= 1000; at most 200 subscriptions; prices fit in a long",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 4000,
+  "memory_limit_mb": 256,
+  "primary_topic": "oop",
+  "topics": [
+    "oop",
+    "java",
+    "collections"
+  ],
+  "signature": {
+    "function": "run_price_feed",
+    "params": [
+      {
+        "name": "ops",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "java"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "sub log ui ACME",
+          "sub log audit *",
+          "pub ACME 1000",
+          "pub ACME 1000",
+          "pub ACME 1050",
+          "pub BETA 5",
+          "pub BETA 6",
+          "last ACME"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "-",
+        "-",
+        "ui:ACME 1000->1050; audit:ACME 1000->1050",
+        "-",
+        "audit:BETA 5->6",
+        "1050"
+      ],
+      "explanation": "The first price only sets the baseline and an unchanged price notifies nobody; audit listens to every symbol."
+    },
+    {
+      "args": [
+        [
+          "sub kill k ACME v",
+          "sub log v ACME",
+          "pub ACME 1",
+          "pub ACME 2",
+          "pub ACME 3"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "-",
+        "k:ACME 1->2; v:ACME 1->2",
+        "k:ACME 2->3"
+      ],
+      "explanation": "k cancels v during the publish of 2, but v is still notified for that publish (snapshot); it is gone for 3."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          "pub X 1",
+          "last X",
+          "last Y",
+          "evicted"
+        ]
+      ],
+      "expected": [
+        "-",
+        "1",
+        "none",
+        "0"
+      ]
+    },
+    {
+      "args": [
+        [
+          "sub once o *",
+          "sub log l *",
+          "pub A 1",
+          "pub A 2",
+          "pub A 3"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "-",
+        "o:A 1->2; l:A 1->2",
+        "l:A 2->3"
+      ]
+    },
+    {
+      "args": [
+        [
+          "sub spawn s A",
+          "pub A 10",
+          "pub A 11",
+          "pub A 12"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "-",
+        "s:A 10->11",
+        "s:A 11->12; s+:A 11->12"
+      ]
+    },
+    {
+      "args": [
+        [
+          "sub boom b A",
+          "sub log l A",
+          "pub A 1",
+          "pub A 2",
+          "pub A 3",
+          "evicted",
+          "unsub b",
+          "evicted"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "-",
+        "b:A 1->2; l:A 1->2",
+        "l:A 2->3",
+        "1",
+        "ok",
+        "1"
+      ]
+    },
+    {
+      "args": [
+        [
+          "sub log l A",
+          "unsub l",
+          "unsub l",
+          "pub A 5",
+          "pub A 6",
+          "sub log m A",
+          "pub A 7"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "ok",
+        "-",
+        "-",
+        "ok",
+        "m:A 6->7"
+      ]
+    },
+    {
+      "args": [
+        [
+          "sub log x B",
+          "sub log y *",
+          "pub A -5",
+          "pub A 9223372036854775807",
+          "pub B 0",
+          "pub B -1",
+          "last A"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "-",
+        "y:A -5->9223372036854775807",
+        "-",
+        "x:B 0->-1; y:B 0->-1",
+        "9223372036854775807"
+      ]
+    },
+    {
+      "args": [
+        [
+          "sub boom b *",
+          "sub kill k * b",
+          "pub A 1",
+          "pub A 2",
+          "evicted",
+          "pub A 3",
+          "evicted"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "-",
+        "b:A 1->2; k:A 1->2",
+        "1",
+        "k:A 2->3",
+        "1"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(s) per publish for s subscriptions",
+  "reference_space_complexity": "O(s + symbols)",
+  "optimal_approach": "Keep the subscriptions in a CopyOnWriteArrayList (or copy an ArrayList at the start of publish); iterating it gives exactly the snapshot semantics. Each subscription object holds the symbol and listener; cancel removes it from the list. Store last prices in a HashMap. In publish, compare with the previous price, then loop over the snapshot, calling matching listeners inside try/catch(RuntimeException) that removes the failing subscription and increments the eviction counter.",
+  "common_mistakes": [
+    "Notifying on the very first price of a symbol or when the price did not change.",
+    "Iterating the live list and getting ConcurrentModificationException when a listener unsubscribes.",
+    "Skipping listeners cancelled during the same publish (this feed promises snapshot semantics).",
+    "Letting one failing listener stop the notification of the others."
+  ],
+  "hints": [
+    "CopyOnWriteArrayList iterators never see changes made after they were created."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "jv_price_feed_observer"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Java",
+    "Design Patterns"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "java": "import java.util.*;\nimport java.util.concurrent.CopyOnWriteArrayList;\n\n@FunctionalInterface\ninterface PriceListener {\n    void onPrice(String symbol, long oldCents, long newCents);\n}\n\ninterface Subscription {\n    void cancel();\n}\n\nclass PriceFeed {\n    Subscription subscribe(String symbol, PriceListener listener) {\n        return () -> {};\n    }\n\n    void publish(String symbol, long cents) {\n        // TODO\n    }\n\n    Optional<Long> last(String symbol) { return Optional.empty(); }\n\n    int evicted() { return 0; }\n}\n"
+  },
+  "drivers": {
+    "java": "class Driver {\n  static PriceFeed feed;\n  static java.util.Map<String, Subscription> subs;\n  static java.util.List<String> log;\n\n  static void sub(String kind, String name, String symbol, String victim) {\n    Subscription[] self = new Subscription[1];\n    PriceListener l = (sym, oldC, newC) -> {\n      log.add(name + \":\" + sym + \" \" + oldC + \"->\" + newC);\n      switch (kind) {\n        case \"once\": self[0].cancel(); break;\n        case \"kill\": { Subscription v = subs.get(victim); if (v != null) v.cancel(); break; }\n        case \"spawn\": sub(\"log\", name + \"+\", symbol, null); break;\n        case \"boom\": throw new IllegalStateException(\"listener failed\");\n        default:\n      }\n    };\n    self[0] = feed.subscribe(symbol, l);\n    subs.put(name, self[0]);\n  }\n\n  static String[] runPriceFeed(String[] ops) {\n    feed = new PriceFeed();\n    subs = new java.util.HashMap<>();\n    String[] out = new String[ops.length];\n    for (int i = 0; i < ops.length; i++) {\n      String[] p = ops[i].split(\" \");\n      switch (p[0]) {\n        case \"sub\": sub(p[1], p[2], p[3], p.length > 4 ? p[4] : null); out[i] = \"ok\"; break;\n        case \"unsub\": subs.get(p[1]).cancel(); out[i] = \"ok\"; break;\n        case \"pub\":\n          log = new java.util.ArrayList<>();\n          feed.publish(p[1], Long.parseLong(p[2]));\n          out[i] = log.isEmpty() ? \"-\" : String.join(\"; \", log);\n          break;\n        case \"last\": out[i] = feed.last(p[1]).map(String::valueOf).orElse(\"none\"); break;\n        default: out[i] = String.valueOf(feed.evicted());\n      }\n    }\n    return out;\n  }\n}\n"
+  }
+}

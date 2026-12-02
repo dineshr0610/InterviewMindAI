@@ -1,0 +1,99 @@
+{
+  "id": "dv_route_lookup",
+  "title": "Routing Table Lookup With Longest Prefix Match",
+  "kind": "function",
+  "statement": "When a service cannot reach a dependency, an engineer checks which route the kernel picks. Implement that lookup for an IPv4 routing table written in a subset of `ip route` syntax (the table is data; no packets are sent).\n\n**Routes.** Each line is `[blackhole|unreachable] <prefix> [via <gateway>] [dev <interface>] [metric <n>]` (options are key/value token pairs in any order). `<prefix>` is `default` (= `0.0.0.0/0`), `a.b.c.d/len` or `a.b.c.d` (= `/32`). A line is **ignored** if the prefix is malformed (an octet above 255, length above 32), if it has host bits set beyond the prefix length (e.g. `10.1.2.3/16` - `ip route` rejects it), or if it is a normal (not blackhole/unreachable) route with neither `via` nor `dev`. `metric` defaults to 0.\n\n**Lookup.** Among valid routes containing the destination choose the longest prefix; on equal length the lowest metric; then the earliest line. Output `<dst> via <gw> dev <if>` including only the parts the route has (so a connected route prints `<dst> dev <if>`), `<dst> blackhole` for a blackhole route, and `<dst> unreachable` for an unreachable route or when no route matches.",
+  "input_format": "routes: list of strings; destinations: list of dotted-quad IPv4 strings.",
+  "output_format": "list of strings, one per destination.",
+  "constraints": "At most 2000 routes and 2000 destinations; metrics are integers in [0, 2^31).",
+  "difficulty": "easy",
+  "interview_level": "intermediate",
+  "estimated_minutes": 20,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "networking",
+  "topics": ["networking", "bit_manipulation", "strings"],
+  "signature": {
+    "function": "route_lookup",
+    "params": [
+      {
+        "name": "routes",
+        "type": "string[]"
+      },
+      {
+        "name": "destinations",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        ["default via 192.168.1.1 dev eth0 metric 100", "10.0.0.0/8 via 10.255.0.1 dev wg0", "10.20.0.0/16 dev eth1", "10.20.0.0/16 dev eth2 metric 50", "blackhole 10.66.0.0/16", "192.168.1.0/24 dev eth0 metric 100"],
+        ["10.20.3.4", "10.66.1.1", "10.1.2.3", "8.8.8.8", "192.168.1.77"]
+      ],
+      "expected": ["10.20.3.4 dev eth1", "10.66.1.1 blackhole", "10.1.2.3 via 10.255.0.1 dev wg0", "8.8.8.8 via 192.168.1.1 dev eth0", "192.168.1.77 dev eth0"],
+      "explanation": "10.20.3.4 matches /8 and two /16 routes; the /16 with the lower metric (eth1, metric 0) wins. 10.66.x is blackholed even though the /8 also matches. 8.8.8.8 uses the default route."
+    },
+    {
+      "args": [["10.1.2.3/16 dev eth0", "172.16.0.0/12", "unreachable 0.0.0.0/0"], ["10.1.9.9", "172.16.0.1"]],
+      "expected": ["10.1.9.9 unreachable", "172.16.0.1 unreachable"],
+      "explanation": "The first route has host bits set and the second has no next hop; both are ignored, so the unreachable default applies."
+    }
+  ],
+  "tests": [
+    {
+      "args": [[], ["1.2.3.4"]],
+      "expected": ["1.2.3.4 unreachable"]
+    },
+    {
+      "args": [["0.0.0.0/0 dev ppp0", "default dev eth0 metric 5", "default via 1.1.1.1 metric 5"], ["9.9.9.9"]],
+      "expected": ["9.9.9.9 dev ppp0"]
+    },
+    {
+      "args": [["10.0.0.5 dev lo", "10.0.0.5/32 via 10.0.0.1 metric 1", "10.0.0.4/31 dev eth9"], ["10.0.0.5", "10.0.0.4", "10.0.0.6"]],
+      "expected": ["10.0.0.5 dev lo", "10.0.0.4 dev eth9", "10.0.0.6 unreachable"]
+    },
+    {
+      "args": [
+        ["256.0.0.0/8 dev x", "10.0.0.0/33 dev x", "10.0.0.0/8 metric 3 dev eth3 via 10.9.9.9", "10.0.0.0/8 dev eth4 metric 3", "10.0.0/8 dev bad"],
+        ["10.200.0.1", "11.0.0.1"]
+      ],
+      "expected": ["10.200.0.1 via 10.9.9.9 dev eth3", "11.0.0.1 unreachable"]
+    },
+    {
+      "args": [
+        ["128.0.0.0/1 dev hi", "0.0.0.0/1 dev lo0", "255.255.255.255/32 dev bcast", "unreachable 127.0.0.0/8", "blackhole 0.0.0.0/0"],
+        ["127.0.0.1", "128.0.0.0", "127.255.255.255", "255.255.255.255", "0.0.0.0"]
+      ],
+      "expected": ["127.0.0.1 unreachable", "128.0.0.0 dev hi", "127.255.255.255 unreachable", "255.255.255.255 dev bcast", "0.0.0.0 dev lo0"]
+    },
+    {
+      "args": [
+        ["192.168.0.0/16 via 10.0.0.1", "192.168.128.0/17 via 10.0.0.2", "192.168.192.0/18 via 10.0.0.3", "192.168.192.0/18 unreachable"],
+        ["192.168.191.255", "192.168.192.0", "192.168.127.1"]
+      ],
+      "expected": ["192.168.191.255 via 10.0.0.2", "192.168.192.0 via 10.0.0.3", "192.168.127.1 via 10.0.0.1"]
+    }
+  ],
+  "reference_time_complexity": "O(R + D * R) (O(D * 32) with a binary trie)",
+  "reference_space_complexity": "O(R)",
+  "optimal_approach": "Parse every route into (network as a 32-bit integer, prefix length, metric, line index, type), dropping invalid ones (host bits are detected with `net & ~mask`). For each destination test `dst & mask == net` and keep the best by (longer prefix, lower metric, earlier line). A binary trie keyed by prefix bits gives O(32) lookups for large tables.",
+  "common_mistakes": ["Choosing the lowest metric before the longest prefix (metrics only break ties between equal prefixes).", "Comparing addresses as strings or octet by octet without masking.", "Accepting routes with host bits set.", "Treating a blackhole route as 'no route' and falling back to the default route.", "Building the mask with a shift by 32, which is undefined or wraps in some languages for /0."],
+  "hints": ["mask = 0xFFFFFFFF << (32 - len), truncated to 32 bits; /0 has mask 0."],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "dv_route_lookup"
+  },
+  "version": "1.0.0",
+  "skills": ["Networking"],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

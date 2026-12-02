@@ -1,0 +1,103 @@
+{
+  "id": "dv_step_autoscaling",
+  "title": "Step Scaling Policy With Alarms and Cooldown",
+  "kind": "function",
+  "statement": "An auto scaling group uses CloudWatch-style alarms and a step scaling policy. Given one average-CPU datapoint per minute, compute the group's desired capacity after each minute (a simulation; no cloud API is called).\n\n`cpu[m]` is the datapoint for minute `m` (an integer percentage), or `-1` when the datapoint is missing. A missing datapoint does not breach either alarm and breaks every streak.\n\n- **High alarm:** in alarm at minute `m` when the last 3 datapoints (`m-2..m`) are all `> 70`.\n- **Low alarm:** in alarm at minute `m` when the last 5 datapoints (`m-4..m`) are all `>= 0` and `< 30`.\n\nAt each minute, if a scaling action is allowed (no previous action, or at least `cooldown` minutes since the minute of the last action):\n\n1. If the high alarm is on, the step adjustment depends on the current datapoint `v`: `v < 85` -> +1, `85 <= v < 95` -> +2, `v >= 95` -> +3.\n2. Otherwise, if the low alarm is on: -1.\n\nThe new capacity is clamped to `[min_size, max_size]`. Only a change of capacity counts as a scaling action (and starts the cooldown); an adjustment that is fully absorbed by the clamp does nothing. Return the capacity after each minute.",
+  "input_format": "capacity, min_size, max_size, cooldown: ints; cpu: list of ints.",
+  "output_format": "list of ints.",
+  "constraints": "1 <= min_size <= capacity <= max_size <= 1000; 0 <= cooldown <= 100; at most 10^4 datapoints, each -1 or in [0, 100].",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 20,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "simulation",
+  "topics": ["simulation", "sliding_window"],
+  "signature": {
+    "function": "step_autoscale",
+    "params": [
+      {
+        "name": "capacity",
+        "type": "int"
+      },
+      {
+        "name": "min_size",
+        "type": "int"
+      },
+      {
+        "name": "max_size",
+        "type": "int"
+      },
+      {
+        "name": "cpu",
+        "type": "int[]"
+      },
+      {
+        "name": "cooldown",
+        "type": "int"
+      }
+    ],
+    "returns": "int[]"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [2, 1, 10, [50, 75, 80, 90, 96, 97, 99, 40, 20, 20, 20, 20, 20, 20], 3],
+      "expected": [2, 2, 2, 4, 4, 4, 7, 7, 7, 7, 7, 7, 6, 6],
+      "explanation": "Minute 3 completes three datapoints above 70 and 90 gives +2 (capacity 4). Minutes 4-5 are in cooldown; at minute 6 (3 minutes later) 99 gives +3. The low alarm needs five values below 30: minute 12 scales in to 6 and minute 13 is in cooldown."
+    },
+    {
+      "args": [3, 3, 4, [80, 80, 80, 80, 80, 80, 10, 10, 10, 10, 10], 0],
+      "expected": [3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 3],
+      "explanation": "Capacity reaches the maximum 4 at minute 2; later scale-outs are absorbed by the clamp (no action, no cooldown). The five low datapoints at minutes 6-10 scale in to 3 at minute 10."
+    }
+  ],
+  "tests": [
+    {
+      "args": [5, 1, 10, [], 5],
+      "expected": []
+    },
+    {
+      "args": [5, 1, 10, [71, 71, -1, 71, 71, 71], 0],
+      "expected": [5, 5, 5, 5, 5, 6]
+    },
+    {
+      "args": [5, 1, 10, [10, 10, 10, -1, 10, 10, 10, 10, 10], 0],
+      "expected": [5, 5, 5, 5, 5, 5, 5, 5, 4]
+    },
+    {
+      "args": [1, 1, 3, [100, 100, 100, 100, 100], 0],
+      "expected": [1, 1, 3, 3, 3]
+    },
+    {
+      "args": [10, 1, 20, [70, 70, 70, 71, 72, 84, 85, 94, 95], 1],
+      "expected": [10, 10, 10, 10, 10, 11, 13, 15, 18]
+    },
+    {
+      "args": [6, 5, 8, [29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29], 2],
+      "expected": [6, 6, 6, 6, 5, 5, 5, 5, 5, 5, 5, 5]
+    },
+    {
+      "args": [4, 1, 100, [99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99], 4],
+      "expected": [4, 4, 7, 7, 7, 7, 10, 10, 10, 10, 13, 13, 13, 13, 16, 16, 16, 16, 19, 19]
+    }
+  ],
+  "reference_time_complexity": "O(n)",
+  "reference_space_complexity": "O(n) for the output",
+  "optimal_approach": "Track two streak counters (consecutive datapoints above 70 and consecutive valid datapoints below 30) instead of re-scanning windows. Each minute check the cooldown, pick the step adjustment from the current value, clamp, and record the minute of the last real capacity change.",
+  "common_mistakes": ["Treating a missing datapoint (-1) as 'below 30' and scaling in.", "Starting the cooldown when the clamp prevented any change.", "Using `>= 70` for the high alarm or choosing the step from the window average instead of the current datapoint.", "Scaling out again during the cooldown just because the alarm is still on.", "Not resetting the streaks after a missing datapoint."],
+  "hints": ["Streak counters make the alarm checks O(1) per minute."],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "dv_step_autoscaling"
+  },
+  "version": "1.0.0",
+  "skills": ["Scalability"],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

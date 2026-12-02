@@ -1,0 +1,118 @@
+{
+  "id": "db_sql_mrr_movements",
+  "title": "Monthly MRR Movement Breakdown",
+  "kind": "sql",
+  "statement": "SaaS finance explains month-over-month revenue change with an MRR bridge. `mrr_snapshots` has one row per account per month in which the account paid (`mrr > 0`); a missing row means the account paid nothing that month. Write one query (SQLite dialect).\n\nFor every calendar month **after** the earliest month in the table, up to and including the latest month in the table (also months with no rows at all), compare each account's MRR with the **previous calendar month** and return:\n\n- `month`: `'YYYY-MM'`\n- `new_mrr`: sum of this month's MRR of accounts with no row in the previous month (re-activations count as new)\n- `expansion_mrr`: sum of increases of accounts present in both months\n- `contraction_mrr`: sum of decreases (as a positive number) of accounts present in both months\n- `churned_mrr`: sum of previous-month MRR of accounts with no row this month\n\nSort by `month`. An empty table or a single month yields no rows.",
+  "description": null,
+  "input_format": "Table `mrr_snapshots(account_id, month, mrr)`; (account_id, month) is unique.",
+  "output_format": "Columns: month, new_mrr, expansion_mrr, contraction_mrr, churned_mrr, sorted by month.",
+  "constraints": "At most 2000000 rows spanning at most 120 months.",
+  "difficulty": "hard",
+  "interview_level": "advanced",
+  "estimated_minutes": 40,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "sql_subqueries",
+  "topics": ["sql_subqueries", "sql_joins", "sql_aggregation"],
+  "sql": {
+    "schema": "CREATE TABLE mrr_snapshots (\n  account_id INTEGER NOT NULL,\n  month TEXT NOT NULL,          -- 'YYYY-MM'\n  mrr INTEGER NOT NULL,         -- monthly recurring revenue in whole dollars, > 0\n  PRIMARY KEY (account_id, month)\n);"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "sql_rows",
+    "order_matters": true
+  },
+  "examples": [
+    {
+      "data": "INSERT INTO mrr_snapshots (account_id, month, mrr) VALUES\n  (1, '2026-01', 100),\n  (1, '2026-02', 150),\n  (1, '2026-03', 150),\n  (2, '2026-01', 200),\n  (2, '2026-02', 120),\n  (3, '2026-02', 50),\n  (3, '2026-03', 70),\n  (4, '2026-03', 30);",
+      "expected": {
+        "columns": ["month", "new_mrr", "expansion_mrr", "contraction_mrr", "churned_mrr"],
+        "rows": [
+          ["2026-02", 50, 50, 80, 0],
+          ["2026-03", 30, 20, 0, 120]
+        ]
+      },
+      "explanation": "February vs January: account 3 is new (50), account 1 expands by 50, account 2 contracts by 80. March vs February: account 4 is new (30), account 3 expands by 20, account 1 is flat, and account 2 churns (120). January is the first month and has no comparison row."
+    },
+    {
+      "data": "INSERT INTO mrr_snapshots (account_id, month, mrr) VALUES\n  (7, '2025-11', 40),\n  (7, '2026-02', 40),\n  (8, '2025-11', 10),\n  (8, '2025-12', 10);",
+      "expected": {
+        "columns": ["month", "new_mrr", "expansion_mrr", "contraction_mrr", "churned_mrr"],
+        "rows": [
+          ["2025-12", 0, 0, 0, 40],
+          ["2026-01", 0, 0, 0, 10],
+          ["2026-02", 40, 0, 0, 0]
+        ]
+      },
+      "explanation": "The report covers every calendar month after the first: Dec 2025 (account 7 churns 40), Jan 2026 (account 8 churns 10; nobody pays) and Feb 2026 (account 7 comes back, which counts as new). The year boundary is handled by real calendar arithmetic."
+    }
+  ],
+  "tests": [
+    {
+      "data": "",
+      "expected": {
+        "columns": ["month", "new_mrr", "expansion_mrr", "contraction_mrr", "churned_mrr"],
+        "rows": []
+      }
+    },
+    {
+      "data": "INSERT INTO mrr_snapshots (account_id, month, mrr) VALUES\n  (1, '2026-05', 10),\n  (2, '2026-05', 20);",
+      "expected": {
+        "columns": ["month", "new_mrr", "expansion_mrr", "contraction_mrr", "churned_mrr"],
+        "rows": []
+      }
+    },
+    {
+      "data": "INSERT INTO mrr_snapshots (account_id, month, mrr) VALUES\n  (1, '2026-01', 58),\n  (1, '2026-02', 69),\n  (1, '2026-03', 80),\n  (1, '2026-04', 91),\n  (1, '2026-06', 23),\n  (1, '2026-07', 34),\n  (1, '2026-08', 45),\n  (2, '2026-01', 95),\n  (2, '2026-02', 16),\n  (2, '2026-03', 27),\n  (2, '2026-04', 38),\n  (2, '2026-06', 60),\n  (2, '2026-07', 71),\n  (2, '2026-08', 82),\n  (3, '2026-01', 42),\n  (3, '2026-02', 53),\n  (3, '2026-03', 64),\n  (3, '2026-04', 75),\n  (3, '2026-06', 97),\n  (3, '2026-07', 18),\n  (3, '2026-08', 29),\n  (4, '2026-01', 79),\n  (4, '2026-02', 90),\n  (4, '2026-03', 11),\n  (4, '2026-04', 22),\n  (4, '2026-06', 44),\n  (4, '2026-07', 55),\n  (4, '2026-08', 66),\n  (6, '2026-01', 63),\n  (6, '2026-02', 74),\n  (6, '2026-03', 85),\n  (6, '2026-04', 96),\n  (6, '2026-06', 28),\n  (6, '2026-07', 39),\n  (6, '2026-08', 50),\n  (7, '2026-01', 10),\n  (7, '2026-02', 21),\n  (7, '2026-03', 32),\n  (7, '2026-04', 43),\n  (7, '2026-06', 65),\n  (7, '2026-07', 76),\n  (7, '2026-08', 87),\n  (8, '2026-01', 47),\n  (8, '2026-02', 58),\n  (8, '2026-03', 69),\n  (8, '2026-04', 80),\n  (8, '2026-06', 12),\n  (8, '2026-07', 23),\n  (8, '2026-08', 34);",
+      "expected": {
+        "columns": ["month", "new_mrr", "expansion_mrr", "contraction_mrr", "churned_mrr"],
+        "rows": [
+          ["2026-02", 0, 66, 79, 0],
+          ["2026-03", 0, 66, 79, 0],
+          ["2026-04", 0, 77, 0, 0],
+          ["2026-05", 0, 0, 0, 445],
+          ["2026-06", 329, 0, 0, 0],
+          ["2026-07", 0, 66, 79, 0],
+          ["2026-08", 0, 77, 0, 0]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO mrr_snapshots (account_id, month, mrr) VALUES\n  (1, '2024-12', 500),\n  (1, '2025-01', 500),\n  (2, '2025-01', 1),\n  (1, '2025-02', 499),\n  (2, '2025-02', 2);",
+      "expected": {
+        "columns": ["month", "new_mrr", "expansion_mrr", "contraction_mrr", "churned_mrr"],
+        "rows": [
+          ["2025-01", 1, 0, 0, 0],
+          ["2025-02", 0, 1, 1, 0]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO mrr_snapshots (account_id, month, mrr) VALUES\n  (1, '2026-01', 5),\n  (1, '2026-04', 5);",
+      "expected": {
+        "columns": ["month", "new_mrr", "expansion_mrr", "contraction_mrr", "churned_mrr"],
+        "rows": [
+          ["2026-02", 0, 0, 0, 5],
+          ["2026-03", 0, 0, 0, 0],
+          ["2026-04", 5, 0, 0, 0]
+        ]
+      }
+    }
+  ],
+  "reference_time_complexity": "O(n log n)",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Generate the month spine with a recursive CTE (date(month || '-01', '+1 month')). For each month, pair current rows with the same account's previous-calendar-month row via LEFT JOIN, and add the churned accounts (previous-month rows with no current row) with UNION ALL; this emulates the FULL OUTER JOIN. Conditional SUMs classify each pair into new, expansion, contraction and churn, and a LEFT JOIN from the spine keeps months without any movement (with COALESCE to 0).",
+  "common_mistakes": ["Comparing with the previous row of the account (LAG) instead of the previous calendar month, which hides churn and re-activation gaps.", "Missing churned accounts because an inner/left join from the current month cannot see rows that no longer exist.", "String arithmetic on 'YYYY-MM' that breaks at the year boundary (2025-12 -> 2026-01).", "Dropping months where nobody paid."],
+  "hints": ["Churn is a row that exists only on the previous-month side."],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "db_sql_mrr_movements"
+  },
+  "version": "1.0.0",
+  "skills": ["SQL", "Data Analysis"],
+  "exercise_type": "sql",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

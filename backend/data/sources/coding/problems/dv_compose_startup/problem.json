@@ -1,0 +1,319 @@
+{
+  "id": "dv_compose_startup",
+  "title": "docker compose up: Startup Timeline With depends_on Conditions",
+  "kind": "function",
+  "statement": "Simulate how `docker compose up` orders container startup using `depends_on` conditions, so a team can see why their API starts before the database is ready. No containers are run; `services` is a JSON object describing the compose file and the observed behaviour of each container.\n\nEach service has:\n\n- `depends_on` (optional): either a list of service names (short syntax, meaning condition `service_started`) or an object `name -> condition` with condition `service_started`, `service_healthy` or `service_completed_successfully`;\n- `healthcheck` (optional, may be `null`): `{\"healthy_after\": s}` (becomes healthy `s` seconds after it starts) or `{\"fails\": true}` (never becomes healthy);\n- `exits_after` (optional, may be `null`): a one-shot job that exits `s` seconds after it starts, with `exit_code` (default 0). Without it the service runs forever.\n\n**Validation.** If any `depends_on` references an unknown service return `[\"ERROR unknown service <name>\"]` for the first one (services in ascending order, then their dependencies in ascending order). If the dependency graph has a cycle return `[\"ERROR cycle\"]`.\n\n**Timeline.** A service without dependencies starts at time 0. Otherwise each dependency `d` becomes satisfied at:\n\n- `service_started`: the time `d` started;\n- `service_healthy`: `d`'s start + `healthy_after`; it fails if `d` has no healthcheck (`<d> has no healthcheck`) or its healthcheck fails (`<d> is unhealthy`);\n- `service_completed_successfully`: `d`'s start + `exits_after`; it fails if `d` never exits (`<d> did not complete`) or exits with a non-zero code (`<d> exited with code <c>`).\n\nAdditionally any dependency that itself failed to start fails with `<d> failed to start`. A service starts at the maximum satisfaction time of its dependencies; if any dependency fails, the service does not start and its reason is the failure of the first failing dependency in ascending name order.\n\nReturn `<name> started at <t>` lines ordered by time then name, followed by `<name> failed: <reason>` lines ordered by name.",
+  "input_format": "services: JSON object name -> service description.",
+  "output_format": "list of strings.",
+  "constraints": "At most 200 services; times are integers in [0, 10^6]; names are ASCII without spaces.",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 35,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "containers",
+  "topics": [
+    "containers",
+    "graphs",
+    "simulation"
+  ],
+  "signature": {
+    "function": "compose_up",
+    "params": [
+      {
+        "name": "services",
+        "type": "json"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "python",
+    "javascript",
+    "typescript"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        {
+          "db": {
+            "healthcheck": {
+              "healthy_after": 12
+            }
+          },
+          "migrate": {
+            "depends_on": {
+              "db": "service_healthy"
+            },
+            "exits_after": 5
+          },
+          "api": {
+            "depends_on": {
+              "db": "service_healthy",
+              "migrate": "service_completed_successfully"
+            }
+          },
+          "web": {
+            "depends_on": [
+              "api"
+            ]
+          }
+        }
+      ],
+      "expected": [
+        "db started at 0",
+        "migrate started at 12",
+        "api started at 17",
+        "web started at 17"
+      ],
+      "explanation": "db starts at 0 and is healthy at 12, when migrate starts; migrate finishes at 17, so api starts at 17 and web (short syntax) at 17 too."
+    },
+    {
+      "args": [
+        {
+          "cache": {},
+          "worker": {
+            "depends_on": {
+              "cache": "service_healthy"
+            }
+          },
+          "beat": {
+            "depends_on": {
+              "worker": "service_started"
+            }
+          }
+        }
+      ],
+      "expected": [
+        "cache started at 0",
+        "beat failed: worker failed to start",
+        "worker failed: cache has no healthcheck"
+      ],
+      "explanation": "cache has no healthcheck, so worker cannot start, and beat fails because worker failed."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        {}
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        {
+          "a": {
+            "depends_on": [
+              "b"
+            ]
+          },
+          "b": {
+            "depends_on": [
+              "c"
+            ]
+          },
+          "c": {
+            "depends_on": {
+              "a": "service_started"
+            }
+          }
+        }
+      ],
+      "expected": [
+        "ERROR cycle"
+      ]
+    },
+    {
+      "args": [
+        {
+          "a": {
+            "depends_on": [
+              "zz",
+              "b"
+            ]
+          },
+          "b": {
+            "depends_on": [
+              "yy"
+            ]
+          }
+        }
+      ],
+      "expected": [
+        "ERROR unknown service zz"
+      ]
+    },
+    {
+      "args": [
+        {
+          "job": {
+            "exits_after": 3,
+            "exit_code": 2
+          },
+          "app": {
+            "depends_on": {
+              "job": "service_completed_successfully"
+            }
+          },
+          "srv": {
+            "depends_on": {
+              "app": "service_completed_successfully"
+            }
+          }
+        }
+      ],
+      "expected": [
+        "job started at 0",
+        "app failed: job exited with code 2",
+        "srv failed: app failed to start"
+      ]
+    },
+    {
+      "args": [
+        {
+          "x": {
+            "healthcheck": {
+              "fails": true
+            }
+          },
+          "y": {
+            "depends_on": {
+              "x": "service_started"
+            }
+          },
+          "z": {
+            "depends_on": {
+              "x": "service_healthy",
+              "y": "service_started"
+            }
+          }
+        }
+      ],
+      "expected": [
+        "x started at 0",
+        "y started at 0",
+        "z failed: x is unhealthy"
+      ]
+    },
+    {
+      "args": [
+        {
+          "s": {
+            "healthcheck": {
+              "healthy_after": 0
+            },
+            "exits_after": 1
+          },
+          "t": {
+            "depends_on": {
+              "s": "service_healthy"
+            }
+          },
+          "u": {
+            "depends_on": {
+              "s": "service_completed_successfully",
+              "t": "service_started"
+            }
+          }
+        }
+      ],
+      "expected": [
+        "s started at 0",
+        "t started at 0",
+        "u started at 1"
+      ]
+    },
+    {
+      "args": [
+        {
+          "a": {
+            "healthcheck": {
+              "healthy_after": 10
+            }
+          },
+          "b": {
+            "healthcheck": {
+              "healthy_after": 3
+            }
+          },
+          "c": {
+            "depends_on": {
+              "a": "service_started",
+              "b": "service_healthy"
+            },
+            "healthcheck": {
+              "healthy_after": 4
+            }
+          },
+          "d": {
+            "depends_on": {
+              "c": "service_healthy",
+              "a": "service_healthy"
+            }
+          },
+          "e": {
+            "depends_on": {
+              "d": "service_started",
+              "f": "service_healthy"
+            }
+          },
+          "f": {
+            "healthcheck": null
+          }
+        }
+      ],
+      "expected": [
+        "a started at 0",
+        "b started at 0",
+        "f started at 0",
+        "c started at 3",
+        "d started at 10",
+        "e failed: f has no healthcheck"
+      ]
+    },
+    {
+      "args": [
+        {
+          "loop": {
+            "depends_on": {
+              "loop": "service_started"
+            }
+          }
+        }
+      ],
+      "expected": [
+        "ERROR cycle"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(S log S + E)",
+  "reference_space_complexity": "O(S + E)",
+  "optimal_approach": "Normalise the short `depends_on` syntax to conditions, validate names, then process services in topological order (Kahn's algorithm doubles as cycle detection). For each service fold over its dependencies in name order, computing the satisfaction time per condition or the first failure reason; failures propagate because a failed dependency is itself a failure. Finally sort the started services by (time, name) and the failed ones by name.",
+  "common_mistakes": [
+    "Treating `service_healthy` like `service_started` (starting before the database accepts connections).",
+    "Waiting forever (or crashing) when a dependency without a healthcheck is used with `service_healthy`.",
+    "Using `min` instead of `max` over the dependency satisfaction times.",
+    "Not propagating failures to services that depend on a failed service.",
+    "Forgetting that the short list syntax means `service_started`."
+  ],
+  "hints": [
+    "A topological order lets you compute every service from already computed dependencies."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "dv_compose_startup"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Docker",
+    "Containerization"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

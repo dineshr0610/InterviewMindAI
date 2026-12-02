@@ -1,0 +1,254 @@
+{
+  "id": "py_debug_mutable_defaults",
+  "title": "Debug: Shared Mutable Defaults and Class Attributes",
+  "kind": "function",
+  "statement": "A tagging module works in unit tests but in production tags \"leak\" between unrelated requests and documents. The\nstarter code is the current implementation; **find and fix the bugs** without changing the public API.\n\nIntended behaviour:\n\n- `add_tag(tag, tags=None)` normalises `tag` (strip + lower-case), appends it to `tags` unless it is already present,\n  and returns the list. When `tags` is not given, a **new** list is used for that call. When a list is passed, that same\n  list is updated and returned.\n- `TagIndex(name)` represents one document. `add(tag)` records the normalised tag for **this** document (no duplicates)\n  and `tags()` returns its tags sorted. Different `TagIndex` instances never share tags.\n- `TagIndex.registry_size()` (a classmethod) returns how many `TagIndex` objects have been created so far — this\n  counter is intentionally shared by all instances.\n\nThe hidden checker runs a scenario: `\"tag T\"` calls `add_tag(T)` without a list, `\"tagto T\"` calls `add_tag(T, shared)`\non one list owned by the checker, `\"doc NAME\"` creates a `TagIndex`, `\"add NAME T\"` adds a tag, and `\"show NAME\"`\nrecords its tags. It also records the registry growth during the scenario.\n",
+  "description": null,
+  "input_format": "ops: list of operation strings",
+  "output_format": "list of observation strings",
+  "constraints": "0 <= len(ops) <= 200",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 15,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "python",
+  "topics": [
+    "python",
+    "oop"
+  ],
+  "signature": {
+    "function": "run_tags",
+    "params": [
+      {
+        "name": "ops",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "python"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "tag Python",
+          "tag  Go ",
+          "tagto a",
+          "tagto A",
+          "tagto b"
+        ]
+      ],
+      "expected": [
+        "python",
+        "go",
+        "a (same list)",
+        "a (same list)",
+        "a,b (same list)",
+        "registry +0"
+      ],
+      "explanation": "Calls without a list each start from a new list. Calls with the checker's list keep updating that same list, and 'A' normalises to the existing 'a'."
+    },
+    {
+      "args": [
+        [
+          "doc d1",
+          "doc d2",
+          "add d1 urgent",
+          "add d2 later",
+          "show d1",
+          "show d2"
+        ]
+      ],
+      "expected": [
+        "created d1",
+        "created d2",
+        "added",
+        "added",
+        "d1:urgent",
+        "d2:later",
+        "registry +2"
+      ],
+      "explanation": "Each document keeps its own tags, while the registry counter counts both documents."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        []
+      ],
+      "expected": [
+        "registry +0"
+      ]
+    },
+    {
+      "args": [
+        [
+          "tag x",
+          "tag x",
+          "tag y"
+        ]
+      ],
+      "expected": [
+        "x",
+        "x",
+        "y",
+        "registry +0"
+      ]
+    },
+    {
+      "args": [
+        [
+          "doc a",
+          "add a  Mixed Case ",
+          "add a mixed case",
+          "show a",
+          "doc b",
+          "show b"
+        ]
+      ],
+      "expected": [
+        "created a",
+        "added",
+        "added",
+        "a:mixed case",
+        "created b",
+        "b:",
+        "registry +2"
+      ]
+    },
+    {
+      "args": [
+        [
+          "tagto z",
+          "tag z",
+          "tagto y",
+          "doc q",
+          "add q z",
+          "show q"
+        ]
+      ],
+      "expected": [
+        "z (same list)",
+        "z",
+        "z,y (same list)",
+        "created q",
+        "added",
+        "q:z",
+        "registry +1"
+      ]
+    },
+    {
+      "args": [
+        [
+          "doc 0",
+          "doc 1",
+          "doc 2",
+          "doc 3",
+          "doc 4",
+          "doc 5",
+          "doc 6",
+          "doc 7",
+          "doc 8",
+          "doc 9",
+          "doc 10",
+          "doc 11",
+          "doc 12",
+          "doc 13",
+          "doc 14",
+          "doc 15",
+          "doc 16",
+          "doc 17",
+          "doc 18",
+          "doc 19",
+          "doc 20",
+          "doc 21",
+          "doc 22",
+          "doc 23",
+          "doc 24",
+          "doc 25",
+          "doc 26",
+          "doc 27",
+          "doc 28",
+          "doc 29",
+          "add 7 seven",
+          "show 7",
+          "show 8"
+        ]
+      ],
+      "expected": [
+        "created 0",
+        "created 1",
+        "created 2",
+        "created 3",
+        "created 4",
+        "created 5",
+        "created 6",
+        "created 7",
+        "created 8",
+        "created 9",
+        "created 10",
+        "created 11",
+        "created 12",
+        "created 13",
+        "created 14",
+        "created 15",
+        "created 16",
+        "created 17",
+        "created 18",
+        "created 19",
+        "created 20",
+        "created 21",
+        "created 22",
+        "created 23",
+        "created 24",
+        "created 25",
+        "created 26",
+        "created 27",
+        "created 28",
+        "created 29",
+        "added",
+        "7:seven",
+        "8:",
+        "registry +30"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(k) per add for k existing tags (or O(1) with a set)",
+  "reference_space_complexity": "O(total tags)",
+  "optimal_approach": "Default arguments are evaluated once, so `tags=[]` is a single list shared by every call: use `tags=None` and create a list inside. Class attributes are shared by all instances, so the per-document tag collection must be created in __init__; only the deliberately shared counter stays on the class and is incremented through the class (cls/TagIndex), not through self (which would create an instance attribute).",
+  "common_mistakes": [
+    "Fixing only add_tag and leaving the class-level dict shared between documents.",
+    "Moving the registry counter into __init__ as self.count += 1, which creates a per-instance copy.",
+    "Copying the passed-in list, so callers that pass their own list no longer see the update.",
+    "Using `tags = tags or []`, which replaces a caller's empty list with a new one."
+  ],
+  "hints": [
+    "Print id(tags) on two calls of add_tag('x')."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "py_debug_mutable_defaults"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Python",
+    "Debugging"
+  ],
+  "exercise_type": "debugging",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "python": "def add_tag(tag, tags=[]):\n    tag = tag.strip().lower()\n    if tag not in tags:\n        tags.append(tag)\n    return tags\n\n\nclass TagIndex:\n    _tags = {}\n    _created = 0\n\n    def __init__(self, name):\n        self.name = name\n        self._created += 1\n\n    def add(self, tag):\n        self._tags[tag.strip().lower()] = True\n\n    def tags(self):\n        return sorted(self._tags)\n\n    @classmethod\n    def registry_size(cls):\n        return cls._created\n"
+  },
+  "drivers": {
+    "python": "def run_tags(ops):\n    out = []\n    docs = {}\n    shared = []\n    start = TagIndex.registry_size()\n    for op in ops:\n        p = op.split(\" \", 1)\n        if p[0] == \"add\":\n            p = [\"add\"] + p[1].split(\" \", 1)\n        if p[0] == \"tag\":\n            out.append(\",\".join(add_tag(p[1])))\n        elif p[0] == \"tagto\":\n            result = add_tag(p[1], shared)\n            out.append(\",\".join(result) + (\" (same list)\" if result is shared else \" (copy!)\"))\n        elif p[0] == \"doc\":\n            docs[p[1]] = TagIndex(p[1])\n            out.append(\"created \" + p[1])\n        elif p[0] == \"add\":\n            docs[p[1]].add(p[2])\n            out.append(\"added\")\n        elif p[0] == \"show\":\n            out.append(p[1] + \":\" + \",\".join(docs[p[1]].tags()))\n    out.append(\"registry +%d\" % (TagIndex.registry_size() - start))\n    return out\n"
+  }
+}

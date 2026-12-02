@@ -219,7 +219,19 @@ def build_recommendations(
             technical_topics.append(f"Practice explaining: {concept}")
 
     coding_areas: List[str] = []
-    if coding:
+    rnd = (coding or {}).get("coding_round")
+    if rnd:
+        # Stage 3 multi-problem round: recommendations come from skill-wise evidence.
+        perf = rnd.get("skill_performance") or {}
+        for area in rnd.get("weak_areas") or []:
+            info = perf.get(area) or {}
+            coding_areas.append(f"Practise {area}: scored {info.get('score')}/100 across {info.get('problems')} coding problem(s).")
+        for item in (rnd.get("recommended_practice") or [])[:3]:
+            coding_areas.append(f"Solve '{item['title']}' ({item['difficulty']}) to practise {', '.join(item.get('topics') or [])}.")
+        cu = rnd.get("complexity_understanding") or {}
+        if cu.get("rate") is not None and cu["rate"] < 0.6:
+            coding_areas.append("Work on time-complexity: fewer than 60% of assessed solutions met the expected complexity.")
+    elif coding:
         topic = coding.get("coding_topic") or coding.get("problem", {}).get("coding_topic")
         passed = coding.get("passed")
         total = coding.get("total")
@@ -313,6 +325,14 @@ def _candidate_summary(
 def _coding_strengths(coding: Optional[Dict[str, Any]]) -> List[str]:
     if not coding:
         return []
+    rnd = coding.get("coding_round")
+    if rnd:
+        items = []
+        if rnd.get("problems_fully_solved"):
+            items.append(f"Fully solved {rnd['problems_fully_solved']} of {len(rnd.get('problems') or [])} coding problems "
+                         "(all hidden tests passed).")
+        items += [f"Strong in {a} (coding round)." for a in (rnd.get("strong_areas") or [])[:4]]
+        return items
     items = []
     if coding.get("passed") and coding.get("total") and coding["passed"] == coding["total"]:
         items.append("All executed test cases passed.")
@@ -324,6 +344,15 @@ def _coding_strengths(coding: Optional[Dict[str, Any]]) -> List[str]:
 def _coding_weaknesses(coding: Optional[Dict[str, Any]]) -> List[str]:
     if not coding:
         return []
+    rnd = coding.get("coding_round")
+    if rnd:
+        perf = rnd.get("skill_performance") or {}
+        items = [f"Weak in {a}: {perf.get(a, {}).get('score')}/100 in the coding round." for a in (rnd.get("weak_areas") or [])[:6]]
+        if rnd.get("test_success_rate") is not None and rnd["test_success_rate"] < 1:
+            items.append(f"{round((1 - rnd['test_success_rate']) * 100)}% of coding test cases failed.")
+        if coding.get("compile_error"):
+            items.append(coding["compile_error"])
+        return items
     items = []
     if coding.get("compile_error"):
         items.append(f"Compilation/load error: {coding['compile_error']}")

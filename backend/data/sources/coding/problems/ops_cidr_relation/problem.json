@@ -1,0 +1,270 @@
+{
+  "id": "ops_cidr_relation",
+  "title": "IPv4 CIDR Block Relations",
+  "kind": "function",
+  "statement": "Network policy tooling must know how two IPv4 CIDR blocks relate. For each pair `[a, b]` return:\n- `\"invalid\"` if either block is invalid;\n- `\"equal\"` if they are the same block;\n- `\"a_contains_b\"` / `\"b_contains_a\"` if one strictly contains the other;\n- `\"disjoint\"` otherwise (two CIDR blocks either nest or do not overlap at all).\n\nA valid block is `A.B.C.D/P` or a bare address `A.B.C.D` (meaning `/32`). Each octet is a decimal number 0-255 without leading zeros (`0` is fine, `01` is not); `P` is 0-32 without leading zeros. The address must be the network address: all bits after the first `P` bits must be zero (`10.0.0.1/8` is invalid). Do not use an IP-address library.",
+  "description": null,
+  "input_format": "pairs: list of [a, b] string pairs",
+  "output_format": "list of strings",
+  "constraints": "0 <= len(pairs) <= 10^4; each string has <= 30 characters",
+  "difficulty": "easy",
+  "interview_level": "intermediate",
+  "estimated_minutes": 25,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "networking",
+  "topics": [
+    "networking",
+    "bit_manipulation",
+    "input_validation"
+  ],
+  "signature": {
+    "function": "cidr_relations",
+    "params": [
+      {
+        "name": "pairs",
+        "type": "string[][]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          [
+            "10.0.0.0/8",
+            "10.20.0.0/16"
+          ],
+          [
+            "192.168.1.0/24",
+            "192.168.2.0/24"
+          ]
+        ]
+      ],
+      "expected": [
+        "a_contains_b",
+        "disjoint"
+      ],
+      "explanation": "10.20.0.0/16 lies inside 10.0.0.0/8; the two /24 networks differ in the third octet."
+    },
+    {
+      "args": [
+        [
+          [
+            "172.16.0.0/12",
+            "172.16.0.0/12"
+          ],
+          [
+            "10.0.0.1/8",
+            "10.0.0.0/8"
+          ],
+          [
+            "8.8.8.8",
+            "8.8.8.0/24"
+          ]
+        ]
+      ],
+      "expected": [
+        "equal",
+        "invalid",
+        "b_contains_a"
+      ],
+      "explanation": "Identical blocks are equal; 10.0.0.1/8 has host bits set; a bare address is a /32."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        []
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        [
+          [
+            "0.0.0.0/0",
+            "255.255.255.255"
+          ]
+        ]
+      ],
+      "expected": [
+        "a_contains_b"
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            "255.255.255.255/32",
+            "0.0.0.0/0"
+          ]
+        ]
+      ],
+      "expected": [
+        "b_contains_a"
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            "10.0.0.0/08",
+            "10.0.0.0/8"
+          ],
+          [
+            "010.0.0.0/8",
+            "10.0.0.0/8"
+          ],
+          [
+            "10.0.0/8",
+            "10.0.0.0/8"
+          ],
+          [
+            "256.0.0.0/8",
+            "10.0.0.0/8"
+          ],
+          [
+            "10.0.0.0/33",
+            "10.0.0.0/8"
+          ],
+          [
+            "10.0.0.0/",
+            "10.0.0.0/8"
+          ],
+          [
+            "10.0.0.0/8/8",
+            "10.0.0.0/8"
+          ],
+          [
+            "a.b.c.d",
+            "10.0.0.0/8"
+          ]
+        ]
+      ],
+      "expected": [
+        "invalid",
+        "invalid",
+        "invalid",
+        "invalid",
+        "invalid",
+        "invalid",
+        "invalid",
+        "invalid"
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            "192.168.0.0/23",
+            "192.168.1.0/24"
+          ],
+          [
+            "192.168.0.0/23",
+            "192.168.2.0/24"
+          ],
+          [
+            "192.168.1.128/25",
+            "192.168.0.0/16"
+          ]
+        ]
+      ],
+      "expected": [
+        "a_contains_b",
+        "disjoint",
+        "b_contains_a"
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            "128.0.0.0/1",
+            "127.255.255.255"
+          ],
+          [
+            "128.0.0.0/1",
+            "200.1.2.3/32"
+          ],
+          [
+            "0.0.0.0/1",
+            "128.0.0.0/1"
+          ]
+        ]
+      ],
+      "expected": [
+        "disjoint",
+        "a_contains_b",
+        "disjoint"
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            "10.10.10.10",
+            "10.10.10.10/32"
+          ],
+          [
+            "10.10.10.10",
+            "10.10.10.11"
+          ]
+        ]
+      ],
+      "expected": [
+        "equal",
+        "disjoint"
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            "192.168.1.0/24",
+            "192.168.1.1/24"
+          ],
+          [
+            "1.2.3.4/31",
+            "1.2.3.4/30"
+          ]
+        ]
+      ],
+      "expected": [
+        "invalid",
+        "b_contains_a"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(n)",
+  "reference_space_complexity": "O(1) per pair",
+  "optimal_approach": "Validate and convert each block to a 32-bit integer plus prefix length, checking that the host bits are zero with a mask. Two blocks overlap exactly when they agree on the first `min(prefix)` bits; if they do, the one with the shorter prefix contains the other (or they are equal when prefixes match).",
+  "common_mistakes": [
+    "Shifting by 32 when building the mask for /0 (undefined or a no-op in many languages).",
+    "Using signed 32-bit integers so addresses above 127.255.255.255 become negative.",
+    "Accepting leading zeros, which some parsers read as octal.",
+    "Comparing addresses as strings.",
+    "Forgetting that a bare address means /32."
+  ],
+  "hints": [
+    "Use 64-bit integers (or unsigned) for the address and handle prefix 0 explicitly."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "ops_cidr_relation"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Networking"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

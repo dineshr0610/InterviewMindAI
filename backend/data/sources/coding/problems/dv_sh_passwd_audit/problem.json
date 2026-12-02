@@ -1,0 +1,92 @@
+{
+  "id": "dv_sh_passwd_audit",
+  "title": "Account Security Audit From passwd and group Data",
+  "kind": "stdio",
+  "statement": "A compliance job collects `/etc/passwd` and `/etc/group` from servers and flags risky local accounts. Write the audit script; it receives the file contents on standard input (it must not read the real system files).\n\nThe input is passwd lines, then a line that is exactly `---`, then group lines. Blank lines are ignored everywhere. A passwd line is valid if splitting on `:` gives exactly 7 fields `name:password:uid:gid:gecos:home:shell` and `uid` and `gid` are non-empty ASCII digit strings. A group line is valid if it has exactly 4 fields `name:password:gid:members` with a digit-only `gid`; `members` is a comma-separated list (possibly empty). Invalid lines are ignored.\n\nReport these findings (numbers are compared as integers, so `007` is 7):\n\n1. `UID0 <user>` - a user other than `root` with uid 0 (a hidden superuser).\n2. `DUPUID <uid> <u1,u2,...>` - a uid shared by two or more **distinct** user names; names in byte order.\n3. `NOPASS <user>` - the password field is empty (login without a password; `x`, `*` and `!` are fine).\n4. `BADGID <user> <gid>` - the user's primary gid does not exist in the group data.\n5. `GHOST <group> <member>` - a group member that is not a user name in the passwd data (empty members from `a,,b` are ignored).\n6. `SHELL <user> <shell>` - a system account (`0 < uid < 1000`) whose shell is not one of `/usr/sbin/nologin`, `/sbin/nologin`, `/bin/false`, `/usr/bin/false`.\n\nPrint the findings grouped in the order above. Within `DUPUID` order by uid numerically; within every other type order by the whole output line as a byte string. Print identical lines only once. If there are no findings print `CLEAN`.",
+  "input_format": "passwd lines, a `---` line, group lines.",
+  "output_format": "Finding lines in the required order, or `CLEAN`.",
+  "constraints": "At most 20000 lines; fields contain no `:` (by construction) and names contain no whitespace or commas; uids and gids are below 2^31.",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "automation_scripting",
+  "topics": [
+    "automation_scripting",
+    "secure_coding",
+    "text_processing",
+    "hashing"
+  ],
+  "languages": [
+    "python",
+    "bash"
+  ],
+  "comparison": {
+    "mode": "text"
+  },
+  "examples": [
+    {
+      "stdin": "root:x:0:0:root:/root:/bin/bash\ndaemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin\ntoor:x:0:0::/root:/bin/sh\nbackup::34:34:backup:/var/backups:/bin/sh\nalice:x:1000:1000:Alice:/home/alice:/bin/bash\n---\nroot:x:0:\ndaemon:x:1:\nbackup:x:34:\nsudo:x:27:alice,bob\n",
+      "expected": "UID0 toor\nDUPUID 0 root,toor\nNOPASS backup\nBADGID alice 1000\nGHOST sudo bob\nSHELL backup /bin/sh\n",
+      "explanation": "`toor` is a second uid-0 account and therefore also shares uid 0 with root. `backup` has an empty password and a login shell. alice's gid 1000 is missing, and `bob` in sudo is not a user."
+    },
+    {
+      "stdin": "root:x:0:0:root:/root:/bin/bash\nsvc:*:999:999::/srv:/bin/false\n---\nroot:x:0:\nsvc:x:999:svc\n",
+      "expected": "CLEAN\n",
+      "explanation": "Every account is fine, so the output is `CLEAN`."
+    }
+  ],
+  "tests": [
+    {
+      "stdin": "---\n",
+      "expected": "CLEAN\n"
+    },
+    {
+      "stdin": "root:x:0:0:root:/root:/bin/bash\n---\nroot:x:0:\n",
+      "expected": "CLEAN\n"
+    },
+    {
+      "stdin": "root:x:0:0:root:/root:/bin/bash\na:x:500:0::/:/bin/sh\nb:x:500:0::/:/bin/zsh\nc:x:0500:0::/:/sbin/nologin\na:x:500:0::/:/bin/sh\nd:x:1000:0::/:/bin/sh\ne:x:999:0::/:/usr/bin/false\n---\nroot:x:0:\n",
+      "expected": "DUPUID 500 a,b,c\nSHELL a /bin/sh\nSHELL b /bin/zsh\n"
+    },
+    {
+      "stdin": "root:x:0:0:root:/root:/bin/bash\nbad:x:abc:0::/:/bin/sh\nshort:x:1:1\nlong:x:1:1:a:b:c:d\n\n  \nok:!:2000:0::/home/ok:/bin/bash\n---\nroot:x:0:\nwheel:x:10:ok,,ghost,ok,ghost\nbroken:x:zz:ghost2\nadmins:x:11:\n",
+      "expected": "GHOST wheel ghost\n"
+    },
+    {
+      "stdin": "root:x:0:0:root:/root:/bin/bash\nz:x:3000:77::/:/bin/sh\ny:x:3000:7::/:/bin/sh\nx:x:2000:007::/:/bin/sh\n---\nroot:x:0:\nseven:x:7:\n",
+      "expected": "DUPUID 3000 y,z\nBADGID z 77\n"
+    },
+    {
+      "stdin": "root::0:0::/root:/bin/bash\nadmin::0:9::/:/bin/sh\nops:x:10:10::/:\n---\nroot:x:0:\n",
+      "expected": "UID0 admin\nDUPUID 0 admin,root\nNOPASS admin\nNOPASS root\nBADGID admin 9\nBADGID ops 10\nSHELL ops\n"
+    }
+  ],
+  "reference_time_complexity": "O(n log n)",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Use `awk -F:` (or `split` on `:`) to load users and group ids into associative arrays, emitting per-user and per-member findings tagged with a type rank. Duplicate uids are easiest with a separate `uid<TAB>name` stream sorted with `sort -u` and grouped on the uid. Concatenate both streams, sort by rank, numeric key and text under `LC_ALL=C` with `-u`, and fall back to `CLEAN` when nothing was printed.",
+  "common_mistakes": [
+    "Flagging root itself as a uid-0 account.",
+    "Treating `x` or `!` as an empty password.",
+    "Reporting a DUPUID for the same user name listed twice.",
+    "Comparing uids as strings, so `0` and `000` differ or 1000 counts as a system uid.",
+    "Accepting malformed lines with 6 or 8 fields."
+  ],
+  "hints": [
+    "Tag each finding with a numeric rank and let `sort` do the grouping."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "dv_sh_passwd_audit"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Security"
+  ],
+  "exercise_type": "scripting",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

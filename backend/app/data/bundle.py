@@ -87,6 +87,9 @@ class Bundle:
     tables: Dict[str, List[Dict[str, Any]]] = field(default_factory=dict)
     review: List[Dict[str, Any]] = field(default_factory=list)
     report: Dict[str, Any] = field(default_factory=dict)
+    coding_report: Dict[str, Any] = field(default_factory=dict)
+    # Legacy coding problem ids replaced by a v2 problem ("supersedes"); the importer marks them inactive.
+    retired_coding_problems: List[str] = field(default_factory=list)
 
 
 def _read_json(path: Path) -> Any:
@@ -102,7 +105,9 @@ def _read_jsonl(path: Path) -> List[Dict[str, Any]]:
 
 
 def _source_files(root: Path) -> Dict[str, str]:
-    files = sorted(p for p in root.rglob("*") if p.is_file() and p.suffix in {".json", ".jsonl", ".py"})
+    suffixes = {".json", ".jsonl", ".py", ".js", ".ts", ".java", ".cpp", ".c", ".sql"}
+    files = sorted(p for p in root.rglob("*") if p.is_file() and p.suffix in suffixes
+                   and not p.name.startswith("quality_report"))
     return {str(p.relative_to(root)).replace("\\", "/"): hashlib.sha256(p.read_bytes()).hexdigest() for p in files}
 
 
@@ -280,37 +285,13 @@ def build_bundle(root: Path = SOURCES, near_duplicate_threshold: float = 0.8) ->
         row["record_hash"] = record_hash(row)
         answers.append(row)
 
-    # ---------------------------------------------------------------- coding
-    coding_doc = _read_json(root / "coding" / "coding_problems.json")
-    problems, problem_roles, test_cases = [], [], []
-    for p in coding_doc["problems"]:
-        src = f"coding/coding_problems.json#{p['id']}"
-        sol_path = root / "coding" / p["reference_solution"]
-        bad_roles = [r for r in p["roles"] if r not in roles]
-        if bad_roles:
-            reject("coding_problem", p["id"], "unknown_role:" + ",".join(bad_roles), src, p); continue
-        if not sol_path.exists():
-            reject("coding_problem", p["id"], "missing_reference_solution", src, p); continue
-        solution = sol_path.read_text(encoding="utf-8")
-        failures = _verify_reference(sol_path, p)
-        if failures:
-            reject("coding_problem", p["id"], "reference_solution_fails_tests", src, {**p, "failures": failures}); continue
-        row = {
-            "id": p["id"], "title": p["title"], "statement": p["statement"], "input_spec": p["input"],
-            "output_spec": p["output"], "constraints": p["constraints"], "difficulty": p["difficulty"].lower(),
-            "language": p["language"], "function_name": p["function_name"], "starter_code": p["starter"],
-            "reference_solution": solution, "reference_time_complexity": p["reference_time_complexity"],
-            "reference_space_complexity": p["reference_space_complexity"], "coding_topic": p["coding_topic"],
-            "provenance": p.get("provenance", "unknown")[:200], "license": p.get("license"),
-            "verification_status": "verified", "status": "active",
-        }
-        row["record_hash"] = record_hash(row)
-        problems.append(row)
-        problem_roles += [{"problem_id": p["id"], "role_id": r} for r in p["roles"]]
-        for i, t in enumerate(p["examples"]):
-            test_cases.append({"problem_id": p["id"], "ordinal": i, "visibility": "example", "args": t["args"], "expected": t["expected"]})
-        for j, t in enumerate(p["hidden_tests"], start=len(p["examples"])):
-            test_cases.append({"problem_id": p["id"], "ordinal": j, "visibility": "hidden", "args": t["args"], "expected": t["expected"]})
+    # ---------------------------------------------------------------- coding (Stage 3, format v2)
+    # Only problems that pass validation AND whose current content hash has a passing sandbox verification
+    # record (data/sources/coding/verification.json) are imported; the rest go to the review queue.
+    coding = build_coding_tables(root / "coding", roles, skills, role_skills, reject)
+    problems = coding["coding_problems"]
+    problem_roles = coding["coding_problem_roles"]
+    test_cases = coding["coding_test_cases"]
 
     # ---------------------------------------------------------------- training
     training = _read_json(root / "training" / "learning_resources.json")
@@ -361,19 +342,7 @@ def build_bundle(root: Path = SOURCES, near_duplicate_threshold: float = 0.8) ->
             out[key] = ids
         return out
 
-    coding_topic_skills = _curated(root / "coding" / "topic_skills.json", "coding_problem_skill")
-    coding_skills = []
-    for p in problems:
-        links = {(sid, "coding/topic_skills.json") for sid in coding_topic_skills.get(p["coding_topic"], [])}
-        lang = skill_by_name.get(p["language"].lower())
-        if lang:
-            links.add((lang, "coding_problems.json:language"))
-        if not coding_topic_skills.get(p["coding_topic"]):
-            counts["coding_problem_skill"]["topic_without_mapping"] += 1
-        best: Dict[str, str] = {}
-        for sid, src in sorted(links):
-            best.setdefault(sid, src)
-        coding_skills += [{"problem_id": p["id"], "skill_id": sid, "source": src} for sid, src in sorted(best.items())]
+    coding_skills = coding["coding_problem_skills"]
 
     training_curated = _curated(root / "training" / "topic_skills.json", "training_topic_skill")
     topic_skills = []
@@ -392,8 +361,6 @@ def build_bundle(root: Path = SOURCES, near_duplicate_threshold: float = 0.8) ->
         prov_counts[q["provenance"]]["technical_questions"] += 1
     for a in answers:
         prov_counts[a["source"].rsplit("(", 1)[-1].rstrip(")")]["question_reference_answers"] += 1
-    for p in problems:
-        prov_counts[p["provenance"]]["coding_problems"] += 1
     for e in evals:
         prov_counts[e["provenance"]]["evaluation_cases"] += 1
     sources = []
@@ -412,6 +379,8 @@ def build_bundle(root: Path = SOURCES, near_duplicate_threshold: float = 0.8) ->
         row["record_hash"] = record_hash(row)
         sources.append(row)
 
+    sources += coding["dataset_sources"]
+
     for rid, role in roles.items():
         role["content_hash"] = record_hash({k: role[k] for k in ("name", "aliases", "profile")})
     for sk in skills.values():
@@ -424,23 +393,14 @@ def build_bundle(root: Path = SOURCES, near_duplicate_threshold: float = 0.8) ->
         "coding_test_cases": test_cases, "training_topics": topics, "training_resources": resources,
         "evaluation_cases": evals, "coding_problem_skills": coding_skills,
         "training_topic_skills": topic_skills, "dataset_sources": sources,
+        "coding_topics": coding["coding_topics"], "coding_problem_topics": coding["coding_problem_topics"],
+        "role_coding_topics": coding["role_coding_topics"],
+        "coding_reference_solutions": coding["coding_reference_solutions"],
     }
+    bundle.coding_report = coding["report"]
+    bundle.retired_coding_problems = coding["retired"]
     bundle.report = _coverage_report(bundle, counts)
     return bundle
-
-
-def _verify_reference(path: Path, problem: Dict[str, Any]) -> List[str]:
-    """Run our own (trusted) reference solution in-process against every test."""
-    spec = importlib.util.spec_from_file_location(f"ref_{problem['id']}", path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    fn = getattr(module, problem["function_name"])
-    failures = []
-    for t in problem["examples"] + problem["hidden_tests"]:
-        actual = json.loads(json.dumps(fn(*t["args"])))
-        if actual != t["expected"]:
-            failures.append(f"args={t['args']!r} expected={t['expected']!r} got={actual!r}")
-    return failures
 
 
 def _skills_with_training(t: Dict[str, List[Dict[str, Any]]], rid: str) -> Dict[str, Any]:
@@ -477,3 +437,137 @@ def _coverage_report(bundle: Bundle, counts: Dict[str, Counter]) -> Dict[str, An
         "counters": {k: dict(v) for k, v in counts.items()},
         "per_role": per_role,
     }
+
+
+SOURCE_CATEGORY = {"project_curated": "HUMAN_CURATED", "public_derived": "PUBLIC_DATASET"}
+
+
+def build_coding_tables(root: Path, roles: Dict[str, Any], skills: Dict[str, Any], role_skills: List[Dict[str, Any]],
+                        reject) -> Dict[str, Any]:
+    """Stage 3 catalogue rows from data/sources/coding (rules: app/data/coding_dataset.py)."""
+    from app.data import coding_dataset as cd
+    from app.execution.languages import starter_for
+
+    ds = cd.load_dataset(root)
+    issues = cd.validate(ds, skill_names={sk["name"] for sk in skills.values()}, role_ids=set(roles))
+    skill_by_name = {sk["name"].lower(): sid for sid, sk in skills.items()}
+    links: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+    for rs in role_skills:
+        links[rs["role_id"]].append(rs)
+    weights = cd.role_topic_weights(ds, links, skills)
+    role_skill_names: Dict[str, set] = defaultdict(set)
+    for rs in role_skills:
+        role_skill_names[rs["role_id"]].add(skills[rs["skill_id"]]["name"])
+    topic_rows, topic_skill = [], {}
+    for t in ds.taxonomy["topics"]:
+        sid = skill_by_name.get((t.get("skill") or "").lower())
+        topic_skill[t["id"]] = sid
+        row = {"id": t["id"], "name": t["name"], "kind": t["kind"], "category": t["category"], "skill_id": sid,
+               "description": ds.taxonomy["categories"].get(t["category"])}
+        row["record_hash"] = record_hash(row)
+        topic_rows.append(row)
+    topic_names = {t["id"]: t["name"] for t in ds.taxonomy["topics"]}
+
+    out: Dict[str, List[Dict[str, Any]]] = {k: [] for k in (
+        "coding_problems", "coding_problem_roles", "coding_test_cases", "coding_problem_skills",
+        "coding_problem_topics", "coding_reference_solutions")}
+    used_sources: Counter = Counter()
+    for p in ds.problems:
+        src_file = f"coding/problems/{p.id}/problem.json"
+        ok, reason = cd.importable(ds, p)
+        if not ok:
+            reject("coding_problem", p.id, reason.split(":")[0].replace(" ", "_"), src_file,
+                   {"id": p.id, "reason": reason, "errors": p.errors[:10]})
+            continue
+        d = p.data
+        source = ds.sources[d["source"]["id"]]
+        record = ds.verification["problems"][p.id]
+        kind = d.get("kind", "function")
+        primary_lang = {"sql": "sql", "mongo": "mongodb"}.get(kind) or (
+            "python" if "python" in p.solutions else sorted(p.solutions)[0])
+        original = d["source"].get("original_id")
+        row = {
+            "id": p.id, "title": d["title"], "statement": d["statement"], "input_spec": d["input_format"],
+            "output_spec": d["output_format"], "constraints": d["constraints"], "difficulty": d["difficulty"],
+            "language": primary_lang,
+            "function_name": d["signature"]["function"] if kind == "function" else ("main" if kind == "stdio" else "query"),
+            "starter_code": starter_for(primary_lang, d), "reference_solution": p.solutions[primary_lang],
+            "reference_time_complexity": d["reference_time_complexity"],
+            "reference_space_complexity": d["reference_space_complexity"],
+            "coding_topic": topic_names[d["primary_topic"]],
+            "provenance": (source["name"] + (f" ({original})" if original else ""))[:200],
+            "license": source["license"], "verification_status": "verified", "status": "active",
+            "time_limit_ms": d["time_limit_ms"], "memory_limit_mb": d["memory_limit_mb"],
+            "source_category": SOURCE_CATEGORY.get(source.get("trust_level"), "UNKNOWN"),
+            "source_url": d["source"].get("url") or source.get("url"),
+            "attribution": d["source"].get("attribution") or source.get("attribution"),
+            "kind": kind, "description": d.get("description"), "interview_level": d["interview_level"],
+            "estimated_minutes": d["estimated_minutes"], "primary_topic": d["primary_topic"],
+            "signature": d.get("signature"), "comparison": d["comparison"],
+            "sql_schema": (d.get("sql") or {}).get("schema"), "languages": d.get("languages"),
+            "optimal_approach": d["optimal_approach"], "common_mistakes": d["common_mistakes"],
+            "hints": d.get("hints") or [], "rubric": d.get("rubric"), "source_id": source["id"],
+            "problem_version": d.get("version"), "content_hash": p.content_hash, "format_version": 2,
+            "exercise_type": d.get("exercise_type"), "content_type": d.get("content_type"),
+            "collected_on": d.get("collected_on"), "license_url": (d["source"].get("license_url") or source.get("license_url")),
+            "starter_overrides": d.get("starter_overrides"), "drivers": d.get("drivers"),
+            "runtime_requirements": d.get("runtime_requirements"),
+        }
+        row["record_hash"] = record_hash(row)
+        out["coding_problems"].append(row)
+        used_sources[source["id"]] += 1
+        out["coding_problem_roles"] += [{"problem_id": p.id, "role_id": r}
+                                        for r in cd.problem_roles(ds, p, weights, role_skill_names=role_skill_names) if r in roles]
+        def test_row(t: Dict[str, Any], ordinal: int, visibility: str) -> Dict[str, Any]:
+            # args (JSON): function arguments, or MongoDB fixture collections; data_sql (text): SQL fixtures or stdin
+            args = t.get("args") if kind == "function" else (t.get("data") if kind == "mongo" else None)
+            text = t.get("data") if kind == "sql" else (t.get("stdin") if kind == "stdio" else None)
+            return {"problem_id": p.id, "ordinal": ordinal, "visibility": visibility, "args": args,
+                    "expected": t["expected"], "explanation": t.get("explanation") if visibility == "example" else None,
+                    "data_sql": text}
+
+        for i, t in enumerate(d["examples"]):
+            out["coding_test_cases"].append(test_row(t, i, "example"))
+        for j, t in enumerate(d["tests"], start=len(d["examples"])):
+            out["coding_test_cases"].append(test_row(t, j, "hidden"))
+        skill_links: Dict[str, str] = {}
+        for name in d.get("skills") or []:  # skills the problem DIRECTLY assesses (curated)
+            if skill_by_name.get(name.lower()):
+                skill_links[skill_by_name[name.lower()]] = "problem.json:skills"
+        for topic in d["topics"]:
+            if topic_skill.get(topic):
+                skill_links.setdefault(topic_skill[topic], "coding/taxonomy.json")
+        out["coding_problem_skills"] += [{"problem_id": p.id, "skill_id": sid, "source": src}
+                                         for sid, src in sorted(skill_links.items())]
+        out["coding_problem_topics"] += [{"problem_id": p.id, "topic_id": t, "is_primary": t == d["primary_topic"]}
+                                         for t in sorted(set(d["topics"]))]
+        for lang, code in sorted(p.solutions.items()):
+            lang_rec = (record.get("languages") or {}).get(lang, {})
+            sol = {"problem_id": p.id, "language": lang, "source_code": code,
+                   "verification_status": lang_rec.get("status", "skipped"), "verified_at": record.get("verified_at"),
+                   "verification": {k: lang_rec.get(k) for k in ("passed", "total", "wall_ms", "peak_memory_kb",
+                                                                 "within_time_limit")}}
+            sol["record_hash"] = record_hash(sol)
+            out["coding_reference_solutions"].append(sol)
+
+    role_topics = []
+    for rid, topics in sorted(weights.items()):
+        if rid not in roles:
+            continue
+        for topic, w in sorted(topics.items()):
+            role_topics.append({"role_id": rid, "topic_id": topic, "weight": float(min(1.0, max(0.01, w["weight"]))),
+                                "requirement": w["requirement"], "proficiency": w["proficiency"], "source": w["source"]})
+    sources = []
+    for sid, src in sorted(ds.sources.items()):
+        row = {"id": sid, "provenance": src["name"], "trust_level": src.get("trust_level", "unknown"),
+               "record_counts": {"coding_problems": used_sources.get(sid, 0)}, "license": src.get("license"),
+               "notes": src.get("notes"), "url": src.get("url"), "attribution": src.get("attribution"),
+               "redistribution": src.get("redistribution"), "requires_attribution": bool(src.get("requires_attribution"))}
+        row["record_hash"] = record_hash(row)
+        sources.append(row)
+    imported_ids = {row["id"] for row in out["coding_problems"]}
+    retired = sorted({old for row in out["coding_problems"]
+                      for old in (next(p for p in ds.problems if p.id == row["id"]).data.get("supersedes") or [])
+                      if old not in imported_ids})
+    return {**out, "coding_topics": topic_rows, "role_coding_topics": role_topics, "dataset_sources": sources,
+            "report": cd.quality_report(ds, issues, dict(role_skill_names)), "retired": retired}

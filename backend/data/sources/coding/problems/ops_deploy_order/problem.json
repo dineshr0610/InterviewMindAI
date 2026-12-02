@@ -1,0 +1,455 @@
+{
+  "id": "ops_deploy_order",
+  "title": "Service Deployment Order",
+  "kind": "function",
+  "statement": "Plan the order in which services are deployed so that every service is deployed after all of its dependencies.\n\n`deps` contains rows `[service, depends_on]` (duplicates possible). Return:\n- `[\"MISSING\", names...]` if any name in `deps` is not in `services`, listing those names sorted ascending without duplicates;\n- otherwise, if an order exists, the order itself; whenever several services are ready (all their dependencies deployed), deploy the alphabetically smallest first;\n- otherwise `[\"CYCLE\", names...]` listing, sorted ascending, every service that lies on a dependency cycle (a service that depends on itself counts).",
+  "description": null,
+  "input_format": "services: list of unique strings; deps: list of [service, depends_on]",
+  "output_format": "list of strings",
+  "constraints": "1 <= len(services) <= 500; 0 <= len(deps) <= 5000; names use lower-case letters, digits and '-'",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "automation_scripting",
+  "topics": [
+    "automation_scripting",
+    "graphs",
+    "heaps"
+  ],
+  "signature": {
+    "function": "deploy_order",
+    "params": [
+      {
+        "name": "services",
+        "type": "string[]"
+      },
+      {
+        "name": "deps",
+        "type": "string[][]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "web",
+          "api",
+          "db",
+          "cache",
+          "auth"
+        ],
+        [
+          [
+            "web",
+            "api"
+          ],
+          [
+            "api",
+            "db"
+          ],
+          [
+            "api",
+            "cache"
+          ],
+          [
+            "api",
+            "auth"
+          ],
+          [
+            "auth",
+            "db"
+          ]
+        ]
+      ],
+      "expected": [
+        "cache",
+        "db",
+        "auth",
+        "api",
+        "web"
+      ],
+      "explanation": "db and cache are ready first (cache < db). auth needs db; api needs cache, db and auth; web is last."
+    },
+    {
+      "args": [
+        [
+          "a",
+          "b",
+          "c",
+          "d"
+        ],
+        [
+          [
+            "a",
+            "b"
+          ],
+          [
+            "b",
+            "c"
+          ],
+          [
+            "c",
+            "a"
+          ],
+          [
+            "d",
+            "a"
+          ]
+        ]
+      ],
+      "expected": [
+        "CYCLE",
+        "a",
+        "b",
+        "c"
+      ],
+      "explanation": "a -> b -> c -> a is a cycle; d is blocked by it but not on the cycle."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          "solo"
+        ],
+        []
+      ],
+      "expected": [
+        "solo"
+      ]
+    },
+    {
+      "args": [
+        [
+          "z",
+          "y",
+          "x"
+        ],
+        []
+      ],
+      "expected": [
+        "x",
+        "y",
+        "z"
+      ]
+    },
+    {
+      "args": [
+        [
+          "a",
+          "b"
+        ],
+        [
+          [
+            "a",
+            "b"
+          ],
+          [
+            "a",
+            "b"
+          ]
+        ]
+      ],
+      "expected": [
+        "b",
+        "a"
+      ]
+    },
+    {
+      "args": [
+        [
+          "a"
+        ],
+        [
+          [
+            "a",
+            "a"
+          ]
+        ]
+      ],
+      "expected": [
+        "CYCLE",
+        "a"
+      ]
+    },
+    {
+      "args": [
+        [
+          "a",
+          "b"
+        ],
+        [
+          [
+            "a",
+            "ghost"
+          ],
+          [
+            "phantom",
+            "b"
+          ],
+          [
+            "a",
+            "ghost"
+          ]
+        ]
+      ],
+      "expected": [
+        "MISSING",
+        "ghost",
+        "phantom"
+      ]
+    },
+    {
+      "args": [
+        [
+          "a",
+          "b",
+          "c",
+          "d",
+          "e"
+        ],
+        [
+          [
+            "b",
+            "a"
+          ],
+          [
+            "c",
+            "b"
+          ],
+          [
+            "a",
+            "c"
+          ],
+          [
+            "e",
+            "d"
+          ],
+          [
+            "d",
+            "e"
+          ]
+        ]
+      ],
+      "expected": [
+        "CYCLE",
+        "a",
+        "b",
+        "c",
+        "d",
+        "e"
+      ]
+    },
+    {
+      "args": [
+        [
+          "svc-00",
+          "svc-01",
+          "svc-02",
+          "svc-03",
+          "svc-04",
+          "svc-05",
+          "svc-06",
+          "svc-07",
+          "svc-08",
+          "svc-09",
+          "svc-10",
+          "svc-11",
+          "svc-12",
+          "svc-13",
+          "svc-14",
+          "svc-15",
+          "svc-16",
+          "svc-17",
+          "svc-18",
+          "svc-19"
+        ],
+        [
+          [
+            "svc-00",
+            "svc-01"
+          ],
+          [
+            "svc-01",
+            "svc-02"
+          ],
+          [
+            "svc-02",
+            "svc-03"
+          ],
+          [
+            "svc-03",
+            "svc-04"
+          ],
+          [
+            "svc-04",
+            "svc-05"
+          ],
+          [
+            "svc-05",
+            "svc-06"
+          ],
+          [
+            "svc-06",
+            "svc-07"
+          ],
+          [
+            "svc-07",
+            "svc-08"
+          ],
+          [
+            "svc-08",
+            "svc-09"
+          ],
+          [
+            "svc-09",
+            "svc-10"
+          ],
+          [
+            "svc-10",
+            "svc-11"
+          ],
+          [
+            "svc-11",
+            "svc-12"
+          ],
+          [
+            "svc-12",
+            "svc-13"
+          ],
+          [
+            "svc-13",
+            "svc-14"
+          ],
+          [
+            "svc-14",
+            "svc-15"
+          ],
+          [
+            "svc-15",
+            "svc-16"
+          ],
+          [
+            "svc-16",
+            "svc-17"
+          ],
+          [
+            "svc-17",
+            "svc-18"
+          ],
+          [
+            "svc-18",
+            "svc-19"
+          ]
+        ]
+      ],
+      "expected": [
+        "svc-19",
+        "svc-18",
+        "svc-17",
+        "svc-16",
+        "svc-15",
+        "svc-14",
+        "svc-13",
+        "svc-12",
+        "svc-11",
+        "svc-10",
+        "svc-09",
+        "svc-08",
+        "svc-07",
+        "svc-06",
+        "svc-05",
+        "svc-04",
+        "svc-03",
+        "svc-02",
+        "svc-01",
+        "svc-00"
+      ]
+    },
+    {
+      "args": [
+        [
+          "gw",
+          "users",
+          "orders",
+          "payments",
+          "db",
+          "queue"
+        ],
+        [
+          [
+            "gw",
+            "users"
+          ],
+          [
+            "gw",
+            "orders"
+          ],
+          [
+            "orders",
+            "payments"
+          ],
+          [
+            "orders",
+            "queue"
+          ],
+          [
+            "payments",
+            "db"
+          ],
+          [
+            "users",
+            "db"
+          ],
+          [
+            "payments",
+            "queue"
+          ]
+        ]
+      ],
+      "expected": [
+        "db",
+        "queue",
+        "payments",
+        "orders",
+        "users",
+        "gw"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O((V + E) log V) for the order; O(V * (V + E)) for cycle reporting",
+  "reference_space_complexity": "O(V + E)",
+  "optimal_approach": "Validate names first. Build edges dependency -> dependent with de-duplication and in-degrees, then run Kahn's algorithm with a min-heap so the smallest ready service is always taken next. If some services remain, find those on a cycle: a node is on a cycle exactly when it can reach itself (or use Tarjan's strongly connected components and report components of size > 1 plus self-loops).",
+  "common_mistakes": [
+    "Reversing the edge direction and deploying dependents first.",
+    "Counting duplicate dependency rows twice in the in-degree.",
+    "Reporting every unprocessed service as part of the cycle, including ones merely blocked by it.",
+    "Using a FIFO queue instead of a min-heap, which breaks the required tie-breaking.",
+    "Missing self-dependencies."
+  ],
+  "hints": [
+    "Kahn's algorithm with a priority queue gives the lexicographically smallest valid order."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "ops_deploy_order"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Algorithms",
+    "Data Structures"
+  ],
+  "exercise_type": "dsa",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

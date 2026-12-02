@@ -1,0 +1,245 @@
+{
+  "id": "bk_merge_patch",
+  "title": "PUT Versus PATCH With JSON Merge Patch",
+  "kind": "function",
+  "statement": "A REST resource is a JSON object. Clients change it with `PUT` (full replacement) or `PATCH` using **JSON Merge Patch** semantics. Apply a sequence of requests and report the outcome of each.\n\nEach request is `\"PUT <json>\"` or `\"PATCH <json>\"` (method, one space, JSON text).\n\n- If the JSON text is not valid JSON, answer `\"400\"`.\n- `PUT`: the body must be a JSON object, otherwise `\"400\"`. The resource becomes the body.\n- `PATCH`: apply the merge patch to the resource:\n  - if the patch is not an object, the result is the patch itself;\n  - if it is an object, start from the target (an empty object if the target is not an object) and for each patch member: a `null` value removes that member if present; any other value replaces the member with the result of merge-patching the member's current value (missing counts as not-an-object) with that value. Arrays are never merged, they are replaced.\n  - A PATCH whose result is not an object answers `\"400\"`.\n- The `id` member is immutable: a request whose result would have a different `id` value, or no `id`, than the current resource answers `\"409\"`.\n- A rejected request leaves the resource unchanged.\n\nFor each successful request return the resource as canonical JSON: object keys sorted (by code point), no whitespace, non-ASCII characters written as-is. All numbers in the input are integers.",
+  "description": null,
+  "input_format": "resource: canonical JSON object text containing an \"id\" member; requests: list of \"METHOD json\" strings",
+  "output_format": "list of strings: canonical JSON of the resource after each successful request, or \"400\"/\"409\"",
+  "constraints": "0 <= len(requests) <= 200; each JSON text <= 2000 characters, nesting depth <= 20; numbers are integers with |n| < 2^31",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "rest_api",
+  "topics": [
+    "rest_api",
+    "recursion",
+    "api_design"
+  ],
+  "signature": {
+    "function": "apply_requests",
+    "params": [
+      {
+        "name": "resource",
+        "type": "string"
+      },
+      {
+        "name": "requests",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "python",
+    "javascript",
+    "typescript"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "{\"id\":7,\"name\":\"Desk\",\"price\":120,\"tags\":[\"office\"],\"dims\":{\"h\":75,\"w\":140}}",
+        [
+          "PATCH {\"price\":99,\"dims\":{\"w\":160},\"tags\":null}",
+          "PUT {\"id\":7,\"name\":\"Desk v2\"}"
+        ]
+      ],
+      "expected": [
+        "{\"dims\":{\"h\":75,\"w\":160},\"id\":7,\"name\":\"Desk\",\"price\":99}",
+        "{\"id\":7,\"name\":\"Desk v2\"}"
+      ],
+      "explanation": "PATCH changes price, merges into dims (keeping h) and removes tags. PUT replaces the whole resource, so price and dims disappear."
+    },
+    {
+      "args": [
+        "{\"id\":7,\"name\":\"Desk\",\"price\":120,\"tags\":[\"office\"],\"dims\":{\"h\":75,\"w\":140}}",
+        [
+          "PATCH {\"id\":8}",
+          "PUT [1,2]",
+          "PATCH {\"name\":",
+          "PATCH {\"dims\":[1,2],\"color\":{\"r\":1,\"g\":null}}"
+        ]
+      ],
+      "expected": [
+        "409",
+        "400",
+        "400",
+        "{\"color\":{\"r\":1},\"dims\":[1,2],\"id\":7,\"name\":\"Desk\",\"price\":120,\"tags\":[\"office\"]}"
+      ],
+      "explanation": "Changing id is a conflict; a PUT body must be an object; the third body is invalid JSON. The last PATCH replaces dims with an array and creates color (the null member is dropped)."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "{\"id\":7,\"name\":\"Desk\",\"price\":120,\"tags\":[\"office\"],\"dims\":{\"h\":75,\"w\":140}}",
+        []
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        "{\"id\":7,\"name\":\"Desk\",\"price\":120,\"tags\":[\"office\"],\"dims\":{\"h\":75,\"w\":140}}",
+        [
+          "PATCH {}"
+        ]
+      ],
+      "expected": [
+        "{\"dims\":{\"h\":75,\"w\":140},\"id\":7,\"name\":\"Desk\",\"price\":120,\"tags\":[\"office\"]}"
+      ]
+    },
+    {
+      "args": [
+        "{\"id\":7,\"name\":\"Desk\",\"price\":120,\"tags\":[\"office\"],\"dims\":{\"h\":75,\"w\":140}}",
+        [
+          "PATCH {\"id\":null}",
+          "PUT {\"name\":\"x\"}",
+          "PUT {\"id\":\"7\"}",
+          "PATCH {\"id\":7,\"name\":null}"
+        ]
+      ],
+      "expected": [
+        "409",
+        "409",
+        "409",
+        "{\"dims\":{\"h\":75,\"w\":140},\"id\":7,\"price\":120,\"tags\":[\"office\"]}"
+      ]
+    },
+    {
+      "args": [
+        "{\"id\":7,\"name\":\"Desk\",\"price\":120,\"tags\":[\"office\"],\"dims\":{\"h\":75,\"w\":140}}",
+        [
+          "PATCH 5",
+          "PATCH null",
+          "PATCH \"x\"",
+          "PATCH [1]"
+        ]
+      ],
+      "expected": [
+        "400",
+        "400",
+        "400",
+        "400"
+      ]
+    },
+    {
+      "args": [
+        "{\"id\":7,\"name\":\"Desk\",\"price\":120,\"tags\":[\"office\"],\"dims\":{\"h\":75,\"w\":140}}",
+        [
+          "PATCH {\"name\":{\"en\":\"Desk\",\"fr\":\"Bureau\"}}",
+          "PATCH {\"name\":{\"fr\":null,\"de\":\"Schreibtisch\"}}",
+          "PATCH {\"name\":\"Mesa\"}"
+        ]
+      ],
+      "expected": [
+        "{\"dims\":{\"h\":75,\"w\":140},\"id\":7,\"name\":{\"en\":\"Desk\",\"fr\":\"Bureau\"},\"price\":120,\"tags\":[\"office\"]}",
+        "{\"dims\":{\"h\":75,\"w\":140},\"id\":7,\"name\":{\"de\":\"Schreibtisch\",\"en\":\"Desk\"},\"price\":120,\"tags\":[\"office\"]}",
+        "{\"dims\":{\"h\":75,\"w\":140},\"id\":7,\"name\":\"Mesa\",\"price\":120,\"tags\":[\"office\"]}"
+      ]
+    },
+    {
+      "args": [
+        "{\"id\":7,\"name\":\"Desk\",\"price\":120,\"tags\":[\"office\"],\"dims\":{\"h\":75,\"w\":140}}",
+        [
+          "PATCH {\"dims\":{\"d\":{\"x\":{\"y\":1}}}}",
+          "PATCH {\"dims\":{\"d\":{\"x\":{\"y\":null}}}}"
+        ]
+      ],
+      "expected": [
+        "{\"dims\":{\"d\":{\"x\":{\"y\":1}},\"h\":75,\"w\":140},\"id\":7,\"name\":\"Desk\",\"price\":120,\"tags\":[\"office\"]}",
+        "{\"dims\":{\"d\":{\"x\":{}},\"h\":75,\"w\":140},\"id\":7,\"name\":\"Desk\",\"price\":120,\"tags\":[\"office\"]}"
+      ]
+    },
+    {
+      "args": [
+        "{\"id\":\"a-1\",\"n\":0}",
+        [
+          "PUT {\"id\":\"a-1\",\"é\":\"café\",\"b\":[{\"z\":1,\"a\":2}]}",
+          "PATCH {\"b\":[]}",
+          "PATCH {\"missing\":null}"
+        ]
+      ],
+      "expected": [
+        "{\"b\":[{\"a\":2,\"z\":1}],\"id\":\"a-1\",\"é\":\"café\"}",
+        "{\"b\":[],\"id\":\"a-1\",\"é\":\"café\"}",
+        "{\"b\":[],\"id\":\"a-1\",\"é\":\"café\"}"
+      ]
+    },
+    {
+      "args": [
+        "{\"id\":1}",
+        [
+          "PUT {\"id\":1,\"x\":null}",
+          "PATCH {\"x\":{\"y\":null}}",
+          "PATCH {\"x\":null}"
+        ]
+      ],
+      "expected": [
+        "{\"id\":1,\"x\":null}",
+        "{\"id\":1,\"x\":{}}",
+        "{\"id\":1}"
+      ]
+    },
+    {
+      "args": [
+        "{\"id\":7,\"name\":\"Desk\",\"price\":120,\"tags\":[\"office\"],\"dims\":{\"h\":75,\"w\":140}}",
+        [
+          "PUT",
+          "PATCH {\"price\":-5} ",
+          "PUT {\"id\":7,\"price\":true}"
+        ]
+      ],
+      "expected": [
+        "400",
+        "{\"dims\":{\"h\":75,\"w\":140},\"id\":7,\"name\":\"Desk\",\"price\":-5,\"tags\":[\"office\"]}",
+        "{\"id\":7,\"price\":true}"
+      ]
+    },
+    {
+      "args": [
+        "{\"id\":3,\"a\":{\"b\":1}}",
+        [
+          "PATCH {\"a\":{\"b\":{\"c\":2}}}",
+          "PATCH {\"a\":5}",
+          "PATCH {\"a\":{\"d\":4}}"
+        ]
+      ],
+      "expected": [
+        "{\"a\":{\"b\":{\"c\":2}},\"id\":3}",
+        "{\"a\":5,\"id\":3}",
+        "{\"a\":{\"d\":4},\"id\":3}"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(total JSON size * log k) for sorting k keys per object",
+  "reference_space_complexity": "O(size of the resource)",
+  "optimal_approach": "Parse each body, compute the candidate result (the body for PUT, a recursive merge for PATCH) without mutating the stored resource, validate it (object, unchanged id), then commit and serialise with sorted keys. The merge recursion only descends where both sides are objects; null deletes, everything else (including arrays) replaces.",
+  "common_mistakes": [
+    "Merging arrays element by element instead of replacing them.",
+    "Storing null values instead of deleting the member.",
+    "Mutating the stored resource before validation, so a rejected request still changes it.",
+    "Letting PUT keep members that are missing from the body.",
+    "Treating a patch member whose target is a scalar as an error instead of replacing it with the merged object."
+  ],
+  "hints": [
+    "Write merge(target, patch) that returns a new value and never mutates its arguments."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "bk_merge_patch"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "REST API"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

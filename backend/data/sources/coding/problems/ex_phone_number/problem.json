@@ -1,0 +1,172 @@
+{
+  "id": "ex_phone_number",
+  "title": "Phone Number Cleaner",
+  "kind": "function",
+  "statement": "Clean up user-entered North American (NANP) phone numbers so they can be sent as SMS. A valid number has 10 digits\n`NXX NXX-XXXX` - a 3-digit area code, a 3-digit exchange code and a 4-digit subscriber number - where both the area code\nand the exchange code start with a digit from 2 to 9. It may be preceded by the country code `1` (with an optional `+`).\n\nReturn the 10 digits without the country code, or an error string. Apply the checks **in this order** and report the\nfirst failure:\n\n1. any letter: `\"error: letters not permitted\"`\n2. any character other than digits, spaces, `(`, `)`, `-`, `.` and `+`: `\"error: punctuations not permitted\"`\n3. fewer than 10 digits: `\"error: must not be fewer than 10 digits\"`\n4. more than 11 digits: `\"error: must not be greater than 11 digits\"`\n5. 11 digits not starting with 1: `\"error: 11 digits must start with 1\"`\n6. area code starting with 0 or 1: `\"error: area code cannot start with zero\"` / `\"... with one\"`\n7. exchange code starting with 0 or 1: `\"error: exchange code cannot start with zero\"` / `\"... with one\"`",
+  "input_format": "phrase: string",
+  "output_format": "string: 10 digits or an error string",
+  "constraints": "0 <= length of phrase <= 100",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 20,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "strings",
+  "topics": [
+    "strings",
+    "input_validation"
+  ],
+  "signature": {
+    "function": "clean",
+    "params": [
+      {
+        "name": "phrase",
+        "type": "string"
+      }
+    ],
+    "returns": "string"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "(223) 456-7890"
+      ],
+      "expected": "2234567890",
+      "explanation": "Cleans the number."
+    },
+    {
+      "args": [
+        "223.456.7890"
+      ],
+      "expected": "2234567890",
+      "explanation": "Cleans numbers with dots."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "223 456   7890   "
+      ],
+      "expected": "2234567890"
+    },
+    {
+      "args": [
+        "123456789"
+      ],
+      "expected": "error: must not be fewer than 10 digits"
+    },
+    {
+      "args": [
+        "22234567890"
+      ],
+      "expected": "error: 11 digits must start with 1"
+    },
+    {
+      "args": [
+        "12234567890"
+      ],
+      "expected": "2234567890"
+    },
+    {
+      "args": [
+        "+1 (223) 456-7890"
+      ],
+      "expected": "2234567890"
+    },
+    {
+      "args": [
+        "321234567890"
+      ],
+      "expected": "error: must not be greater than 11 digits"
+    },
+    {
+      "args": [
+        "523-abc-7890"
+      ],
+      "expected": "error: letters not permitted"
+    },
+    {
+      "args": [
+        "523-@:!-7890"
+      ],
+      "expected": "error: punctuations not permitted"
+    },
+    {
+      "args": [
+        "(023) 456-7890"
+      ],
+      "expected": "error: area code cannot start with zero"
+    },
+    {
+      "args": [
+        "(123) 456-7890"
+      ],
+      "expected": "error: area code cannot start with one"
+    },
+    {
+      "args": [
+        "(223) 056-7890"
+      ],
+      "expected": "error: exchange code cannot start with zero"
+    },
+    {
+      "args": [
+        "(223) 156-7890"
+      ],
+      "expected": "error: exchange code cannot start with one"
+    },
+    {
+      "args": [
+        "1 (023) 456-7890"
+      ],
+      "expected": "error: area code cannot start with zero"
+    },
+    {
+      "args": [
+        "1 (123) 456-7890"
+      ],
+      "expected": "error: area code cannot start with one"
+    },
+    {
+      "args": [
+        "1 (223) 056-7890"
+      ],
+      "expected": "error: exchange code cannot start with zero"
+    },
+    {
+      "args": [
+        "1 (223) 156-7890"
+      ],
+      "expected": "error: exchange code cannot start with one"
+    }
+  ],
+  "reference_time_complexity": "O(n)",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Scan the characters once to detect letters and disallowed punctuation, collecting digits. Validate the digit count and strip a leading 1 from 11-digit numbers, then check the first digit of the area code (index 0) and exchange code (index 3), mapping 0/1 to the matching message.",
+  "common_mistakes": [
+    "Checking the digit count before rejecting letters",
+    "Stripping a leading 1 from a 10-digit number",
+    "Checking the area code before removing the country code",
+    "Rejecting '+' or '.' separators"
+  ],
+  "hints": [
+    "Separate 'which characters are present' from 'what the digits say'."
+  ],
+  "source": {
+    "id": "exercism_problem_specifications",
+    "url": "https://github.com/exercism/problem-specifications/tree/58a752d5d7678acddf1e8b11009319eaec364520/exercises/phone-number",
+    "attribution": "Adapted from exercism/problem-specifications (phone-number), Copyright (c) Exercism, MIT License.",
+    "original_id": "problem-specifications/phone-number@58a752d5d7678acddf1e8b11009319eaec364520",
+    "license_url": "https://github.com/exercism/problem-specifications/blob/58a752d5d7678acddf1e8b11009319eaec364520/LICENSE"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Data Cleaning"
+  ],
+  "exercise_type": "practical",
+  "content_type": "external",
+  "collected_on": "2026-12-01"
+}

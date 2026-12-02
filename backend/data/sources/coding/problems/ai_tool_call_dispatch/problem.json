@@ -1,0 +1,993 @@
+{
+  "id": "ai_tool_call_dispatch",
+  "title": "Dispatch LLM Tool Calls to Python Functions",
+  "kind": "function",
+  "statement": "An agent loop receives the model's tool-calling output as a JSON string and must execute the requested tools. Implement `dispatch_tool_calls(model_output, registry)` in Python. `registry` is a `dict` mapping each tool name to a `dict` with two entries: `\"function\"`, an ordinary Python callable, and `\"parameters\"`, the tool's JSON-schema-style declaration as sent to the model: `{\"properties\": {arg: {\"type\": T}}, \"required\": [...], \"additionalProperties\": bool}` (`required` defaults to `[]`, `additionalProperties` to `false`). `T` is one of `string`, `integer` (an `int`, never a `bool`), `number` (`int` or `float`, never a `bool`), `boolean`, `array` (`list`), `object` (`dict`), `null`. Return a list with one result `dict` per call, in call order.\n\n`model_output` should decode to an object with a list under `\"tool_calls\"`; each call is an object with a string `\"id\"`, a string `\"name\"` and optionally `\"arguments\"`, which is either a JSON-encoded string of an object (as most model APIs send it), an object, or absent (meaning no arguments).\n\nRules:\n\n- If `model_output` is not valid JSON, or does not decode to an object whose `\"tool_calls\"` is a list, return `[{\"id\": None, \"status\": \"error\", \"error\": \"malformed_output\"}]`.\n- A call that is not an object, or whose `id` or `name` is missing or not a string: `{\"id\": None, \"status\": \"error\", \"error\": \"malformed_call\"}`.\n- Otherwise every result has the call's `id`. Check in this order and stop at the first failure:\n  1. the `id` was already used by an earlier (well-formed) call: error `\"duplicate_id\"`;\n  2. `name` is not in `registry`: error `\"unknown_tool\"`;\n  3. the arguments do not decode to an object: error `\"invalid_arguments\"`;\n  4. the arguments do not satisfy the declaration - a required argument is missing, an argument is not in `properties` while `additionalProperties` is false, or a declared argument has the wrong type: error `\"bad_arguments\"` (the tool is **not** called);\n  5. calling `function(**arguments)` raises an exception `E`: error `\"tool_error:\"` + the exception class name;\n  6. the return value cannot be serialised with `json.dumps`: error `\"unserializable_result\"`.\n- Success: `{\"id\": id, \"status\": \"ok\", \"result\": <return value>}`. Error results have the keys `id`, `status` (`\"error\"`) and `error`.\n\nEach tool must be called at most once per call and never when an earlier check failed; one failing call must not stop the following calls. The hidden tests run your function against a registry of fake tools and also check which tools were actually invoked.",
+  "description": null,
+  "input_format": "model_output: string (JSON produced by the model); registry: dict[str, dict] with 'function' and 'parameters'.",
+  "output_format": "list of result dicts as described.",
+  "constraints": "len(model_output) <= 10^5; at most 100 tool calls; at most 20 declared parameters per tool.",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 35,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "python",
+  "topics": [
+    "python",
+    "text_processing"
+  ],
+  "signature": {
+    "function": "run_dispatch",
+    "params": [
+      {
+        "name": "model_output",
+        "type": "string"
+      }
+    ],
+    "returns": "json"
+  },
+  "languages": [
+    "python"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "{\"tool_calls\": [{\"id\": \"c1\", \"name\": \"get_weather\", \"arguments\": \"{\\\"city\\\": \\\"Oslo\\\"}\"}, {\"id\": \"c2\", \"name\": \"add\", \"arguments\": \"{\\\"a\\\": 2, \\\"b\\\": 40}\"}]}"
+      ],
+      "expected": {
+        "results": [
+          {
+            "id": "c1",
+            "status": "ok",
+            "result": {
+              "city": "Oslo",
+              "temp": 4,
+              "unit": "C"
+            }
+          },
+          {
+            "id": "c2",
+            "status": "ok",
+            "result": 42
+          }
+        ],
+        "calls": [
+          "get_weather",
+          "add"
+        ]
+      },
+      "explanation": "Both tools exist and accept their arguments: get_weather uses its default unit, add returns 42. Both tools were invoked."
+    },
+    {
+      "args": [
+        "{\"tool_calls\": [{\"id\": \"c1\", \"name\": \"get_weather\", \"arguments\": \"{\\\"town\\\": \\\"Oslo\\\"}\"}, {\"id\": \"c2\", \"name\": \"translate\", \"arguments\": \"{\\\"text\\\": \\\"hi\\\"}\"}, {\"id\": \"c3\", \"name\": \"divide\", \"arguments\": \"{\\\"a\\\": 1, \\\"b\\\": 0}\"}]}"
+      ],
+      "expected": {
+        "results": [
+          {
+            "id": "c1",
+            "status": "error",
+            "error": "bad_arguments"
+          },
+          {
+            "id": "c2",
+            "status": "error",
+            "error": "unknown_tool"
+          },
+          {
+            "id": "c3",
+            "status": "error",
+            "error": "tool_error:ZeroDivisionError"
+          }
+        ],
+        "calls": [
+          "divide"
+        ]
+      },
+      "explanation": "c1 omits the required city and passes the undeclared town (rejected without calling the tool), c2 names an unknown tool, and c3 raises ZeroDivisionError inside the tool. Only divide was actually invoked."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "not json at all"
+      ],
+      "expected": {
+        "results": [
+          {
+            "id": null,
+            "status": "error",
+            "error": "malformed_output"
+          }
+        ],
+        "calls": []
+      }
+    },
+    {
+      "args": [
+        "[1, 2, 3]"
+      ],
+      "expected": {
+        "results": [
+          {
+            "id": null,
+            "status": "error",
+            "error": "malformed_output"
+          }
+        ],
+        "calls": []
+      }
+    },
+    {
+      "args": [
+        "{\"tool_calls\": \"add\"}"
+      ],
+      "expected": {
+        "results": [
+          {
+            "id": null,
+            "status": "error",
+            "error": "malformed_output"
+          }
+        ],
+        "calls": []
+      }
+    },
+    {
+      "args": [
+        "{\"tool_calls\": []}"
+      ],
+      "expected": {
+        "results": [],
+        "calls": []
+      }
+    },
+    {
+      "args": [
+        "{\"tool_calls\": [{\"id\": \"x\", \"name\": \"now\"}, {\"id\": \"x\", \"name\": \"now\"}, {\"id\": \"y\", \"name\": \"now\", \"arguments\": \"{}\"}]}"
+      ],
+      "expected": {
+        "results": [
+          {
+            "id": "x",
+            "status": "ok",
+            "result": "2026-12-01T00:00:00Z"
+          },
+          {
+            "id": "x",
+            "status": "error",
+            "error": "duplicate_id"
+          },
+          {
+            "id": "y",
+            "status": "ok",
+            "result": "2026-12-01T00:00:00Z"
+          }
+        ],
+        "calls": [
+          "now",
+          "now"
+        ]
+      }
+    },
+    {
+      "args": [
+        "{\"tool_calls\": [\"oops\", {\"id\": 5, \"name\": \"now\"}, {\"name\": \"now\"}, {\"id\": \"ok\", \"name\": \"now\"}]}"
+      ],
+      "expected": {
+        "results": [
+          {
+            "id": null,
+            "status": "error",
+            "error": "malformed_call"
+          },
+          {
+            "id": null,
+            "status": "error",
+            "error": "malformed_call"
+          },
+          {
+            "id": null,
+            "status": "error",
+            "error": "malformed_call"
+          },
+          {
+            "id": "ok",
+            "status": "ok",
+            "result": "2026-12-01T00:00:00Z"
+          }
+        ],
+        "calls": [
+          "now"
+        ]
+      }
+    },
+    {
+      "args": [
+        "{\"tool_calls\": [{\"id\": \"a1\", \"name\": \"add\", \"arguments\": \"{\\\"a\\\": 1, \\\"b\\\": 2\"}, {\"id\": \"a2\", \"name\": \"add\", \"arguments\": \"[1, 2]\"}, {\"id\": \"a3\", \"name\": \"add\", \"arguments\": [1, 2]}]}"
+      ],
+      "expected": {
+        "results": [
+          {
+            "id": "a1",
+            "status": "error",
+            "error": "invalid_arguments"
+          },
+          {
+            "id": "a2",
+            "status": "error",
+            "error": "invalid_arguments"
+          },
+          {
+            "id": "a3",
+            "status": "error",
+            "error": "invalid_arguments"
+          }
+        ],
+        "calls": []
+      }
+    },
+    {
+      "args": [
+        "{\"tool_calls\": [{\"id\": \"a1\", \"name\": \"add\", \"arguments\": {\"a\": 1, \"b\": 2}}, {\"id\": \"a2\", \"name\": \"add\", \"arguments\": \"{\\\"a\\\": \\\"x\\\", \\\"b\\\": 1}\"}, {\"id\": \"a3\", \"name\": \"add\", \"arguments\": \"{\\\"a\\\": 1}\"}, {\"id\": \"a4\", \"name\": \"add\", \"arguments\": \"{\\\"a\\\": true, \\\"b\\\": 1}\"}]}"
+      ],
+      "expected": {
+        "results": [
+          {
+            "id": "a1",
+            "status": "ok",
+            "result": 3
+          },
+          {
+            "id": "a2",
+            "status": "error",
+            "error": "bad_arguments"
+          },
+          {
+            "id": "a3",
+            "status": "error",
+            "error": "bad_arguments"
+          },
+          {
+            "id": "a4",
+            "status": "error",
+            "error": "bad_arguments"
+          }
+        ],
+        "calls": [
+          "add"
+        ]
+      }
+    },
+    {
+      "args": [
+        "{\"tool_calls\": [{\"id\": \"j1\", \"name\": \"join_parts\", \"arguments\": \"{\\\"parts\\\": [\\\"a\\\", \\\"b\\\"], \\\"sep\\\": \\\"-\\\"}\"}, {\"id\": \"j2\", \"name\": \"join_parts\", \"arguments\": \"{\\\"parts\\\": [\\\"a\\\", 1]}\"}, {\"id\": \"j3\", \"name\": \"join_parts\", \"arguments\": \"{\\\"parts\\\": \\\"ab\\\"}\"}]}"
+      ],
+      "expected": {
+        "results": [
+          {
+            "id": "j1",
+            "status": "ok",
+            "result": "a-b"
+          },
+          {
+            "id": "j2",
+            "status": "error",
+            "error": "tool_error:TypeError"
+          },
+          {
+            "id": "j3",
+            "status": "error",
+            "error": "bad_arguments"
+          }
+        ],
+        "calls": [
+          "join_parts",
+          "join_parts"
+        ]
+      }
+    },
+    {
+      "args": [
+        "{\"tool_calls\": [{\"id\": \"s1\", \"name\": \"search\", \"arguments\": \"{\\\"query\\\": \\\"rag\\\", \\\"top_k\\\": 2}\"}, {\"id\": \"s2\", \"name\": \"search\", \"arguments\": \"{\\\"query\\\": \\\"rag\\\", \\\"k\\\": 2}\"}, {\"id\": \"s3\", \"name\": \"search\", \"arguments\": \"{}\"}, {\"id\": \"s4\", \"name\": \"search\", \"arguments\": \"{\\\"query\\\": \\\"x\\\", \\\"top_k\\\": 1.0}\"}]}"
+      ],
+      "expected": {
+        "results": [
+          {
+            "id": "s1",
+            "status": "ok",
+            "result": [
+              "rag#0",
+              "rag#1"
+            ]
+          },
+          {
+            "id": "s2",
+            "status": "error",
+            "error": "bad_arguments"
+          },
+          {
+            "id": "s3",
+            "status": "error",
+            "error": "bad_arguments"
+          },
+          {
+            "id": "s4",
+            "status": "error",
+            "error": "bad_arguments"
+          }
+        ],
+        "calls": [
+          "search"
+        ]
+      }
+    },
+    {
+      "args": [
+        "{\"tool_calls\": [{\"id\": \"t1\", \"name\": \"make_tags\", \"arguments\": \"{\\\"text\\\": \\\"a b a\\\"}\"}, {\"id\": \"t2\", \"name\": \"echo\", \"arguments\": \"{\\\"x\\\": [1, {\\\"y\\\": null}], \\\"flag\\\": true, \\\"note\\\": null}\"}, {\"id\": \"t3\", \"name\": \"echo\"}, {\"id\": \"t4\", \"name\": \"echo\", \"arguments\": \"{\\\"flag\\\": 1}\"}]}"
+      ],
+      "expected": {
+        "results": [
+          {
+            "id": "t1",
+            "status": "error",
+            "error": "unserializable_result"
+          },
+          {
+            "id": "t2",
+            "status": "ok",
+            "result": {
+              "x": [
+                1,
+                {
+                  "y": null
+                }
+              ],
+              "flag": true,
+              "note": null
+            }
+          },
+          {
+            "id": "t3",
+            "status": "ok",
+            "result": {}
+          },
+          {
+            "id": "t4",
+            "status": "error",
+            "error": "bad_arguments"
+          }
+        ],
+        "calls": [
+          "make_tags",
+          "echo",
+          "echo"
+        ]
+      }
+    },
+    {
+      "args": [
+        "{\"tool_calls\": [{\"id\": \"w1\", \"name\": \"get_weather\", \"arguments\": \"{\\\"city\\\": \\\"Lima\\\", \\\"unit\\\": \\\"F\\\"}\"}, {\"id\": \"w2\", \"name\": \"get_weather\", \"arguments\": \"{\\\"city\\\": \\\"Lima\\\", \\\"unit\\\": \\\"F\\\", \\\"lang\\\": \\\"es\\\"}\"}]}"
+      ],
+      "expected": {
+        "results": [
+          {
+            "id": "w1",
+            "status": "ok",
+            "result": {
+              "city": "Lima",
+              "temp": 40,
+              "unit": "F"
+            }
+          },
+          {
+            "id": "w2",
+            "status": "error",
+            "error": "bad_arguments"
+          }
+        ],
+        "calls": [
+          "get_weather"
+        ]
+      }
+    },
+    {
+      "args": [
+        "{\"tool_calls\": [{\"id\": \"u1\", \"name\": \"join_parts\", \"arguments\": \"{\\\"parts\\\": [\\\"\\\\u00e9t\\\\u00e9\\\", \\\"\\\\u2600\\\"], \\\"sep\\\": \\\" \\\"}\"}, {\"id\": \"u2\", \"name\": \"divide\", \"arguments\": \"{\\\"a\\\": 7, \\\"b\\\": 2}\"}, {\"id\": \"u3\", \"name\": \"now\", \"arguments\": \"{\\\"extra\\\": 1}\"}, {\"id\": \"u4\", \"name\": \"divide\", \"arguments\": \"{\\\"a\\\": 1, \\\"b\\\": 0.0}\"}]}"
+      ],
+      "expected": {
+        "results": [
+          {
+            "id": "u1",
+            "status": "ok",
+            "result": "été ☀"
+          },
+          {
+            "id": "u2",
+            "status": "ok",
+            "result": 3.5
+          },
+          {
+            "id": "u3",
+            "status": "error",
+            "error": "bad_arguments"
+          },
+          {
+            "id": "u4",
+            "status": "error",
+            "error": "tool_error:ZeroDivisionError"
+          }
+        ],
+        "calls": [
+          "join_parts",
+          "divide",
+          "divide"
+        ]
+      }
+    },
+    {
+      "args": [
+        "{\"tool_calls\": [{\"id\": \"call_0\", \"name\": \"add\", \"arguments\": \"{\\\"a\\\": 0, \\\"b\\\": 2}\"}, {\"id\": \"call_1\", \"name\": \"search\", \"arguments\": \"{\\\"query\\\": \\\"doc1\\\", \\\"top_k\\\": 1}\"}, {\"id\": \"call_2\", \"name\": \"now\", \"arguments\": \"{}\"}, {\"id\": \"call_3\", \"name\": \"divide\", \"arguments\": \"{\\\"a\\\": 3, \\\"b\\\": 3}\"}, {\"id\": \"call_4\", \"name\": \"add\", \"arguments\": \"{\\\"a\\\": 4, \\\"b\\\": 2}\"}, {\"id\": \"call_5\", \"name\": \"search\", \"arguments\": \"{\\\"query\\\": \\\"doc5\\\", \\\"top_k\\\": 2}\"}, {\"id\": \"call_6\", \"name\": \"now\", \"arguments\": \"{}\"}, {\"id\": \"call_7\", \"name\": \"divide\", \"arguments\": \"{\\\"a\\\": 7, \\\"b\\\": 2}\"}, {\"id\": \"call_8\", \"name\": \"add\", \"arguments\": \"{\\\"a\\\": 8, \\\"b\\\": 2}\"}, {\"id\": \"call_9\", \"name\": \"search\", \"arguments\": \"{\\\"query\\\": \\\"doc9\\\", \\\"top_k\\\": 0}\"}, {\"id\": \"call_10\", \"name\": \"now\", \"arguments\": \"{}\"}, {\"id\": \"call_11\", \"name\": \"divide\", \"arguments\": \"{\\\"a\\\": 11, \\\"b\\\": 1}\"}, {\"id\": \"call_12\", \"name\": \"add\", \"arguments\": \"{\\\"a\\\": 12, \\\"b\\\": 2}\"}, {\"id\": \"call_13\", \"name\": \"search\", \"arguments\": \"{\\\"query\\\": \\\"doc13\\\", \\\"top_k\\\": 1}\"}, {\"id\": \"call_14\", \"name\": \"now\", \"arguments\": \"{}\"}, {\"id\": \"call_15\", \"name\": \"divide\", \"arguments\": \"{\\\"a\\\": 15, \\\"b\\\": 0}\"}, {\"id\": \"call_16\", \"name\": \"add\", \"arguments\": \"{\\\"a\\\": 16, \\\"b\\\": 2}\"}, {\"id\": \"call_17\", \"name\": \"search\", \"arguments\": \"{\\\"query\\\": \\\"doc17\\\", \\\"top_k\\\": 2}\"}, {\"id\": \"call_18\", \"name\": \"now\", \"arguments\": \"{}\"}, {\"id\": \"call_19\", \"name\": \"divide\", \"arguments\": \"{\\\"a\\\": 19, \\\"b\\\": 4}\"}, {\"id\": \"call_20\", \"name\": \"add\", \"arguments\": \"{\\\"a\\\": 20, \\\"b\\\": 2}\"}, {\"id\": \"call_21\", \"name\": \"search\", \"arguments\": \"{\\\"query\\\": \\\"doc21\\\", \\\"top_k\\\": 0}\"}, {\"id\": \"call_22\", \"name\": \"now\", \"arguments\": \"{}\"}, {\"id\": \"call_23\", \"name\": \"divide\", \"arguments\": \"{\\\"a\\\": 23, \\\"b\\\": 3}\"}, {\"id\": \"call_24\", \"name\": \"add\", \"arguments\": \"{\\\"a\\\": 24, \\\"b\\\": 2}\"}, {\"id\": \"call_25\", \"name\": \"search\", \"arguments\": \"{\\\"query\\\": \\\"doc25\\\", \\\"top_k\\\": 1}\"}, {\"id\": \"call_26\", \"name\": \"now\", \"arguments\": \"{}\"}, {\"id\": \"call_27\", \"name\": \"divide\", \"arguments\": \"{\\\"a\\\": 27, \\\"b\\\": 2}\"}, {\"id\": \"call_28\", \"name\": \"add\", \"arguments\": \"{\\\"a\\\": 28, \\\"b\\\": 2}\"}, {\"id\": \"call_29\", \"name\": \"search\", \"arguments\": \"{\\\"query\\\": \\\"doc29\\\", \\\"top_k\\\": 2}\"}, {\"id\": \"call_30\", \"name\": \"now\", \"arguments\": \"{}\"}, {\"id\": \"call_31\", \"name\": \"divide\", \"arguments\": \"{\\\"a\\\": 31, \\\"b\\\": 1}\"}, {\"id\": \"call_32\", \"name\": \"add\", \"arguments\": \"{\\\"a\\\": 32, \\\"b\\\": 2}\"}, {\"id\": \"call_33\", \"name\": \"search\", \"arguments\": \"{\\\"query\\\": \\\"doc33\\\", \\\"top_k\\\": 0}\"}, {\"id\": \"call_34\", \"name\": \"now\", \"arguments\": \"{}\"}, {\"id\": \"call_35\", \"name\": \"divide\", \"arguments\": \"{\\\"a\\\": 35, \\\"b\\\": 0}\"}, {\"id\": \"call_36\", \"name\": \"add\", \"arguments\": \"{\\\"a\\\": 36, \\\"b\\\": 2}\"}, {\"id\": \"call_37\", \"name\": \"search\", \"arguments\": \"{\\\"query\\\": \\\"doc37\\\", \\\"top_k\\\": 1}\"}, {\"id\": \"call_38\", \"name\": \"now\", \"arguments\": \"{}\"}, {\"id\": \"call_39\", \"name\": \"divide\", \"arguments\": \"{\\\"a\\\": 39, \\\"b\\\": 4}\"}, {\"id\": \"call_40\", \"name\": \"add\", \"arguments\": \"{\\\"a\\\": 40, \\\"b\\\": 2}\"}, {\"id\": \"call_41\", \"name\": \"search\", \"arguments\": \"{\\\"query\\\": \\\"doc41\\\", \\\"top_k\\\": 2}\"}, {\"id\": \"call_42\", \"name\": \"now\", \"arguments\": \"{}\"}, {\"id\": \"call_43\", \"name\": \"divide\", \"arguments\": \"{\\\"a\\\": 43, \\\"b\\\": 3}\"}, {\"id\": \"call_44\", \"name\": \"add\", \"arguments\": \"{\\\"a\\\": 44, \\\"b\\\": 2}\"}, {\"id\": \"call_45\", \"name\": \"search\", \"arguments\": \"{\\\"query\\\": \\\"doc45\\\", \\\"top_k\\\": 0}\"}, {\"id\": \"call_46\", \"name\": \"now\", \"arguments\": \"{}\"}, {\"id\": \"call_47\", \"name\": \"divide\", \"arguments\": \"{\\\"a\\\": 47, \\\"b\\\": 2}\"}, {\"id\": \"call_48\", \"name\": \"add\", \"arguments\": \"{\\\"a\\\": 48, \\\"b\\\": 2}\"}, {\"id\": \"call_49\", \"name\": \"search\", \"arguments\": \"{\\\"query\\\": \\\"doc49\\\", \\\"top_k\\\": 1}\"}, {\"id\": \"call_50\", \"name\": \"now\", \"arguments\": \"{}\"}, {\"id\": \"call_51\", \"name\": \"divide\", \"arguments\": \"{\\\"a\\\": 51, \\\"b\\\": 1}\"}, {\"id\": \"call_52\", \"name\": \"add\", \"arguments\": \"{\\\"a\\\": 52, \\\"b\\\": 2}\"}, {\"id\": \"call_53\", \"name\": \"search\", \"arguments\": \"{\\\"query\\\": \\\"doc53\\\", \\\"top_k\\\": 2}\"}, {\"id\": \"call_54\", \"name\": \"now\", \"arguments\": \"{}\"}, {\"id\": \"call_55\", \"name\": \"divide\", \"arguments\": \"{\\\"a\\\": 55, \\\"b\\\": 0}\"}, {\"id\": \"call_56\", \"name\": \"add\", \"arguments\": \"{\\\"a\\\": 56, \\\"b\\\": 2}\"}, {\"id\": \"call_57\", \"name\": \"search\", \"arguments\": \"{\\\"query\\\": \\\"doc57\\\", \\\"top_k\\\": 0}\"}, {\"id\": \"call_58\", \"name\": \"now\", \"arguments\": \"{}\"}, {\"id\": \"call_59\", \"name\": \"divide\", \"arguments\": \"{\\\"a\\\": 59, \\\"b\\\": 4}\"}, {\"id\": \"call_60\", \"name\": \"add\", \"arguments\": \"{\\\"a\\\": 60, \\\"b\\\": 2}\"}, {\"id\": \"call_61\", \"name\": \"search\", \"arguments\": \"{\\\"query\\\": \\\"doc61\\\", \\\"top_k\\\": 1}\"}, {\"id\": \"call_62\", \"name\": \"now\", \"arguments\": \"{}\"}, {\"id\": \"call_63\", \"name\": \"divide\", \"arguments\": \"{\\\"a\\\": 63, \\\"b\\\": 3}\"}, {\"id\": \"call_64\", \"name\": \"add\", \"arguments\": \"{\\\"a\\\": 64, \\\"b\\\": 2}\"}, {\"id\": \"call_65\", \"name\": \"search\", \"arguments\": \"{\\\"query\\\": \\\"doc65\\\", \\\"top_k\\\": 2}\"}, {\"id\": \"call_66\", \"name\": \"now\", \"arguments\": \"{}\"}, {\"id\": \"call_67\", \"name\": \"divide\", \"arguments\": \"{\\\"a\\\": 67, \\\"b\\\": 2}\"}, {\"id\": \"call_68\", \"name\": \"add\", \"arguments\": \"{\\\"a\\\": 68, \\\"b\\\": 2}\"}, {\"id\": \"call_69\", \"name\": \"search\", \"arguments\": \"{\\\"query\\\": \\\"doc69\\\", \\\"top_k\\\": 0}\"}, {\"id\": \"call_70\", \"name\": \"now\", \"arguments\": \"{}\"}, {\"id\": \"call_71\", \"name\": \"divide\", \"arguments\": \"{\\\"a\\\": 71, \\\"b\\\": 1}\"}, {\"id\": \"call_72\", \"name\": \"add\", \"arguments\": \"{\\\"a\\\": 72, \\\"b\\\": 2}\"}, {\"id\": \"call_73\", \"name\": \"search\", \"arguments\": \"{\\\"query\\\": \\\"doc73\\\", \\\"top_k\\\": 1}\"}, {\"id\": \"call_74\", \"name\": \"now\", \"arguments\": \"{}\"}, {\"id\": \"call_75\", \"name\": \"divide\", \"arguments\": \"{\\\"a\\\": 75, \\\"b\\\": 0}\"}, {\"id\": \"call_76\", \"name\": \"add\", \"arguments\": \"{\\\"a\\\": 76, \\\"b\\\": 2}\"}, {\"id\": \"call_77\", \"name\": \"search\", \"arguments\": \"{\\\"query\\\": \\\"doc77\\\", \\\"top_k\\\": 2}\"}, {\"id\": \"call_78\", \"name\": \"now\", \"arguments\": \"{}\"}, {\"id\": \"call_79\", \"name\": \"divide\", \"arguments\": \"{\\\"a\\\": 79, \\\"b\\\": 4}\"}]}"
+      ],
+      "expected": {
+        "results": [
+          {
+            "id": "call_0",
+            "status": "ok",
+            "result": 2
+          },
+          {
+            "id": "call_1",
+            "status": "ok",
+            "result": [
+              "doc1#0"
+            ]
+          },
+          {
+            "id": "call_2",
+            "status": "ok",
+            "result": "2026-12-01T00:00:00Z"
+          },
+          {
+            "id": "call_3",
+            "status": "ok",
+            "result": 1.0
+          },
+          {
+            "id": "call_4",
+            "status": "ok",
+            "result": 6
+          },
+          {
+            "id": "call_5",
+            "status": "ok",
+            "result": [
+              "doc5#0",
+              "doc5#1"
+            ]
+          },
+          {
+            "id": "call_6",
+            "status": "ok",
+            "result": "2026-12-01T00:00:00Z"
+          },
+          {
+            "id": "call_7",
+            "status": "ok",
+            "result": 3.5
+          },
+          {
+            "id": "call_8",
+            "status": "ok",
+            "result": 10
+          },
+          {
+            "id": "call_9",
+            "status": "ok",
+            "result": []
+          },
+          {
+            "id": "call_10",
+            "status": "ok",
+            "result": "2026-12-01T00:00:00Z"
+          },
+          {
+            "id": "call_11",
+            "status": "ok",
+            "result": 11.0
+          },
+          {
+            "id": "call_12",
+            "status": "ok",
+            "result": 14
+          },
+          {
+            "id": "call_13",
+            "status": "ok",
+            "result": [
+              "doc13#0"
+            ]
+          },
+          {
+            "id": "call_14",
+            "status": "ok",
+            "result": "2026-12-01T00:00:00Z"
+          },
+          {
+            "id": "call_15",
+            "status": "error",
+            "error": "tool_error:ZeroDivisionError"
+          },
+          {
+            "id": "call_16",
+            "status": "ok",
+            "result": 18
+          },
+          {
+            "id": "call_17",
+            "status": "ok",
+            "result": [
+              "doc17#0",
+              "doc17#1"
+            ]
+          },
+          {
+            "id": "call_18",
+            "status": "ok",
+            "result": "2026-12-01T00:00:00Z"
+          },
+          {
+            "id": "call_19",
+            "status": "ok",
+            "result": 4.75
+          },
+          {
+            "id": "call_20",
+            "status": "ok",
+            "result": 22
+          },
+          {
+            "id": "call_21",
+            "status": "ok",
+            "result": []
+          },
+          {
+            "id": "call_22",
+            "status": "ok",
+            "result": "2026-12-01T00:00:00Z"
+          },
+          {
+            "id": "call_23",
+            "status": "ok",
+            "result": 7.666667
+          },
+          {
+            "id": "call_24",
+            "status": "ok",
+            "result": 26
+          },
+          {
+            "id": "call_25",
+            "status": "ok",
+            "result": [
+              "doc25#0"
+            ]
+          },
+          {
+            "id": "call_26",
+            "status": "ok",
+            "result": "2026-12-01T00:00:00Z"
+          },
+          {
+            "id": "call_27",
+            "status": "ok",
+            "result": 13.5
+          },
+          {
+            "id": "call_28",
+            "status": "ok",
+            "result": 30
+          },
+          {
+            "id": "call_29",
+            "status": "ok",
+            "result": [
+              "doc29#0",
+              "doc29#1"
+            ]
+          },
+          {
+            "id": "call_30",
+            "status": "ok",
+            "result": "2026-12-01T00:00:00Z"
+          },
+          {
+            "id": "call_31",
+            "status": "ok",
+            "result": 31.0
+          },
+          {
+            "id": "call_32",
+            "status": "ok",
+            "result": 34
+          },
+          {
+            "id": "call_33",
+            "status": "ok",
+            "result": []
+          },
+          {
+            "id": "call_34",
+            "status": "ok",
+            "result": "2026-12-01T00:00:00Z"
+          },
+          {
+            "id": "call_35",
+            "status": "error",
+            "error": "tool_error:ZeroDivisionError"
+          },
+          {
+            "id": "call_36",
+            "status": "ok",
+            "result": 38
+          },
+          {
+            "id": "call_37",
+            "status": "ok",
+            "result": [
+              "doc37#0"
+            ]
+          },
+          {
+            "id": "call_38",
+            "status": "ok",
+            "result": "2026-12-01T00:00:00Z"
+          },
+          {
+            "id": "call_39",
+            "status": "ok",
+            "result": 9.75
+          },
+          {
+            "id": "call_40",
+            "status": "ok",
+            "result": 42
+          },
+          {
+            "id": "call_41",
+            "status": "ok",
+            "result": [
+              "doc41#0",
+              "doc41#1"
+            ]
+          },
+          {
+            "id": "call_42",
+            "status": "ok",
+            "result": "2026-12-01T00:00:00Z"
+          },
+          {
+            "id": "call_43",
+            "status": "ok",
+            "result": 14.333333
+          },
+          {
+            "id": "call_44",
+            "status": "ok",
+            "result": 46
+          },
+          {
+            "id": "call_45",
+            "status": "ok",
+            "result": []
+          },
+          {
+            "id": "call_46",
+            "status": "ok",
+            "result": "2026-12-01T00:00:00Z"
+          },
+          {
+            "id": "call_47",
+            "status": "ok",
+            "result": 23.5
+          },
+          {
+            "id": "call_48",
+            "status": "ok",
+            "result": 50
+          },
+          {
+            "id": "call_49",
+            "status": "ok",
+            "result": [
+              "doc49#0"
+            ]
+          },
+          {
+            "id": "call_50",
+            "status": "ok",
+            "result": "2026-12-01T00:00:00Z"
+          },
+          {
+            "id": "call_51",
+            "status": "ok",
+            "result": 51.0
+          },
+          {
+            "id": "call_52",
+            "status": "ok",
+            "result": 54
+          },
+          {
+            "id": "call_53",
+            "status": "ok",
+            "result": [
+              "doc53#0",
+              "doc53#1"
+            ]
+          },
+          {
+            "id": "call_54",
+            "status": "ok",
+            "result": "2026-12-01T00:00:00Z"
+          },
+          {
+            "id": "call_55",
+            "status": "error",
+            "error": "tool_error:ZeroDivisionError"
+          },
+          {
+            "id": "call_56",
+            "status": "ok",
+            "result": 58
+          },
+          {
+            "id": "call_57",
+            "status": "ok",
+            "result": []
+          },
+          {
+            "id": "call_58",
+            "status": "ok",
+            "result": "2026-12-01T00:00:00Z"
+          },
+          {
+            "id": "call_59",
+            "status": "ok",
+            "result": 14.75
+          },
+          {
+            "id": "call_60",
+            "status": "ok",
+            "result": 62
+          },
+          {
+            "id": "call_61",
+            "status": "ok",
+            "result": [
+              "doc61#0"
+            ]
+          },
+          {
+            "id": "call_62",
+            "status": "ok",
+            "result": "2026-12-01T00:00:00Z"
+          },
+          {
+            "id": "call_63",
+            "status": "ok",
+            "result": 21.0
+          },
+          {
+            "id": "call_64",
+            "status": "ok",
+            "result": 66
+          },
+          {
+            "id": "call_65",
+            "status": "ok",
+            "result": [
+              "doc65#0",
+              "doc65#1"
+            ]
+          },
+          {
+            "id": "call_66",
+            "status": "ok",
+            "result": "2026-12-01T00:00:00Z"
+          },
+          {
+            "id": "call_67",
+            "status": "ok",
+            "result": 33.5
+          },
+          {
+            "id": "call_68",
+            "status": "ok",
+            "result": 70
+          },
+          {
+            "id": "call_69",
+            "status": "ok",
+            "result": []
+          },
+          {
+            "id": "call_70",
+            "status": "ok",
+            "result": "2026-12-01T00:00:00Z"
+          },
+          {
+            "id": "call_71",
+            "status": "ok",
+            "result": 71.0
+          },
+          {
+            "id": "call_72",
+            "status": "ok",
+            "result": 74
+          },
+          {
+            "id": "call_73",
+            "status": "ok",
+            "result": [
+              "doc73#0"
+            ]
+          },
+          {
+            "id": "call_74",
+            "status": "ok",
+            "result": "2026-12-01T00:00:00Z"
+          },
+          {
+            "id": "call_75",
+            "status": "error",
+            "error": "tool_error:ZeroDivisionError"
+          },
+          {
+            "id": "call_76",
+            "status": "ok",
+            "result": 78
+          },
+          {
+            "id": "call_77",
+            "status": "ok",
+            "result": [
+              "doc77#0",
+              "doc77#1"
+            ]
+          },
+          {
+            "id": "call_78",
+            "status": "ok",
+            "result": "2026-12-01T00:00:00Z"
+          },
+          {
+            "id": "call_79",
+            "status": "ok",
+            "result": 19.75
+          }
+        ],
+        "calls": [
+          "add",
+          "search",
+          "now",
+          "divide",
+          "add",
+          "search",
+          "now",
+          "divide",
+          "add",
+          "search",
+          "now",
+          "divide",
+          "add",
+          "search",
+          "now",
+          "divide",
+          "add",
+          "search",
+          "now",
+          "divide",
+          "add",
+          "search",
+          "now",
+          "divide",
+          "add",
+          "search",
+          "now",
+          "divide",
+          "add",
+          "search",
+          "now",
+          "divide",
+          "add",
+          "search",
+          "now",
+          "divide",
+          "add",
+          "search",
+          "now",
+          "divide",
+          "add",
+          "search",
+          "now",
+          "divide",
+          "add",
+          "search",
+          "now",
+          "divide",
+          "add",
+          "search",
+          "now",
+          "divide",
+          "add",
+          "search",
+          "now",
+          "divide",
+          "add",
+          "search",
+          "now",
+          "divide",
+          "add",
+          "search",
+          "now",
+          "divide",
+          "add",
+          "search",
+          "now",
+          "divide",
+          "add",
+          "search",
+          "now",
+          "divide",
+          "add",
+          "search",
+          "now",
+          "divide",
+          "add",
+          "search",
+          "now",
+          "divide"
+        ]
+      }
+    }
+  ],
+  "reference_time_complexity": "O(total size of the model output)",
+  "reference_space_complexity": "O(number of calls)",
+  "optimal_approach": "Decode the outer JSON once and validate its shape. For each call validate id and name, track used ids in a set, look the tool up, decode string arguments with json.loads and require a dict, then validate them against the tool's declaration (required keys, unknown keys, per-type predicates that exclude bool from the numeric types) before calling. Call the tool inside its own try/except Exception so that an exception raised inside the tool is reported as a tool error, and finally probe json.dumps on the result.",
+  "common_mistakes": [
+    "Calling the tool and catching TypeError to detect bad arguments (confuses a bug inside the tool with bad input and runs side effects).",
+    "Accepting True for an integer or number parameter (bool is a subclass of int).",
+    "Letting one exception abort the whole batch.",
+    "Accepting a JSON array or string as arguments.",
+    "Not detecting repeated call ids, so the same side effect runs twice.",
+    "Returning a non-JSON-serialisable value (for example a set) to the model."
+  ],
+  "hints": [
+    "Write one small predicate per declared type; check isinstance(v, bool) before the numeric checks."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "ai_tool_call_dispatch"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "LLMs",
+    "Python"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "drivers": {
+    "python": "\ndef run_dispatch(model_output):\n    calls = []\n\n    def get_weather(city, unit=\"C\"):\n        calls.append(\"get_weather\")\n        return {\"city\": city, \"temp\": len(city) if unit == \"C\" else len(city) * 2 + 32, \"unit\": unit}\n\n    def add(a, b):\n        calls.append(\"add\")\n        return a + b\n\n    def divide(a, b):\n        calls.append(\"divide\")\n        return a / b\n\n    def search(query, top_k=3):\n        calls.append(\"search\")\n        return [query + \"#\" + str(i) for i in range(top_k)]\n\n    def make_tags(text):\n        calls.append(\"make_tags\")\n        return set(text.split())\n\n    def join_parts(parts, sep=\"\"):\n        calls.append(\"join_parts\")\n        return sep.join(parts)\n\n    def echo(**fields):\n        calls.append(\"echo\")\n        return fields\n\n    def now():\n        calls.append(\"now\")\n        return \"2026-12-01T00:00:00Z\"\n\n    def decl(props, required=(), extra=None):\n        d = {\"properties\": {k: {\"type\": t} for k, t in props.items()}}\n        if required:\n            d[\"required\"] = list(required)\n        if extra is not None:\n            d[\"additionalProperties\"] = extra\n        return d\n\n    registry = {\n        \"get_weather\": {\"function\": get_weather, \"parameters\": decl({\"city\": \"string\", \"unit\": \"string\"}, [\"city\"])},\n        \"add\": {\"function\": add, \"parameters\": decl({\"a\": \"number\", \"b\": \"number\"}, [\"a\", \"b\"])},\n        \"divide\": {\"function\": divide, \"parameters\": decl({\"a\": \"number\", \"b\": \"number\"}, [\"a\", \"b\"])},\n        \"search\": {\"function\": search, \"parameters\": decl({\"query\": \"string\", \"top_k\": \"integer\"}, [\"query\"])},\n        \"make_tags\": {\"function\": make_tags, \"parameters\": decl({\"text\": \"string\"}, [\"text\"])},\n        \"join_parts\": {\"function\": join_parts, \"parameters\": decl({\"parts\": \"array\", \"sep\": \"string\"}, [\"parts\"])},\n        \"echo\": {\"function\": echo, \"parameters\": decl({\"note\": \"null\", \"flag\": \"boolean\", \"meta\": \"object\"}, [], True)},\n        \"now\": {\"function\": now, \"parameters\": {\"properties\": {}}},\n    }\n    results = dispatch_tool_calls(model_output, registry)\n    return {\"results\": [dict(r) for r in results], \"calls\": calls}\n"
+  },
+  "starter_overrides": {
+    "python": "import json\n\n\ndef dispatch_tool_calls(model_output, registry):\n    \"\"\"Execute the tool calls in model_output.\n\n    registry maps a tool name to {'function': callable, 'parameters': declaration}.\n    Return a list of result dicts in call order (see the statement).\n    \"\"\"\n    results = []\n    # TODO\n    return results\n"
+  }
+}

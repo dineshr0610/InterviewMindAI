@@ -1,0 +1,168 @@
+{
+  "id": "ex_raindrops",
+  "title": "Raindrop Sounds",
+  "kind": "function",
+  "statement": "Convert `number` to a string of raindrop sounds: append \"Pling\" if it is divisible by 3, \"Plang\" if divisible by 5 and \"Plong\" if divisible by 7, in that order. If it is divisible by none of them, return the number's decimal digits as a string.",
+  "input_format": "number: int",
+  "output_format": "string",
+  "constraints": "1 <= number <= 10^9",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 5,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "math",
+  "topics": [
+    "math",
+    "strings"
+  ],
+  "signature": {
+    "function": "raindrops",
+    "params": [
+      {
+        "name": "number",
+        "type": "int"
+      }
+    ],
+    "returns": "string"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        15
+      ],
+      "expected": "PlingPlang",
+      "explanation": "15 is divisible by 3 (Pling) and 5 (Plang)."
+    },
+    {
+      "args": [
+        52
+      ],
+      "expected": "52",
+      "explanation": "52 is divisible by none of 3, 5 or 7, so its digits are returned."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        1
+      ],
+      "expected": "1"
+    },
+    {
+      "args": [
+        3
+      ],
+      "expected": "Pling"
+    },
+    {
+      "args": [
+        5
+      ],
+      "expected": "Plang"
+    },
+    {
+      "args": [
+        7
+      ],
+      "expected": "Plong"
+    },
+    {
+      "args": [
+        6
+      ],
+      "expected": "Pling"
+    },
+    {
+      "args": [
+        8
+      ],
+      "expected": "8"
+    },
+    {
+      "args": [
+        9
+      ],
+      "expected": "Pling"
+    },
+    {
+      "args": [
+        10
+      ],
+      "expected": "Plang"
+    },
+    {
+      "args": [
+        14
+      ],
+      "expected": "Plong"
+    },
+    {
+      "args": [
+        21
+      ],
+      "expected": "PlingPlong"
+    },
+    {
+      "args": [
+        25
+      ],
+      "expected": "Plang"
+    },
+    {
+      "args": [
+        27
+      ],
+      "expected": "Pling"
+    },
+    {
+      "args": [
+        35
+      ],
+      "expected": "PlangPlong"
+    },
+    {
+      "args": [
+        49
+      ],
+      "expected": "Plong"
+    },
+    {
+      "args": [
+        105
+      ],
+      "expected": "PlingPlangPlong"
+    },
+    {
+      "args": [
+        3125
+      ],
+      "expected": "Plang"
+    }
+  ],
+  "reference_time_complexity": "O(1)",
+  "reference_space_complexity": "O(1)",
+  "optimal_approach": "Check the three divisors in order with the modulo operator, appending the matching sound to a builder. If the builder is still empty at the end, return the number converted to a string.",
+  "common_mistakes": [
+    "Using if/else-if so only one sound is produced for numbers like 105",
+    "Appending sounds in the wrong order",
+    "Returning an empty string instead of the digits"
+  ],
+  "source": {
+    "id": "exercism_problem_specifications",
+    "url": "https://github.com/exercism/problem-specifications/tree/main/exercises/raindrops",
+    "attribution": "Adapted from exercism/problem-specifications (raindrops), Copyright (c) 2014, 2019, 2021 Exercism, MIT License.",
+    "original_id": "raindrops@58a752d5d7678acddf1e8b11009319eaec364520 (fetched 2026-12-01)",
+    "license_url": "https://github.com/exercism/problem-specifications/blob/main/LICENSE"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Algorithms"
+  ],
+  "exercise_type": "dsa",
+  "content_type": "external",
+  "collected_on": "2026-12-01"
+}

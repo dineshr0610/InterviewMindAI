@@ -1,0 +1,214 @@
+{
+  "id": "bk_login_lockout",
+  "title": "Password Policy and Login Lockout",
+  "kind": "function",
+  "statement": "Implement the registration and login checks of an authentication service.\n\n**Password policy** (checked at registration, first failing rule wins, in this order):\n`length` (at least `min_len` characters), `lower` (a letter `a-z`), `upper` (`A-Z`), `digit` (`0-9`), `symbol` (any character that is not an ASCII letter or digit), `username` (the password must not contain the username, compared case-insensitively).\n\n**Lockout.** A user is locked after `max_failures` failed logins whose times all lie within the last `window` seconds, i.e. when, after recording a failure at time `t`, there are at least `max_failures` failures with time `> t - window`. A lock lasts `lockout` seconds: login attempts at times `< t + lockout` answer `\"locked\"` (and are not counted). When the lock ends, the failure history is cleared. A successful login also clears it.\n\nEvents (times non-decreasing):\n- `[\"register\", t, user, password]` -> `\"exists\"` if the user exists, `\"weak <rule>\"` if the policy fails, otherwise `\"created\"`.\n- `[\"login\", t, user, password]` ->\n  - `\"locked\"` if the user is currently locked;\n  - `\"invalid\"` for an unknown user (unknown users are not tracked) or a wrong password; a wrong password is recorded as a failure, and if this failure triggers a lock the answer is `\"locked\"` instead;\n  - `\"ok\"` otherwise.\n\n(A real service stores a salted slow hash, never the password; for this exercise you may keep whatever you need to compare passwords.)",
+  "description": null,
+  "input_format": "min_len, max_failures, window, lockout: ints; events: list of string rows",
+  "output_format": "list of answers, one per event",
+  "constraints": "1 <= min_len <= 64; 1 <= max_failures <= 20; 1 <= window, lockout <= 10^6; 0 <= len(events) <= 10^4; 0 <= t <= 10^9; passwords and usernames are ASCII without spaces",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 25,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "authentication",
+  "topics": ["authentication", "input_validation", "queues"],
+  "signature": {
+    "function": "auth_events",
+    "params": [
+      {
+        "name": "min_len",
+        "type": "int"
+      },
+      {
+        "name": "max_failures",
+        "type": "int"
+      },
+      {
+        "name": "window",
+        "type": "int"
+      },
+      {
+        "name": "lockout",
+        "type": "int"
+      },
+      {
+        "name": "events",
+        "type": "string[][]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        8,
+        3,
+        60,
+        300,
+        [
+          ["register", "0", "ann", "short"],
+          ["register", "0", "ann", "longenough"],
+          ["register", "0", "ann", "Longenough1!"],
+          ["register", "1", "bob", "MyBob#2024"],
+          ["login", "5", "ann", "Longenough1!"],
+          ["login", "6", "zed", "x"]
+        ]
+      ],
+      "expected": ["weak length", "weak upper", "created", "weak username", "ok", "invalid"],
+      "explanation": "Too short, then missing an upper-case letter, then accepted. Bob's password contains his username. Ann logs in; an unknown user gets the same \"invalid\" as a wrong password."
+    },
+    {
+      "args": [
+        8,
+        3,
+        60,
+        300,
+        [
+          ["register", "0", "ann", "Longenough1!"],
+          ["login", "10", "ann", "a"],
+          ["login", "20", "ann", "b"],
+          ["login", "30", "ann", "c"],
+          ["login", "40", "ann", "Longenough1!"],
+          ["login", "330", "ann", "Longenough1!"]
+        ]
+      ],
+      "expected": ["created", "invalid", "invalid", "locked", "locked", "ok"],
+      "explanation": "The third failure within 60 s locks the account until 330, so even the right password is refused at 40. At 330 the lock is over."
+    }
+  ],
+  "tests": [
+    {
+      "args": [8, 3, 60, 300, []],
+      "expected": []
+    },
+    {
+      "args": [
+        4,
+        3,
+        60,
+        300,
+        [
+          ["register", "0", "a", "abc"],
+          ["register", "0", "a", "ABCD"],
+          ["register", "0", "a", "abcd"],
+          ["register", "0", "b", "abCD"],
+          ["register", "0", "b", "abC1"],
+          ["register", "0", "xy", "aB1_"],
+          ["register", "0", "XY", "aB1_xy"]
+        ]
+      ],
+      "expected": ["weak length", "weak lower", "weak upper", "weak digit", "weak symbol", "created", "weak username"]
+    },
+    {
+      "args": [
+        6,
+        1,
+        10,
+        10,
+        [
+          ["register", "0", "u", "Passw0rd"],
+          ["register", "0", "u2", "Abc123"],
+          ["register", "0", "u2", "Pa5s-x"],
+          ["register", "0", "u2", "Other1!"]
+        ]
+      ],
+      "expected": ["weak symbol", "weak symbol", "created", "exists"]
+    },
+    {
+      "args": [
+        8,
+        3,
+        60,
+        300,
+        [
+          ["register", "0", "ann", "Str0ng!pass"],
+          ["login", "0", "ann", "x"],
+          ["login", "30", "ann", "x"],
+          ["login", "60", "ann", "x"],
+          ["login", "61", "ann", "x"],
+          ["login", "89", "ann", "x"],
+          ["login", "100", "ann", "Str0ng!pass"]
+        ]
+      ],
+      "expected": ["created", "invalid", "invalid", "invalid", "locked", "locked", "locked"]
+    },
+    {
+      "args": [
+        8,
+        2,
+        100,
+        50,
+        [
+          ["register", "0", "ann", "Str0ng!pass"],
+          ["login", "0", "ann", "x"],
+          ["login", "1", "ann", "x"],
+          ["login", "50", "ann", "Str0ng!pass"],
+          ["login", "51", "ann", "Str0ng!pass"],
+          ["login", "52", "ann", "x"],
+          ["login", "53", "ann", "x"],
+          ["login", "102", "ann", "x"],
+          ["login", "103", "ann", "x"]
+        ]
+      ],
+      "expected": ["created", "invalid", "locked", "locked", "ok", "invalid", "locked", "locked", "invalid"]
+    },
+    {
+      "args": [
+        8,
+        3,
+        60,
+        300,
+        [
+          ["register", "0", "ann", "Str0ng!pass"],
+          ["register", "0", "bob", "Str0ng!pass"],
+          ["login", "0", "ann", "x"],
+          ["login", "1", "ann", "x"],
+          ["login", "2", "ann", "Str0ng!pass"],
+          ["login", "3", "ann", "x"],
+          ["login", "4", "ann", "x"],
+          ["login", "5", "bob", "x"],
+          ["register", "6", "ann", "Str0ng!pass"],
+          ["login", "7", "ann", "x"]
+        ]
+      ],
+      "expected": ["created", "created", "invalid", "invalid", "ok", "invalid", "invalid", "invalid", "exists", "locked"]
+    },
+    {
+      "args": [
+        8,
+        1,
+        1,
+        1,
+        [
+          ["register", "0", "q", "Str0ng!pass"],
+          ["login", "5", "q", "bad"],
+          ["login", "5", "q", "Str0ng!pass"],
+          ["login", "6", "q", "Str0ng!pass"]
+        ]
+      ],
+      "expected": ["created", "locked", "locked", "ok"]
+    }
+  ],
+  "reference_time_complexity": "O(n * max_failures) or O(n) amortised with a deque per user",
+  "reference_space_complexity": "O(users * max_failures)",
+  "optimal_approach": "Validate passwords with ordered predicate checks. Per user keep a deque of recent failure times and a locked_until time. On a login, first expire the lock (clearing the history), answer locked while it is active, otherwise compare the password, append failures, drop failures at or before t - window, and lock when the deque reaches max_failures.",
+  "common_mistakes": ["Counting attempts made during the lock as failures (extends the lock forever).", "Revealing that a user does not exist with a different message.", "Not clearing the failure history after the lock expires or after a successful login.", "Using an inclusive window boundary (a failure exactly window seconds ago no longer counts).", "Case-sensitive username containment check."],
+  "hints": [],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "bk_login_lockout"
+  },
+  "version": "1.0.0",
+  "skills": ["Authentication"],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

@@ -1,0 +1,196 @@
+{
+  "id": "bk_outbox_relay",
+  "title": "Transactional Outbox Relay",
+  "kind": "function",
+  "statement": "A service uses the **transactional outbox** pattern: business transactions insert event rows into an `outbox` table in the same database transaction, and a separate relay process publishes committed rows to the message broker. Downstream, a consumer applies events per aggregate in sequence order. Simulate the relay and the consumer.\n\nOperations:\n- `[\"insert\", tx, seq, aggregate, payload]`: transaction `tx` writes an outbox row (invisible until committed). `seq` values are unique integers.\n- `[\"commit\", tx]` / `[\"rollback\", tx]`: rows of a rolled-back transaction disappear.\n- `[\"broker\", \"up\" | \"down\"]`.\n- `[\"poll\", n]` and `[\"poll_crash\", n]`: one relay cycle. The relay selects committed, unpublished rows in increasing `seq`, skipping (holding back) any row whose aggregate has a row with a **smaller seq that is still unpublished and was not sent earlier in this cycle** (it is uncommitted, was held back, did not fit in the batch, or failed to send) — this keeps per-aggregate order. It takes at most `n` rows. Each selected row is sent to the broker in seq order; if the broker is down the send fails and the row stays unpublished (later rows of the same aggregate in this cycle are then held back). Sent rows are marked published at the end of the cycle — except in `poll_crash`, where the relay crashes after sending and marks nothing, so those rows will be sent again (duplicates).\n  Output `\"<op> <seq,seq,...>\"` with the seqs actually sent, or `\"<op> -\"`.\n\nEvery message sent reaches the consumer, which keeps the last applied seq per aggregate and **applies** a message only if its seq is greater; otherwise it counts it as a duplicate.\n\nAfter all operations append one line `\"<aggregate> <payload,payload,...>\"` per aggregate with applied events (sorted by aggregate, payloads in applied order), then `\"duplicates=<n>\"`.",
+  "description": null,
+  "input_format": "ops: list of string rows as described",
+  "output_format": "list of poll lines, then per-aggregate applied payloads, then the duplicate count",
+  "constraints": "0 <= len(ops) <= 5000; 1 <= n <= 1000; seqs fit in 32-bit integers; names and payloads are ASCII without spaces or commas",
+  "difficulty": "hard",
+  "interview_level": "advanced",
+  "estimated_minutes": 50,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "backend_logic",
+  "topics": ["backend_logic", "queues", "sorting"],
+  "signature": {
+    "function": "outbox_simulation",
+    "params": [
+      {
+        "name": "ops",
+        "type": "string[][]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          ["insert", "tA", "1", "order7", "created"],
+          ["insert", "tB", "2", "order7", "paid"],
+          ["commit", "tB"],
+          ["poll", "10"],
+          ["commit", "tA"],
+          ["poll", "10"]
+        ]
+      ],
+      "expected": ["poll -", "poll 1,2", "order7 created,paid", "duplicates=0"],
+      "explanation": "Row 2 is committed first, but row 1 of the same aggregate is still uncommitted, so the relay holds row 2 back. After tA commits, both are sent in order."
+    },
+    {
+      "args": [
+        [
+          ["insert", "t1", "1", "a", "x"],
+          ["insert", "t1", "2", "b", "y"],
+          ["commit", "t1"],
+          ["poll_crash", "10"],
+          ["broker", "down"],
+          ["poll", "10"],
+          ["broker", "up"],
+          ["poll", "1"],
+          ["poll", "1"]
+        ]
+      ],
+      "expected": ["poll_crash 1,2", "poll -", "poll 1", "poll 2", "a x", "b y", "duplicates=2"],
+      "explanation": "The relay crashes after sending 1 and 2, so nothing is marked and the next successful polls send them again: the consumer ignores both as duplicates. While the broker is down nothing is sent; a batch size of 1 sends one row per cycle."
+    }
+  ],
+  "tests": [
+    {
+      "args": [[]],
+      "expected": ["duplicates=0"]
+    },
+    {
+      "args": [
+        [["poll", "5"], ["insert", "t", "1", "a", "x"], ["rollback", "t"], ["poll", "5"]]
+      ],
+      "expected": ["poll -", "poll -", "duplicates=0"]
+    },
+    {
+      "args": [
+        [
+          ["insert", "t1", "5", "a", "v5"],
+          ["insert", "t2", "3", "a", "v3"],
+          ["insert", "t3", "4", "b", "w4"],
+          ["commit", "t1"],
+          ["commit", "t3"],
+          ["poll", "10"],
+          ["rollback", "t2"],
+          ["poll", "10"]
+        ]
+      ],
+      "expected": ["poll 4", "poll 5", "a v5", "b w4", "duplicates=0"]
+    },
+    {
+      "args": [
+        [
+          ["insert", "t1", "1", "a", "p"],
+          ["insert", "t1", "2", "a", "q"],
+          ["insert", "t1", "3", "b", "r"],
+          ["commit", "t1"],
+          ["broker", "down"],
+          ["poll", "2"],
+          ["broker", "up"],
+          ["poll", "2"],
+          ["poll", "2"]
+        ]
+      ],
+      "expected": ["poll -", "poll 1,2", "poll 3", "a p,q", "b r", "duplicates=0"]
+    },
+    {
+      "args": [
+        [
+          ["insert", "t1", "10", "a", "p"],
+          ["insert", "t2", "20", "a", "q"],
+          ["commit", "t2"],
+          ["commit", "t1"],
+          ["poll_crash", "1"],
+          ["poll_crash", "5"],
+          ["poll", "5"],
+          ["poll", "5"]
+        ]
+      ],
+      "expected": ["poll_crash 10", "poll_crash 10,20", "poll 10,20", "poll -", "a p,q", "duplicates=3"]
+    },
+    {
+      "args": [
+        [
+          ["insert", "t1", "1", "g1", "e1"],
+          ["insert", "t2", "2", "g2", "e2"],
+          ["insert", "t3", "3", "g0", "e3"],
+          ["insert", "t4", "4", "g1", "e4"],
+          ["insert", "t5", "5", "g2", "e5"],
+          ["insert", "t6", "6", "g0", "e6"],
+          ["insert", "t0", "7", "g1", "e7"],
+          ["insert", "t1", "8", "g2", "e8"],
+          ["insert", "t2", "9", "g0", "e9"],
+          ["insert", "t3", "10", "g1", "e10"],
+          ["insert", "t4", "11", "g2", "e11"],
+          ["insert", "t5", "12", "g0", "e12"],
+          ["insert", "t6", "13", "g1", "e13"],
+          ["insert", "t0", "14", "g2", "e14"],
+          ["insert", "t1", "15", "g0", "e15"],
+          ["insert", "t2", "16", "g1", "e16"],
+          ["insert", "t3", "17", "g2", "e17"],
+          ["insert", "t4", "18", "g0", "e18"],
+          ["insert", "t5", "19", "g1", "e19"],
+          ["insert", "t6", "20", "g2", "e20"],
+          ["insert", "t0", "21", "g0", "e21"],
+          ["insert", "t1", "22", "g1", "e22"],
+          ["insert", "t2", "23", "g2", "e23"],
+          ["insert", "t3", "24", "g0", "e24"],
+          ["insert", "t4", "25", "g1", "e25"],
+          ["insert", "t5", "26", "g2", "e26"],
+          ["insert", "t6", "27", "g0", "e27"],
+          ["insert", "t0", "28", "g1", "e28"],
+          ["insert", "t1", "29", "g2", "e29"],
+          ["insert", "t2", "30", "g0", "e30"],
+          ["insert", "t3", "31", "g1", "e31"],
+          ["insert", "t4", "32", "g2", "e32"],
+          ["insert", "t5", "33", "g0", "e33"],
+          ["insert", "t6", "34", "g1", "e34"],
+          ["insert", "t0", "35", "g2", "e35"],
+          ["insert", "t1", "36", "g0", "e36"],
+          ["insert", "t2", "37", "g1", "e37"],
+          ["insert", "t3", "38", "g2", "e38"],
+          ["insert", "t4", "39", "g0", "e39"],
+          ["insert", "t5", "40", "g1", "e40"],
+          ["commit", "t3"],
+          ["commit", "t1"],
+          ["commit", "t5"],
+          ["poll", "6"],
+          ["commit", "t0"],
+          ["poll_crash", "50"],
+          ["rollback", "t2"],
+          ["commit", "t4"],
+          ["commit", "t6"],
+          ["poll", "50"],
+          ["poll", "50"]
+        ]
+      ],
+      "expected": ["poll 1,3", "poll_crash -", "poll 4,5,6,7,8,10,11,12,13,14,15,17,18,19,20,21,22,24,25,26,27,28,29,31,32,33,34,35,36,38,39,40", "poll -", "g0 e3,e6,e12,e15,e18,e21,e24,e27,e33,e36,e39", "g1 e1,e4,e7,e10,e13,e19,e22,e25,e28,e31,e34,e40", "g2 e5,e8,e11,e14,e17,e20,e26,e29,e32,e35,e38", "duplicates=0"]
+    }
+  ],
+  "reference_time_complexity": "O(P * R log R) for P polls over R rows (sorting the candidate rows each cycle)",
+  "reference_space_complexity": "O(R)",
+  "optimal_approach": "Store rows with their transaction, state (pending, committed, published) and aggregate. In a cycle walk all live rows in seq order keeping a set of aggregates that are blocked (a smaller unpublished row exists); committed unblocked rows are selected up to n, everything else blocks its aggregate. Sends happen in order; a failed send blocks the aggregate for the rest of the cycle. Mark sent rows published unless the cycle crashed. The consumer is a per-aggregate high-water mark.",
+  "common_mistakes": ["Publishing a row before an earlier, still uncommitted row of the same aggregate, which makes the consumer drop the earlier event forever.", "Marking rows as published before sending them (loses events on a crash).", "Continuing with later rows of an aggregate after a failed send in the same cycle.", "Counting rolled-back rows as blocking.", "Treating duplicates as errors instead of letting the idempotent consumer ignore them."],
+  "hints": ["Walk every not-yet-published row in seq order; a row that is not sent for any reason blocks its aggregate for the rest of the walk."],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "bk_outbox_relay"
+  },
+  "version": "1.0.0",
+  "skills": ["Message Queues", "Microservices"],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

@@ -1,0 +1,177 @@
+{
+  "id": "mbpp_57_find_max_num",
+  "title": "Largest Number from Digits",
+  "kind": "function",
+  "supersedes": [
+    "mbpp_57_find_Max_Num"
+  ],
+  "statement": "Given a list of decimal digits `arr` (each 0-9), use every digit exactly once to form the largest possible number and return it as an integer.",
+  "input_format": "arr: non-empty list of digits 0-9",
+  "output_format": "64-bit integer: the largest number that can be formed",
+  "constraints": "1 <= len(arr) <= 18; 0 <= arr[i] <= 9",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 8,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "sorting",
+  "topics": [
+    "sorting",
+    "greedy",
+    "math"
+  ],
+  "signature": {
+    "function": "find_max_num",
+    "params": [
+      {
+        "name": "arr",
+        "type": "int[]"
+      }
+    ],
+    "returns": "long"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          3,
+          2,
+          1
+        ]
+      ],
+      "expected": 321,
+      "explanation": "Placing the digits in descending order gives 321."
+    },
+    {
+      "args": [
+        [
+          0,
+          0,
+          1
+        ]
+      ],
+      "expected": 100,
+      "explanation": "The 1 goes first, followed by the zeros."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          6,
+          5,
+          4,
+          1
+        ]
+      ],
+      "expected": 6541
+    },
+    {
+      "args": [
+        [
+          9,
+          3,
+          2,
+          1
+        ]
+      ],
+      "expected": 9321
+    },
+    {
+      "args": [
+        [
+          0
+        ]
+      ],
+      "expected": 0
+    },
+    {
+      "args": [
+        [
+          0,
+          0
+        ]
+      ],
+      "expected": 0
+    },
+    {
+      "args": [
+        [
+          5,
+          5,
+          0,
+          7
+        ]
+      ],
+      "expected": 7550
+    },
+    {
+      "args": [
+        [
+          9,
+          9,
+          9,
+          9,
+          9,
+          9,
+          9,
+          9,
+          9,
+          9,
+          9,
+          9,
+          9,
+          9,
+          9,
+          9,
+          9,
+          9
+        ]
+      ],
+      "expected": 999999999999999999
+    },
+    {
+      "args": [
+        [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          0
+        ]
+      ],
+      "expected": 9876543210
+    }
+  ],
+  "reference_time_complexity": "O(n log n), or O(n) with counting sort over 10 digits",
+  "reference_space_complexity": "O(1) with counting sort",
+  "optimal_approach": "The largest number puts larger digits in more significant positions, so sort the digits in descending order (a 10-bucket counting sort makes this linear) and build the number with value = value * 10 + digit. Use a 64-bit accumulator because up to 18 digits are allowed.",
+  "common_mistakes": [
+    "Sorting in ascending order",
+    "Accumulating in a 32-bit integer, which overflows beyond 10 digits",
+    "Concatenating digits as a string and returning a string instead of an integer",
+    "Mutating the caller's input list when sorting in place"
+  ],
+  "source": {
+    "id": "google_mbpp",
+    "url": "https://huggingface.co/datasets/google-research-datasets/mbpp",
+    "attribution": "Adapted from Google Research MBPP Sanitized (CC-BY-4.0, https://huggingface.co/datasets/google-research-datasets/mbpp).",
+    "original_id": "mbpp_57_find_Max_Num",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  "version": "2.1.0",
+  "skills": [
+    "Algorithms"
+  ],
+  "exercise_type": "practical",
+  "content_type": "external",
+  "collected_on": "2026-12-01"
+}

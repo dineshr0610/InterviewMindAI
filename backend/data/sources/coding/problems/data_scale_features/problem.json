@@ -1,0 +1,135 @@
+{
+  "id": "data_scale_features",
+  "title": "Min-Max and Z-Score Scaling",
+  "kind": "function",
+  "statement": "Scale a numeric feature column. `method` is either `\"minmax\"` or `\"zscore\"`:\n\n- `minmax`: (x - min) / (max - min)\n- `zscore`: (x - mean) / std, using the **population** standard deviation (divide by n)\n\nIf the column is constant (all values are equal, i.e. max == min) every scaled value is `0.0`, for both methods. Decide this by comparing the values exactly, not by testing a computed standard deviation against zero: for `[0.1, 0.1, 0.1]` the floating-point mean is not exactly `0.1`, so the computed std is a tiny positive number. An empty column returns an empty list. Return the scaled values in input order, without rounding. Solve it in plain code: no numpy, pandas or scikit-learn are available.",
+  "description": null,
+  "input_format": "values: float[]; method: string, \"minmax\" or \"zscore\".",
+  "output_format": "float[] of the same length; absolute tolerance 1e-6.",
+  "constraints": "0 <= n <= 10^5; |values[i]| <= 10^6.",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 10,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "feature_engineering",
+  "topics": ["feature_engineering", "statistics", "arrays"],
+  "signature": {
+    "function": "scale_features",
+    "params": [
+      {
+        "name": "values",
+        "type": "float[]"
+      },
+      {
+        "name": "method",
+        "type": "string"
+      }
+    ],
+    "returns": "float[]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "float",
+    "abs_tol": 1e-06
+  },
+  "examples": [
+    {
+      "args": [
+        [10.0, 20.0, 15.0, 30.0],
+        "minmax"
+      ],
+      "expected": [0.0, 0.5, 0.25, 1.0],
+      "explanation": "min = 10 and max = 30, so 10 -> 0, 20 -> 0.5, 15 -> 0.25, 30 -> 1."
+    },
+    {
+      "args": [
+        [2.0, 4.0, 4.0, 4.0, 5.0, 5.0, 7.0, 9.0],
+        "zscore"
+      ],
+      "expected": [-1.5, -0.5, -0.5, -0.5, 0.0, 0.0, 1.0, 2.0],
+      "explanation": "The mean is 5 and the population standard deviation is 2, so 2 -> -1.5, 4 -> -0.5, 9 -> 2."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [],
+        "minmax"
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        [7.0, 7.0, 7.0],
+        "zscore"
+      ],
+      "expected": [0.0, 0.0, 0.0]
+    },
+    {
+      "args": [
+        [3.0, 3.0],
+        "minmax"
+      ],
+      "expected": [0.0, 0.0]
+    },
+    {
+      "args": [
+        [-5.0, 0.0, 5.0],
+        "zscore"
+      ],
+      "expected": [-1.224744871391589, 0.0, 1.224744871391589]
+    },
+    {
+      "args": [
+        [1000000.0, -1000000.0, 0.5],
+        "minmax"
+      ],
+      "expected": [1.0, 0.0, 0.50000025]
+    },
+    {
+      "args": [
+        [42.0],
+        "zscore"
+      ],
+      "expected": [0.0]
+    },
+    {
+      "args": [
+        [0.1, 0.1, 0.1],
+        "zscore"
+      ],
+      "expected": [0.0, 0.0, 0.0]
+    },
+    {
+      "args": [
+        [0.7, 0.7, 0.7, 0.7, 0.7],
+        "minmax"
+      ],
+      "expected": [0.0, 0.0, 0.0, 0.0, 0.0]
+    },
+    {
+      "args": [
+        [0.1, 0.1, 0.4],
+        "zscore"
+      ],
+      "expected": [-0.7071067811865477, -0.7071067811865477, 1.4142135623730947]
+    }
+  ],
+  "reference_time_complexity": "O(n)",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Compute the statistics in one pass (min/max, or mean followed by the mean squared deviation), then map every value. Guard the constant-column case explicitly so no division by zero occurs. Computing the variance as the mean of squared deviations from the mean is numerically safer than E[x^2] - E[x]^2.",
+  "common_mistakes": ["Using the sample standard deviation (n - 1) instead of the population one.", "Dividing by zero for a constant column (NaN/Infinity output).", "Crashing on an empty list when taking min/max.", "Using E[x^2] - mean^2, which can go slightly negative and lose precision for large values."],
+  "hints": ["Handle the empty and constant columns before dividing."],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "data_scale_features"
+  },
+  "version": "1.0.1",
+  "skills": ["Feature Engineering", "Data Preprocessing"],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

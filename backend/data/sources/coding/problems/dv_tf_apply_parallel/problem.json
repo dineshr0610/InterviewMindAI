@@ -1,0 +1,503 @@
+{
+  "id": "dv_tf_apply_parallel",
+  "title": "Terraform Apply Timeline With Parallelism",
+  "kind": "function",
+  "statement": "`terraform apply` walks the resource dependency graph and runs up to `-parallelism` operations at once (default 10). Simulate that walk to predict how long an apply takes and what happens when one resource fails. No provider is called; durations are given.\n\nEach resource is `{address, duration, depends_on, fails?}` (`duration` >= 1 seconds; `fails: true` means its create call errors at the end of its duration).\n\n**Validation.** If a `depends_on` entry is not a known address, return `[\"ERROR unknown dependency <dep> in <address>\"]` for the first one (addresses ascending, then dependencies ascending). If the graph has a cycle return `[\"ERROR dependency cycle\"]`.\n\n**Simulation**, starting at time 0. At each time `t` at which something can happen:\n\n1. Every operation ending at `t` completes (as created, or failed).\n2. A resource that has not started and has a dependency that failed or was skipped is **skipped** (this cascades). Independent branches keep going, as in Terraform.\n3. While fewer than `parallelism` operations are running, start resources whose dependencies are all created, in ascending address order. A started resource ends at `t + duration`.\n\nThen move to the next time an operation ends.\n\nReturn lines `<address> created start=<s> end=<e>` or `<address> failed start=<s> end=<e>` for every started resource ordered by start time then address, then `<address> skipped` for skipped resources in ascending order, and finally `Apply complete after <T>s` or, if anything failed, `Error after <T>s`, where `T` is the latest end time (0 if nothing ran).",
+  "input_format": "resources: list of objects; parallelism: int.",
+  "output_format": "list of strings.",
+  "constraints": "At most 300 resources; 1 <= duration <= 10^4; 1 <= parallelism <= 50.",
+  "difficulty": "medium",
+  "interview_level": "advanced",
+  "estimated_minutes": 40,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "graphs",
+  "topics": [
+    "graphs",
+    "simulation",
+    "heaps",
+    "config_processing"
+  ],
+  "signature": {
+    "function": "apply_schedule",
+    "params": [
+      {
+        "name": "resources",
+        "type": "json"
+      },
+      {
+        "name": "parallelism",
+        "type": "int"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "python",
+    "javascript",
+    "typescript"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          {
+            "address": "aws_vpc.main",
+            "duration": 5,
+            "depends_on": []
+          },
+          {
+            "address": "aws_subnet.a",
+            "duration": 3,
+            "depends_on": [
+              "aws_vpc.main"
+            ]
+          },
+          {
+            "address": "aws_subnet.b",
+            "duration": 3,
+            "depends_on": [
+              "aws_vpc.main"
+            ]
+          },
+          {
+            "address": "aws_iam_role.app",
+            "duration": 2,
+            "depends_on": []
+          },
+          {
+            "address": "aws_instance.web",
+            "duration": 10,
+            "depends_on": [
+              "aws_subnet.a",
+              "aws_iam_role.app"
+            ]
+          }
+        ],
+        2
+      ],
+      "expected": [
+        "aws_iam_role.app created start=0 end=2",
+        "aws_vpc.main created start=0 end=5",
+        "aws_subnet.a created start=5 end=8",
+        "aws_subnet.b created start=5 end=8",
+        "aws_instance.web created start=8 end=18",
+        "Apply complete after 18s"
+      ],
+      "explanation": "With 2 slots: the IAM role and VPC start at 0. The role ends at 2 but nothing else is ready. At 5 both subnets start; at 8 the instance starts and ends at 18."
+    },
+    {
+      "args": [
+        [
+          {
+            "address": "a.db",
+            "duration": 4,
+            "depends_on": [],
+            "fails": true
+          },
+          {
+            "address": "b.app",
+            "duration": 2,
+            "depends_on": [
+              "a.db"
+            ]
+          },
+          {
+            "address": "c.dns",
+            "duration": 1,
+            "depends_on": [
+              "b.app"
+            ]
+          },
+          {
+            "address": "d.cdn",
+            "duration": 3,
+            "depends_on": []
+          }
+        ],
+        10
+      ],
+      "expected": [
+        "a.db failed start=0 end=4",
+        "d.cdn created start=0 end=3",
+        "b.app skipped",
+        "c.dns skipped",
+        "Error after 4s"
+      ],
+      "explanation": "The database fails at 4, so app and dns are skipped while the independent CDN completes."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [],
+        10
+      ],
+      "expected": [
+        "Apply complete after 0s"
+      ]
+    },
+    {
+      "args": [
+        [
+          {
+            "address": "x.a",
+            "duration": 1,
+            "depends_on": [
+              "x.b"
+            ]
+          },
+          {
+            "address": "x.b",
+            "duration": 1,
+            "depends_on": [
+              "x.a"
+            ]
+          }
+        ],
+        1
+      ],
+      "expected": [
+        "ERROR dependency cycle"
+      ]
+    },
+    {
+      "args": [
+        [
+          {
+            "address": "x.a",
+            "duration": 1,
+            "depends_on": [
+              "x.zz"
+            ]
+          },
+          {
+            "address": "x.b",
+            "duration": 1,
+            "depends_on": [
+              "x.yy"
+            ]
+          }
+        ],
+        1
+      ],
+      "expected": [
+        "ERROR unknown dependency x.zz in x.a"
+      ]
+    },
+    {
+      "args": [
+        [
+          {
+            "address": "r.00",
+            "duration": 1,
+            "depends_on": []
+          },
+          {
+            "address": "r.01",
+            "duration": 3,
+            "depends_on": []
+          },
+          {
+            "address": "r.02",
+            "duration": 5,
+            "depends_on": []
+          },
+          {
+            "address": "r.03",
+            "duration": 2,
+            "depends_on": []
+          },
+          {
+            "address": "r.04",
+            "duration": 4,
+            "depends_on": []
+          },
+          {
+            "address": "r.05",
+            "duration": 1,
+            "depends_on": []
+          },
+          {
+            "address": "r.06",
+            "duration": 3,
+            "depends_on": []
+          },
+          {
+            "address": "r.07",
+            "duration": 5,
+            "depends_on": []
+          },
+          {
+            "address": "r.08",
+            "duration": 2,
+            "depends_on": []
+          },
+          {
+            "address": "r.09",
+            "duration": 4,
+            "depends_on": []
+          },
+          {
+            "address": "r.10",
+            "duration": 1,
+            "depends_on": []
+          },
+          {
+            "address": "r.11",
+            "duration": 3,
+            "depends_on": []
+          }
+        ],
+        3
+      ],
+      "expected": [
+        "r.00 created start=0 end=1",
+        "r.01 created start=0 end=3",
+        "r.02 created start=0 end=5",
+        "r.03 created start=1 end=3",
+        "r.04 created start=3 end=7",
+        "r.05 created start=3 end=4",
+        "r.06 created start=4 end=7",
+        "r.07 created start=5 end=10",
+        "r.08 created start=7 end=9",
+        "r.09 created start=7 end=11",
+        "r.10 created start=9 end=10",
+        "r.11 created start=10 end=13",
+        "Apply complete after 13s"
+      ]
+    },
+    {
+      "args": [
+        [
+          {
+            "address": "m.a",
+            "duration": 3,
+            "depends_on": []
+          },
+          {
+            "address": "m.b",
+            "duration": 3,
+            "depends_on": []
+          },
+          {
+            "address": "m.c",
+            "duration": 3,
+            "depends_on": []
+          },
+          {
+            "address": "m.d",
+            "duration": 1,
+            "depends_on": [
+              "m.a",
+              "m.b",
+              "m.c"
+            ]
+          }
+        ],
+        1
+      ],
+      "expected": [
+        "m.a created start=0 end=3",
+        "m.b created start=3 end=6",
+        "m.c created start=6 end=9",
+        "m.d created start=9 end=10",
+        "Apply complete after 10s"
+      ]
+    },
+    {
+      "args": [
+        [
+          {
+            "address": "s.a",
+            "duration": 2,
+            "depends_on": [],
+            "fails": true
+          },
+          {
+            "address": "s.b",
+            "duration": 5,
+            "depends_on": [],
+            "fails": true
+          },
+          {
+            "address": "s.c",
+            "duration": 1,
+            "depends_on": [
+              "s.a"
+            ]
+          },
+          {
+            "address": "s.d",
+            "duration": 1,
+            "depends_on": [
+              "s.b"
+            ]
+          },
+          {
+            "address": "s.e",
+            "duration": 1,
+            "depends_on": [
+              "s.c",
+              "s.d"
+            ]
+          },
+          {
+            "address": "s.f",
+            "duration": 1,
+            "depends_on": []
+          }
+        ],
+        2
+      ],
+      "expected": [
+        "s.a failed start=0 end=2",
+        "s.b failed start=0 end=5",
+        "s.f created start=2 end=3",
+        "s.c skipped",
+        "s.d skipped",
+        "s.e skipped",
+        "Error after 5s"
+      ]
+    },
+    {
+      "args": [
+        [
+          {
+            "address": "p.root",
+            "duration": 1,
+            "depends_on": []
+          },
+          {
+            "address": "p.leaf0",
+            "duration": 2,
+            "depends_on": [
+              "p.root"
+            ]
+          },
+          {
+            "address": "p.leaf1",
+            "duration": 2,
+            "depends_on": [
+              "p.root"
+            ]
+          },
+          {
+            "address": "p.leaf2",
+            "duration": 2,
+            "depends_on": [
+              "p.root"
+            ]
+          },
+          {
+            "address": "p.leaf3",
+            "duration": 2,
+            "depends_on": [
+              "p.root"
+            ]
+          },
+          {
+            "address": "p.leaf4",
+            "duration": 2,
+            "depends_on": [
+              "p.root"
+            ]
+          },
+          {
+            "address": "p.join",
+            "duration": 1,
+            "depends_on": [
+              "p.leaf0",
+              "p.leaf1",
+              "p.leaf2",
+              "p.leaf3",
+              "p.leaf4"
+            ]
+          }
+        ],
+        10
+      ],
+      "expected": [
+        "p.root created start=0 end=1",
+        "p.leaf0 created start=1 end=3",
+        "p.leaf1 created start=1 end=3",
+        "p.leaf2 created start=1 end=3",
+        "p.leaf3 created start=1 end=3",
+        "p.leaf4 created start=1 end=3",
+        "p.join created start=3 end=4",
+        "Apply complete after 4s"
+      ]
+    },
+    {
+      "args": [
+        [
+          {
+            "address": "q.a",
+            "duration": 10000,
+            "depends_on": []
+          },
+          {
+            "address": "q.b",
+            "duration": 10000,
+            "depends_on": [
+              "q.a"
+            ]
+          },
+          {
+            "address": "q.c",
+            "duration": 1,
+            "depends_on": [
+              "q.a"
+            ]
+          },
+          {
+            "address": "q.d",
+            "duration": 9999,
+            "depends_on": [
+              "q.c"
+            ]
+          }
+        ],
+        50
+      ],
+      "expected": [
+        "q.a created start=0 end=10000",
+        "q.b created start=10000 end=20000",
+        "q.c created start=10000 end=10001",
+        "q.d created start=10001 end=20000",
+        "Apply complete after 20000s"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(R^2 log R) (event-driven; R resources)",
+  "reference_space_complexity": "O(R)",
+  "optimal_approach": "Validate references and detect cycles (DFS colouring or Kahn's algorithm). Then run an event-driven simulation with a min-heap of running operations keyed by end time: at each event time complete finished operations, cascade skips from failed/skipped dependencies, and fill free slots with ready resources in address order. Record start/end per resource and format the summary.",
+  "common_mistakes": [
+    "Starting more than `parallelism` operations at once, or not refilling slots as soon as one frees up.",
+    "Stopping the whole apply on the first failure instead of only skipping its dependents.",
+    "Not cascading skips to indirect dependents.",
+    "Starting a resource before every dependency has finished (not merely started).",
+    "Choosing ready resources in input order instead of address order."
+  ],
+  "hints": [
+    "Only end times matter as events.",
+    "A min-heap of (end, address) gives the next event."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "dv_tf_apply_parallel"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Terraform",
+    "Infrastructure as Code"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

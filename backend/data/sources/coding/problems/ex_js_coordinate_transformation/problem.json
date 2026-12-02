@@ -1,0 +1,429 @@
+{
+  "id": "ex_js_coordinate_transformation",
+  "title": "JavaScript Closures: Coordinate Transformations",
+  "kind": "function",
+  "statement": "Write higher-order functions that build 2D coordinate transformations using **closures**.\n\n1. `translate2d(dx, dy)` returns a function `(x, y) => [x + dx, y + dy]`.\n2. `scale2d(sx, sy)` returns a function `(x, y) => [x * sx, y * sy]`.\n3. `composeTransform(f, g)` returns a function `(x, y)` that applies `f` first and then `g` to the result: `g(f(x, y))`\n   (the intermediate result is an `[x, y]` pair).\n4. `memoizeTransform(f)` returns a function that remembers **only the last** call: if it is called again with the same\n   `x` and `y` as the previous call, it returns the cached result without calling `f`; otherwise it calls `f`, caches\n   the new result and returns it. Each memoized function has its own cache.\n\nReturned functions must be reusable: calling them several times must not change their behaviour.",
+  "input_format": "Implement the functions/classes described above in JavaScript (plain script, no import/export). A hidden test driver calls them; values that are undefined are reported as null.",
+  "output_format": "Return values as described; the driver checks values, object identity, thrown error classes and side effects.",
+  "constraints": "Coordinates are integers in [-10^6, 10^6].",
+  "difficulty": "easy",
+  "interview_level": "intermediate",
+  "estimated_minutes": 20,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "javascript",
+  "topics": [
+    "javascript",
+    "functional"
+  ],
+  "signature": {
+    "function": "run_case",
+    "params": [
+      {
+        "name": "task",
+        "type": "string"
+      },
+      {
+        "name": "args",
+        "type": "json"
+      }
+    ],
+    "returns": "json"
+  },
+  "languages": [
+    "javascript"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "translate",
+        [
+          3,
+          -5,
+          [
+            [
+              0,
+              0
+            ]
+          ]
+        ]
+      ],
+      "expected": [
+        [
+          3,
+          -5
+        ]
+      ],
+      "explanation": "translate2d(3, -5) moves (0, 0) to (3, -5)."
+    },
+    {
+      "args": [
+        "compose",
+        [
+          [
+            "scale",
+            3,
+            2
+          ],
+          [
+            "translate",
+            -6,
+            10
+          ],
+          [
+            0,
+            0
+          ]
+        ]
+      ],
+      "expected": [
+        -6,
+        10
+      ],
+      "explanation": "composeTransform(scaler, translator) scales first (0, 0) -> (0, 0) and then translates to (-6, 10)."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "factory_types",
+        []
+      ],
+      "expected": [
+        "function",
+        "function",
+        "function",
+        "function"
+      ]
+    },
+    {
+      "args": [
+        "translate",
+        [
+          3,
+          -5,
+          [
+            [
+              0,
+              0
+            ],
+            [
+              4,
+              5
+            ]
+          ]
+        ]
+      ],
+      "expected": [
+        [
+          3,
+          -5
+        ],
+        [
+          7,
+          0
+        ]
+      ]
+    },
+    {
+      "args": [
+        "scale",
+        [
+          4,
+          2,
+          [
+            [
+              1,
+              1
+            ]
+          ]
+        ]
+      ],
+      "expected": [
+        [
+          4,
+          2
+        ]
+      ]
+    },
+    {
+      "args": [
+        "scale",
+        [
+          4,
+          2,
+          [
+            [
+              1,
+              1
+            ],
+            [
+              -2,
+              5
+            ]
+          ]
+        ]
+      ],
+      "expected": [
+        [
+          4,
+          2
+        ],
+        [
+          -8,
+          10
+        ]
+      ]
+    },
+    {
+      "args": [
+        "compose",
+        [
+          [
+            "translate",
+            -6,
+            10
+          ],
+          [
+            "translate",
+            -6,
+            10
+          ],
+          [
+            0,
+            0
+          ]
+        ]
+      ],
+      "expected": [
+        -12,
+        20
+      ]
+    },
+    {
+      "args": [
+        "compose",
+        [
+          [
+            "scale",
+            3,
+            2
+          ],
+          [
+            "scale",
+            3,
+            2
+          ],
+          [
+            1,
+            1
+          ]
+        ]
+      ],
+      "expected": [
+        9,
+        4
+      ]
+    },
+    {
+      "args": [
+        "compose",
+        [
+          [
+            "translate",
+            -6,
+            10
+          ],
+          [
+            "scale",
+            3,
+            2
+          ],
+          [
+            0,
+            0
+          ]
+        ]
+      ],
+      "expected": [
+        -18,
+        20
+      ]
+    },
+    {
+      "args": [
+        "memoize_translate",
+        [
+          2,
+          2,
+          [
+            [
+              2,
+              2
+            ],
+            [
+              2,
+              2
+            ]
+          ]
+        ]
+      ],
+      "expected": [
+        [
+          4,
+          4
+        ],
+        [
+          4,
+          4
+        ]
+      ]
+    },
+    {
+      "args": [
+        "memoize_translate",
+        [
+          1,
+          2,
+          [
+            [
+              2,
+              2
+            ],
+            [
+              2,
+              1
+            ],
+            [
+              6,
+              6
+            ]
+          ]
+        ]
+      ],
+      "expected": [
+        [
+          3,
+          4
+        ],
+        [
+          3,
+          3
+        ],
+        [
+          7,
+          8
+        ]
+      ]
+    },
+    {
+      "args": [
+        "memoize_once",
+        [
+          [
+            5,
+            5
+          ],
+          [
+            5,
+            5
+          ]
+        ]
+      ],
+      "expected": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          1
+        ]
+      ]
+    },
+    {
+      "args": [
+        "memoize_last_only",
+        [
+          [
+            1,
+            1
+          ],
+          [
+            2,
+            2
+          ],
+          [
+            1,
+            1
+          ]
+        ]
+      ],
+      "expected": {
+        "results": [
+          [
+            2,
+            2
+          ],
+          [
+            4,
+            4
+          ],
+          [
+            2,
+            2
+          ]
+        ],
+        "calls": 3
+      }
+    },
+    {
+      "args": [
+        "memoize_independent",
+        [
+          1,
+          2
+        ]
+      ],
+      "expected": [
+        3,
+        -1
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(1) per call",
+  "reference_space_complexity": "O(1) per closure",
+  "optimal_approach": "Each factory returns an arrow function that captures its parameters. composeTransform spreads the first result into the second function: (x, y) => g(...f(x, y)). memoizeTransform keeps lastX, lastY and lastResult in the enclosing scope and compares on each call.",
+  "common_mistakes": [
+    "Composing in the wrong order (f(g(x)))",
+    "Caching every input instead of only the last one, or caching nothing",
+    "Sharing one cache between all memoized functions via module-level variables",
+    "Mutating the returned array so later calls see modified values"
+  ],
+  "hints": [
+    "Closures capture variables, not values: keep per-function state inside the factory."
+  ],
+  "source": {
+    "id": "exercism_javascript",
+    "url": "https://github.com/exercism/javascript/tree/e9f371a689e9393d0903b944da8a2d3deb4a7841/exercises/concept/coordinate-transformation",
+    "attribution": "Adapted from exercism/javascript (coordinate-transformation), Copyright (c) Exercism, MIT License.",
+    "original_id": "javascript/coordinate-transformation@e9f371a689e9393d0903b944da8a2d3deb4a7841",
+    "license_url": "https://github.com/exercism/javascript/blob/e9f371a689e9393d0903b944da8a2d3deb4a7841/LICENSE"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "JavaScript"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "external",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "javascript": "function translate2d(dx, dy) {\n  throw new Error(\"Implement the translate2d function\");\n}\n\nfunction scale2d(sx, sy) {\n  throw new Error(\"Implement the scale2d function\");\n}\n\nfunction composeTransform(f, g) {\n  throw new Error(\"Implement the composeTransform function\");\n}\n\nfunction memoizeTransform(f) {\n  throw new Error(\"Implement the memoizeTransform function\");\n}\n"
+  },
+  "drivers": {
+    "javascript": "function runCase(task, args) {\n  switch (task) {\n    case \"factory_types\":\n      return [typeof translate2d(0, 0), typeof scale2d(0, 0),\n              typeof composeTransform(translate2d(-6, 10), scale2d(3, 2)), typeof memoizeTransform(translate2d(0, 0))];\n    case \"translate\": { const t = translate2d(args[0], args[1]); return args[2].map(([x, y]) => t(x, y)); }\n    case \"scale\": { const s = scale2d(args[0], args[1]); return args[2].map(([x, y]) => s(x, y)); }\n    case \"compose\": {\n      const make = ([kind, a, b]) => (kind === \"translate\" ? translate2d(a, b) : scale2d(a, b));\n      const c = composeTransform(make(args[0]), make(args[1]));\n      return c(args[2][0], args[2][1]);\n    }\n    case \"memoize_translate\": { const m = memoizeTransform(translate2d(args[0], args[1])); return args[2].map(([x, y]) => m(x, y)); }\n    case \"memoize_once\": {\n      let first = true;\n      const fake = () => { if (first) { first = false; return [1, 1]; } return false; };\n      const m = memoizeTransform(fake);\n      return args.map(([x, y]) => m(x, y));\n    }\n    case \"memoize_last_only\": {\n      let calls = 0;\n      const doubler = (x, y) => { calls++; return [x * 2, y * 2]; };\n      const m = memoizeTransform(doubler);\n      const results = args.map(([x, y]) => m(x, y));\n      return { results, calls };\n    }\n    case \"memoize_independent\": {\n      const sum = memoizeTransform((x, y) => x + y), diff = memoizeTransform((x, y) => x - y);\n      return [sum(args[0], args[1]), diff(args[0], args[1])];\n    }\n  }\n  throw new Error(\"unknown task \" + task);\n}\n"
+  }
+}

@@ -1,0 +1,81 @@
+{
+  "id": "ml_missing_indicator_impute",
+  "title": "Mean Imputation With Missing-Value Indicators",
+  "kind": "function",
+  "statement": "`train` and `test` are numeric matrices (lists of rows with the same number of columns) where missing values\nare `null`. Fit the imputer on `train` and transform `test`:\n\n1. For each column, the fill value is the mean of its non-null **training** values; a column with no observed\n   training value is filled with `0.0`.\n2. Replace every `null` in `test` by its column's fill value.\n3. Append one **indicator column** for every column that had at least one `null` in `train` (in column order).\n   The indicator is `1.0` when the original test value was `null`, else `0.0`. Columns that were complete in\n   training get no indicator, even if the test value is missing.\n\nReturn the transformed test matrix (list of rows of floats). Do not round.",
+  "description": null,
+  "input_format": "train: (float | null)[][] (n x d); test: (float | null)[][] (m x d).",
+  "output_format": "float[][] (m x (d + number of indicator columns)); absolute tolerance 1e-9.",
+  "constraints": "1 <= n <= 10^4; 0 <= m <= 10^4; 1 <= d <= 100; |values| <= 10^6.",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 15,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "data_cleaning",
+  "topics": [
+    "data_cleaning",
+    "feature_engineering"
+  ],
+  "signature": {
+    "function": "impute_with_indicators",
+    "params": [
+      {
+        "name": "train",
+        "type": "json"
+      },
+      {
+        "name": "test",
+        "type": "json"
+      }
+    ],
+    "returns": "json"
+  },
+  "languages": [
+    "python",
+    "javascript",
+    "typescript"
+  ],
+  "comparison": {
+    "mode": "exact",
+    "abs_tol": 1e-09
+  },
+  "examples": [
+    {"args":[[[1.0,null],[3.0,4.0]],[[null,null],[5.0,6.0]]],"expected":[[2.0,4.0,1.0],[5.0,6.0,0.0]],"explanation":"Means are 2 and 4; only column 1 had a training gap, so one indicator is added: [[2, 4, 1], [5, 6, 0]]."},
+    {"args":[[[null],[null]],[[7.0],[null]]],"expected":[[7.0,0.0],[0.0,1.0]],"explanation":"Column 0 was never observed: fill 0.0, with an indicator: [[7, 0], [0, 1]]."}
+  ],
+  "tests": [
+    {"args":[[[1.0,2.0]],[]],"expected":[]},
+    {"args":[[[1.0,2.0]],[[null,null]]],"expected":[[1.0,2.0]]},
+    {"args":[[[null,1.0,null],[2.0,null,null],[4.0,3.0,null]],[[null,null,null],[1.0,1.0,1.0]]],"expected":[[3.0,2.0,0.0,1.0,1.0,1.0],[1.0,1.0,1.0,0.0,0.0,0.0]]},
+    {"args":[[[0.0],[0.0],[null]],[[null],[-3.5]]],"expected":[[0.0,1.0],[-3.5,0.0]]},
+    {"args":[[[-1.5,10.0],[2.5,null],[null,-10.0]],[[0.0,null]]],"expected":[[0.0,0.0,0.0,1.0]]},
+    {"args":[[[2.63,-2.44,null,null],[9.15,-2.56,-2.32,null],[6.65,3.96,null,null],[6.13,0.71,-2.96,null],[8.67,-2.14,-7.51,null],[6.95,-2.25,null,null],[5.17,8.32,null,null],[-0.11,null,-1.28,null],[-3.18,-3.58,null,null],[7.2,-0.25,4.73,null],[3.39,4.36,-0.22,null],[1.59,2.19,null,null],[3.38,-6.42,null,null],[4.1,null,null,null],[-1.3,-8.91,null,null],[2.12,null,null,null],[7.31,6.63,null,null],[3.88,-4.27,-9.92,null],[9.93,-7.88,1.77,null],[-7.15,0.01,-7.71,null],[1.25,-6.45,null,null],[-8.89,7.2,-7.16,null],[6.06,null,-2.96,null],[6.33,null,7.27,null],[1.79,null,null,null],[-5.66,2.28,0.19,null],[-4.82,4.93,-3.74,null],[-1.98,8.48,0.97,null],[-0.51,-2.98,null,null],[-4.1,6.29,null,null],[-8.76,5.45,-9.9,null],[2.06,-8.58,null,null],[-3.02,6.02,9.01,null],[2.35,null,-9.47,null],[1.66,-3.22,-8.73,null],[0.77,8.83,8.12,null],[1.52,-2.9,null,null],[9.63,3.06,null,null],[2.03,3.56,null,null],[-8.47,-0.67,5.94,null],[6.56,-4.27,null,null],[1.51,-0.8,2.84,null],[5.57,null,null,null],[3.3,-2.78,6.75,null],[3.6,null,null,null],[-1.94,2.68,-4.71,null],[9.04,5.96,null,null],[-7.61,null,8.97,null],[-9.73,null,null,null],[6.06,-0.55,9.54,null],[2.15,7.67,2.82,null],[7.49,-2.33,null,null],[-5.99,-3.34,-2.84,null],[-4.95,-7.18,-8.42,null],[-4.18,-1.66,null,null],[-8.39,-2.78,0.35,null],[1.18,null,null,null],[1.92,3.23,null,null],[0.14,3.72,-4.62,null],[0.27,null,5.98,null],[-8.7,-9.08,6.87,null],[-1.16,6.14,null,null],[0.12,-2.86,6.69,null],[9.9,-4.83,null,null],[9.95,9.8,null,null],[0.7,5.48,null,null],[-6.92,1.21,null,null],[8.86,4.32,3.89,null],[0.18,1.7,null,null],[-3.89,1.08,3.55,null],[3.53,-4.15,9.81,null],[-2.5,null,-9.83,null],[-6.65,7.16,-6.76,null],[2.19,-7.83,4.91,null],[4.65,null,-8.44,null],[9.2,-7.64,-3.26,null],[-3.99,0.42,null,null],[3.69,null,-1.13,null],[-9.98,-8.89,1.74,null],[7.04,-5.79,-7.18,null],[-9.91,-8.09,9.53,null],[-2.89,1.34,-8.63,null],[-0.19,4.27,null,null],[7.61,null,0.35,null],[-4.95,0.58,-3.04,null],[9.94,-7.65,0.88,null],[-8.73,-0.68,3.28,null],[8.74,-8.28,-3.69,null],[5.27,3.42,null,null],[-0.62,7.92,null,null],[5.89,3.97,-8.87,null],[-2.17,null,null,null],[6.22,-3.94,2.04,null],[-2.65,1.46,-4.01,null],[0.93,-0.89,null,null],[-4.95,null,1.96,null],[-6.91,3.05,null,null],[4.03,5.52,-1.24,null],[0.43,-4.37,null,null],[-0.21,6.99,1.61,null]],[[1.07,8.81,2.28,null],[-5.29,-4.56,null,null],[0.34,4.7,0.75,9.95],[0.73,null,-9.57,null],[2.04,7.18,null,6.4],[null,4.54,-3.2,4.65],[null,-8.77,-0.81,-6.59],[3.97,0.11,-3.45,6.73],[-0.39,-0.8,null,-5.87],[9.06,-0.63,null,1.17],[0.06,null,-4.17,-1.2],[-2.46,7.48,null,-8.35],[null,-7.15,-6.18,-7.11],[5.22,1.26,-8.18,-9.43],[null,4.31,7.07,null],[null,-4.15,null,-5.05],[7.26,-8.17,-1.99,6.63],[4.39,null,null,null],[null,null,3.38,-3.55],[null,-0.8,null,-3.09],[null,null,3.64,null],[null,-0.9,-0.07,0.95],[-8.72,1.7,4.59,-7.99],[null,3.5,null,null],[8.24,-7.1,null,null],[null,-4.57,-7.9,2.0],[-1.14,8.26,5.98,null],[null,-6.6,5.69,null],[null,null,3.11,null],[null,3.69,null,-3.23]]],"expected":[[1.07,8.81,2.28,0.0,0.0,0.0,1.0],[-5.29,-4.56,-0.4860344827586206,0.0,0.0,1.0,1.0],[0.34,4.7,0.75,9.95,0.0,0.0,0.0],[0.73,0.06432098765432097,-9.57,0.0,1.0,0.0,1.0],[2.04,7.18,-0.4860344827586206,6.4,0.0,1.0,0.0],[0.9285000000000003,4.54,-3.2,4.65,0.0,0.0,0.0],[0.9285000000000003,-8.77,-0.81,-6.59,0.0,0.0,0.0],[3.97,0.11,-3.45,6.73,0.0,0.0,0.0],[-0.39,-0.8,-0.4860344827586206,-5.87,0.0,1.0,0.0],[9.06,-0.63,-0.4860344827586206,1.17,0.0,1.0,0.0],[0.06,0.06432098765432097,-4.17,-1.2,1.0,0.0,0.0],[-2.46,7.48,-0.4860344827586206,-8.35,0.0,1.0,0.0],[0.9285000000000003,-7.15,-6.18,-7.11,0.0,0.0,0.0],[5.22,1.26,-8.18,-9.43,0.0,0.0,0.0],[0.9285000000000003,4.31,7.07,0.0,0.0,0.0,1.0],[0.9285000000000003,-4.15,-0.4860344827586206,-5.05,0.0,1.0,0.0],[7.26,-8.17,-1.99,6.63,0.0,0.0,0.0],[4.39,0.06432098765432097,-0.4860344827586206,0.0,1.0,1.0,1.0],[0.9285000000000003,0.06432098765432097,3.38,-3.55,1.0,0.0,0.0],[0.9285000000000003,-0.8,-0.4860344827586206,-3.09,0.0,1.0,0.0],[0.9285000000000003,0.06432098765432097,3.64,0.0,1.0,0.0,1.0],[0.9285000000000003,-0.9,-0.07,0.95,0.0,0.0,0.0],[-8.72,1.7,4.59,-7.99,0.0,0.0,0.0],[0.9285000000000003,3.5,-0.4860344827586206,0.0,0.0,1.0,1.0],[8.24,-7.1,-0.4860344827586206,0.0,0.0,1.0,1.0],[0.9285000000000003,-4.57,-7.9,2.0,0.0,0.0,0.0],[-1.14,8.26,5.98,0.0,0.0,0.0,1.0],[0.9285000000000003,-6.6,5.69,0.0,0.0,0.0,1.0],[0.9285000000000003,0.06432098765432097,3.11,0.0,1.0,0.0,1.0],[0.9285000000000003,3.69,-0.4860344827586206,-3.23,0.0,1.0,0.0]]}
+  ],
+  "reference_time_complexity": "O((n + m) * d)",
+  "reference_space_complexity": "O(d)",
+  "optimal_approach": "One pass over the training rows accumulates per-column sums, counts and a 'had missing' flag. Then each test row is copied with nulls replaced by the fill values, and the indicators for the flagged columns are appended in column order.",
+  "common_mistakes": [
+    "Computing means on the test data.",
+    "Treating null as 0 when computing the training mean.",
+    "Adding indicators for columns that only have missing values in the test data.",
+    "Producing NaN for an all-missing training column."
+  ],
+  "hints": [
+    "Decide the set of indicator columns from the training data before touching the test rows."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "ml_missing_indicator_impute"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Data Preprocessing",
+    "Feature Engineering"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

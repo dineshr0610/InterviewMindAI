@@ -1,0 +1,198 @@
+{
+  "id": "db_sql_accounts_without_open_tickets",
+  "title": "Enterprise Accounts With No Unresolved Tickets",
+  "kind": "sql",
+  "statement": "Customer success wants to send a satisfaction survey only to enterprise accounts that currently have no unresolved support ticket. Write one query (SQLite dialect).\n\nA ticket is unresolved when its `status` is `'open'` or `'pending'`. Tickets opened by anonymous visitors have `account_id = NULL`. Return `account_id` and `name` of every account with `plan = 'enterprise'` that has **no** unresolved ticket. Row order does not matter.",
+  "description": null,
+  "input_format": "Tables `accounts(account_id, name, plan)` and `tickets(ticket_id, account_id, status, opened_at)`.",
+  "output_format": "Columns: account_id, name. Any row order.",
+  "constraints": "At most 100000 accounts and 1000000 tickets.",
+  "difficulty": "easy",
+  "interview_level": "intermediate",
+  "estimated_minutes": 12,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "sql_subqueries",
+  "topics": [
+    "sql_subqueries",
+    "sql_joins"
+  ],
+  "sql": {
+    "schema": "CREATE TABLE accounts (\n  account_id INTEGER PRIMARY KEY,\n  name TEXT NOT NULL,\n  plan TEXT NOT NULL\n);\nCREATE TABLE tickets (\n  ticket_id INTEGER PRIMARY KEY,\n  account_id INTEGER,           -- NULL for tickets opened by anonymous visitors\n  status TEXT NOT NULL,         -- 'open', 'pending' or 'closed'\n  opened_at TEXT NOT NULL\n);"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "sql_rows",
+    "order_matters": false
+  },
+  "examples": [
+    {
+      "data": "INSERT INTO accounts (account_id, name, plan) VALUES\n  (1, 'Acme Corp', 'enterprise'),\n  (2, 'Globex', 'enterprise'),\n  (3, 'Initech', 'enterprise'),\n  (4, 'Hooli', 'team');\nINSERT INTO tickets (ticket_id, account_id, status, opened_at) VALUES\n  (10, 1, 'open', '2026-03-01'),\n  (11, 2, 'closed', '2026-03-02'),\n  (12, NULL, 'open', '2026-03-03'),\n  (13, 4, 'closed', '2026-03-04');",
+      "expected": {
+        "columns": [
+          "account_id",
+          "name"
+        ],
+        "rows": [
+          [
+            2,
+            "Globex"
+          ],
+          [
+            3,
+            "Initech"
+          ]
+        ]
+      },
+      "explanation": "Acme has an open ticket. Globex only has a closed ticket and Initech none, so both qualify. Hooli is not enterprise. The anonymous open ticket (NULL account) belongs to nobody and must not hide anyone."
+    },
+    {
+      "data": "INSERT INTO accounts (account_id, name, plan) VALUES\n  (5, 'Umbrella', 'enterprise'),\n  (6, 'Stark', 'enterprise');\nINSERT INTO tickets (ticket_id, account_id, status, opened_at) VALUES\n  (1, 5, 'pending', '2026-01-01'),\n  (2, 6, 'closed', '2026-01-01'),\n  (3, 6, 'closed', '2026-01-02');",
+      "expected": {
+        "columns": [
+          "account_id",
+          "name"
+        ],
+        "rows": [
+          [
+            6,
+            "Stark"
+          ]
+        ]
+      },
+      "explanation": "A 'pending' ticket counts as unresolved, so Umbrella is excluded; Stark only has closed tickets."
+    }
+  ],
+  "tests": [
+    {
+      "data": "INSERT INTO tickets (ticket_id, account_id, status, opened_at) VALUES\n  (1, NULL, 'open', '2026-01-01');",
+      "expected": {
+        "columns": [
+          "account_id",
+          "name"
+        ],
+        "rows": []
+      }
+    },
+    {
+      "data": "INSERT INTO accounts (account_id, name, plan) VALUES\n  (1, 'A', 'enterprise'),\n  (2, 'B', 'enterprise');\nINSERT INTO tickets (ticket_id, account_id, status, opened_at) VALUES\n  (1, NULL, 'open', '2026-01-01'),\n  (2, NULL, 'pending', '2026-01-02');",
+      "expected": {
+        "columns": [
+          "account_id",
+          "name"
+        ],
+        "rows": [
+          [
+            1,
+            "A"
+          ],
+          [
+            2,
+            "B"
+          ]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO accounts (account_id, name, plan) VALUES\n  (1, 'A', 'enterprise'),\n  (2, 'B', 'enterprise');\nINSERT INTO tickets (ticket_id, account_id, status, opened_at) VALUES\n  (1, 1, 'open', '2026-01-01'),\n  (2, 2, 'open', '2026-01-02'),\n  (3, NULL, 'closed', '2026-01-03');",
+      "expected": {
+        "columns": [
+          "account_id",
+          "name"
+        ],
+        "rows": []
+      }
+    },
+    {
+      "data": "INSERT INTO accounts (account_id, name, plan) VALUES\n  (1, 'Org 1', 'enterprise'),\n  (2, 'Org 2', 'enterprise'),\n  (3, 'Org 3', 'team'),\n  (4, 'Org 4', 'enterprise'),\n  (5, 'Org 5', 'enterprise'),\n  (6, 'Org 6', 'team'),\n  (7, 'Org 7', 'enterprise'),\n  (8, 'Org 8', 'enterprise'),\n  (9, 'Org 9', 'team'),\n  (10, 'Org 10', 'enterprise'),\n  (11, 'Org 11', 'enterprise'),\n  (12, 'Org 12', 'team'),\n  (13, 'Org 13', 'enterprise'),\n  (14, 'Org 14', 'enterprise'),\n  (15, 'Org 15', 'team'),\n  (16, 'Org 16', 'enterprise'),\n  (17, 'Org 17', 'enterprise'),\n  (18, 'Org 18', 'team'),\n  (19, 'Org 19', 'enterprise'),\n  (20, 'Org 20', 'enterprise'),\n  (21, 'Org 21', 'team'),\n  (22, 'Org 22', 'enterprise'),\n  (23, 'Org 23', 'enterprise'),\n  (24, 'Org 24', 'team');\nINSERT INTO tickets (ticket_id, account_id, status, opened_at) VALUES\n  (1, 7, 'closed', '2026-02-01'),\n  (2, 14, 'pending', '2026-02-01'),\n  (3, 21, 'closed', '2026-02-01'),\n  (4, 28, 'open', '2026-02-01'),\n  (5, NULL, 'closed', '2026-02-01'),\n  (6, 12, 'pending', '2026-02-01'),\n  (7, 19, 'closed', '2026-02-01'),\n  (8, 26, 'open', '2026-02-01'),\n  (9, 3, 'closed', '2026-02-01'),\n  (10, NULL, 'pending', '2026-02-01'),\n  (11, 17, 'closed', '2026-02-01'),\n  (12, 24, 'open', '2026-02-01'),\n  (13, 1, 'closed', '2026-02-01'),\n  (14, 8, 'pending', '2026-02-01'),\n  (15, NULL, 'closed', '2026-02-01'),\n  (16, 22, 'open', '2026-02-01'),\n  (17, 29, 'closed', '2026-02-01'),\n  (18, 6, 'pending', '2026-02-01'),\n  (19, 13, 'closed', '2026-02-01'),\n  (20, NULL, 'open', '2026-02-01'),\n  (21, 27, 'closed', '2026-02-01'),\n  (22, 4, 'pending', '2026-02-01'),\n  (23, 11, 'closed', '2026-02-01'),\n  (24, 18, 'open', '2026-02-01'),\n  (25, NULL, 'closed', '2026-02-01'),\n  (26, 2, 'pending', '2026-02-01'),\n  (27, 9, 'closed', '2026-02-01'),\n  (28, 16, 'open', '2026-02-01'),\n  (29, 23, 'closed', '2026-02-01'),\n  (30, NULL, 'pending', '2026-02-01'),\n  (31, 7, 'closed', '2026-02-01'),\n  (32, 14, 'open', '2026-02-01'),\n  (33, 21, 'closed', '2026-02-01'),\n  (34, 28, 'pending', '2026-02-01'),\n  (35, NULL, 'closed', '2026-02-01'),\n  (36, 12, 'open', '2026-02-01'),\n  (37, 19, 'closed', '2026-02-01'),\n  (38, 26, 'pending', '2026-02-01'),\n  (39, 3, 'closed', '2026-02-01');",
+      "expected": {
+        "columns": [
+          "account_id",
+          "name"
+        ],
+        "rows": [
+          [
+            1,
+            "Org 1"
+          ],
+          [
+            5,
+            "Org 5"
+          ],
+          [
+            7,
+            "Org 7"
+          ],
+          [
+            10,
+            "Org 10"
+          ],
+          [
+            11,
+            "Org 11"
+          ],
+          [
+            13,
+            "Org 13"
+          ],
+          [
+            17,
+            "Org 17"
+          ],
+          [
+            19,
+            "Org 19"
+          ],
+          [
+            20,
+            "Org 20"
+          ],
+          [
+            23,
+            "Org 23"
+          ]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO accounts (account_id, name, plan) VALUES\n  (1, 'Solo', 'enterprise');",
+      "expected": {
+        "columns": [
+          "account_id",
+          "name"
+        ],
+        "rows": [
+          [
+            1,
+            "Solo"
+          ]
+        ]
+      }
+    }
+  ],
+  "reference_time_complexity": "O(a + t)",
+  "reference_space_complexity": "O(t) for the hash/index lookup",
+  "optimal_approach": "Use an anti-join with NOT EXISTS (correlated on account_id and the unresolved statuses) or a LEFT JOIN ... WHERE t.ticket_id IS NULL with the status filter inside the ON clause. Both are NULL-safe. `account_id NOT IN (SELECT account_id FROM tickets ...)` is wrong here: as soon as the subquery returns a NULL, `x NOT IN (..., NULL)` is never true and the result is empty.",
+  "common_mistakes": [
+    "`NOT IN` against a subquery that can return NULL, which returns no rows at all.",
+    "Putting the status filter in WHERE after a LEFT JOIN, which drops accounts that only have closed tickets.",
+    "Treating 'pending' as resolved.",
+    "Forgetting the enterprise filter."
+  ],
+  "hints": [
+    "What is `3 NOT IN (1, NULL)`?"
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "db_sql_accounts_without_open_tickets"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "SQL"
+  ],
+  "exercise_type": "sql",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

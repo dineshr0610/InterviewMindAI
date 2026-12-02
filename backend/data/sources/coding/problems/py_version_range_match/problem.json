@@ -1,0 +1,555 @@
+{
+  "id": "py_version_range_match",
+  "title": "Resolve Version Range Specifiers",
+  "kind": "function",
+  "statement": "A package manager must decide which published versions satisfy a requirement specifier. Versions are\n`MAJOR.MINOR.PATCH` (non-negative integers, no pre-releases). Write `matching_versions(versions, spec)` returning the\nversions that satisfy `spec`, sorted ascending by numeric precedence (`1.10.0 > 1.9.9`).\n\nSpecifier grammar:\n\n- `spec` is one or more **alternatives** separated by `||`; a version matches if it matches any alternative.\n- An alternative is one or more **clauses** separated by `,`; all clauses must match. Spaces around tokens are ignored.\n- A **partial version** `X` or `X.Y` is padded with zeros (`1.2` means `1.2.0`) except where noted.\n- Clauses:\n  - `>=V`, `<=V`, `>V`, `<V` — numeric comparison;\n  - `==V` — equality; `==X.*` / `==X.Y.*` match every version with that prefix;\n  - `!=V` — inequality (also accepts the `.*` prefix form, meaning \"not in that prefix\");\n  - `~=X.Y` — compatible release: `>=X.Y.0` and same `X`; `~=X.Y.Z` — `>=X.Y.Z` and same `X.Y`\n    (`~=X` with a single component is invalid);\n  - `^X.Y.Z` (full version required) — `>=X.Y.Z` and below the next breaking version: `<(X+1).0.0` if `X > 0`,\n    `<0.(Y+1).0` if `X == 0 and Y > 0`, `<0.0.(Z+1)` if `X == Y == 0`;\n  - `~X.Y.Z` (full version required) — `>=X.Y.Z` and `<X.(Y+1).0`;\n  - a bare version `V` means `==V`.\n- If the specifier is malformed (empty clause, unknown operator, non-numeric component, more than 3 components, a\n  partial version where a full one is required, `*` anywhere other than after `==`/`!=`), return `[\"invalid\"]`.\n",
+  "description": null,
+  "input_format": "versions: list of distinct version strings; spec: specifier string",
+  "output_format": "list of matching version strings in ascending order, or [\"invalid\"]",
+  "constraints": "0 <= len(versions) <= 2000; spec length <= 200; components <= 10^6",
+  "difficulty": "medium",
+  "interview_level": "advanced",
+  "estimated_minutes": 45,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "versioning",
+  "topics": [
+    "versioning",
+    "strings",
+    "sorting"
+  ],
+  "signature": {
+    "function": "matching_versions",
+    "params": [
+      {
+        "name": "versions",
+        "type": "string[]"
+      },
+      {
+        "name": "spec",
+        "type": "string"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "python",
+    "javascript"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "0.0.3",
+          "0.0.4",
+          "0.1.0",
+          "0.1.7",
+          "0.2.0",
+          "1.0.0",
+          "1.2.0",
+          "1.2.3",
+          "1.2.9",
+          "1.3.0",
+          "1.9.9",
+          "1.10.0",
+          "2.0.0",
+          "2.0.1",
+          "3.1.4"
+        ],
+        ">=1.2, <2"
+      ],
+      "expected": [
+        "1.2.0",
+        "1.2.3",
+        "1.2.9",
+        "1.3.0",
+        "1.9.9",
+        "1.10.0"
+      ],
+      "explanation": "Partial versions are padded: >=1.2.0 and <2.0.0. Sorting is numeric, so 1.10.0 comes after 1.9.9."
+    },
+    {
+      "args": [
+        [
+          "0.0.3",
+          "0.0.4",
+          "0.1.0",
+          "0.1.7",
+          "0.2.0",
+          "1.0.0",
+          "1.2.0",
+          "1.2.3",
+          "1.2.9",
+          "1.3.0",
+          "1.9.9",
+          "1.10.0",
+          "2.0.0",
+          "2.0.1",
+          "3.1.4"
+        ],
+        "^0.1.0 || ~=1.2.3"
+      ],
+      "expected": [
+        "0.1.0",
+        "0.1.7",
+        "1.2.3",
+        "1.2.9"
+      ],
+      "explanation": "^0.1.0 allows >=0.1.0,<0.2.0. ~=1.2.3 means >=1.2.3 with the same 1.2 prefix."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          "0.0.3",
+          "0.0.4",
+          "0.1.0",
+          "0.1.7",
+          "0.2.0",
+          "1.0.0",
+          "1.2.0",
+          "1.2.3",
+          "1.2.9",
+          "1.3.0",
+          "1.9.9",
+          "1.10.0",
+          "2.0.0",
+          "2.0.1",
+          "3.1.4"
+        ],
+        "~=1.2"
+      ],
+      "expected": [
+        "1.2.0",
+        "1.2.3",
+        "1.2.9",
+        "1.3.0",
+        "1.9.9",
+        "1.10.0"
+      ]
+    },
+    {
+      "args": [
+        [
+          "0.0.3",
+          "0.0.4",
+          "0.1.0",
+          "0.1.7",
+          "0.2.0",
+          "1.0.0",
+          "1.2.0",
+          "1.2.3",
+          "1.2.9",
+          "1.3.0",
+          "1.9.9",
+          "1.10.0",
+          "2.0.0",
+          "2.0.1",
+          "3.1.4"
+        ],
+        "^1.2.3"
+      ],
+      "expected": [
+        "1.2.3",
+        "1.2.9",
+        "1.3.0",
+        "1.9.9",
+        "1.10.0"
+      ]
+    },
+    {
+      "args": [
+        [
+          "0.0.3",
+          "0.0.4",
+          "0.1.0",
+          "0.1.7",
+          "0.2.0",
+          "1.0.0",
+          "1.2.0",
+          "1.2.3",
+          "1.2.9",
+          "1.3.0",
+          "1.9.9",
+          "1.10.0",
+          "2.0.0",
+          "2.0.1",
+          "3.1.4"
+        ],
+        "^0.0.3"
+      ],
+      "expected": [
+        "0.0.3"
+      ]
+    },
+    {
+      "args": [
+        [
+          "0.0.3",
+          "0.0.4",
+          "0.1.0",
+          "0.1.7",
+          "0.2.0",
+          "1.0.0",
+          "1.2.0",
+          "1.2.3",
+          "1.2.9",
+          "1.3.0",
+          "1.9.9",
+          "1.10.0",
+          "2.0.0",
+          "2.0.1",
+          "3.1.4"
+        ],
+        "~1.2.0"
+      ],
+      "expected": [
+        "1.2.0",
+        "1.2.3",
+        "1.2.9"
+      ]
+    },
+    {
+      "args": [
+        [
+          "0.0.3",
+          "0.0.4",
+          "0.1.0",
+          "0.1.7",
+          "0.2.0",
+          "1.0.0",
+          "1.2.0",
+          "1.2.3",
+          "1.2.9",
+          "1.3.0",
+          "1.9.9",
+          "1.10.0",
+          "2.0.0",
+          "2.0.1",
+          "3.1.4"
+        ],
+        "==1.*, !=1.2.*"
+      ],
+      "expected": [
+        "1.0.0",
+        "1.3.0",
+        "1.9.9",
+        "1.10.0"
+      ]
+    },
+    {
+      "args": [
+        [
+          "0.0.3",
+          "0.0.4",
+          "0.1.0",
+          "0.1.7",
+          "0.2.0",
+          "1.0.0",
+          "1.2.0",
+          "1.2.3",
+          "1.2.9",
+          "1.3.0",
+          "1.9.9",
+          "1.10.0",
+          "2.0.0",
+          "2.0.1",
+          "3.1.4"
+        ],
+        "  > 1.9.9 ,< 3  ||  ==0.0.4 "
+      ],
+      "expected": [
+        "0.0.4",
+        "1.10.0",
+        "2.0.0",
+        "2.0.1"
+      ]
+    },
+    {
+      "args": [
+        [
+          "0.0.3",
+          "0.0.4",
+          "0.1.0",
+          "0.1.7",
+          "0.2.0",
+          "1.0.0",
+          "1.2.0",
+          "1.2.3",
+          "1.2.9",
+          "1.3.0",
+          "1.9.9",
+          "1.10.0",
+          "2.0.0",
+          "2.0.1",
+          "3.1.4"
+        ],
+        "1.2.3"
+      ],
+      "expected": [
+        "1.2.3"
+      ]
+    },
+    {
+      "args": [
+        [
+          "0.0.3",
+          "0.0.4",
+          "0.1.0",
+          "0.1.7",
+          "0.2.0",
+          "1.0.0",
+          "1.2.0",
+          "1.2.3",
+          "1.2.9",
+          "1.3.0",
+          "1.9.9",
+          "1.10.0",
+          "2.0.0",
+          "2.0.1",
+          "3.1.4"
+        ],
+        "!=2.0.0, >=2"
+      ],
+      "expected": [
+        "2.0.1",
+        "3.1.4"
+      ]
+    },
+    {
+      "args": [
+        [
+          "0.0.3",
+          "0.0.4",
+          "0.1.0",
+          "0.1.7",
+          "0.2.0",
+          "1.0.0",
+          "1.2.0",
+          "1.2.3",
+          "1.2.9",
+          "1.3.0",
+          "1.9.9",
+          "1.10.0",
+          "2.0.0",
+          "2.0.1",
+          "3.1.4"
+        ],
+        "^1.2"
+      ],
+      "expected": [
+        "invalid"
+      ]
+    },
+    {
+      "args": [
+        [
+          "0.0.3",
+          "0.0.4",
+          "0.1.0",
+          "0.1.7",
+          "0.2.0",
+          "1.0.0",
+          "1.2.0",
+          "1.2.3",
+          "1.2.9",
+          "1.3.0",
+          "1.9.9",
+          "1.10.0",
+          "2.0.0",
+          "2.0.1",
+          "3.1.4"
+        ],
+        "~=1"
+      ],
+      "expected": [
+        "invalid"
+      ]
+    },
+    {
+      "args": [
+        [
+          "0.0.3",
+          "0.0.4",
+          "0.1.0",
+          "0.1.7",
+          "0.2.0",
+          "1.0.0",
+          "1.2.0",
+          "1.2.3",
+          "1.2.9",
+          "1.3.0",
+          "1.9.9",
+          "1.10.0",
+          "2.0.0",
+          "2.0.1",
+          "3.1.4"
+        ],
+        ">=1.2.3.4"
+      ],
+      "expected": [
+        "invalid"
+      ]
+    },
+    {
+      "args": [
+        [
+          "0.0.3",
+          "0.0.4",
+          "0.1.0",
+          "0.1.7",
+          "0.2.0",
+          "1.0.0",
+          "1.2.0",
+          "1.2.3",
+          "1.2.9",
+          "1.3.0",
+          "1.9.9",
+          "1.10.0",
+          "2.0.0",
+          "2.0.1",
+          "3.1.4"
+        ],
+        ">=1.2,"
+      ],
+      "expected": [
+        "invalid"
+      ]
+    },
+    {
+      "args": [
+        [
+          "0.0.3",
+          "0.0.4",
+          "0.1.0",
+          "0.1.7",
+          "0.2.0",
+          "1.0.0",
+          "1.2.0",
+          "1.2.3",
+          "1.2.9",
+          "1.3.0",
+          "1.9.9",
+          "1.10.0",
+          "2.0.0",
+          "2.0.1",
+          "3.1.4"
+        ],
+        "=>1.0"
+      ],
+      "expected": [
+        "invalid"
+      ]
+    },
+    {
+      "args": [
+        [
+          "0.0.3",
+          "0.0.4",
+          "0.1.0",
+          "0.1.7",
+          "0.2.0",
+          "1.0.0",
+          "1.2.0",
+          "1.2.3",
+          "1.2.9",
+          "1.3.0",
+          "1.9.9",
+          "1.10.0",
+          "2.0.0",
+          "2.0.1",
+          "3.1.4"
+        ],
+        ">=1.*"
+      ],
+      "expected": [
+        "invalid"
+      ]
+    },
+    {
+      "args": [
+        [],
+        ">=0"
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        [
+          "0.0.3",
+          "0.0.4",
+          "0.1.0",
+          "0.1.7",
+          "0.2.0",
+          "1.0.0",
+          "1.2.0",
+          "1.2.3",
+          "1.2.9",
+          "1.3.0",
+          "1.9.9",
+          "1.10.0",
+          "2.0.0",
+          "2.0.1",
+          "3.1.4"
+        ],
+        "<0.0.1 || >100"
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        [
+          "0.0.3",
+          "0.0.4",
+          "0.1.0",
+          "0.1.7",
+          "0.2.0",
+          "1.0.0",
+          "1.2.0",
+          "1.2.3",
+          "1.2.9",
+          "1.3.0",
+          "1.9.9",
+          "1.10.0",
+          "2.0.0",
+          "2.0.1",
+          "3.1.4"
+        ],
+        "|| >=1"
+      ],
+      "expected": [
+        "invalid"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(V * C) for V versions and C clauses (plus O(V log V) to sort)",
+  "reference_space_complexity": "O(V + C)",
+  "optimal_approach": "Parse first, evaluate second. Split on '||', then on ',', strip each clause and match its operator with the longest-first list (>=, <=, ~=, ==, !=, >, <, ^, ~, bare). Convert each clause into a predicate on (major, minor, patch) tuples: comparisons on zero-padded tuples, prefix tests for wildcards, and ranges (lower bound inclusive, upper bound exclusive) for ~=, ^ and ~. Any parse failure returns ['invalid'] before touching the versions. Finally filter the versions and sort by their tuple.",
+  "common_mistakes": [
+    "Comparing versions as strings, so 1.10.0 sorts before 1.9.0.",
+    "Treating ~= like npm's ~ (it fixes the major version for ~=X.Y).",
+    "Getting the caret upper bound wrong for 0.x and 0.0.x versions.",
+    "Splitting on '|' instead of '||' or ignoring spaces around operators.",
+    "Accepting malformed specifiers such as '>=1.2.3.4', '>=a' or '^1.2'."
+  ],
+  "hints": [
+    "Represent every version as a 3-tuple of ints; ranges become lo <= v < hi."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "py_version_range_match"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Dependency Management"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

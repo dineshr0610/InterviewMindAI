@@ -1,0 +1,81 @@
+{
+  "id": "sql_orphan_order_items",
+  "title": "Find Orphaned Order Items",
+  "kind": "sql",
+  "statement": "Before adding the missing foreign keys to `order_items`, the team must clean up rows that would violate them. Return every order item whose `order_id` has no matching row in `orders` and/or whose `product_id` has no matching row in `products`, with a `problem` label:\n\n- `'missing_order'` - only the order is missing\n- `'missing_product'` - only the product is missing\n- `'missing_both'` - both are missing\n\nReturn the columns `item_id`, `problem`, in that order. Row order does not matter.",
+  "description": null,
+  "input_format": "Tables `orders(order_id, placed_at)`, `products(product_id, sku)`, `order_items(item_id, order_id, product_id, quantity)`.",
+  "output_format": "Columns: item_id, problem. Any row order.",
+  "constraints": "At most 50000 rows per table. Key columns are never NULL.",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 10,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "sql_joins",
+  "topics": ["sql_joins", "sql_basics"],
+  "sql": {
+    "schema": "-- Legacy schema: the foreign keys were never declared, so the database did not enforce them.\nCREATE TABLE orders (\n  order_id INTEGER PRIMARY KEY,\n  placed_at TEXT NOT NULL\n);\nCREATE TABLE products (\n  product_id INTEGER PRIMARY KEY,\n  sku TEXT NOT NULL\n);\nCREATE TABLE order_items (\n  item_id INTEGER PRIMARY KEY,\n  order_id INTEGER NOT NULL,     -- should reference orders.order_id\n  product_id INTEGER NOT NULL,   -- should reference products.product_id\n  quantity INTEGER NOT NULL\n);"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "sql_rows",
+    "order_matters": false
+  },
+  "examples": [
+    {
+      "data": "INSERT INTO orders (order_id, placed_at) VALUES\n  (1, '2026-01-01'),\n  (2, '2026-01-02');\nINSERT INTO products (product_id, sku) VALUES\n  (10, 'SKU-10'),\n  (11, 'SKU-11');\nINSERT INTO order_items (item_id, order_id, product_id, quantity) VALUES\n  (100, 1, 10, 1),\n  (101, 3, 10, 2),\n  (102, 2, 99, 1),\n  (103, 4, 98, 5);",
+      "expected": {
+        "columns": ["item_id", "problem"],
+        "rows": [[101, "missing_order"], [102, "missing_product"], [103, "missing_both"]]
+      },
+      "explanation": "Item 100 is valid. Item 101 references order 3, which does not exist. Item 102 references product 99, which does not exist. Item 103 references neither an existing order nor an existing product."
+    }
+  ],
+  "tests": [
+    {
+      "data": "INSERT INTO orders (order_id, placed_at) VALUES\n  (1, '2026-02-01');\nINSERT INTO products (product_id, sku) VALUES\n  (1, 'A');\nINSERT INTO order_items (item_id, order_id, product_id, quantity) VALUES\n  (1, 1, 1, 1),\n  (2, 1, 1, 3);",
+      "expected": {
+        "columns": ["item_id", "problem"],
+        "rows": []
+      }
+    },
+    {
+      "data": "INSERT INTO order_items (item_id, order_id, product_id, quantity) VALUES\n  (1, 1, 1, 1),\n  (2, 2, 2, 2);",
+      "expected": {
+        "columns": ["item_id", "problem"],
+        "rows": [[1, "missing_both"], [2, "missing_both"]]
+      }
+    },
+    {
+      "data": "INSERT INTO orders (order_id, placed_at) VALUES\n  (5, '2026-03-01'),\n  (6, '2026-03-02');\nINSERT INTO order_items (item_id, order_id, product_id, quantity) VALUES\n  (1, 5, 1, 1),\n  (2, 7, 1, 1);",
+      "expected": {
+        "columns": ["item_id", "problem"],
+        "rows": [[1, "missing_product"], [2, "missing_both"]]
+      }
+    },
+    {
+      "data": "INSERT INTO products (product_id, sku) VALUES\n  (1, 'X'),\n  (2, 'Y');\nINSERT INTO order_items (item_id, order_id, product_id, quantity) VALUES\n  (1, 1, 1, 1),\n  (2, 1, 2, 1),\n  (3, 1, 3, 1);",
+      "expected": {
+        "columns": ["item_id", "problem"],
+        "rows": [[1, "missing_order"], [2, "missing_order"], [3, "missing_both"]]
+      }
+    }
+  ],
+  "reference_time_complexity": "O(n) with primary-key lookups",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "LEFT JOIN order_items to orders and to products on their keys. A NULL on the joined side means the reference is dangling. Keep rows where either joined key IS NULL and label them with a CASE expression that checks the 'both' case first. NOT EXISTS subqueries are an equivalent formulation.",
+  "common_mistakes": ["Using INNER JOINs, which hide exactly the rows you are looking for.", "Ordering the CASE branches so that 'missing_both' rows are labelled as only one of the problems.", "Testing a non-key column of the joined table for NULL when that column could legitimately be NULL.", "Returning duplicate items by joining to a non-unique column."],
+  "hints": ["An outer join produces NULLs exactly where the reference is broken."],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "sql_orphan_order_items"
+  },
+  "version": "1.0.1",
+  "skills": ["SQL"],
+  "exercise_type": "sql",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

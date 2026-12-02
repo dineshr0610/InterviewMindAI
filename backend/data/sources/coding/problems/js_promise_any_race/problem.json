@@ -1,0 +1,397 @@
+{
+  "id": "js_promise_any_race",
+  "title": "Implement Promise.any and Promise.race",
+  "kind": "function",
+  "statement": "Implement `promiseAny(iterable)` and `promiseRace(iterable)` with the behaviour of `Promise.any` and `Promise.race`. **`Promise.all`, `Promise.allSettled`, `Promise.any` and `Promise.race` are disabled while the hidden tests run.**\n\n- Both accept any iterable of promises, thenables or plain values (plain values count as already fulfilled) and return a promise immediately.\n- `promiseAny` fulfils with the value of the **first item to fulfil** (in time). If **every** item rejects, it rejects with an `AggregateError` whose `errors` array holds the rejection reasons **in input order** and whose message is `\"All promises were rejected\"`. An empty iterable rejects immediately with such an `AggregateError` (with `errors = []`).\n- `promiseRace` settles like the **first item to settle** (fulfil or reject). An empty iterable gives a promise that stays pending forever.\n- When several items settle in the same step, the one that comes first in the input wins (this is what attaching handlers in input order gives you).\n\nThe hidden driver uses the same item specs as the previous exercise: `\"v:x\"`, `\"ok:k:x\"` (fulfilled with x at step k), `\"err:k:r\"` (rejected with `Error(r)` at step k) and `\"then:k:x\"` (a thenable fulfilled at step k), runs the steps in order and reports what each combinator settled with and at which step.",
+  "description": null,
+  "input_format": "items: list of item specs",
+  "output_format": "list of two strings: the outcome of promiseAny and of promiseRace",
+  "constraints": "0 <= len(items) <= 1000; steps are integers 1..1000",
+  "difficulty": "easy",
+  "interview_level": "intermediate",
+  "estimated_minutes": 25,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "async_programming",
+  "topics": [
+    "async_programming",
+    "javascript"
+  ],
+  "signature": {
+    "function": "run_any_race",
+    "params": [
+      {
+        "name": "items",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "javascript",
+    "typescript"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "err:1:a",
+          "ok:3:b",
+          "ok:2:c"
+        ]
+      ],
+      "expected": [
+        "any fulfilled@2 c",
+        "race rejected@1 a"
+      ],
+      "explanation": "`promiseAny` ignores the rejection at step 1 and fulfils with `c` at step 2; `promiseRace` already rejected at step 1."
+    },
+    {
+      "args": [
+        [
+          "err:2:x",
+          "err:1:y"
+        ]
+      ],
+      "expected": [
+        "any rejected@2 AggregateError 'All promises were rejected' [x,y]",
+        "race rejected@1 y"
+      ],
+      "explanation": "Everything rejects: the AggregateError lists `x, y` in input order although `y` rejected first."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        []
+      ],
+      "expected": [
+        "any rejected@0 AggregateError 'All promises were rejected' []",
+        "race pending"
+      ]
+    },
+    {
+      "args": [
+        [
+          "v:1",
+          "ok:1:2"
+        ]
+      ],
+      "expected": [
+        "any fulfilled@0 1",
+        "race fulfilled@0 1"
+      ]
+    },
+    {
+      "args": [
+        [
+          "ok:2:late",
+          "then:1:thenable"
+        ]
+      ],
+      "expected": [
+        "any fulfilled@1 thenable",
+        "race fulfilled@1 thenable"
+      ]
+    },
+    {
+      "args": [
+        [
+          "err:3:p",
+          "err:3:q",
+          "err:3:r"
+        ]
+      ],
+      "expected": [
+        "any rejected@3 AggregateError 'All promises were rejected' [p,q,r]",
+        "race rejected@3 p"
+      ]
+    },
+    {
+      "args": [
+        [
+          "ok:4:a",
+          "err:4:b"
+        ]
+      ],
+      "expected": [
+        "any fulfilled@4 a",
+        "race fulfilled@4 a"
+      ]
+    },
+    {
+      "args": [
+        [
+          "err:4:b",
+          "ok:4:a"
+        ]
+      ],
+      "expected": [
+        "any fulfilled@4 a",
+        "race rejected@4 b"
+      ]
+    },
+    {
+      "args": [
+        [
+          "err:1:e1",
+          "then:2:t",
+          "err:3:e3"
+        ]
+      ],
+      "expected": [
+        "any fulfilled@2 t",
+        "race rejected@1 e1"
+      ]
+    },
+    {
+      "args": [
+        [
+          "err:1:e0",
+          "err:14:e1",
+          "err:27:e2",
+          "err:40:e3",
+          "err:53:e4",
+          "err:6:e5",
+          "err:19:e6",
+          "err:32:e7",
+          "err:45:e8",
+          "err:58:e9",
+          "err:11:e10",
+          "err:24:e11",
+          "err:37:e12",
+          "err:50:e13",
+          "err:3:e14",
+          "err:16:e15",
+          "err:29:e16",
+          "err:42:e17",
+          "err:55:e18",
+          "err:8:e19",
+          "err:21:e20",
+          "err:34:e21",
+          "err:47:e22",
+          "err:60:e23",
+          "err:13:e24",
+          "err:26:e25",
+          "err:39:e26",
+          "err:52:e27",
+          "err:5:e28",
+          "err:18:e29",
+          "err:31:e30",
+          "err:44:e31",
+          "err:57:e32",
+          "err:10:e33",
+          "err:23:e34",
+          "err:36:e35",
+          "err:49:e36",
+          "err:2:e37",
+          "err:15:e38",
+          "err:28:e39",
+          "err:41:e40",
+          "err:54:e41",
+          "err:7:e42",
+          "err:20:e43",
+          "err:33:e44",
+          "err:46:e45",
+          "err:59:e46",
+          "err:12:e47",
+          "err:25:e48",
+          "err:38:e49",
+          "err:51:e50",
+          "err:4:e51",
+          "err:17:e52",
+          "err:30:e53",
+          "err:43:e54",
+          "err:56:e55",
+          "err:9:e56",
+          "err:22:e57",
+          "err:35:e58",
+          "err:48:e59",
+          "err:1:e60",
+          "err:14:e61",
+          "err:27:e62",
+          "err:40:e63",
+          "err:53:e64",
+          "err:6:e65",
+          "err:19:e66",
+          "err:32:e67",
+          "err:45:e68",
+          "err:58:e69",
+          "err:11:e70",
+          "err:24:e71",
+          "err:37:e72",
+          "err:50:e73",
+          "err:3:e74",
+          "err:16:e75",
+          "err:29:e76",
+          "err:42:e77",
+          "err:55:e78",
+          "err:8:e79",
+          "err:21:e80",
+          "err:34:e81",
+          "err:47:e82",
+          "err:60:e83",
+          "err:13:e84",
+          "err:26:e85",
+          "err:39:e86",
+          "err:52:e87",
+          "err:5:e88",
+          "err:18:e89",
+          "err:31:e90",
+          "err:44:e91",
+          "err:57:e92",
+          "err:10:e93",
+          "err:23:e94",
+          "err:36:e95",
+          "err:49:e96",
+          "err:2:e97",
+          "err:15:e98",
+          "err:28:e99",
+          "err:41:e100",
+          "err:54:e101",
+          "err:7:e102",
+          "err:20:e103",
+          "err:33:e104",
+          "err:46:e105",
+          "err:59:e106",
+          "err:12:e107",
+          "err:25:e108",
+          "err:38:e109",
+          "err:51:e110",
+          "err:4:e111",
+          "err:17:e112",
+          "err:30:e113",
+          "err:43:e114",
+          "err:56:e115",
+          "err:9:e116",
+          "err:22:e117",
+          "err:35:e118",
+          "err:48:e119",
+          "err:1:e120",
+          "err:14:e121",
+          "err:27:e122",
+          "err:40:e123",
+          "err:53:e124",
+          "err:6:e125",
+          "err:19:e126",
+          "err:32:e127",
+          "err:45:e128",
+          "err:58:e129",
+          "err:11:e130",
+          "err:24:e131",
+          "err:37:e132",
+          "err:50:e133",
+          "err:3:e134",
+          "err:16:e135",
+          "err:29:e136",
+          "err:42:e137",
+          "err:55:e138",
+          "err:8:e139",
+          "err:21:e140",
+          "err:34:e141",
+          "err:47:e142",
+          "err:60:e143",
+          "err:13:e144",
+          "err:26:e145",
+          "err:39:e146",
+          "err:52:e147",
+          "err:5:e148",
+          "err:18:e149",
+          "ok:61:winner"
+        ]
+      ],
+      "expected": [
+        "any fulfilled@61 winner",
+        "race rejected@1 e0"
+      ]
+    },
+    {
+      "args": [
+        [
+          "err:1:e0",
+          "err:12:e1",
+          "err:23:e2",
+          "err:4:e3",
+          "err:15:e4",
+          "err:26:e5",
+          "err:7:e6",
+          "err:18:e7",
+          "err:29:e8",
+          "err:10:e9",
+          "err:21:e10",
+          "err:2:e11",
+          "err:13:e12",
+          "err:24:e13",
+          "err:5:e14",
+          "err:16:e15",
+          "err:27:e16",
+          "err:8:e17",
+          "err:19:e18",
+          "err:30:e19",
+          "err:11:e20",
+          "err:22:e21",
+          "err:3:e22",
+          "err:14:e23",
+          "err:25:e24",
+          "err:6:e25",
+          "err:17:e26",
+          "err:28:e27",
+          "err:9:e28",
+          "err:20:e29",
+          "err:1:e30",
+          "err:12:e31",
+          "err:23:e32",
+          "err:4:e33",
+          "err:15:e34",
+          "err:26:e35",
+          "err:7:e36",
+          "err:18:e37",
+          "err:29:e38",
+          "err:10:e39"
+        ]
+      ],
+      "expected": [
+        "any rejected@30 AggregateError 'All promises were rejected' [e0,e1,e2,e3,e4,e5,...(40)]",
+        "race rejected@1 e0"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(n)",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "For race, wrap each item with Promise.resolve(item).then(resolve, reject) inside one new Promise; the first call wins because a promise settles only once. For any, keep an errors array indexed by input position and a counter of pending items: the first fulfilment resolves, and when the last rejection arrives reject with new AggregateError(errors, 'All promises were rejected'). Check for an empty iterable up front.",
+  "common_mistakes": [
+    "Collecting errors in rejection order instead of input order.",
+    "Rejecting promiseAny on the first rejection.",
+    "Resolving promiseRace with undefined for an empty iterable instead of staying pending.",
+    "Throwing a plain Error instead of an AggregateError with an errors array.",
+    "Calling .then directly on plain values."
+  ],
+  "hints": [
+    "AggregateError is a built-in: new AggregateError(errors, message)."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "js_promise_any_race"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Promises",
+    "Asynchronous JavaScript"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "drivers": {
+    "javascript": "async function runAnyRace(items) {\n  const saved = { all: Promise.all, allSettled: Promise.allSettled, any: Promise.any, race: Promise.race };\n  const disabled = () => { throw new Error(\"disabled\"); };\n  Promise.all = Promise.allSettled = Promise.any = Promise.race = disabled;\n  const tick = () => new Promise((r) => setImmediate(r));\n  try {\n    const triggers = new Map();\n    const at = (k, fn) => { if (!triggers.has(k)) triggers.set(k, []); triggers.get(k).push(fn); };\n    let maxStep = 0;\n    const made = items.map((spec) => {\n      const [kind, a, b] = spec.split(\":\");\n      if (kind === \"v\") return isNaN(Number(a)) ? a : Number(a);\n      const k = Number(a);\n      maxStep = Math.max(maxStep, k);\n      if (kind === \"ok\") return new Promise((res) => at(k, () => res(b)));\n      if (kind === \"err\") { const p = new Promise((_, rej) => at(k, () => rej(new Error(b)))); p.catch(() => {}); return p; }\n      if (kind === \"then\") {\n        const cbs = [];\n        let done = false;\n        at(k, () => { done = true; for (const cb of cbs) cb(b); });\n        return { then(onFul) { if (done) onFul(b); else cbs.push(onFul); } };\n      }\n      throw new Error(\"bad spec \" + spec);\n    });\n    let step = 0;\n    let anyOut = \"any pending\", raceOut = \"race pending\";\n    const pa = promiseAny(made);\n    const pr = promiseRace(made);\n    const isP = pa instanceof Promise && pr instanceof Promise;\n    pa.then((v) => { anyOut = \"any fulfilled@\" + step + \" \" + v; }, (e) => {\n      const msgs = e && Array.isArray(e.errors) ? e.errors.map((x) => x && x.message) : null;\n      const shown = msgs && msgs.length > 12 ? msgs.slice(0, 6).join(\",\") + \",...(\" + msgs.length + \")\" : msgs && msgs.join(\",\");\n      anyOut = \"any rejected@\" + step + \" \" + (e instanceof AggregateError ? \"AggregateError\" : e && e.name) + \" '\" + (e && e.message) + \"' [\" + shown + \"]\";\n    });\n    pr.then((v) => { raceOut = \"race fulfilled@\" + step + \" \" + v; }, (e) => { raceOut = \"race rejected@\" + step + \" \" + (e && e.message); });\n    for (let i = 0; i < 3; i++) await tick();\n    for (step = 1; step <= maxStep; step++) {\n      for (const fn of triggers.get(step) || []) fn();\n      for (let i = 0; i < 3; i++) await tick();\n    }\n    return [(isP ? \"\" : \"not a Promise; \") + anyOut, raceOut];\n  } finally {\n    Object.assign(Promise, saved);\n  }\n}\n",
+    "typescript": "async function runAnyRace(items) {\n  const saved = { all: Promise.all, allSettled: Promise.allSettled, any: Promise.any, race: Promise.race };\n  const disabled = () => { throw new Error(\"disabled\"); };\n  Promise.all = Promise.allSettled = Promise.any = Promise.race = disabled;\n  const tick = () => new Promise((r) => setImmediate(r));\n  try {\n    const triggers = new Map();\n    const at = (k, fn) => { if (!triggers.has(k)) triggers.set(k, []); triggers.get(k).push(fn); };\n    let maxStep = 0;\n    const made = items.map((spec) => {\n      const [kind, a, b] = spec.split(\":\");\n      if (kind === \"v\") return isNaN(Number(a)) ? a : Number(a);\n      const k = Number(a);\n      maxStep = Math.max(maxStep, k);\n      if (kind === \"ok\") return new Promise((res) => at(k, () => res(b)));\n      if (kind === \"err\") { const p = new Promise((_, rej) => at(k, () => rej(new Error(b)))); p.catch(() => {}); return p; }\n      if (kind === \"then\") {\n        const cbs = [];\n        let done = false;\n        at(k, () => { done = true; for (const cb of cbs) cb(b); });\n        return { then(onFul) { if (done) onFul(b); else cbs.push(onFul); } };\n      }\n      throw new Error(\"bad spec \" + spec);\n    });\n    let step = 0;\n    let anyOut = \"any pending\", raceOut = \"race pending\";\n    const pa = promiseAny(made);\n    const pr = promiseRace(made);\n    const isP = pa instanceof Promise && pr instanceof Promise;\n    pa.then((v) => { anyOut = \"any fulfilled@\" + step + \" \" + v; }, (e) => {\n      const msgs = e && Array.isArray(e.errors) ? e.errors.map((x) => x && x.message) : null;\n      const shown = msgs && msgs.length > 12 ? msgs.slice(0, 6).join(\",\") + \",...(\" + msgs.length + \")\" : msgs && msgs.join(\",\");\n      anyOut = \"any rejected@\" + step + \" \" + (e instanceof AggregateError ? \"AggregateError\" : e && e.name) + \" '\" + (e && e.message) + \"' [\" + shown + \"]\";\n    });\n    pr.then((v) => { raceOut = \"race fulfilled@\" + step + \" \" + v; }, (e) => { raceOut = \"race rejected@\" + step + \" \" + (e && e.message); });\n    for (let i = 0; i < 3; i++) await tick();\n    for (step = 1; step <= maxStep; step++) {\n      for (const fn of triggers.get(step) || []) fn();\n      for (let i = 0; i < 3; i++) await tick();\n    }\n    return [(isP ? \"\" : \"not a Promise; \") + anyOut, raceOut];\n  } finally {\n    Object.assign(Promise, saved);\n  }\n}\n"
+  },
+  "starter_overrides": {
+    "javascript": "/**\n * Same behaviour as Promise.any (disabled during the tests).\n * @param {Iterable<any>} iterable\n * @returns {Promise<any>}\n */\nfunction promiseAny(iterable) {\n  // TODO\n}\n\n/**\n * Same behaviour as Promise.race (disabled during the tests).\n * @param {Iterable<any>} iterable\n * @returns {Promise<any>}\n */\nfunction promiseRace(iterable) {\n  // TODO\n}\n",
+    "typescript": "function promiseAny<T>(iterable: Iterable<T | PromiseLike<T>>): Promise<T> {\n  // TODO (Promise.any is disabled during the tests)\n  return new Promise(() => {});\n}\n\nfunction promiseRace<T>(iterable: Iterable<T | PromiseLike<T>>): Promise<T> {\n  // TODO (Promise.race is disabled during the tests)\n  return new Promise(() => {});\n}\n"
+  }
+}

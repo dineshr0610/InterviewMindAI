@@ -1,0 +1,406 @@
+{
+  "id": "dv_gha_job_graph",
+  "title": "GitHub Actions Job Graph: needs, if Conditions and Caching",
+  "kind": "function",
+  "statement": "Predict how a GitHub Actions workflow run unfolds: which jobs run, which are skipped, when each starts and ends on a limited pool of runners, and when a dependency cache makes a job faster. This is a simulation of the documented `needs`/`if` semantics; nothing is executed.\n\nEach job (in workflow order) is `{name, duration, needs, result, if?, cache?}`: `result` (`success`/`failure`) is what happens if the job runs; `if` is `success()` (default), `failure()` or `always()`; `cache` is `{key, cached_duration}`.\n\n**Validation.** If a job needs an unknown job return `[\"ERROR <job> needs unknown job <name>\"]` (first in workflow order); if `needs` has a cycle return `[\"ERROR cycle\"]`.\n\n**Rules.**\n\n- A job is decided at the first time `t` at which all its `needs` have finished (succeeded, failed or been skipped); a job without needs is decided at time 0.\n- Condition: `success()` holds if every job in `needs` succeeded (so a job whose dependency failed **or was skipped** is skipped); `failure()` holds if any **ancestor** (needs, transitively) failed; `always()` always holds. If the condition is false the job is skipped at `t` (a skip takes no time and may immediately decide its dependents).\n- Otherwise the job queues at `t`. Whenever fewer than `runners` jobs are running, start queued jobs ordered by queue time, then workflow order.\n- A job with a `cache` whose key was already saved when it starts (saved at a time <= its start) restores the cache and runs for `cached_duration` instead of `duration`. The cache for a key is saved when a job with that key **succeeds** (at its end time).\n- At each time: first finish the jobs ending now (saving caches), then decide jobs (repeat until nothing changes), then start jobs.\n\nReturn, in workflow order, `<job> skipped` or `<job> <success|failure> start=<s> end=<e>` (append ` cache-hit` when the cache was restored), then `workflow failure` if any job failed, else `workflow success`.",
+  "input_format": "jobs: list of job objects; runners: int.",
+  "output_format": "list of strings.",
+  "constraints": "At most 200 jobs; 1 <= duration, cached_duration <= 10^4; 1 <= runners <= 50.",
+  "difficulty": "hard",
+  "interview_level": "advanced",
+  "estimated_minutes": 45,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "graphs",
+  "topics": ["graphs", "simulation", "versioning"],
+  "signature": {
+    "function": "run_workflow",
+    "params": [
+      {
+        "name": "jobs",
+        "type": "json"
+      },
+      {
+        "name": "runners",
+        "type": "int"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": ["python", "javascript", "typescript"],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          {
+            "name": "lint",
+            "duration": 2,
+            "needs": [],
+            "result": "success"
+          },
+          {
+            "name": "build",
+            "duration": 5,
+            "needs": [],
+            "result": "success",
+            "cache": {
+              "key": "deps-v1",
+              "cached_duration": 2
+            }
+          },
+          {
+            "name": "test",
+            "duration": 4,
+            "needs": ["build"],
+            "result": "failure"
+          },
+          {
+            "name": "deploy",
+            "duration": 3,
+            "needs": ["lint", "test"],
+            "result": "success"
+          },
+          {
+            "name": "notify",
+            "duration": 1,
+            "needs": ["deploy"],
+            "result": "success",
+            "if": "failure()"
+          },
+          {
+            "name": "cleanup",
+            "duration": 1,
+            "needs": ["test"],
+            "result": "success",
+            "if": "always()"
+          }
+        ],
+        2
+      ],
+      "expected": ["lint success start=0 end=2", "build success start=0 end=5", "test failure start=5 end=9", "deploy skipped", "notify success start=9 end=10", "cleanup success start=9 end=10", "workflow failure"],
+      "explanation": "lint and build start at 0 on the two runners (no cache saved yet). test fails at 9, so deploy (default success()) is skipped, notify (failure(): its ancestor test failed) and cleanup (always()) run."
+    },
+    {
+      "args": [
+        [
+          {
+            "name": "a",
+            "duration": 3,
+            "needs": [],
+            "result": "success",
+            "cache": {
+              "key": "k",
+              "cached_duration": 1
+            }
+          },
+          {
+            "name": "b",
+            "duration": 3,
+            "needs": ["a"],
+            "result": "success",
+            "cache": {
+              "key": "k",
+              "cached_duration": 1
+            }
+          },
+          {
+            "name": "c",
+            "duration": 3,
+            "needs": [],
+            "result": "success",
+            "cache": {
+              "key": "k",
+              "cached_duration": 1
+            }
+          }
+        ],
+        1
+      ],
+      "expected": ["a success start=0 end=3", "b success start=4 end=5 cache-hit", "c success start=3 end=4 cache-hit", "workflow success"],
+      "explanation": "One runner: a runs 0-3 and saves cache k; b and c both become startable at 3 - c was queued at 0 so it starts first (cache hit, 1 s), then b (also a hit)."
+    }
+  ],
+  "tests": [
+    {
+      "args": [[], 1],
+      "expected": ["workflow success"]
+    },
+    {
+      "args": [
+        [
+          {
+            "name": "x",
+            "duration": 1,
+            "needs": ["y"],
+            "result": "success"
+          },
+          {
+            "name": "y",
+            "duration": 1,
+            "needs": ["x"],
+            "result": "success"
+          }
+        ],
+        1
+      ],
+      "expected": ["ERROR cycle"]
+    },
+    {
+      "args": [
+        [
+          {
+            "name": "x",
+            "duration": 1,
+            "needs": ["nope"],
+            "result": "success"
+          }
+        ],
+        1
+      ],
+      "expected": ["ERROR x needs unknown job nope"]
+    },
+    {
+      "args": [
+        [
+          {
+            "name": "a",
+            "duration": 2,
+            "needs": [],
+            "result": "failure"
+          },
+          {
+            "name": "b",
+            "duration": 2,
+            "needs": ["a"],
+            "result": "success"
+          },
+          {
+            "name": "c",
+            "duration": 2,
+            "needs": ["b"],
+            "result": "success",
+            "if": "failure()"
+          },
+          {
+            "name": "d",
+            "duration": 2,
+            "needs": ["b"],
+            "result": "success",
+            "if": "always()"
+          },
+          {
+            "name": "e",
+            "duration": 2,
+            "needs": ["d"],
+            "result": "success"
+          }
+        ],
+        1
+      ],
+      "expected": ["a failure start=0 end=2", "b skipped", "c success start=2 end=4", "d success start=4 end=6", "e success start=6 end=8", "workflow failure"]
+    },
+    {
+      "args": [
+        [
+          {
+            "name": "a",
+            "duration": 2,
+            "needs": [],
+            "result": "success"
+          },
+          {
+            "name": "b",
+            "duration": 2,
+            "needs": ["a"],
+            "result": "success",
+            "if": "failure()"
+          },
+          {
+            "name": "c",
+            "duration": 1,
+            "needs": ["b"],
+            "result": "success"
+          },
+          {
+            "name": "d",
+            "duration": 1,
+            "needs": ["b"],
+            "result": "success",
+            "if": "always()"
+          }
+        ],
+        3
+      ],
+      "expected": ["a success start=0 end=2", "b skipped", "c skipped", "d success start=2 end=3", "workflow success"]
+    },
+    {
+      "args": [
+        [
+          {
+            "name": "w1",
+            "duration": 5,
+            "needs": [],
+            "result": "failure",
+            "cache": {
+              "key": "npm",
+              "cached_duration": 1
+            }
+          },
+          {
+            "name": "w2",
+            "duration": 5,
+            "needs": [],
+            "result": "success",
+            "cache": {
+              "key": "npm",
+              "cached_duration": 1
+            }
+          },
+          {
+            "name": "w3",
+            "duration": 5,
+            "needs": ["w1"],
+            "result": "success",
+            "if": "always()",
+            "cache": {
+              "key": "npm",
+              "cached_duration": 1
+            }
+          },
+          {
+            "name": "w4",
+            "duration": 5,
+            "needs": ["w2"],
+            "result": "success",
+            "cache": {
+              "key": "npm",
+              "cached_duration": 2
+            }
+          }
+        ],
+        2
+      ],
+      "expected": ["w1 failure start=0 end=5", "w2 success start=0 end=5", "w3 success start=5 end=6 cache-hit", "w4 success start=5 end=7 cache-hit", "workflow failure"]
+    },
+    {
+      "args": [
+        [
+          {
+            "name": "j0",
+            "duration": 1,
+            "needs": [],
+            "result": "success"
+          },
+          {
+            "name": "j1",
+            "duration": 2,
+            "needs": [],
+            "result": "success"
+          },
+          {
+            "name": "j2",
+            "duration": 3,
+            "needs": [],
+            "result": "success"
+          },
+          {
+            "name": "j3",
+            "duration": 1,
+            "needs": [],
+            "result": "success"
+          },
+          {
+            "name": "j4",
+            "duration": 2,
+            "needs": [],
+            "result": "success"
+          },
+          {
+            "name": "j5",
+            "duration": 3,
+            "needs": [],
+            "result": "success"
+          },
+          {
+            "name": "j6",
+            "duration": 1,
+            "needs": [],
+            "result": "success"
+          },
+          {
+            "name": "gate",
+            "duration": 1,
+            "needs": ["j0", "j1", "j2", "j3", "j4", "j5", "j6"],
+            "result": "success"
+          }
+        ],
+        3
+      ],
+      "expected": ["j0 success start=0 end=1", "j1 success start=0 end=2", "j2 success start=0 end=3", "j3 success start=1 end=2", "j4 success start=2 end=4", "j5 success start=2 end=5", "j6 success start=3 end=4", "gate success start=5 end=6", "workflow success"]
+    },
+    {
+      "args": [
+        [
+          {
+            "name": "build",
+            "duration": 10,
+            "needs": [],
+            "result": "success"
+          },
+          {
+            "name": "unit",
+            "duration": 3,
+            "needs": ["build"],
+            "result": "success"
+          },
+          {
+            "name": "e2e",
+            "duration": 7,
+            "needs": ["build"],
+            "result": "success"
+          },
+          {
+            "name": "lint",
+            "duration": 1,
+            "needs": [],
+            "result": "success"
+          },
+          {
+            "name": "release",
+            "duration": 2,
+            "needs": ["unit", "e2e", "lint"],
+            "result": "success"
+          },
+          {
+            "name": "rollback",
+            "duration": 1,
+            "needs": ["release"],
+            "result": "success",
+            "if": "failure()"
+          }
+        ],
+        2
+      ],
+      "expected": ["build success start=0 end=10", "unit success start=10 end=13", "e2e success start=10 end=17", "lint success start=0 end=1", "release success start=17 end=19", "rollback skipped", "workflow success"]
+    }
+  ],
+  "reference_time_complexity": "O(J^2 log J) event-driven",
+  "reference_space_complexity": "O(J^2) for ancestor sets",
+  "optimal_approach": "Validate the graph and precompute ancestor sets. Run an event-driven loop over job end times: finish jobs (saving caches on success), then repeatedly decide jobs whose needs are all finished by evaluating `success()` on direct needs, `failure()` on ancestors or `always()`, skipping or queueing them, and finally fill free runners from the queue ordered by (queue time, workflow index), choosing the cached or normal duration at start.",
+  "common_mistakes": ["Running a job with the default condition after a dependency was skipped (skips propagate).", "Evaluating `failure()` only on direct needs instead of all ancestors.", "Letting a cache saved by a failed job, or saved after the job started, speed it up.", "Charging runner time or a time step for skipped jobs.", "Starting jobs in queue order without respecting the runner limit."],
+  "hints": ["Skipped jobs finish instantly, so decide jobs in a loop until nothing changes."],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "dv_gha_job_graph"
+  },
+  "version": "1.0.0",
+  "skills": ["CI/CD", "GitHub Actions"],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

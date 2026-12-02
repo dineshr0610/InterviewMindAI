@@ -1,0 +1,257 @@
+{
+  "id": "bk_schema_validate",
+  "title": "Validate Payloads Against an OpenAPI-Style Schema",
+  "kind": "function",
+  "statement": "An API gateway validates request bodies against the schema published in the API description before forwarding them. Implement a validator for a subset of the schema language.\n\nA schema is a JSON object that may contain these keywords (all others are ignored):\n- `type`: one of `object`, `array`, `string`, `integer`, `number`, `boolean`, `null`. `integer` accepts any number with no fractional part (so `2.0` is an integer); `number` accepts any number. Booleans are **not** numbers.\n- objects: `properties` (name -> sub-schema), `required` (list of names), `additionalProperties` (only the value `false` has an effect: members not listed in `properties` are rejected).\n- arrays: `items` (sub-schema applied to every element), `minItems`, `maxItems`.\n- strings: `minLength`, `maxLength` (length in Unicode code points).\n- numbers: `minimum`, `maximum` (inclusive).\n- `enum`: a list of scalar JSON values; the value must equal one of them (equal type and value; `1` does not equal `true`).\n\nValidate a payload starting at path `$` and report **all** errors as `\"<path>: <keyword>\"`, visiting a value in this order:\n1. `type` — if it fails, report it and check nothing else for this value (including its children).\n2. `enum`.\n3. objects: each missing `required` name, in the order listed (path of the missing member); then members rejected by `additionalProperties: false`, sorted by name; then present members that have a schema in `properties`, sorted by name, recursively.\n4. arrays: `minItems`, `maxItems`, then every element in order with `items`.\n5. strings: `minLength`, `maxLength`. Numbers: `minimum`, `maximum`.\n\nKeywords that do not apply to the value's actual JSON type are skipped (e.g. `minLength` on a number). Child paths are `<path>.<name>` for members and `<path>[<index>]` for elements.\n\nFor each payload return `\"ok\"`, `\"invalid json\"` if it cannot be parsed, or the errors joined with `\"; \"`.",
+  "description": null,
+  "input_format": "schema: JSON text of the schema; payloads: list of JSON texts",
+  "output_format": "list of strings, one per payload",
+  "constraints": "schema and each payload <= 5000 characters; nesting depth <= 20; 0 <= len(payloads) <= 200; property names match [A-Za-z_][A-Za-z0-9_]*; numbers in payloads are within +-1e15",
+  "difficulty": "medium",
+  "interview_level": "advanced",
+  "estimated_minutes": 50,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "api_design",
+  "topics": [
+    "api_design",
+    "input_validation",
+    "recursion",
+    "rest_api"
+  ],
+  "signature": {
+    "function": "validate_payloads",
+    "params": [
+      {
+        "name": "schema",
+        "type": "string"
+      },
+      {
+        "name": "payloads",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "python",
+    "javascript",
+    "typescript"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "{\"type\":\"object\",\"required\":[\"sku\",\"qty\",\"lines\"],\"additionalProperties\":false,\"properties\":{\"sku\":{\"type\":\"string\",\"minLength\":3,\"maxLength\":8},\"qty\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":99},\"priority\":{\"type\":\"string\",\"enum\":[\"low\",\"high\"]},\"gift\":{\"type\":\"boolean\"},\"lines\":{\"type\":\"array\",\"minItems\":1,\"maxItems\":3,\"items\":{\"type\":\"object\",\"required\":[\"n\"],\"properties\":{\"n\":{\"type\":\"number\",\"minimum\":0},\"note\":{\"type\":\"string\",\"maxLength\":5}}}}}}",
+        [
+          "{\"sku\":\"AB-1\",\"qty\":2,\"lines\":[{\"n\":1.5}]}",
+          "{\"sku\":\"A\",\"qty\":0,\"lines\":[],\"color\":\"red\"}"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "$.color: additionalProperties; $.lines: minItems; $.qty: minimum; $.sku: minLength"
+      ],
+      "explanation": "The first payload is valid. The second has a too-short sku, qty below the minimum, too few lines and a member that additionalProperties forbids."
+    },
+    {
+      "args": [
+        "{\"type\":\"object\",\"required\":[\"sku\",\"qty\",\"lines\"],\"additionalProperties\":false,\"properties\":{\"sku\":{\"type\":\"string\",\"minLength\":3,\"maxLength\":8},\"qty\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":99},\"priority\":{\"type\":\"string\",\"enum\":[\"low\",\"high\"]},\"gift\":{\"type\":\"boolean\"},\"lines\":{\"type\":\"array\",\"minItems\":1,\"maxItems\":3,\"items\":{\"type\":\"object\",\"required\":[\"n\"],\"properties\":{\"n\":{\"type\":\"number\",\"minimum\":0},\"note\":{\"type\":\"string\",\"maxLength\":5}}}}}}",
+        [
+          "{\"qty\":\"2\",\"lines\":[{\"n\":-1},{\"x\":1},5]}",
+          "[1,2"
+        ]
+      ],
+      "expected": [
+        "$.sku: required; $.lines[0].n: minimum; $.lines[1].n: required; $.lines[2]: type; $.qty: type",
+        "invalid json"
+      ],
+      "explanation": "sku is missing; qty has the wrong type; line 0 is below the minimum, line 1 lacks n, line 2 is not an object (no further checks). The last payload is not valid JSON."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "{\"type\":\"object\",\"required\":[\"sku\",\"qty\",\"lines\"],\"additionalProperties\":false,\"properties\":{\"sku\":{\"type\":\"string\",\"minLength\":3,\"maxLength\":8},\"qty\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":99},\"priority\":{\"type\":\"string\",\"enum\":[\"low\",\"high\"]},\"gift\":{\"type\":\"boolean\"},\"lines\":{\"type\":\"array\",\"minItems\":1,\"maxItems\":3,\"items\":{\"type\":\"object\",\"required\":[\"n\"],\"properties\":{\"n\":{\"type\":\"number\",\"minimum\":0},\"note\":{\"type\":\"string\",\"maxLength\":5}}}}}}",
+        []
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        "{\"type\":\"object\",\"required\":[\"sku\",\"qty\",\"lines\"],\"additionalProperties\":false,\"properties\":{\"sku\":{\"type\":\"string\",\"minLength\":3,\"maxLength\":8},\"qty\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":99},\"priority\":{\"type\":\"string\",\"enum\":[\"low\",\"high\"]},\"gift\":{\"type\":\"boolean\"},\"lines\":{\"type\":\"array\",\"minItems\":1,\"maxItems\":3,\"items\":{\"type\":\"object\",\"required\":[\"n\"],\"properties\":{\"n\":{\"type\":\"number\",\"minimum\":0},\"note\":{\"type\":\"string\",\"maxLength\":5}}}}}}",
+        [
+          "{\"sku\":\"ABC\",\"qty\":2.0,\"lines\":[{\"n\":0}]}",
+          "{\"sku\":\"ABC\",\"qty\":2.5,\"lines\":[{\"n\":0}]}",
+          "{\"sku\":\"ABC\",\"qty\":true,\"lines\":[{\"n\":false}]}"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "$.qty: type",
+        "$.lines[0].n: type; $.qty: type"
+      ]
+    },
+    {
+      "args": [
+        "{\"type\":\"object\",\"required\":[\"sku\",\"qty\",\"lines\"],\"additionalProperties\":false,\"properties\":{\"sku\":{\"type\":\"string\",\"minLength\":3,\"maxLength\":8},\"qty\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":99},\"priority\":{\"type\":\"string\",\"enum\":[\"low\",\"high\"]},\"gift\":{\"type\":\"boolean\"},\"lines\":{\"type\":\"array\",\"minItems\":1,\"maxItems\":3,\"items\":{\"type\":\"object\",\"required\":[\"n\"],\"properties\":{\"n\":{\"type\":\"number\",\"minimum\":0},\"note\":{\"type\":\"string\",\"maxLength\":5}}}}}}",
+        [
+          "{\"sku\":\"😀😀😀\",\"qty\":1,\"lines\":[{\"n\":1}]}",
+          "{\"sku\":\"😀😀😀😀😀😀😀😀😀\",\"qty\":1,\"lines\":[{\"n\":1}]}"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "$.sku: maxLength"
+      ]
+    },
+    {
+      "args": [
+        "{\"type\":\"object\",\"required\":[\"sku\",\"qty\",\"lines\"],\"additionalProperties\":false,\"properties\":{\"sku\":{\"type\":\"string\",\"minLength\":3,\"maxLength\":8},\"qty\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":99},\"priority\":{\"type\":\"string\",\"enum\":[\"low\",\"high\"]},\"gift\":{\"type\":\"boolean\"},\"lines\":{\"type\":\"array\",\"minItems\":1,\"maxItems\":3,\"items\":{\"type\":\"object\",\"required\":[\"n\"],\"properties\":{\"n\":{\"type\":\"number\",\"minimum\":0},\"note\":{\"type\":\"string\",\"maxLength\":5}}}}}}",
+        [
+          "null",
+          "[]",
+          "\"x\"",
+          "{}"
+        ]
+      ],
+      "expected": [
+        "$: type",
+        "$: type",
+        "$: type",
+        "$.sku: required; $.qty: required; $.lines: required"
+      ]
+    },
+    {
+      "args": [
+        "{\"type\":\"object\",\"required\":[\"sku\",\"qty\",\"lines\"],\"additionalProperties\":false,\"properties\":{\"sku\":{\"type\":\"string\",\"minLength\":3,\"maxLength\":8},\"qty\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":99},\"priority\":{\"type\":\"string\",\"enum\":[\"low\",\"high\"]},\"gift\":{\"type\":\"boolean\"},\"lines\":{\"type\":\"array\",\"minItems\":1,\"maxItems\":3,\"items\":{\"type\":\"object\",\"required\":[\"n\"],\"properties\":{\"n\":{\"type\":\"number\",\"minimum\":0},\"note\":{\"type\":\"string\",\"maxLength\":5}}}}}}",
+        [
+          "{\"sku\":\"ABCD\",\"qty\":100,\"lines\":[{\"n\":1},{\"n\":2},{\"n\":3},{\"n\":4}],\"priority\":\"urgent\",\"gift\":\"yes\",\"zz\":1,\"aa\":2}"
+        ]
+      ],
+      "expected": [
+        "$.aa: additionalProperties; $.zz: additionalProperties; $.gift: type; $.lines: maxItems; $.priority: enum; $.qty: maximum"
+      ]
+    },
+    {
+      "args": [
+        "{\"type\":\"object\",\"required\":[\"sku\",\"qty\",\"lines\"],\"additionalProperties\":false,\"properties\":{\"sku\":{\"type\":\"string\",\"minLength\":3,\"maxLength\":8},\"qty\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":99},\"priority\":{\"type\":\"string\",\"enum\":[\"low\",\"high\"]},\"gift\":{\"type\":\"boolean\"},\"lines\":{\"type\":\"array\",\"minItems\":1,\"maxItems\":3,\"items\":{\"type\":\"object\",\"required\":[\"n\"],\"properties\":{\"n\":{\"type\":\"number\",\"minimum\":0},\"note\":{\"type\":\"string\",\"maxLength\":5}}}}}}",
+        [
+          "{\"sku\":\"ABCD\",\"qty\":99,\"priority\":\"high\",\"lines\":[{\"n\":1e3,\"note\":\"free text\",\"extra\":[1,2]}]}",
+          "{\"sku\":\"ABCD\",\"qty\":1,\"lines\":[{\"n\":1}],\"priority\":null}"
+        ]
+      ],
+      "expected": [
+        "$.lines[0].note: maxLength",
+        "$.priority: type"
+      ]
+    },
+    {
+      "args": [
+        "{\"enum\": [1, \"one\", null, false]}",
+        [
+          "1",
+          "true",
+          "1.0",
+          "null",
+          "false",
+          "0",
+          "\"one\"",
+          "\"ONE\""
+        ]
+      ],
+      "expected": [
+        "ok",
+        "$: enum",
+        "ok",
+        "ok",
+        "ok",
+        "$: enum",
+        "ok",
+        "$: enum"
+      ]
+    },
+    {
+      "args": [
+        "{\"type\": \"array\", \"items\": {\"type\": \"array\", \"items\": {\"type\": \"integer\", \"maximum\": 5}, \"maxItems\": 2}}",
+        [
+          "[[1,2],[3,6,9],[],[true]]",
+          "[[[]]]",
+          "[]"
+        ]
+      ],
+      "expected": [
+        "$[1]: maxItems; $[1][1]: maximum; $[1][2]: maximum; $[3][0]: type",
+        "$[0][0]: type",
+        "ok"
+      ]
+    },
+    {
+      "args": [
+        "{\"minLength\": 2, \"minimum\": 10, \"minItems\": 1, \"required\": [\"a\"]}",
+        [
+          "\"a\"",
+          "5",
+          "[]",
+          "{}",
+          "true"
+        ]
+      ],
+      "expected": [
+        "$: minLength",
+        "$: minimum",
+        "$: minItems",
+        "$.a: required",
+        "ok"
+      ]
+    },
+    {
+      "args": [
+        "{\"type\": \"number\", \"minimum\": -1.5, \"maximum\": 1000000000000000.0}",
+        [
+          "-1.5",
+          "-1.6",
+          "1000000000000000",
+          "1000000000000001",
+          "{\"a\":1"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "$: minimum",
+        "ok",
+        "$: maximum",
+        "invalid json"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(total payload size * log k) for k members per object",
+  "reference_space_complexity": "O(depth + errors)",
+  "optimal_approach": "Write a recursive validate(schema, value, path, errors) that first determines the JSON type of the value (with booleans distinct from numbers and integers defined by value), stops on a type mismatch, then applies enum and the type-specific keywords in the prescribed order before recursing into sorted members or array elements. Errors are appended in visiting order and joined at the end.",
+  "common_mistakes": [
+    "Treating true/false as numbers (Python bool is a subclass of int).",
+    "Rejecting 2.0 for type integer, or accepting 2.5.",
+    "Measuring string length in UTF-16 code units, so emoji count twice.",
+    "Continuing into children after a type error.",
+    "Considering 1 and true equal in enum checks.",
+    "Reporting only the first error instead of all of them."
+  ],
+  "hints": [
+    "Write a json_type(value) helper first and use it for type, enum and keyword applicability."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "bk_schema_validate"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "API Design"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

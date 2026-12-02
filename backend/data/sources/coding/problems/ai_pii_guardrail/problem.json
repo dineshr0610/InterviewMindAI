@@ -1,0 +1,211 @@
+{
+  "id": "ai_pii_guardrail",
+  "title": "PII Masking Guardrail for LLM Prompts",
+  "kind": "function",
+  "statement": "Before user text is sent to a hosted LLM (and before model output is logged), a guardrail replaces personal data with placeholders. Implement it with these exact rules (all character classes are ASCII; `[0-9]` never matches other Unicode digits).\n\nCategories, in **priority order**:\n\n1. `EMAIL`: regex `[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)*\\.[A-Za-z]{2,}`.\n2. `CARD`: regex `(?<![0-9])[0-9]([ -]?[0-9]){12,18}(?![0-9])` (13-19 digits, optionally separated by single spaces or hyphens), and only if its digits pass the **Luhn** check.\n3. `IPV4`: regex `(?<![0-9])(?<![0-9]\\.)([0-9]{1,3}\\.){3}[0-9]{1,3}(?!\\.?[0-9])`, and only if every octet is at most 255.\n4. `PHONE`: regex `(?<![0-9+])(\\+[0-9]{1,3}[ -]?)?(\\([0-9]{3}\\)|[0-9]{3})[ -]?[0-9]{3}[ -]?[0-9]{4}(?![0-9])`.\n\nFor each category in priority order, scan the **original** text for successive non-overlapping regex matches (standard left-to-right search, each search resuming after the previous match, whether or not that match passed its extra check). Accept a match if it passes its check and does not overlap any span accepted earlier.\n\nReplace every accepted span by `[CATEGORY_k]`. Within a category, `k` numbers the distinct matched strings in order of first appearance in the text (the same e-mail address appearing twice gets the same placeholder).\n\nReturn a list of five strings: the masked text, then `\"EMAIL=<n>\"`, `\"CARD=<n>\"`, `\"IPV4=<n>\"`, `\"PHONE=<n>\"` where `n` is the number of spans masked in that category.",
+  "description": null,
+  "input_format": "text: string.",
+  "output_format": "string[] of length 5 as described.",
+  "constraints": "0 <= len(text) <= 10^5.",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 35,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "strings",
+  "topics": [
+    "strings",
+    "text_processing"
+  ],
+  "signature": {
+    "function": "mask_pii",
+    "params": [
+      {
+        "name": "text",
+        "type": "string"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "Contact jane.doe@acme.io or +44 020-555-0142; card 4111 1111 1111 1111. Ping jane.doe@acme.io again."
+      ],
+      "expected": [
+        "Contact [EMAIL_1] or [PHONE_1]; card [CARD_1]. Ping [EMAIL_1] again.",
+        "EMAIL=2",
+        "CARD=1",
+        "IPV4=0",
+        "PHONE=1"
+      ],
+      "explanation": "The address appears twice and gets the same placeholder. The card number passes the Luhn check. '+44 020-555-0142' matches the phone pattern."
+    },
+    {
+      "args": [
+        "Server 10.0.0.256 and 192.168.1.20, ticket 1234567812345678, call (555) 010-9999."
+      ],
+      "expected": [
+        "Server 10.0.0.256 and [IPV4_1], ticket 1234567812345678, call [PHONE_1].",
+        "EMAIL=0",
+        "CARD=0",
+        "IPV4=1",
+        "PHONE=1"
+      ],
+      "explanation": "10.0.0.256 has an octet above 255 and is left alone. 1234567812345678 has 16 digits but fails the Luhn check, so it is not a card; it is also too long for the phone pattern (no match with a non-digit after it)."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        ""
+      ],
+      "expected": [
+        "",
+        "EMAIL=0",
+        "CARD=0",
+        "IPV4=0",
+        "PHONE=0"
+      ]
+    },
+    {
+      "args": [
+        "nothing sensitive here, version 1.2.3.4.5 and 3.14"
+      ],
+      "expected": [
+        "nothing sensitive here, version 1.2.3.4.5 and 3.14",
+        "EMAIL=0",
+        "CARD=0",
+        "IPV4=0",
+        "PHONE=0"
+      ]
+    },
+    {
+      "args": [
+        "a@b.co a@b.co A@b.co x@localhost bad@-.c"
+      ],
+      "expected": [
+        "[EMAIL_1] [EMAIL_1] [EMAIL_2] x@localhost bad@-.c",
+        "EMAIL=3",
+        "CARD=0",
+        "IPV4=0",
+        "PHONE=0"
+      ]
+    },
+    {
+      "args": [
+        "4111-1111-1111-1111 and 4111111111111111 and 4111 1111 1111 1112"
+      ],
+      "expected": [
+        "[CARD_1] and [CARD_2] and 4111 1111 1111 1112",
+        "EMAIL=0",
+        "CARD=2",
+        "IPV4=0",
+        "PHONE=0"
+      ]
+    },
+    {
+      "args": [
+        "IPs: 0.0.0.0, 255.255.255.255. 1.2.3.4.5 01.02.03.04 300.1.1.1"
+      ],
+      "expected": [
+        "IPs: [IPV4_1], [IPV4_2]. 1.2.3.4.5 [IPV4_3] 300.1.1.1",
+        "EMAIL=0",
+        "CARD=0",
+        "IPV4=3",
+        "PHONE=0"
+      ]
+    },
+    {
+      "args": [
+        "call 555-123-4567 or 5551234567 or +1-555-123-4567 or ++1 555 123 4567 or 555 123 45678"
+      ],
+      "expected": [
+        "call [PHONE_1] or [PHONE_2] or [PHONE_3] or ++1 [PHONE_4] or 555 123 45678",
+        "EMAIL=0",
+        "CARD=0",
+        "IPV4=0",
+        "PHONE=4"
+      ]
+    },
+    {
+      "args": [
+        "mail 5551234567@sms.example.com and card 378282246310005 then 37828224631000555"
+      ],
+      "expected": [
+        "mail [EMAIL_1] and card [CARD_1] then 37828224631000555",
+        "EMAIL=1",
+        "CARD=1",
+        "IPV4=0",
+        "PHONE=0"
+      ]
+    },
+    {
+      "args": [
+        "٥٥٥-١٢٣-٤٥٦٧ café@x.fr résumé: 555.123.4567"
+      ],
+      "expected": [
+        "٥٥٥-١٢٣-٤٥٦٧ café@x.fr résumé: 555.123.4567",
+        "EMAIL=0",
+        "CARD=0",
+        "IPV4=0",
+        "PHONE=0"
+      ]
+    },
+    {
+      "args": [
+        "dup 192.168.0.1 then 555 010 1234 then 192.168.0.1 then 555 010 1234 then 10.1.1.1"
+      ],
+      "expected": [
+        "dup [IPV4_1] then [PHONE_1] then [IPV4_1] then [PHONE_1] then [IPV4_2]",
+        "EMAIL=0",
+        "CARD=0",
+        "IPV4=3",
+        "PHONE=2"
+      ]
+    },
+    {
+      "args": [
+        "user0@mail0.example.org | 4539 1488 0343 6467 | 237.191.136.70 | +1 (390) 887-0105 | order #363274253 shipped | v2.8.7 | user6@mail0.example.org | 4539 1488 0343 6467 | 41.171.20.194 | +1 (373) 720-7405 | order #778533013 shipped | v2.6.2 | user12@mail0.example.org | 4539 1488 0343 6467 | 86.121.26.56 | +1 (335) 518-9673 | order #67997463 shipped | v2.6.1 | user1@mail0.example.org | 4539 1488 0343 6467 | 149.104.114.215 | +1 (289) 791-4370 | order #978586048 shipped | v2.3.6 | user7@mail0.example.org | 4539 1488 0343 6467 | 143.174.22.102 | +1 (925) 907-0086 | order #944219774 shipped | v2.6.0 | user13@mail0.example.org | 4539 1488 0343 6467 | 193.251.71.12 | +1 (442) 434-1835 | order #640858128 shipped | v2.0.1 | user2@mail0.example.org | 4539 1488 0343 6467 | 296.101.103.169 | +1 (208) 913-1368 | order #143004576 shipped | v2.8.0 | user8@mail0.example.org | 4539 1488 0343 6467 | 256.43.254.101 | +1 (630) 070-6523 | order #206335055 shipped | v2.1.9 | user14@mail0.example.org | 4539 1488 0343 6467 | 74.88.21.27 | +1 (476) 568-9934 | order #914814833 shipped | v2.2.4 | user3@mail0.example.org | 4539 1488 0343 6467 | 294.17.62.206 | +1 (442) 165-8272 | order #46203904 shipped | v2.5.8 | user9@mail0.example.org | 4539 1488 0343 6467 | 289.44.177.56 | +1 (798) 374-7394 | order #225518654 shipped | v2.6.3 | user15@mail0.example.org | 4539 1488 0343 6467 | 294.9.194.168 | +1 (200) 443-1830 | order #229165719 shipped | v2.3.7 | user4@mail0.example.org | 4539 1488 0343 6467 | 138.166.45.157 | +1 (844) 291-1688 | order #555665912 shipped | v2.0.0 | user10@mail0.example.org | 4539 1488 0343 6467 | 195.219.254.177 | +1 (926) 796-4067 | order #607766280 shipped | v2.1.6 | user16@mail0.example.org | 4539 1488 0343 6467 | 118.49.205.190 | +1 (773) 378-2279 | order #716728437 shipped | v2.4.2 | user5@mail0.example.org | 4539 1488 0343 6467 | 132.15.25.88 | +1 (469) 969-2690 | order #129130641 shipped | v2.9.2 | user11@mail0.example.org | 4539 1488 0343 6467 | 6.24.31.230 | +1 (413) 805-6371 | order #315936606 shipped | v2.9.0 | user0@mail0.example.org | 4539 1488 0343 6467 | 181.145.72.246 | +1 (775) 284-2249 | order #92973433 shipped | v2.8.4 | user6@mail0.example.org | 4539 1488 0343 6467 | 60.33.215.231 | +1 (345) 720-9206 | order #820521557 shipped | v2.6.9 | user12@mail0.example.org | 4539 1488 0343 6467 | 86.140.253.178 | +1 (301) 945-0793 | order #297266848 shipped | v2.8.2 | user1@mail0.example.org | 4539 1488 0343 6467 | 88.43.83.113 | +1 (213) 207-2881 | order #508562621 shipped | v2.7.9 | user7@mail0.example.org | 4539 1488 0343 6467 | 286.198.42.88 | +1 (761) 493-9714 | order #281791507 shipped | v2.8.1 | user13@mail0.example.org | 4539 1488 0343 6467 | 14.223.158.33 | +1 (858) 587-8882 | order #322464169 shipped | v2.1.3 | user2@mail0.example.org | 4539 1488 0343 6467 | 70.52.51.251 | +1 (664) 061-8031 | order #954445400 shipped | v2.0.9 | user8@mail0.example.org | 4539 1488 0343 6467 | 14.191.124.234 | +1 (436) 380-9390 | order #671073605 shipped | v2.7.3 | user14@mail0.example.org | 4539 1488 0343 6467 | 18.43.24.209 | +1 (616) 602-1129 | order #86691222 shipped | v2.3.0 | user3@mail0.example.org | 4539 1488 0343 6467 | 92.43.33.15 | +1 (563) 639-7704 | order #587355062 shipped | v2.8.7 | user9@mail0.example.org | 4539 1488 0343 6467 | 13.38.170.43 | +1 (529) 008-7599 | order #482278775 shipped | v2.9.2 | user15@mail0.example.org | 4539 1488 0343 6467 | 197.244.70.54 | +1 (557) 687-3789 | order #484776576 shipped | v2.2.3 | user4@mail0.example.org | 4539 1488 0343 6467 | 113.55.56.26 | +1 (322) 076-1352 | order #399891411 shipped | v2.1.0 | user10@mail0.example.org | 4539 1488 0343 6467 | 239.102.189.41 | +1 (441) 005-4200 | order #819646923 shipped | v2.8.3 | user16@mail0.example.org | 4539 1488 0343 6467 | 7.224.129.11 | +1 (305) 531-6834 | order #62065792 shipped | v2.4.7 | user5@mail0.example.org | 4539 1488 0343 6467 | 161.112.30.140 | +1 (335) 307-0637 | order #859293325 shipped | v2.2.5 | user11@mail0.example.org | 4539 1488 0343 6467 | 206.3.154.48 | +1 (230) 325-7197 | order #265410875 shipped | v2.6.9 | user0@mail0.example.org | 4539 1488 0343 6467 | 164.251.177.204 | +1 (640) 213-1287 | order #296769864 shipped | v2.4.7 | user6@mail0.example.org | 4539 1488 0343 6467 | 238.233.225.197 | +1 (390) 337-6589 | order #63220236 shipped | v2.5.1 | user12@mail0.example.org | 4539 1488 0343 6467 | 87.162.13.96 | +1 (416) 728-5973 | order #707340962 shipped | v2.2.1 | user1@mail0.example.org | 4539 1488 0343 6467 | 172.228.197.108 | +1 (913) 554-5494 | order #81458108 shipped | v2.0.8 | user7@mail0.example.org | 4539 1488 0343 6467 | 215.240.116.165 | +1 (982) 853-8423 | order #539392528 shipped | v2.1.7 | user13@mail0.example.org | 4539 1488 0343 6467 | 1.145.105.36 | +1 (429) 011-5155 | order #45118688 shipped | v2.1.2 | user2@mail0.example.org | 4539 1488 0343 6467 | 168.83.49.206 | +1 (864) 859-6479 | order #418134636 shipped | v2.9.8 | user8@mail0.example.org | 4539 1488 0343 6467 | 69.182.183.138 | +1 (406) 328-6308 | order #609148441 shipped | v2.2.9 | user14@mail0.example.org | 4539 1488 0343 6467 | 91.87.4.156 | +1 (900) 908-0329 | order #299056403 shipped | v2.7.8 | user3@mail0.example.org | 4539 1488 0343 6467 | 218.47.139.145 | +1 (347) 529-7397 | order #514117332 shipped | v2.3.2 | user9@mail0.example.org | 4539 1488 0343 6467 | 169.75.177.26 | +1 (758) 285-5641 | order #28161917 shipped | v2.9.2 | user15@mail0.example.org | 4539 1488 0343 6467 | 275.49.232.68 | +1 (548) 215-8898 | order #144269373 shipped | v2.6.3 | user4@mail0.example.org | 4539 1488 0343 6467 | 263.103.216.5 | +1 (768) 050-5813 | order #532795622 shipped | v2.5.0 | user10@mail0.example.org | 4539 1488 0343 6467 | 190.204.237.223 | +1 (847) 744-3124 | order #596977566 shipped | v2.1.2 | user16@mail0.example.org | 4539 1488 0343 6467 | 300.43.181.133 | +1 (453) 785-7693 | order #564277170 shipped | v2.2.8 | user5@mail0.example.org | 4539 1488 0343 6467 | 6.171.114.88 | +1 (228) 057-9610 | order #623913287 shipped | v2.3.5"
+      ],
+      "expected": [
+        "[EMAIL_1] | [CARD_1] | [IPV4_1] | [PHONE_1] | order #363274253 shipped | v2.8.7 | [EMAIL_2] | [CARD_1] | [IPV4_2] | [PHONE_2] | order #778533013 shipped | v2.6.2 | [EMAIL_3] | [CARD_1] | [IPV4_3] | [PHONE_3] | order #67997463 shipped | v2.6.1 | [EMAIL_4] | [CARD_1] | [IPV4_4] | [PHONE_4] | order #978586048 shipped | v2.3.6 | [EMAIL_5] | [CARD_1] | [IPV4_5] | [PHONE_5] | order #944219774 shipped | v2.6.0 | [EMAIL_6] | [CARD_1] | [IPV4_6] | [PHONE_6] | order #640858128 shipped | v2.0.1 | [EMAIL_7] | [CARD_1] | 296.101.103.169 | [PHONE_7] | order #143004576 shipped | v2.8.0 | [EMAIL_8] | [CARD_1] | 256.43.254.101 | [PHONE_8] | order #206335055 shipped | v2.1.9 | [EMAIL_9] | [CARD_1] | [IPV4_7] | [PHONE_9] | order #914814833 shipped | v2.2.4 | [EMAIL_10] | [CARD_1] | 294.17.62.206 | [PHONE_10] | order #46203904 shipped | v2.5.8 | [EMAIL_11] | [CARD_1] | 289.44.177.56 | [PHONE_11] | order #225518654 shipped | v2.6.3 | [EMAIL_12] | [CARD_1] | 294.9.194.168 | [PHONE_12] | order #229165719 shipped | v2.3.7 | [EMAIL_13] | [CARD_1] | [IPV4_8] | [PHONE_13] | order #555665912 shipped | v2.0.0 | [EMAIL_14] | [CARD_1] | [IPV4_9] | [PHONE_14] | order #607766280 shipped | v2.1.6 | [EMAIL_15] | [CARD_1] | [IPV4_10] | [PHONE_15] | order #716728437 shipped | v2.4.2 | [EMAIL_16] | [CARD_1] | [IPV4_11] | [PHONE_16] | order #129130641 shipped | v2.9.2 | [EMAIL_17] | [CARD_1] | [IPV4_12] | [PHONE_17] | order #315936606 shipped | v2.9.0 | [EMAIL_1] | [CARD_1] | [IPV4_13] | [PHONE_18] | order #92973433 shipped | v2.8.4 | [EMAIL_2] | [CARD_1] | [IPV4_14] | [PHONE_19] | order #820521557 shipped | v2.6.9 | [EMAIL_3] | [CARD_1] | [IPV4_15] | [PHONE_20] | order #297266848 shipped | v2.8.2 | [EMAIL_4] | [CARD_1] | [IPV4_16] | [PHONE_21] | order #508562621 shipped | v2.7.9 | [EMAIL_5] | [CARD_1] | 286.198.42.88 | [PHONE_22] | order #281791507 shipped | v2.8.1 | [EMAIL_6] | [CARD_1] | [IPV4_17] | [PHONE_23] | order #322464169 shipped | v2.1.3 | [EMAIL_7] | [CARD_1] | [IPV4_18] | [PHONE_24] | order #954445400 shipped | v2.0.9 | [EMAIL_8] | [CARD_1] | [IPV4_19] | [PHONE_25] | order #671073605 shipped | v2.7.3 | [EMAIL_9] | [CARD_1] | [IPV4_20] | [PHONE_26] | order #86691222 shipped | v2.3.0 | [EMAIL_10] | [CARD_1] | [IPV4_21] | [PHONE_27] | order #587355062 shipped | v2.8.7 | [EMAIL_11] | [CARD_1] | [IPV4_22] | [PHONE_28] | order #482278775 shipped | v2.9.2 | [EMAIL_12] | [CARD_1] | [IPV4_23] | [PHONE_29] | order #484776576 shipped | v2.2.3 | [EMAIL_13] | [CARD_1] | [IPV4_24] | [PHONE_30] | order #399891411 shipped | v2.1.0 | [EMAIL_14] | [CARD_1] | [IPV4_25] | [PHONE_31] | order #819646923 shipped | v2.8.3 | [EMAIL_15] | [CARD_1] | [IPV4_26] | [PHONE_32] | order #62065792 shipped | v2.4.7 | [EMAIL_16] | [CARD_1] | [IPV4_27] | [PHONE_33] | order #859293325 shipped | v2.2.5 | [EMAIL_17] | [CARD_1] | [IPV4_28] | [PHONE_34] | order #265410875 shipped | v2.6.9 | [EMAIL_1] | [CARD_1] | [IPV4_29] | [PHONE_35] | order #296769864 shipped | v2.4.7 | [EMAIL_2] | [CARD_1] | [IPV4_30] | [PHONE_36] | order #63220236 shipped | v2.5.1 | [EMAIL_3] | [CARD_1] | [IPV4_31] | [PHONE_37] | order #707340962 shipped | v2.2.1 | [EMAIL_4] | [CARD_1] | [IPV4_32] | [PHONE_38] | order #81458108 shipped | v2.0.8 | [EMAIL_5] | [CARD_1] | [IPV4_33] | [PHONE_39] | order #539392528 shipped | v2.1.7 | [EMAIL_6] | [CARD_1] | [IPV4_34] | [PHONE_40] | order #45118688 shipped | v2.1.2 | [EMAIL_7] | [CARD_1] | [IPV4_35] | [PHONE_41] | order #418134636 shipped | v2.9.8 | [EMAIL_8] | [CARD_1] | [IPV4_36] | [PHONE_42] | order #609148441 shipped | v2.2.9 | [EMAIL_9] | [CARD_1] | [IPV4_37] | [PHONE_43] | order #299056403 shipped | v2.7.8 | [EMAIL_10] | [CARD_1] | [IPV4_38] | [PHONE_44] | order #514117332 shipped | v2.3.2 | [EMAIL_11] | [CARD_1] | [IPV4_39] | [PHONE_45] | order #28161917 shipped | v2.9.2 | [EMAIL_12] | [CARD_1] | 275.49.232.68 | [PHONE_46] | order #144269373 shipped | v2.6.3 | [EMAIL_13] | [CARD_1] | 263.103.216.5 | [PHONE_47] | order #532795622 shipped | v2.5.0 | [EMAIL_14] | [CARD_1] | [IPV4_40] | [PHONE_48] | order #596977566 shipped | v2.1.2 | [EMAIL_15] | [CARD_1] | 300.43.181.133 | [PHONE_49] | order #564277170 shipped | v2.2.8 | [EMAIL_16] | [CARD_1] | [IPV4_41] | [PHONE_50] | order #623913287 shipped | v2.3.5",
+        "EMAIL=50",
+        "CARD=50",
+        "IPV4=41",
+        "PHONE=50"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(n) regex scans per category plus O(n log n) to order the accepted spans",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Compile the four patterns once. For each category in priority order iterate over its matches, validate cards with Luhn (double every second digit from the right, subtract 9 above 9, total divisible by 10) and IPv4 octets with int(...) <= 255, and keep a match only if it is disjoint from all spans already accepted. Then sort the accepted spans by start, assign per-category numbers with a dictionary from matched string to number, and rebuild the text from the gaps and placeholders.",
+  "common_mistakes": [
+    "Masking in place category by category, so later regexes run on placeholders or shifted text.",
+    "Masking card-like numbers that fail the Luhn check.",
+    "Accepting octets above 255 such as 999.1.1.1.",
+    "Numbering placeholders by occurrence instead of by distinct value.",
+    "Letting a phone match inside an already masked e-mail or card span.",
+    "Using \\d, which matches non-ASCII digits in some regex engines."
+  ],
+  "hints": [
+    "Collect (start, end, category, value) tuples first and only build the output at the end."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "ai_pii_guardrail"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Security"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

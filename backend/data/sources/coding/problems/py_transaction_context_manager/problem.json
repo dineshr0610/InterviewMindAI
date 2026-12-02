@@ -1,0 +1,400 @@
+{
+  "id": "py_transaction_context_manager",
+  "title": "Transaction Context Manager With Savepoints",
+  "kind": "function",
+  "statement": "Write a context manager `transaction(db)` (a class with `__enter__`/`__exit__` or a `contextlib.contextmanager`\ngenerator) plus an exception class `Rollback(Exception)` for a small database layer. `db` offers\n`begin()`, `commit()`, `rollback()`, `savepoint(name)`, `release(name)` and `rollback_to(name)`.\n\nSemantics (`with transaction(db) as conn:` binds `conn` to `db` itself):\n\n- **Outermost** transaction for a given `db`: call `db.begin()` on entry. On normal exit call `db.commit()`; if `commit()`\n  itself raises, call `db.rollback()` and let the commit error propagate. If the block raises, call `db.rollback()` and\n  re-raise the same exception.\n- **Nested** transaction (another `transaction(db)` already active for the same `db`): use a savepoint named\n  `\"sp<d>\"` where `d` is the number of transactions already active for this `db` (so the first nested level is `sp1`).\n  Entry calls `db.savepoint(name)`, normal exit `db.release(name)`, an exception `db.rollback_to(name)` and re-raise.\n- Raising `Rollback()` inside a block undoes that level exactly like an error (rollback or rollback_to) but the\n  `Rollback` is **suppressed**: execution continues after the `with` statement.\n- Nesting is tracked per `db` object, and the nesting depth must be restored however the block ends.\n\nThe hidden checker uses a fake database that logs each call, and runs a script: `\"w:X\"` executes a write X, `\"fail\"`\nraises `ValueError`, `\"rollback\"` raises `Rollback()`, `{\"tx\": [...]}` runs the inner steps inside\n`with transaction(db)`, and `{\"try\": [...]}` runs the inner steps inside `try/except ValueError` (logging `caught`).\nWith `fail_commit = true`, the fake's `commit()` raises `ConnectionError`. The result is the log and the outcome.\n",
+  "description": null,
+  "input_format": "steps: list of script steps (strings or {\"tx\": [...]}/{\"try\": [...]} objects); fail_commit: bool",
+  "output_format": "object {\"log\": list of strings, \"outcome\": \"ok\" or \"raised <ExceptionName>\"}",
+  "constraints": "nesting depth <= 10; at most 200 steps in total",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "python",
+  "topics": [
+    "python",
+    "backend_logic"
+  ],
+  "signature": {
+    "function": "run_script",
+    "params": [
+      {
+        "name": "steps",
+        "type": "json"
+      },
+      {
+        "name": "fail_commit",
+        "type": "bool"
+      }
+    ],
+    "returns": "json"
+  },
+  "languages": [
+    "python"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          {
+            "tx": [
+              "w:a",
+              {
+                "tx": [
+                  "w:b",
+                  "rollback",
+                  "w:never"
+                ]
+              },
+              "w:c"
+            ]
+          }
+        ],
+        false
+      ],
+      "expected": {
+        "log": [
+          "BEGIN",
+          "EXEC a",
+          "SAVEPOINT sp1",
+          "EXEC b",
+          "ROLLBACK TO sp1",
+          "after tx",
+          "EXEC c",
+          "COMMIT",
+          "after tx"
+        ],
+        "outcome": "ok"
+      },
+      "explanation": "The outer transaction begins; the nested one uses savepoint sp1. Rollback undoes only sp1 and is suppressed, so the outer block continues with c and commits."
+    },
+    {
+      "args": [
+        [
+          {
+            "try": [
+              {
+                "tx": [
+                  "w:a",
+                  "fail"
+                ]
+              }
+            ]
+          },
+          {
+            "tx": [
+              "w:b"
+            ]
+          }
+        ],
+        true
+      ],
+      "expected": {
+        "log": [
+          "BEGIN",
+          "EXEC a",
+          "ROLLBACK",
+          "caught",
+          "BEGIN",
+          "EXEC b",
+          "COMMIT",
+          "ROLLBACK"
+        ],
+        "outcome": "raised ConnectionError"
+      },
+      "explanation": "The ValueError rolls back the first transaction and reaches the try (caught). The depth is restored, so the second transaction is outermost again; its commit fails, so it rolls back and ConnectionError propagates."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [],
+        false
+      ],
+      "expected": {
+        "log": [],
+        "outcome": "ok"
+      }
+    },
+    {
+      "args": [
+        [
+          {
+            "tx": []
+          }
+        ],
+        false
+      ],
+      "expected": {
+        "log": [
+          "BEGIN",
+          "COMMIT",
+          "after tx"
+        ],
+        "outcome": "ok"
+      }
+    },
+    {
+      "args": [
+        [
+          {
+            "tx": [
+              "w:x",
+              "fail"
+            ]
+          },
+          {
+            "tx": [
+              "w:y"
+            ]
+          }
+        ],
+        false
+      ],
+      "expected": {
+        "log": [
+          "BEGIN",
+          "EXEC x",
+          "ROLLBACK"
+        ],
+        "outcome": "raised ValueError"
+      }
+    },
+    {
+      "args": [
+        [
+          {
+            "tx": [
+              {
+                "tx": [
+                  {
+                    "tx": [
+                      "w:deep"
+                    ]
+                  },
+                  {
+                    "tx": [
+                      "w:sib",
+                      "rollback"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        false
+      ],
+      "expected": {
+        "log": [
+          "BEGIN",
+          "SAVEPOINT sp1",
+          "SAVEPOINT sp2",
+          "EXEC deep",
+          "RELEASE sp2",
+          "after tx",
+          "SAVEPOINT sp2",
+          "EXEC sib",
+          "ROLLBACK TO sp2",
+          "after tx",
+          "RELEASE sp1",
+          "after tx",
+          "COMMIT",
+          "after tx"
+        ],
+        "outcome": "ok"
+      }
+    },
+    {
+      "args": [
+        [
+          {
+            "tx": [
+              {
+                "try": [
+                  {
+                    "tx": [
+                      "w:a",
+                      {
+                        "tx": [
+                          "fail"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              "w:b"
+            ]
+          }
+        ],
+        false
+      ],
+      "expected": {
+        "log": [
+          "BEGIN",
+          "SAVEPOINT sp1",
+          "EXEC a",
+          "SAVEPOINT sp2",
+          "ROLLBACK TO sp2",
+          "ROLLBACK TO sp1",
+          "caught",
+          "EXEC b",
+          "COMMIT",
+          "after tx"
+        ],
+        "outcome": "ok"
+      }
+    },
+    {
+      "args": [
+        [
+          {
+            "tx": [
+              "rollback"
+            ]
+          },
+          {
+            "tx": [
+              "w:z"
+            ]
+          }
+        ],
+        false
+      ],
+      "expected": {
+        "log": [
+          "BEGIN",
+          "ROLLBACK",
+          "after tx",
+          "BEGIN",
+          "EXEC z",
+          "COMMIT",
+          "after tx"
+        ],
+        "outcome": "ok"
+      }
+    },
+    {
+      "args": [
+        [
+          {
+            "tx": [
+              {
+                "tx": [
+                  "w:inner"
+                ]
+              }
+            ]
+          }
+        ],
+        true
+      ],
+      "expected": {
+        "log": [
+          "BEGIN",
+          "SAVEPOINT sp1",
+          "EXEC inner",
+          "RELEASE sp1",
+          "after tx",
+          "COMMIT",
+          "ROLLBACK"
+        ],
+        "outcome": "raised ConnectionError"
+      }
+    },
+    {
+      "args": [
+        [
+          "w:outside",
+          {
+            "tx": [
+              "w:in"
+            ]
+          },
+          "fail",
+          {
+            "tx": [
+              "w:never"
+            ]
+          }
+        ],
+        false
+      ],
+      "expected": {
+        "log": [
+          "EXEC outside",
+          "BEGIN",
+          "EXEC in",
+          "COMMIT",
+          "after tx"
+        ],
+        "outcome": "raised ValueError"
+      }
+    },
+    {
+      "args": [
+        [
+          {
+            "tx": [
+              {
+                "tx": [
+                  "fail"
+                ]
+              }
+            ]
+          }
+        ],
+        false
+      ],
+      "expected": {
+        "log": [
+          "BEGIN",
+          "SAVEPOINT sp1",
+          "ROLLBACK TO sp1",
+          "ROLLBACK"
+        ],
+        "outcome": "raised ValueError"
+      }
+    }
+  ],
+  "reference_time_complexity": "O(1) per enter/exit",
+  "reference_space_complexity": "O(depth)",
+  "optimal_approach": "Keep a per-db depth counter (a dict keyed by id(db), or an attribute on db). On enter read the depth d, increment it, and call begin() when d == 0 or savepoint('sp%d' % d) otherwise. On exit inspect the exception: Rollback -> undo and return True to suppress; any other exception -> undo and return False; none -> commit (rolling back and re-raising if commit fails) or release. Restore the depth in a finally block.",
+  "common_mistakes": [
+    "Calling begin() again for a nested transaction instead of using a savepoint.",
+    "Returning True from __exit__ for every exception, silently swallowing errors.",
+    "Not suppressing Rollback, or suppressing it at every outer level too.",
+    "Forgetting to roll back when commit() fails.",
+    "Leaving the depth counter incremented after an exception, so the next transaction thinks it is nested."
+  ],
+  "hints": [
+    "In a @contextmanager generator, catching the exception around `yield` and not re-raising suppresses it.",
+    "__exit__ receives (exc_type, exc, tb); returning a true value suppresses the exception."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "py_transaction_context_manager"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Python",
+    "Transactions"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "python": "from contextlib import contextmanager\n\n\nclass Rollback(Exception):\n    \"\"\"Raise inside a transaction block to undo that level silently.\"\"\"\n\n\n@contextmanager\ndef transaction(db):\n    \"\"\"Begin/commit/rollback the outermost level; use savepoints sp1, sp2, ... for nested levels.\"\"\"\n    yield db\n"
+  },
+  "drivers": {
+    "python": "class _FakeDB:\n    def __init__(self, fail_commit):\n        self.log, self._fail = [], fail_commit\n\n    def begin(self):\n        self.log.append(\"BEGIN\")\n\n    def commit(self):\n        self.log.append(\"COMMIT\")\n        if self._fail:\n            raise ConnectionError(\"commit failed\")\n\n    def rollback(self):\n        self.log.append(\"ROLLBACK\")\n\n    def savepoint(self, name):\n        self.log.append(\"SAVEPOINT \" + name)\n\n    def release(self, name):\n        self.log.append(\"RELEASE \" + name)\n\n    def rollback_to(self, name):\n        self.log.append(\"ROLLBACK TO \" + name)\n\n\ndef run_script(steps, fail_commit):\n    db = _FakeDB(fail_commit)\n\n    def run(items):\n        for step in items:\n            if isinstance(step, dict) and \"tx\" in step:\n                with transaction(db) as conn:\n                    if conn is not db:\n                        db.log.append(\"conn is not db\")\n                    run(step[\"tx\"])\n                db.log.append(\"after tx\")\n            elif isinstance(step, dict):\n                try:\n                    run(step[\"try\"])\n                except ValueError:\n                    db.log.append(\"caught\")\n            elif step == \"fail\":\n                raise ValueError(\"boom\")\n            elif step == \"rollback\":\n                raise Rollback()\n            else:\n                db.log.append(\"EXEC \" + step[2:])\n\n    try:\n        run(steps)\n        outcome = \"ok\"\n    except Exception as exc:\n        outcome = \"raised \" + type(exc).__name__\n    return {\"log\": db.log, \"outcome\": outcome}\n"
+  }
+}

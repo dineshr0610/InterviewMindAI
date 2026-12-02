@@ -1,0 +1,89 @@
+{
+  "id": "ai_query_rewrite",
+  "title": "Rule-Based Query Rewriting Before Retrieval",
+  "kind": "function",
+  "statement": "Chat users type questions like *\"hey, can you tell me the SLA for the EU DB?\"*. Before the question is sent to the retriever of a RAG system it is rewritten by deterministic rules. Implement them in this order:\n\n1. **Tokenize**: lowercase `query` and take every maximal run of characters `a-z` / `0-9` as a token (everything else separates tokens).\n2. **Strip conversational prefixes**: while the token list starts with one of these phrases, remove it: `hey`, `hi`, `please`, `can you tell me`, `could you tell me`, `i want to know`, `i need`. (Phrases match whole tokens only.)\n3. **Expand abbreviations**: `abbreviations` is a list of `[short, expansion]` pairs. A token equal to a lowercased `short` is replaced by the tokens of its `expansion` (tokenized with rule 1). Expansions are not expanded again. If the same `short` appears twice, the first pair wins.\n4. **Remove stopwords**: drop tokens equal to any lowercased word of `stopwords`.\n5. **Deduplicate**: keep only the first occurrence of each token.\n\nReturn the remaining tokens joined by single spaces. If no token remains after step 5, return the tokens of step 1 joined by single spaces instead (so the retriever never receives an empty query unless the input had no tokens at all).",
+  "description": null,
+  "input_format": "query: string; abbreviations: string[][] (pairs [short, expansion]); stopwords: string[].",
+  "output_format": "string: the rewritten query.",
+  "constraints": "0 <= len(query) <= 2000; 0 <= len(abbreviations) <= 500; 0 <= len(stopwords) <= 500.",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 15,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "text_processing",
+  "topics": [
+    "text_processing",
+    "nlp",
+    "strings",
+    "hashing"
+  ],
+  "signature": {
+    "function": "rewrite_query",
+    "params": [
+      {
+        "name": "query",
+        "type": "string"
+      },
+      {
+        "name": "abbreviations",
+        "type": "string[][]"
+      },
+      {
+        "name": "stopwords",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {"args": ["Hey, can you tell me the SLA for the EU DB?", [["SLA", "service level agreement"], ["EU", "europe"], ["DB", "database"], ["k8s", "kubernetes"]], ["the", "a", "an", "for", "of", "is", "what", "to", "in"]], "expected": "service level agreement europe database", "explanation": "Tokens: hey can you tell me the sla for the eu db. 'hey' and then 'can you tell me' are stripped; sla, eu and db are expanded; the, for and the stopwords are removed."},
+    {"args": ["What is the DB of the DB?", [["SLA", "service level agreement"], ["EU", "europe"], ["DB", "database"], ["k8s", "kubernetes"]], ["the", "a", "an", "for", "of", "is", "what", "to", "in"]], "expected": "database", "explanation": "'db' expands to 'database' twice and the duplicate is dropped; what, is, the and of are stopwords."}
+  ],
+  "tests": [
+    {"args": ["", [["SLA", "service level agreement"], ["EU", "europe"], ["DB", "database"], ["k8s", "kubernetes"]], ["the", "a", "an", "for", "of", "is", "what", "to", "in"]], "expected": ""},
+    {"args": ["?!...", [["SLA", "service level agreement"], ["EU", "europe"], ["DB", "database"], ["k8s", "kubernetes"]], ["the", "a", "an", "for", "of", "is", "what", "to", "in"]], "expected": ""},
+    {"args": ["the a an", [["SLA", "service level agreement"], ["EU", "europe"], ["DB", "database"], ["k8s", "kubernetes"]], ["the", "a", "an", "for", "of", "is", "what", "to", "in"]], "expected": "the a an"},
+    {"args": ["please please hi hey I need k8s logs", [["SLA", "service level agreement"], ["EU", "europe"], ["DB", "database"], ["k8s", "kubernetes"]], ["the", "a", "an", "for", "of", "is", "what", "to", "in"]], "expected": "kubernetes logs"},
+    {"args": ["hint: hiking in k8s", [["SLA", "service level agreement"], ["EU", "europe"], ["DB", "database"], ["k8s", "kubernetes"]], ["the", "a", "an", "for", "of", "is", "what", "to", "in"]], "expected": "hint hiking kubernetes"},
+    {"args": ["I want to know", [["SLA", "service level agreement"], ["EU", "europe"], ["DB", "database"], ["k8s", "kubernetes"]], ["the", "a", "an", "for", "of", "is", "what", "to", "in"]], "expected": "i want to know"},
+    {"args": ["could you tell me how to scale a DB in the EU", [["db", "Postgres DB"], ["DB", "ignored"]], ["the", "a", "an", "for", "of", "is", "what", "to", "in"]], "expected": "how scale postgres db eu"},
+    {"args": ["Docs for v2.1 API (beta) - API keys", [["api", "application programming interface"]], ["for", "interface"]], "expected": "docs v2 1 application programming beta keys"},
+    {"args": ["Café ÜBER résumé tips", [], []], "expected": "caf ber r sum tips"},
+    {"args": ["can you tell", [["SLA", "service level agreement"], ["EU", "europe"], ["DB", "database"], ["k8s", "kubernetes"]], ["the", "a", "an", "for", "of", "is", "what", "to", "in"]], "expected": "can you tell"},
+    {"args": ["SLA sla Sla", [["SLA", "service level agreement"], ["EU", "europe"], ["DB", "database"], ["k8s", "kubernetes"]], ["service"]], "expected": "level agreement"},
+    {"args": ["hey hey hey hey hey hey hey hey hey hey hey hey hey hey hey hey hey hey hey hey hey hey hey hey hey hey hey hey hey hey hey hey hey hey hey hey hey hey hey hey hey hey hey hey hey hey hey hey hey hey rerank latency budget for gpu rerank latency budget for gpu rerank latency budget for gpu rerank latency budget for gpu rerank latency budget for gpu rerank latency budget for gpu rerank latency budget for gpu rerank latency budget for gpu rerank latency budget for gpu rerank latency budget for gpu rerank latency budget for gpu rerank latency budget for gpu rerank latency budget for gpu rerank latency budget for gpu rerank latency budget for gpu rerank latency budget for gpu rerank latency budget for gpu rerank latency budget for gpu rerank latency budget for gpu rerank latency budget for gpu ", [["gpu", "graphics processing unit"]], ["the", "a", "an", "for", "of", "is", "what", "to", "in"]], "expected": "rerank latency budget graphics processing unit"}
+  ],
+  "reference_time_complexity": "O(n + a + s) for n query characters, a abbreviation characters and s stopwords",
+  "reference_space_complexity": "O(n + a + s)",
+  "optimal_approach": "Tokenize with a regular expression, then repeatedly compare the head of the token list with each prefix phrase. Build a dictionary short -> expansion tokens (first pair wins) and a stopword set, expand in one pass, filter stopwords, and deduplicate with a seen-set. Fall back to the step-1 tokens when the result is empty.",
+  "common_mistakes": [
+    "Stripping a prefix only once ('hey please ...' keeps 'please').",
+    "Matching prefixes as substrings so 'hint' loses its 'hi'.",
+    "Removing stopwords before expanding abbreviations, so stopwords inside expansions survive.",
+    "Expanding abbreviations recursively.",
+    "Returning an empty query when every token was a stopword."
+  ],
+  "hints": [
+    "Represent prefix phrases as token lists and compare list slices."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "ai_query_rewrite"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "RAG",
+    "Natural Language Processing"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

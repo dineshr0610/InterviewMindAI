@@ -1,0 +1,933 @@
+{
+  "id": "bk_idempotent_claims",
+  "title": "Idempotency Under Concurrent Duplicate Requests",
+  "kind": "function",
+  "statement": "A payment API runs on many workers. Clients retry aggressively, so the **same** `Idempotency-Key` can arrive on two workers at the same moment. The workers coordinate through an atomic *claim* in a shared store, with a lease so that a crashed worker does not block a key forever. Given an interleaving of request starts and finishes, compute what each event answers.\n\nKey states: *free*, *in progress* (owner request, fingerprint, lease end) or *completed* (fingerprint, status).\n\nEvents (non-decreasing time `t`):\n- `[t, \"begin\", req, key, fingerprint]` — request `req` arrives and tries to claim `key`:\n  - free -> the request becomes the owner with lease end `t + lease`: `\"claimed\"`;\n  - in progress, `t < lease end`: same fingerprint -> `\"409 in progress\"`, otherwise `\"422 mismatch\"`;\n  - in progress, lease expired (`t >= lease end`): same fingerprint -> the request takes over ownership with a new lease: `\"claimed takeover\"`; otherwise `\"422 mismatch\"`;\n  - completed: same fingerprint -> `\"replay <status>\"`, otherwise `\"422 mismatch\"`.\n- `[t, \"finish\", req, status]` — request `req` finished executing with HTTP `status`:\n  - if `req` is not the current owner of an in-progress key (it never claimed, lost its claim to a takeover, or its key was already finished) -> `\"discarded\"` (its side effects must be rolled back by the caller);\n  - otherwise, if `status >= 500` the key becomes free again so a retry can execute: `\"released\"`; else the key becomes completed with this status: `\"stored <status>\"`.\n\nThe owner may finish after its lease end as long as nobody took over. Request ids are unique per `begin`; a `finish` refers to a request id that appeared in an earlier `begin` (possibly one that did not claim).",
+  "description": null,
+  "input_format": "lease: int; events: list of string rows as described",
+  "output_format": "list of answers, one per event",
+  "constraints": "1 <= lease <= 10^9; 0 <= len(events) <= 10^4; 0 <= t <= 10^12; 100 <= status <= 599",
+  "difficulty": "medium",
+  "interview_level": "advanced",
+  "estimated_minutes": 40,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "concurrency",
+  "topics": [
+    "concurrency",
+    "api_design",
+    "hashing"
+  ],
+  "signature": {
+    "function": "idempotency_events",
+    "params": [
+      {
+        "name": "lease",
+        "type": "int"
+      },
+      {
+        "name": "events",
+        "type": "string[][]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        30,
+        [
+          [
+            "0",
+            "begin",
+            "r1",
+            "k",
+            "f1"
+          ],
+          [
+            "1",
+            "begin",
+            "r2",
+            "k",
+            "f1"
+          ],
+          [
+            "2",
+            "begin",
+            "r3",
+            "k",
+            "f2"
+          ],
+          [
+            "5",
+            "finish",
+            "r1",
+            "201"
+          ],
+          [
+            "6",
+            "begin",
+            "r4",
+            "k",
+            "f1"
+          ],
+          [
+            "7",
+            "finish",
+            "r2",
+            "201"
+          ]
+        ]
+      ],
+      "expected": [
+        "claimed",
+        "409 in progress",
+        "422 mismatch",
+        "stored 201",
+        "replay 201",
+        "discarded"
+      ],
+      "explanation": "r1 claims the key; the concurrent duplicate r2 gets 409 and r3 (different body) 422. After r1 stores 201, the retry r4 replays it. r2 never owned the key, so its finish is discarded."
+    },
+    {
+      "args": [
+        10,
+        [
+          [
+            "0",
+            "begin",
+            "a",
+            "k",
+            "f"
+          ],
+          [
+            "12",
+            "begin",
+            "b",
+            "k",
+            "f"
+          ],
+          [
+            "13",
+            "finish",
+            "a",
+            "200"
+          ],
+          [
+            "14",
+            "finish",
+            "b",
+            "503"
+          ],
+          [
+            "15",
+            "begin",
+            "c",
+            "k",
+            "f"
+          ],
+          [
+            "16",
+            "finish",
+            "c",
+            "200"
+          ]
+        ]
+      ],
+      "expected": [
+        "claimed",
+        "claimed takeover",
+        "discarded",
+        "released",
+        "claimed",
+        "stored 200"
+      ],
+      "explanation": "Worker a stalls past its lease, so b takes over at 12 and a's late result is discarded. b fails with 503, which frees the key; c can then execute and store 200."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        5,
+        []
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        5,
+        [
+          [
+            "0",
+            "begin",
+            "r1",
+            "k",
+            "f"
+          ],
+          [
+            "0",
+            "finish",
+            "r1",
+            "200"
+          ],
+          [
+            "0",
+            "finish",
+            "r1",
+            "200"
+          ],
+          [
+            "1",
+            "begin",
+            "r2",
+            "k",
+            "g"
+          ],
+          [
+            "1",
+            "finish",
+            "r2",
+            "200"
+          ]
+        ]
+      ],
+      "expected": [
+        "claimed",
+        "stored 200",
+        "discarded",
+        "422 mismatch",
+        "discarded"
+      ]
+    },
+    {
+      "args": [
+        5,
+        [
+          [
+            "0",
+            "begin",
+            "r1",
+            "k",
+            "f"
+          ],
+          [
+            "4",
+            "begin",
+            "r2",
+            "k",
+            "f"
+          ],
+          [
+            "5",
+            "begin",
+            "r3",
+            "k",
+            "f"
+          ],
+          [
+            "5",
+            "begin",
+            "r4",
+            "k",
+            "f"
+          ],
+          [
+            "9",
+            "begin",
+            "r5",
+            "k",
+            "f"
+          ],
+          [
+            "10",
+            "begin",
+            "r6",
+            "k",
+            "g"
+          ],
+          [
+            "10",
+            "begin",
+            "r7",
+            "k",
+            "f"
+          ],
+          [
+            "11",
+            "finish",
+            "r3",
+            "200"
+          ],
+          [
+            "11",
+            "finish",
+            "r7",
+            "409"
+          ]
+        ]
+      ],
+      "expected": [
+        "claimed",
+        "409 in progress",
+        "claimed takeover",
+        "409 in progress",
+        "409 in progress",
+        "422 mismatch",
+        "claimed takeover",
+        "discarded",
+        "stored 409"
+      ]
+    },
+    {
+      "args": [
+        5,
+        [
+          [
+            "0",
+            "begin",
+            "r1",
+            "k",
+            "f"
+          ],
+          [
+            "1",
+            "finish",
+            "r1",
+            "500"
+          ],
+          [
+            "2",
+            "begin",
+            "r2",
+            "k",
+            "g"
+          ],
+          [
+            "3",
+            "finish",
+            "r2",
+            "599"
+          ],
+          [
+            "4",
+            "begin",
+            "r3",
+            "k",
+            "f"
+          ],
+          [
+            "5",
+            "finish",
+            "r3",
+            "499"
+          ],
+          [
+            "6",
+            "begin",
+            "r4",
+            "k",
+            "g"
+          ]
+        ]
+      ],
+      "expected": [
+        "claimed",
+        "released",
+        "claimed",
+        "released",
+        "claimed",
+        "stored 499",
+        "422 mismatch"
+      ]
+    },
+    {
+      "args": [
+        100,
+        [
+          [
+            "0",
+            "begin",
+            "a1",
+            "ka",
+            "x"
+          ],
+          [
+            "0",
+            "begin",
+            "b1",
+            "kb",
+            "x"
+          ],
+          [
+            "1",
+            "begin",
+            "a2",
+            "ka",
+            "x"
+          ],
+          [
+            "2",
+            "finish",
+            "b1",
+            "201"
+          ],
+          [
+            "3",
+            "finish",
+            "a2",
+            "201"
+          ],
+          [
+            "4",
+            "begin",
+            "b2",
+            "kb",
+            "x"
+          ],
+          [
+            "500",
+            "finish",
+            "a1",
+            "202"
+          ],
+          [
+            "501",
+            "begin",
+            "a3",
+            "ka",
+            "x"
+          ]
+        ]
+      ],
+      "expected": [
+        "claimed",
+        "claimed",
+        "409 in progress",
+        "stored 201",
+        "discarded",
+        "replay 201",
+        "stored 202",
+        "replay 202"
+      ]
+    },
+    {
+      "args": [
+        1,
+        [
+          [
+            "0",
+            "begin",
+            "p",
+            "k",
+            "f"
+          ],
+          [
+            "1",
+            "begin",
+            "q",
+            "k",
+            "f"
+          ],
+          [
+            "2",
+            "begin",
+            "r",
+            "k",
+            "f"
+          ],
+          [
+            "3",
+            "finish",
+            "p",
+            "200"
+          ],
+          [
+            "3",
+            "finish",
+            "q",
+            "200"
+          ],
+          [
+            "3",
+            "finish",
+            "r",
+            "200"
+          ],
+          [
+            "3",
+            "begin",
+            "s",
+            "k",
+            "f"
+          ]
+        ]
+      ],
+      "expected": [
+        "claimed",
+        "claimed takeover",
+        "claimed takeover",
+        "discarded",
+        "discarded",
+        "stored 200",
+        "replay 200"
+      ]
+    },
+    {
+      "args": [
+        7,
+        [
+          [
+            "0",
+            "begin",
+            "q0",
+            "k0",
+            "f1"
+          ],
+          [
+            "0",
+            "begin",
+            "q1",
+            "k1",
+            "f0"
+          ],
+          [
+            "0",
+            "begin",
+            "q2",
+            "k2",
+            "f0"
+          ],
+          [
+            "1",
+            "begin",
+            "q3",
+            "k3",
+            "f0"
+          ],
+          [
+            "1",
+            "begin",
+            "q4",
+            "k0",
+            "f0"
+          ],
+          [
+            "1",
+            "begin",
+            "q5",
+            "k1",
+            "f1"
+          ],
+          [
+            "2",
+            "begin",
+            "q6",
+            "k2",
+            "f0"
+          ],
+          [
+            "2",
+            "begin",
+            "q7",
+            "k3",
+            "f0"
+          ],
+          [
+            "2",
+            "begin",
+            "q8",
+            "k0",
+            "f0"
+          ],
+          [
+            "3",
+            "begin",
+            "q9",
+            "k1",
+            "f0"
+          ],
+          [
+            "3",
+            "begin",
+            "q10",
+            "k2",
+            "f1"
+          ],
+          [
+            "3",
+            "begin",
+            "q11",
+            "k3",
+            "f0"
+          ],
+          [
+            "4",
+            "begin",
+            "q12",
+            "k0",
+            "f0"
+          ],
+          [
+            "4",
+            "begin",
+            "q13",
+            "k1",
+            "f0"
+          ],
+          [
+            "4",
+            "begin",
+            "q14",
+            "k2",
+            "f0"
+          ],
+          [
+            "5",
+            "begin",
+            "q15",
+            "k3",
+            "f1"
+          ],
+          [
+            "5",
+            "begin",
+            "q16",
+            "k0",
+            "f0"
+          ],
+          [
+            "5",
+            "begin",
+            "q17",
+            "k1",
+            "f0"
+          ],
+          [
+            "6",
+            "begin",
+            "q18",
+            "k2",
+            "f0"
+          ],
+          [
+            "6",
+            "begin",
+            "q19",
+            "k3",
+            "f0"
+          ],
+          [
+            "6",
+            "begin",
+            "q20",
+            "k0",
+            "f1"
+          ],
+          [
+            "7",
+            "begin",
+            "q21",
+            "k1",
+            "f0"
+          ],
+          [
+            "7",
+            "begin",
+            "q22",
+            "k2",
+            "f0"
+          ],
+          [
+            "7",
+            "begin",
+            "q23",
+            "k3",
+            "f0"
+          ],
+          [
+            "8",
+            "begin",
+            "q24",
+            "k0",
+            "f0"
+          ],
+          [
+            "8",
+            "begin",
+            "q25",
+            "k1",
+            "f1"
+          ],
+          [
+            "8",
+            "begin",
+            "q26",
+            "k2",
+            "f0"
+          ],
+          [
+            "9",
+            "begin",
+            "q27",
+            "k3",
+            "f0"
+          ],
+          [
+            "9",
+            "begin",
+            "q28",
+            "k0",
+            "f0"
+          ],
+          [
+            "9",
+            "begin",
+            "q29",
+            "k1",
+            "f0"
+          ],
+          [
+            "10",
+            "begin",
+            "q30",
+            "k2",
+            "f1"
+          ],
+          [
+            "10",
+            "begin",
+            "q31",
+            "k3",
+            "f0"
+          ],
+          [
+            "10",
+            "begin",
+            "q32",
+            "k0",
+            "f0"
+          ],
+          [
+            "11",
+            "begin",
+            "q33",
+            "k1",
+            "f0"
+          ],
+          [
+            "11",
+            "begin",
+            "q34",
+            "k2",
+            "f0"
+          ],
+          [
+            "11",
+            "begin",
+            "q35",
+            "k3",
+            "f1"
+          ],
+          [
+            "12",
+            "begin",
+            "q36",
+            "k0",
+            "f0"
+          ],
+          [
+            "12",
+            "begin",
+            "q37",
+            "k1",
+            "f0"
+          ],
+          [
+            "12",
+            "begin",
+            "q38",
+            "k2",
+            "f0"
+          ],
+          [
+            "13",
+            "begin",
+            "q39",
+            "k3",
+            "f0"
+          ],
+          [
+            "20",
+            "finish",
+            "q0",
+            "200"
+          ],
+          [
+            "20",
+            "finish",
+            "q3",
+            "500"
+          ],
+          [
+            "20",
+            "finish",
+            "q6",
+            "200"
+          ],
+          [
+            "20",
+            "finish",
+            "q9",
+            "500"
+          ],
+          [
+            "20",
+            "finish",
+            "q12",
+            "200"
+          ],
+          [
+            "20",
+            "finish",
+            "q15",
+            "500"
+          ],
+          [
+            "20",
+            "finish",
+            "q18",
+            "200"
+          ],
+          [
+            "20",
+            "finish",
+            "q21",
+            "500"
+          ],
+          [
+            "20",
+            "finish",
+            "q24",
+            "200"
+          ],
+          [
+            "20",
+            "finish",
+            "q27",
+            "500"
+          ],
+          [
+            "20",
+            "finish",
+            "q30",
+            "200"
+          ],
+          [
+            "20",
+            "finish",
+            "q33",
+            "500"
+          ],
+          [
+            "20",
+            "finish",
+            "q36",
+            "200"
+          ],
+          [
+            "20",
+            "finish",
+            "q39",
+            "500"
+          ]
+        ]
+      ],
+      "expected": [
+        "claimed",
+        "claimed",
+        "claimed",
+        "claimed",
+        "422 mismatch",
+        "422 mismatch",
+        "409 in progress",
+        "409 in progress",
+        "422 mismatch",
+        "409 in progress",
+        "422 mismatch",
+        "409 in progress",
+        "422 mismatch",
+        "409 in progress",
+        "409 in progress",
+        "422 mismatch",
+        "422 mismatch",
+        "409 in progress",
+        "409 in progress",
+        "409 in progress",
+        "409 in progress",
+        "claimed takeover",
+        "claimed takeover",
+        "409 in progress",
+        "422 mismatch",
+        "422 mismatch",
+        "409 in progress",
+        "claimed takeover",
+        "422 mismatch",
+        "409 in progress",
+        "422 mismatch",
+        "409 in progress",
+        "422 mismatch",
+        "409 in progress",
+        "409 in progress",
+        "422 mismatch",
+        "422 mismatch",
+        "409 in progress",
+        "409 in progress",
+        "409 in progress",
+        "stored 200",
+        "discarded",
+        "discarded",
+        "discarded",
+        "discarded",
+        "discarded",
+        "discarded",
+        "released",
+        "discarded",
+        "released",
+        "discarded",
+        "discarded",
+        "discarded",
+        "discarded"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(n)",
+  "reference_space_complexity": "O(number of keys + requests)",
+  "optimal_approach": "Model the shared store as key -> state record and remember which key each request id began on. A begin performs the atomic claim: inspect the state, compare fingerprints, honour or expire the lease. A finish only takes effect for the current owner of an in-progress key; 5xx outcomes free the key so the work can be retried, other outcomes become the stored replay result.",
+  "common_mistakes": [
+    "Letting two concurrent requests with the same key both execute (no in-progress state).",
+    "Accepting a finish from a worker whose lease was taken over, producing two results.",
+    "Storing 5xx results, which turns a transient failure into a permanent replay.",
+    "Allowing a different fingerprint to take over an expired lease.",
+    "Treating the lease as still valid at exactly t = lease end."
+  ],
+  "hints": [
+    "Remember, per request id, the key it began on; ownership is \"state.owner == req and state is in progress\"."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "bk_idempotent_claims"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "API Design"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

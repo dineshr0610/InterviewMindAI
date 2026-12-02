@@ -1,0 +1,213 @@
+{
+  "id": "ex_rectangles",
+  "title": "Count ASCII Rectangles",
+  "kind": "function",
+  "statement": "Count the rectangles drawn in an ASCII diagram. Corners are `+`, horizontal edges are `-` and vertical edges are `|`;\na `+` can also be part of an edge (where lines cross or join). A rectangle is defined by four `+` corners at\n(top, left), (top, right), (bottom, left), (bottom, right) with top < bottom and left < right, such that:\n\n- every character on the top and bottom edges between the corners is `-` or `+`;\n- every character on the left and right edges between the corners is `|` or `+`.\n\nReturn the total number of such rectangles (rectangles may overlap and contain other rectangles).",
+  "input_format": "strings: string[] (all lines have the same length; may be empty)",
+  "output_format": "int",
+  "constraints": "0 <= rows, columns <= 80",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "matrices",
+  "topics": [
+    "matrices",
+    "strings"
+  ],
+  "signature": {
+    "function": "rectangles",
+    "params": [
+      {
+        "name": "strings",
+        "type": "string[]"
+      }
+    ],
+    "returns": "int"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        []
+      ],
+      "expected": 0,
+      "explanation": "No rows."
+    },
+    {
+      "args": [
+        [
+          ""
+        ]
+      ],
+      "expected": 0,
+      "explanation": "No columns."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          " "
+        ]
+      ],
+      "expected": 0
+    },
+    {
+      "args": [
+        [
+          "+-+",
+          "| |",
+          "+-+"
+        ]
+      ],
+      "expected": 1
+    },
+    {
+      "args": [
+        [
+          "  +-+",
+          "  | |",
+          "+-+-+",
+          "| |  ",
+          "+-+  "
+        ]
+      ],
+      "expected": 2
+    },
+    {
+      "args": [
+        [
+          "  +-+",
+          "  | |",
+          "+-+-+",
+          "| | |",
+          "+-+-+"
+        ]
+      ],
+      "expected": 5
+    },
+    {
+      "args": [
+        [
+          "+--+",
+          "+--+"
+        ]
+      ],
+      "expected": 1
+    },
+    {
+      "args": [
+        [
+          "++",
+          "||",
+          "++"
+        ]
+      ],
+      "expected": 1
+    },
+    {
+      "args": [
+        [
+          "++",
+          "++"
+        ]
+      ],
+      "expected": 1
+    },
+    {
+      "args": [
+        [
+          "  +-+",
+          "    |",
+          "+-+-+",
+          "| | -",
+          "+-+-+"
+        ]
+      ],
+      "expected": 1
+    },
+    {
+      "args": [
+        [
+          "+------+----+",
+          "|      |    |",
+          "+---+--+    |",
+          "|   |       |",
+          "+---+-------+"
+        ]
+      ],
+      "expected": 3
+    },
+    {
+      "args": [
+        [
+          "+------+----+",
+          "|      |    |",
+          "+------+    |",
+          "|   |       |",
+          "+---+-------+"
+        ]
+      ],
+      "expected": 2
+    },
+    {
+      "args": [
+        [
+          "+---+--+----+",
+          "|   +--+----+",
+          "+---+--+    |",
+          "|   +--+----+",
+          "+---+--+--+-+",
+          "+---+--+--+-+",
+          "+------+  | |",
+          "          +-+"
+        ]
+      ],
+      "expected": 60
+    },
+    {
+      "args": [
+        [
+          "+-+ +-+",
+          "| | | |",
+          "+-+-+-+",
+          "  | |  ",
+          "+-+-+-+",
+          "| | | |",
+          "+-+ +-+"
+        ]
+      ],
+      "expected": 5
+    }
+  ],
+  "reference_time_complexity": "O(P^2 * (R + C)) for P corner points",
+  "reference_space_complexity": "O(P)",
+  "optimal_approach": "Collect the coordinates of all '+' characters. For each pair of corners on the same row (top-left, top-right) and each lower row where both columns hold '+', validate the four edges character by character. Count every valid combination.",
+  "common_mistakes": [
+    "Rejecting '+' in the middle of an edge",
+    "Accepting a space or '|' inside a horizontal edge",
+    "Only checking corners and not the edges",
+    "Missing degenerate 1-wide rectangles such as '++' over '++'"
+  ],
+  "hints": [
+    "Enumerate top-left and bottom-right corners, then validate edges."
+  ],
+  "source": {
+    "id": "exercism_problem_specifications",
+    "url": "https://github.com/exercism/problem-specifications/tree/58a752d5d7678acddf1e8b11009319eaec364520/exercises/rectangles",
+    "attribution": "Adapted from exercism/problem-specifications (rectangles), Copyright (c) Exercism, MIT License.",
+    "original_id": "problem-specifications/rectangles@58a752d5d7678acddf1e8b11009319eaec364520",
+    "license_url": "https://github.com/exercism/problem-specifications/blob/58a752d5d7678acddf1e8b11009319eaec364520/LICENSE"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Algorithms"
+  ],
+  "exercise_type": "dsa",
+  "content_type": "external",
+  "collected_on": "2026-12-01"
+}

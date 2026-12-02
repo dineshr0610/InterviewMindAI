@@ -1,0 +1,223 @@
+{
+  "id": "py_type_hint_renderer",
+  "title": "Render Type Hints in Canonical Form",
+  "kind": "function",
+  "statement": "An API documentation generator prints the type hints of handler functions. Different code bases spell the same type\ndifferently (`Optional[List[int]]`, `list[int] | None`, `Union[None, list[int]]`). Write `render(tp)` returning one\ncanonical string, using `typing.get_origin` / `typing.get_args` (not `str(tp)`):\n\n- Plain classes render as their `__name__` (`int`, `str`, `bytes`, user classes); `None` / `NoneType` as `None`;\n  `typing.Any` as `Any`; a `TypeVar` as its name.\n- Generic aliases render with **builtin** names, whether written with `typing` aliases or builtins:\n  `list[X]`, `dict[K, V]`, `set[X]`, `frozenset[X]`, `tuple[X, Y]`, `tuple[X, ...]`, `type[X]`. The empty tuple type\n  `tuple[()]` renders as `tuple[()]`. A bare alias such as `typing.List` renders as `list`.\n- Unions (`Union[...]`, `Optional[...]`, `X | Y`) render their members joined by `\" | \"` in their order, except that\n  `None` is moved to the **end**. A union of one member is just that member.\n- `Literal[...]` renders as `Literal[` + the `repr` of each value joined by `\", \"` + `]`.\n- `Callable[[A, B], R]` renders as `Callable[[A, B], R]`; `Callable[..., R]` as `Callable[..., R]`.\n- `Annotated[X, ...]` renders as `X` (metadata dropped).\n\nThe hidden checker evaluates each expression string in a namespace containing `typing`'s names (`List`, `Dict`,\n`Optional`, `Union`, `Literal`, `Callable`, `Annotated`, `Any`, `Tuple`, `Set`, `FrozenSet`, `Type`, `TypeVar`) plus a\nuser class `Point` and a `TypeVar` named `T`, and records `render(tp)`.\n",
+  "description": null,
+  "input_format": "exprs: list of type expression strings",
+  "output_format": "list of rendered strings",
+  "constraints": "1 <= len(exprs) <= 50; nesting depth <= 8",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "python",
+  "topics": [
+    "python",
+    "recursion",
+    "strings"
+  ],
+  "signature": {
+    "function": "render_all",
+    "params": [
+      {
+        "name": "exprs",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "python"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "Optional[List[int]]",
+          "list[int] | None_",
+          "Union[None_, list[int]]",
+          "Dict[str, Tuple[int, ...]]"
+        ]
+      ],
+      "expected": [
+        "list[int] | None",
+        "list[int] | None",
+        "list[int] | None",
+        "dict[str, tuple[int, ...]]"
+      ],
+      "explanation": "Three spellings of the same type render identically, with None moved last; typing aliases use builtin names and the variadic tuple keeps its ellipsis."
+    },
+    {
+      "args": [
+        [
+          "Callable[[int, str], bool]",
+          "Callable[..., Any]",
+          "Literal['GET', 'POST', 1]",
+          "Annotated[Point, 'positive']"
+        ]
+      ],
+      "expected": [
+        "Callable[[int, str], bool]",
+        "Callable[..., Any]",
+        "Literal['GET', 'POST', 1]",
+        "Point"
+      ],
+      "explanation": "Callable parameters keep their inner brackets; Literal values are shown with repr; Annotated metadata is dropped."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          "int",
+          "None_",
+          "Any",
+          "T",
+          "Point",
+          "bytes"
+        ]
+      ],
+      "expected": [
+        "int",
+        "None",
+        "Any",
+        "T",
+        "Point",
+        "bytes"
+      ]
+    },
+    {
+      "args": [
+        [
+          "List",
+          "Dict",
+          "list",
+          "Tuple",
+          "tuple[()]",
+          "Tuple[()]"
+        ]
+      ],
+      "expected": [
+        "list",
+        "dict",
+        "list",
+        "tuple",
+        "tuple[()]",
+        "tuple[()]"
+      ]
+    },
+    {
+      "args": [
+        [
+          "Union[int]",
+          "Union[int, str, None_, float]",
+          "Optional[Union[int, str]]",
+          "int | str | None_ | bytes"
+        ]
+      ],
+      "expected": [
+        "int",
+        "int | str | float | None",
+        "int | str | None",
+        "int | str | bytes | None"
+      ]
+    },
+    {
+      "args": [
+        [
+          "set[frozenset[T]]",
+          "Set[Point]",
+          "FrozenSet[int]",
+          "type[Point]",
+          "Type[int]"
+        ]
+      ],
+      "expected": [
+        "set[frozenset[T]]",
+        "set[Point]",
+        "frozenset[int]",
+        "type[Point]",
+        "type[int]"
+      ]
+    },
+    {
+      "args": [
+        [
+          "dict[str, Callable[[], list[Optional[int]]]]",
+          "Callable[[Callable[[int], int]], Tuple[int, str]]"
+        ]
+      ],
+      "expected": [
+        "dict[str, Callable[[], list[int | None]]]",
+        "Callable[[Callable[[int], int]], tuple[int, str]]"
+      ]
+    },
+    {
+      "args": [
+        [
+          "Literal[True, None_, -1, 'a\\'b']",
+          "Annotated[Optional[int], 'x', 3]",
+          "list[Annotated[int, 'm']]"
+        ]
+      ],
+      "expected": [
+        "Literal[True, None, -1, \"a'b\"]",
+        "int | None",
+        "list[int]"
+      ]
+    },
+    {
+      "args": [
+        [
+          "Optional[Callable[..., None_]]",
+          "tuple[int, str, list[dict[str, Any]]]",
+          "Union[Literal['a'], Literal['b'], None_]"
+        ]
+      ],
+      "expected": [
+        "Callable[..., None] | None",
+        "tuple[int, str, list[dict[str, Any]]]",
+        "Literal['a'] | Literal['b'] | None"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(size of the type expression)",
+  "reference_space_complexity": "O(depth)",
+  "optimal_approach": "Recurse on the type. Check special cases first: None/NoneType, Any, TypeVar. Then origin = get_origin(tp): Annotated -> render the first argument; Union/UnionType -> render members with None moved last; Literal -> repr of args; collections.abc.Callable -> args are ([params], ret) or (Ellipsis, ret); tuple -> handle the (X, Ellipsis) and empty () forms; other origins -> origin.__name__ plus rendered args (or just the name when there are none). Plain classes use __name__.",
+  "common_mistakes": [
+    "Using str(tp), which prints 'typing.List[int]' or 'typing.Optional[int]'.",
+    "Forgetting that get_origin(Optional[int]) is typing.Union while get_origin(int | None) is types.UnionType.",
+    "Rendering Callable parameters without the inner brackets, or crashing on Callable[..., R].",
+    "Losing the Ellipsis in tuple[int, ...] or crashing on tuple[()].",
+    "Rendering Literal values with str() so strings lose their quotes."
+  ],
+  "hints": [
+    "typing.get_args(Callable[[int], str]) == ([int], str).",
+    "typing.get_args(Annotated[int, 'm']) == (int, 'm') and get_origin is typing.Annotated."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "py_type_hint_renderer"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Python",
+    "Typing"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "python": "import collections.abc\nimport types\nimport typing\n\n\ndef render(tp):\n    \"\"\"Return the canonical string for a type hint.\"\"\"\n    pass\n"
+  },
+  "drivers": {
+    "python": "import typing as _t\n\n\nclass Point:\n    pass\n\n\ndef render_all(exprs):\n    env = {name: getattr(_t, name) for name in (\"List\", \"Dict\", \"Optional\", \"Union\", \"Literal\", \"Callable\",\n                                                 \"Annotated\", \"Any\", \"Tuple\", \"Set\", \"FrozenSet\", \"Type\", \"TypeVar\")}\n    env.update(Point=Point, T=_t.TypeVar(\"T\"), int=int, str=str, float=float, bool=bool, bytes=bytes, list=list,\n               dict=dict, set=set, frozenset=frozenset, tuple=tuple, type=type, None_=None)\n    out = []\n    for e in exprs:\n        out.append(render(eval(e, {\"__builtins__\": {}}, env)))\n    return out\n"
+  }
+}

@@ -1,0 +1,165 @@
+{
+  "id": "sql_inventory_reorder_alerts",
+  "title": "Inventory Reorder Alerts",
+  "kind": "sql",
+  "statement": "Stock on hand is derived from the movement ledger: a `'receipt'` adds `quantity`, a `'shipment'` subtracts `quantity` (always stored as a positive number), and an `'adjustment'` adds its signed `quantity` (negative for shrinkage). A product with no movements has 0 on hand.\n\nReturn every product whose `on_hand` is **strictly below** its `reorder_level`, with `shortfall = reorder_level - on_hand`.\n\nReturn the columns `sku`, `on_hand`, `reorder_level`, `shortfall`, sorted by `shortfall` **descending**, then `sku` ascending.",
+  "description": null,
+  "input_format": "Tables `products(product_id, sku, reorder_level)` and `stock_movements(movement_id, product_id, movement_type, quantity)`.",
+  "output_format": "Columns: sku, on_hand, reorder_level, shortfall. Ordered by shortfall DESC, sku ASC.",
+  "constraints": "At most 5000 products and 200000 movements. |quantity| <= 10^5. on_hand may be negative after data errors.",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 20,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "sql_aggregation",
+  "topics": [
+    "sql_aggregation",
+    "sql_joins",
+    "sql_basics"
+  ],
+  "sql": {
+    "schema": "CREATE TABLE products (\n  product_id INTEGER PRIMARY KEY,\n  sku TEXT NOT NULL UNIQUE,\n  reorder_level INTEGER NOT NULL\n);\nCREATE TABLE stock_movements (\n  movement_id INTEGER PRIMARY KEY,\n  product_id INTEGER NOT NULL,\n  movement_type TEXT NOT NULL,   -- 'receipt', 'shipment' or 'adjustment'\n  quantity INTEGER NOT NULL\n);"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "sql_rows",
+    "order_matters": true
+  },
+  "examples": [
+    {
+      "data": "INSERT INTO products (product_id, sku, reorder_level) VALUES\n  (1, 'BOLT-M4', 100),\n  (2, 'NUT-M4', 50),\n  (3, 'WASHER', 20);\nINSERT INTO stock_movements (movement_id, product_id, movement_type, quantity) VALUES\n  (1, 1, 'receipt', 120),\n  (2, 1, 'shipment', 70),\n  (3, 2, 'receipt', 60),\n  (4, 2, 'adjustment', -5);",
+      "expected": {
+        "columns": [
+          "sku",
+          "on_hand",
+          "reorder_level",
+          "shortfall"
+        ],
+        "rows": [
+          [
+            "BOLT-M4",
+            50,
+            100,
+            50
+          ],
+          [
+            "WASHER",
+            0,
+            20,
+            20
+          ]
+        ]
+      },
+      "explanation": "BOLT-M4 has 120 - 70 = 50 on hand against a reorder level of 100 (shortfall 50). WASHER has no movements, so 0 on hand (shortfall 20). NUT-M4 has 55, above its level of 50."
+    }
+  ],
+  "tests": [
+    {
+      "data": "INSERT INTO products (product_id, sku, reorder_level) VALUES\n  (1, 'A', 10),\n  (2, 'B', 10);\nINSERT INTO stock_movements (movement_id, product_id, movement_type, quantity) VALUES\n  (1, 1, 'receipt', 10),\n  (2, 2, 'receipt', 9);",
+      "expected": {
+        "columns": [
+          "sku",
+          "on_hand",
+          "reorder_level",
+          "shortfall"
+        ],
+        "rows": [
+          [
+            "B",
+            9,
+            10,
+            1
+          ]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO products (product_id, sku, reorder_level) VALUES\n  (1, 'Z', 5),\n  (2, 'Y', 5),\n  (3, 'X', 8);\nINSERT INTO stock_movements (movement_id, product_id, movement_type, quantity) VALUES\n  (1, 3, 'receipt', 5),\n  (2, 3, 'shipment', 2);",
+      "expected": {
+        "columns": [
+          "sku",
+          "on_hand",
+          "reorder_level",
+          "shortfall"
+        ],
+        "rows": [
+          [
+            "X",
+            3,
+            8,
+            5
+          ],
+          [
+            "Y",
+            0,
+            5,
+            5
+          ],
+          [
+            "Z",
+            0,
+            5,
+            5
+          ]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO products (product_id, sku, reorder_level) VALUES\n  (1, 'NEG', 0);\nINSERT INTO stock_movements (movement_id, product_id, movement_type, quantity) VALUES\n  (1, 1, 'shipment', 3),\n  (2, 1, 'adjustment', 1);",
+      "expected": {
+        "columns": [
+          "sku",
+          "on_hand",
+          "reorder_level",
+          "shortfall"
+        ],
+        "rows": [
+          [
+            "NEG",
+            -2,
+            0,
+            2
+          ]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO products (product_id, sku, reorder_level) VALUES\n  (1, 'P1', 5),\n  (2, 'P2', 1);\nINSERT INTO stock_movements (movement_id, product_id, movement_type, quantity) VALUES\n  (1, 1, 'receipt', 100),\n  (2, 1, 'shipment', 40),\n  (3, 1, 'adjustment', -55),\n  (4, 2, 'adjustment', 3),\n  (5, 2, 'shipment', 2);",
+      "expected": {
+        "columns": [
+          "sku",
+          "on_hand",
+          "reorder_level",
+          "shortfall"
+        ],
+        "rows": []
+      }
+    }
+  ],
+  "reference_time_complexity": "O(m + p log p) for m movements and p products",
+  "reference_space_complexity": "O(p)",
+  "optimal_approach": "Compute on_hand per product with SUM(CASE movement_type WHEN 'shipment' THEN -quantity ELSE quantity END) over a LEFT JOIN from products (COALESCE to 0 for products without movements), then filter on_hand < reorder_level and sort by the shortfall and sku. Aggregating in a CTE first keeps the filter and the sort readable.",
+  "common_mistakes": [
+    "Adding shipments instead of subtracting them.",
+    "Using an INNER JOIN, which drops products that never had a movement (on hand 0, often the most urgent).",
+    "Forgetting COALESCE, so products without movements get NULL and fail the comparison.",
+    "Using <= reorder_level instead of strictly below."
+  ],
+  "hints": [
+    "A CASE expression inside SUM can give each movement its sign."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "sql_inventory_reorder_alerts"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "SQL"
+  ],
+  "exercise_type": "sql",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

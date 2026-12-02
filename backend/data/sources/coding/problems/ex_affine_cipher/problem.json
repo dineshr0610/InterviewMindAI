@@ -1,0 +1,221 @@
+{
+  "id": "ex_affine_cipher",
+  "title": "Affine Cipher",
+  "kind": "function",
+  "statement": "Implement the affine cipher over the 26-letter Latin alphabet (m = 26). With letter indices `i` (a = 0 ... z = 25):\n\n- encryption: `E(i) = (a * i + b) mod m`\n- decryption: `D(y) = a^-1 * (y - b) mod m`, where `a^-1` is the modular multiplicative inverse of `a` mod m.\n\n`a` must be coprime with 26; otherwise return `\"error: a and m must be coprime.\"` (for both modes).\n\n- `mode = \"encode\"`: lower-case the text, drop spaces and punctuation, keep digits unchanged, encrypt letters, and\n  output in groups of 5 characters separated by single spaces (the last group may be shorter).\n- `mode = \"decode\"`: drop all spaces, decrypt letters, keep digits, and return the result without spaces.",
+  "input_format": "mode: string, phrase: string, a: int, b: int",
+  "output_format": "string",
+  "constraints": "0 <= length of phrase <= 10^4; 1 <= a, b <= 10^4",
+  "difficulty": "easy",
+  "interview_level": "intermediate",
+  "estimated_minutes": 25,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "math",
+  "topics": [
+    "math",
+    "strings"
+  ],
+  "signature": {
+    "function": "affine",
+    "params": [
+      {
+        "name": "mode",
+        "type": "string"
+      },
+      {
+        "name": "phrase",
+        "type": "string"
+      },
+      {
+        "name": "a",
+        "type": "int"
+      },
+      {
+        "name": "b",
+        "type": "int"
+      }
+    ],
+    "returns": "string"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "encode",
+        "yes",
+        5,
+        7
+      ],
+      "expected": "xbt",
+      "explanation": "Encode yes."
+    },
+    {
+      "args": [
+        "encode",
+        "no",
+        15,
+        18
+      ],
+      "expected": "fu",
+      "explanation": "Encode no."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "encode",
+        "OMG",
+        21,
+        3
+      ],
+      "expected": "lvz"
+    },
+    {
+      "args": [
+        "encode",
+        "O M G",
+        25,
+        47
+      ],
+      "expected": "hjp"
+    },
+    {
+      "args": [
+        "encode",
+        "mindblowingly",
+        11,
+        15
+      ],
+      "expected": "rzcwa gnxzc dgt"
+    },
+    {
+      "args": [
+        "encode",
+        "Testing,1 2 3, testing.",
+        3,
+        4
+      ],
+      "expected": "jqgjc rw123 jqgjc rw"
+    },
+    {
+      "args": [
+        "encode",
+        "Truth is fiction.",
+        5,
+        17
+      ],
+      "expected": "iynia fdqfb ifje"
+    },
+    {
+      "args": [
+        "encode",
+        "The quick brown fox jumps over the lazy dog.",
+        17,
+        33
+      ],
+      "expected": "swxtj npvyk lruol iejdc blaxk swxmh qzglf"
+    },
+    {
+      "args": [
+        "encode",
+        "This is a test.",
+        6,
+        17
+      ],
+      "expected": "error: a and m must be coprime."
+    },
+    {
+      "args": [
+        "decode",
+        "tytgn fjr",
+        3,
+        7
+      ],
+      "expected": "exercism"
+    },
+    {
+      "args": [
+        "decode",
+        "qdwju nqcro muwhn odqun oppmd aunwd o",
+        19,
+        16
+      ],
+      "expected": "anobstacleisoftenasteppingstone"
+    },
+    {
+      "args": [
+        "decode",
+        "odpoz ub123 odpoz ub",
+        25,
+        7
+      ],
+      "expected": "testing123testing"
+    },
+    {
+      "args": [
+        "decode",
+        "swxtj npvyk lruol iejdc blaxk swxmh qzglf",
+        17,
+        33
+      ],
+      "expected": "thequickbrownfoxjumpsoverthelazydog"
+    },
+    {
+      "args": [
+        "decode",
+        "swxtjnpvyklruoliejdcblaxkswxmhqzglf",
+        17,
+        33
+      ],
+      "expected": "thequickbrownfoxjumpsoverthelazydog"
+    },
+    {
+      "args": [
+        "decode",
+        "vszzm    cly   yd cg    qdp",
+        15,
+        16
+      ],
+      "expected": "jollygreengiant"
+    },
+    {
+      "args": [
+        "decode",
+        "Test",
+        13,
+        5
+      ],
+      "expected": "error: a and m must be coprime."
+    }
+  ],
+  "reference_time_complexity": "O(n)",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Check gcd(a, 26) == 1 first. Find the inverse of a with the extended Euclidean algorithm (or by trying 1..25). Map letters with the formulas, using a non-negative modulo, pass digits through, and chunk the encoded output into groups of five.",
+  "common_mistakes": [
+    "Negative results from (y - b) mod m in languages whose % can be negative",
+    "Forgetting to drop punctuation or keep digits",
+    "Grouping the decoded output",
+    "Computing the inverse of a mod 26 by division instead of modular inverse"
+  ],
+  "hints": [
+    "gcd(a, 26) must be 1.",
+    "Try every x in 1..25 to find a * x mod 26 == 1."
+  ],
+  "source": {
+    "id": "exercism_problem_specifications",
+    "url": "https://github.com/exercism/problem-specifications/tree/58a752d5d7678acddf1e8b11009319eaec364520/exercises/affine-cipher",
+    "attribution": "Adapted from exercism/problem-specifications (affine-cipher), Copyright (c) Exercism, MIT License.",
+    "original_id": "problem-specifications/affine-cipher@58a752d5d7678acddf1e8b11009319eaec364520",
+    "license_url": "https://github.com/exercism/problem-specifications/blob/58a752d5d7678acddf1e8b11009319eaec364520/LICENSE"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Algorithms"
+  ],
+  "exercise_type": "dsa",
+  "content_type": "external",
+  "collected_on": "2026-12-01"
+}

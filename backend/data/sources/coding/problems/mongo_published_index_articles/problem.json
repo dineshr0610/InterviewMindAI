@@ -1,0 +1,439 @@
+{
+  "id": "mongo_published_index_articles",
+  "title": "Find Published Articles About Indexing",
+  "statement": "Write the answer in MongoDB query syntax (find or aggregation pipeline): submit one JSON document.\n\nThe `articles` collection holds blog posts: `_id`, `title`, `tags` (an array of strings) and `published` (a boolean).\n\nReturn the articles that satisfy **all** of these conditions:\n\n- `published` is `true` (a missing `published` field means not published);\n- the `tags` array contains the tag `\"databases\"`;\n- the `title` contains the word fragment `index`, ignoring letter case (so `Indexes`, `REINDEX` and `index` all match).\n\nEach result document contains exactly `_id` and `title`. Row order does not matter.",
+  "input_format": "Collection `articles`: documents `{_id: int, title?: string, tags?: string[], published?: bool}`.",
+  "output_format": "Array of `{_id, title}` documents, any order.",
+  "constraints": "0 <= number of articles <= 10000; titles are at most 200 characters; at most 20 tags per article.",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 10,
+  "primary_topic": "data_manipulation",
+  "topics": [
+    "data_manipulation",
+    "query_optimization",
+    "strings"
+  ],
+  "comparison": {
+    "mode": "unordered"
+  },
+  "reference_time_complexity": "O(n * L)",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "A single find: `published: true`, `tags: \"databases\"` (an equality on an array field matches when any element is equal) and `title: {$regex: \"index\", $options: \"i\"}`. Project `{title: 1}`; `_id` is kept by default. Put the selective equality conditions first in your reasoning: an index on (published, tags) narrows the set before the unanchored regex has to scan titles.",
+  "common_mistakes": [
+    "Writing `tags: [\"databases\"]`, which only matches arrays that are exactly that one-element list.",
+    "Forgetting the case-insensitive option, so `Indexes` is missed.",
+    "Matching `published: {$ne: false}`, which also returns drafts without a `published` field.",
+    "Excluding `_id` although the output requires it."
+  ],
+  "hints": [
+    "An equality condition on an array field checks the elements.",
+    "`$options: \"i\"` makes `$regex` case-insensitive."
+  ],
+  "kind": "mongo",
+  "description": "Submit one JSON document in MongoDB query syntax: either a find query `{\"collection\": ..., \"find\": {...}, \"projection\": {...}, \"sort\": {...}, \"skip\": n, \"limit\": n}` or an aggregation `{\"collection\": ..., \"aggregate\": [stages...]}`. The query runs against an in-sandbox MongoDB-compatible engine that supports a documented subset: query operators $eq $ne $gt $gte $lt $lte $in $nin $and $or $nor $not $exists $size $all $elemMatch $regex (with $options), dotted paths, inclusion or exclusion projections, sort/skip/limit, and the stages $match $project $addFields/$set $group ($sum $avg $min $max $first $last $push $addToSet $count) $sort $skip $limit $unwind $count, with field references and the expressions $add $subtract $multiply $divide $concat $toUpper $toLower $size $cond $ifNull $round and comparison expressions.",
+  "examples": [
+    {
+      "data": {
+        "articles": [
+          {
+            "_id": 1,
+            "title": "Choosing Index Types",
+            "tags": [
+              "databases",
+              "performance"
+            ],
+            "published": true
+          },
+          {
+            "_id": 2,
+            "title": "Index Fund Basics",
+            "tags": [
+              "finance"
+            ],
+            "published": true
+          },
+          {
+            "_id": 3,
+            "title": "Compound indexes in practice",
+            "tags": [
+              "databases"
+            ],
+            "published": false
+          }
+        ]
+      },
+      "expected": [
+        {
+          "_id": 1,
+          "title": "Choosing Index Types"
+        }
+      ],
+      "explanation": "Article 1 matches every condition. Article 2 lacks the databases tag and article 3 is unpublished."
+    },
+    {
+      "data": {
+        "articles": [
+          {
+            "_id": 7,
+            "title": "When to REINDEX",
+            "tags": [
+              "ops",
+              "databases"
+            ],
+            "published": true
+          },
+          {
+            "_id": 8,
+            "title": "Schema design notes",
+            "tags": [
+              "databases"
+            ],
+            "published": true
+          }
+        ]
+      },
+      "expected": [
+        {
+          "_id": 7,
+          "title": "When to REINDEX"
+        }
+      ],
+      "explanation": "Article 7 matches case-insensitively; article 8 has no `index` in its title."
+    }
+  ],
+  "tests": [
+    {
+      "data": {
+        "articles": []
+      },
+      "expected": []
+    },
+    {
+      "data": {
+        "articles": [
+          {
+            "_id": 1,
+            "title": "Indexing arrays",
+            "tags": [],
+            "published": true
+          },
+          {
+            "_id": 2,
+            "title": "Indexing arrays II",
+            "published": true
+          },
+          {
+            "_id": 3,
+            "title": "Partial indexes",
+            "tags": [
+              "databases"
+            ]
+          },
+          {
+            "_id": 4,
+            "tags": [
+              "databases"
+            ],
+            "published": true
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "data": {
+        "articles": [
+          {
+            "_id": 1,
+            "title": "Covered queries and indexes",
+            "tags": [
+              "databases",
+              "mongodb",
+              "tuning"
+            ],
+            "published": true
+          },
+          {
+            "_id": 2,
+            "title": "INDEX-ONLY SCANS",
+            "tags": [
+              "postgres",
+              "databases"
+            ],
+            "published": true
+          },
+          {
+            "_id": 3,
+            "title": "TTL indexes",
+            "tags": [
+              "Databases"
+            ],
+            "published": true
+          },
+          {
+            "_id": 4,
+            "title": "Text search",
+            "tags": [
+              "databases"
+            ],
+            "published": true
+          }
+        ]
+      },
+      "expected": [
+        {
+          "_id": 1,
+          "title": "Covered queries and indexes"
+        },
+        {
+          "_id": 2,
+          "title": "INDEX-ONLY SCANS"
+        }
+      ]
+    },
+    {
+      "data": {
+        "articles": [
+          {
+            "_id": 10,
+            "title": "Reindexing safely",
+            "tags": [
+              "databases"
+            ],
+            "published": true
+          },
+          {
+            "_id": 11,
+            "title": "Reindexing safely (draft)",
+            "tags": [
+              "databases"
+            ],
+            "published": null
+          },
+          {
+            "_id": 12,
+            "title": "in-dex? no",
+            "tags": [
+              "databases"
+            ],
+            "published": true
+          }
+        ]
+      },
+      "expected": [
+        {
+          "_id": 10,
+          "title": "Reindexing safely"
+        }
+      ]
+    },
+    {
+      "data": {
+        "articles": [
+          {
+            "_id": 1,
+            "title": "Index tip #1",
+            "tags": [
+              "databases"
+            ],
+            "published": true
+          },
+          {
+            "_id": 2,
+            "title": "Query tip #2",
+            "tags": [
+              "databases"
+            ],
+            "published": true
+          },
+          {
+            "_id": 3,
+            "title": "Index tip #3",
+            "tags": [
+              "misc"
+            ],
+            "published": true
+          },
+          {
+            "_id": 4,
+            "title": "Query tip #4",
+            "tags": [
+              "databases"
+            ],
+            "published": true
+          },
+          {
+            "_id": 5,
+            "title": "Index tip #5",
+            "tags": [
+              "databases"
+            ],
+            "published": false
+          },
+          {
+            "_id": 6,
+            "title": "Query tip #6",
+            "tags": [
+              "misc"
+            ],
+            "published": true
+          },
+          {
+            "_id": 7,
+            "title": "Index tip #7",
+            "tags": [
+              "databases"
+            ],
+            "published": true
+          },
+          {
+            "_id": 8,
+            "title": "Query tip #8",
+            "tags": [
+              "databases"
+            ],
+            "published": true
+          },
+          {
+            "_id": 9,
+            "title": "Index tip #9",
+            "tags": [
+              "misc"
+            ],
+            "published": true
+          },
+          {
+            "_id": 10,
+            "title": "Query tip #10",
+            "tags": [
+              "databases"
+            ],
+            "published": false
+          },
+          {
+            "_id": 11,
+            "title": "Index tip #11",
+            "tags": [
+              "databases"
+            ],
+            "published": true
+          },
+          {
+            "_id": 12,
+            "title": "Query tip #12",
+            "tags": [
+              "misc"
+            ],
+            "published": true
+          },
+          {
+            "_id": 13,
+            "title": "Index tip #13",
+            "tags": [
+              "databases"
+            ],
+            "published": true
+          },
+          {
+            "_id": 14,
+            "title": "Query tip #14",
+            "tags": [
+              "databases"
+            ],
+            "published": true
+          },
+          {
+            "_id": 15,
+            "title": "Index tip #15",
+            "tags": [
+              "misc"
+            ],
+            "published": false
+          },
+          {
+            "_id": 16,
+            "title": "Query tip #16",
+            "tags": [
+              "databases"
+            ],
+            "published": true
+          },
+          {
+            "_id": 17,
+            "title": "Index tip #17",
+            "tags": [
+              "databases"
+            ],
+            "published": true
+          },
+          {
+            "_id": 18,
+            "title": "Query tip #18",
+            "tags": [
+              "misc"
+            ],
+            "published": true
+          },
+          {
+            "_id": 19,
+            "title": "Index tip #19",
+            "tags": [
+              "databases"
+            ],
+            "published": true
+          },
+          {
+            "_id": 20,
+            "title": "Query tip #20",
+            "tags": [
+              "databases"
+            ],
+            "published": false
+          }
+        ]
+      },
+      "expected": [
+        {
+          "_id": 1,
+          "title": "Index tip #1"
+        },
+        {
+          "_id": 7,
+          "title": "Index tip #7"
+        },
+        {
+          "_id": 11,
+          "title": "Index tip #11"
+        },
+        {
+          "_id": 13,
+          "title": "Index tip #13"
+        },
+        {
+          "_id": 17,
+          "title": "Index tip #17"
+        },
+        {
+          "_id": 19,
+          "title": "Index tip #19"
+        }
+      ]
+    }
+  ],
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": null,
+    "original_id": null
+  },
+  "version": "1.0.0",
+  "skills": [
+    "MongoDB"
+  ],
+  "exercise_type": "mongodb",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

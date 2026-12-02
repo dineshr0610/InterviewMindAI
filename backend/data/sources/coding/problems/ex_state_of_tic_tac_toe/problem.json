@@ -1,0 +1,354 @@
+{
+  "id": "ex_state_of_tic_tac_toe",
+  "title": "Tic-Tac-Toe State",
+  "kind": "function",
+  "statement": "Given a 3x3 tic-tac-toe board (three strings of `X`, `O` and spaces), determine the state of the game. `X` always moves\nfirst and players alternate.\n\nReturn one of:\n\n- `\"win\"` if a player has three in a row (row, column or diagonal) on a valid board;\n- `\"draw\"` if the board is full with no winner;\n- `\"ongoing\"` otherwise;\n- an error string for an impossible board, checked in this order:\n  1. `\"error: Wrong turn order: O started\"` if O has more marks than X;\n  2. `\"error: Wrong turn order: X went twice\"` if X has two or more marks more than O;\n  3. `\"error: Impossible board: game should have ended after the game was won\"` if both players have a line, or the\n     winner's opponent kept playing after the win (X won but O has as many marks as X, or O won but X has more marks\n     than O).",
+  "input_format": "board: string[] (exactly 3 strings of length 3)",
+  "output_format": "string",
+  "constraints": "board characters are 'X', 'O' or ' '",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 25,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "simulation",
+  "topics": [
+    "simulation",
+    "matrices"
+  ],
+  "signature": {
+    "function": "gamestate",
+    "params": [
+      {
+        "name": "board",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "XOO",
+          "X  ",
+          "X  "
+        ]
+      ],
+      "expected": "win",
+      "explanation": "Finished game where X won via left column victory."
+    },
+    {
+      "args": [
+        [
+          "OXO",
+          " X ",
+          " X "
+        ]
+      ],
+      "expected": "win",
+      "explanation": "Finished game where X won via middle column victory."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          "OOX",
+          "  X",
+          "  X"
+        ]
+      ],
+      "expected": "win"
+    },
+    {
+      "args": [
+        [
+          "OXX",
+          "OX ",
+          "O  "
+        ]
+      ],
+      "expected": "win"
+    },
+    {
+      "args": [
+        [
+          "XOX",
+          " OX",
+          " O "
+        ]
+      ],
+      "expected": "win"
+    },
+    {
+      "args": [
+        [
+          "XXO",
+          " XO",
+          "  O"
+        ]
+      ],
+      "expected": "win"
+    },
+    {
+      "args": [
+        [
+          "XXX",
+          "XOO",
+          "O  "
+        ]
+      ],
+      "expected": "win"
+    },
+    {
+      "args": [
+        [
+          "O  ",
+          "XXX",
+          " O "
+        ]
+      ],
+      "expected": "win"
+    },
+    {
+      "args": [
+        [
+          " OO",
+          "O X",
+          "XXX"
+        ]
+      ],
+      "expected": "win"
+    },
+    {
+      "args": [
+        [
+          "OOO",
+          "XXO",
+          "XX "
+        ]
+      ],
+      "expected": "win"
+    },
+    {
+      "args": [
+        [
+          "XX ",
+          "OOO",
+          "X  "
+        ]
+      ],
+      "expected": "win"
+    },
+    {
+      "args": [
+        [
+          "XOX",
+          " XX",
+          "OOO"
+        ]
+      ],
+      "expected": "win"
+    },
+    {
+      "args": [
+        [
+          "XOO",
+          " X ",
+          "  X"
+        ]
+      ],
+      "expected": "win"
+    },
+    {
+      "args": [
+        [
+          "O X",
+          "OX ",
+          "X  "
+        ]
+      ],
+      "expected": "win"
+    },
+    {
+      "args": [
+        [
+          "OXX",
+          "OOX",
+          "X O"
+        ]
+      ],
+      "expected": "win"
+    },
+    {
+      "args": [
+        [
+          "  O",
+          " OX",
+          "OXX"
+        ]
+      ],
+      "expected": "win"
+    },
+    {
+      "args": [
+        [
+          "XXX",
+          "XOO",
+          "XOO"
+        ]
+      ],
+      "expected": "win"
+    },
+    {
+      "args": [
+        [
+          "XOX",
+          "OXO",
+          "XOX"
+        ]
+      ],
+      "expected": "win"
+    },
+    {
+      "args": [
+        [
+          "XOX",
+          "XXO",
+          "OXO"
+        ]
+      ],
+      "expected": "draw"
+    },
+    {
+      "args": [
+        [
+          "XXO",
+          "OXX",
+          "XOO"
+        ]
+      ],
+      "expected": "draw"
+    },
+    {
+      "args": [
+        [
+          "   ",
+          "X  ",
+          "   "
+        ]
+      ],
+      "expected": "ongoing"
+    },
+    {
+      "args": [
+        [
+          "O  ",
+          " X ",
+          "   "
+        ]
+      ],
+      "expected": "ongoing"
+    },
+    {
+      "args": [
+        [
+          "X  ",
+          " XO",
+          "OX "
+        ]
+      ],
+      "expected": "ongoing"
+    },
+    {
+      "args": [
+        [
+          "XX ",
+          "   ",
+          "   "
+        ]
+      ],
+      "expected": "error: Wrong turn order: X went twice"
+    },
+    {
+      "args": [
+        [
+          "OOX",
+          "   ",
+          "   "
+        ]
+      ],
+      "expected": "error: Wrong turn order: O started"
+    },
+    {
+      "args": [
+        [
+          "XXX",
+          "OOO",
+          "   "
+        ]
+      ],
+      "expected": "error: Impossible board: game should have ended after the game was won"
+    },
+    {
+      "args": [
+        [
+          "XXX",
+          "OOO",
+          "XOX"
+        ]
+      ],
+      "expected": "error: Impossible board: game should have ended after the game was won"
+    },
+    {
+      "args": [
+        [
+          "OO ",
+          "XXX",
+          " O "
+        ]
+      ],
+      "expected": "error: Impossible board: game should have ended after the game was won"
+    },
+    {
+      "args": [
+        [
+          "XX ",
+          "OOO",
+          " XX"
+        ]
+      ],
+      "expected": "error: Impossible board: game should have ended after the game was won"
+    }
+  ],
+  "reference_time_complexity": "O(1)",
+  "reference_space_complexity": "O(1)",
+  "optimal_approach": "Count the marks of each player and validate the turn order. Compute whether each player has any of the 8 winning lines. Reject boards where both win or where the move counts do not fit the winner (X wins implies x = o + 1, O wins implies x = o). Then report win, draw (full board) or ongoing.",
+  "common_mistakes": [
+    "Accepting boards where play continued after a win",
+    "Treating O moving first as valid",
+    "Checking only rows and columns, not diagonals",
+    "Reporting a full board with a winning line as a draw"
+  ],
+  "hints": [
+    "Validate counts before looking for lines."
+  ],
+  "source": {
+    "id": "exercism_problem_specifications",
+    "url": "https://github.com/exercism/problem-specifications/tree/58a752d5d7678acddf1e8b11009319eaec364520/exercises/state-of-tic-tac-toe",
+    "attribution": "Adapted from exercism/problem-specifications (state-of-tic-tac-toe), Copyright (c) Exercism, MIT License.",
+    "original_id": "problem-specifications/state-of-tic-tac-toe@58a752d5d7678acddf1e8b11009319eaec364520",
+    "license_url": "https://github.com/exercism/problem-specifications/blob/58a752d5d7678acddf1e8b11009319eaec364520/LICENSE"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Algorithms"
+  ],
+  "exercise_type": "practical",
+  "content_type": "external",
+  "collected_on": "2026-12-01"
+}

@@ -1,0 +1,109 @@
+{
+  "id": "db_sql_exact_duplicate_rows",
+  "title": "Find Exact Duplicate Staging Rows",
+  "kind": "sql",
+  "statement": "A flaky loader inserted some payment rows more than once into a staging table. Before the merge into the ledger, list the groups of **exact duplicates**. Write one query (SQLite dialect).\n\nTwo rows are duplicates when `invoice_no`, `payer`, `amount`, `paid_on` and `reference` are all equal, where two `NULL` references count as equal (a `NULL` reference is different from an empty string or any value). `row_id` is a surrogate key and is not compared.\n\nFor every set of at least two duplicate rows return `invoice_no`, `payer`, `amount`, `paid_on`, `reference`, `keep_row_id` (the smallest `row_id` of the set) and `extra_copies` (the number of rows to delete). Row order does not matter.",
+  "description": null,
+  "input_format": "Table `staging_payments(row_id, invoice_no, payer, amount, paid_on, reference)`.",
+  "output_format": "Columns: invoice_no, payer, amount, paid_on, reference, keep_row_id, extra_copies. Any row order.",
+  "constraints": "At most 1000000 rows. Text comparisons are case-sensitive.",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 10,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "sql_aggregation",
+  "topics": ["sql_aggregation", "data_cleaning"],
+  "sql": {
+    "schema": "CREATE TABLE staging_payments (\n  row_id INTEGER PRIMARY KEY,   -- surrogate key added by the loader\n  invoice_no TEXT NOT NULL,\n  payer TEXT NOT NULL,\n  amount REAL NOT NULL,\n  paid_on TEXT NOT NULL,\n  reference TEXT                -- bank reference, often NULL\n);"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "sql_rows",
+    "order_matters": false
+  },
+  "examples": [
+    {
+      "data": "INSERT INTO staging_payments (row_id, invoice_no, payer, amount, paid_on, reference) VALUES\n  (1, 'INV-100', 'Acme', 250.0, '2026-02-01', NULL),\n  (2, 'INV-100', 'Acme', 250.0, '2026-02-01', NULL),\n  (3, 'INV-101', 'Beta', 99.5, '2026-02-01', 'TRX9'),\n  (4, 'INV-101', 'Beta', 99.5, '2026-02-01', 'TRX9'),\n  (5, 'INV-101', 'Beta', 99.5, '2026-02-01', 'TRX9'),\n  (6, 'INV-102', 'Beta', 99.5, '2026-02-01', 'TRX9');",
+      "expected": {
+        "columns": ["invoice_no", "payer", "amount", "paid_on", "reference", "keep_row_id", "extra_copies"],
+        "rows": [
+          ["INV-100", "Acme", 250.0, "2026-02-01", null, 1, 1],
+          ["INV-101", "Beta", 99.5, "2026-02-01", "TRX9", 3, 2]
+        ]
+      },
+      "explanation": "Rows 1-2 are identical, including their NULL references (keep row 1, 1 extra copy). Rows 3-5 are identical (keep 3, 2 extra copies). Row 6 has a different invoice number."
+    },
+    {
+      "data": "INSERT INTO staging_payments (row_id, invoice_no, payer, amount, paid_on, reference) VALUES\n  (1, 'INV-7', 'Cyan', 10.0, '2026-03-01', 'R1'),\n  (2, 'INV-7', 'Cyan', 10.0, '2026-03-01', NULL),\n  (3, 'INV-7', 'Cyan', 10.0, '2026-03-02', 'R1');",
+      "expected": {
+        "columns": ["invoice_no", "payer", "amount", "paid_on", "reference", "keep_row_id", "extra_copies"],
+        "rows": []
+      },
+      "explanation": "A NULL reference differs from 'R1', and a different paid_on date makes rows distinct: there are no exact duplicates."
+    }
+  ],
+  "tests": [
+    {
+      "data": "",
+      "expected": {
+        "columns": ["invoice_no", "payer", "amount", "paid_on", "reference", "keep_row_id", "extra_copies"],
+        "rows": []
+      }
+    },
+    {
+      "data": "INSERT INTO staging_payments (row_id, invoice_no, payer, amount, paid_on, reference) VALUES\n  (9, 'X', 'P', 1.0, '2026-01-01', NULL),\n  (4, 'X', 'P', 1.0, '2026-01-01', NULL),\n  (7, 'X', 'P', 1.0, '2026-01-01', NULL),\n  (8, 'X', 'p', 1.0, '2026-01-01', NULL);",
+      "expected": {
+        "columns": ["invoice_no", "payer", "amount", "paid_on", "reference", "keep_row_id", "extra_copies"],
+        "rows": [
+          ["X", "P", 1.0, "2026-01-01", null, 4, 2]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO staging_payments (row_id, invoice_no, payer, amount, paid_on, reference) VALUES\n  (1, 'INV-1', 'Beta', 50.0, '2026-04-01', 'R1'),\n  (2, 'INV-2', 'Acme', 100.0, '2026-04-01', 'R0'),\n  (3, 'INV-3', 'Beta', 0.0, '2026-04-01', 'R1'),\n  (4, 'INV-4', 'Acme', 50.0, '2026-04-01', NULL),\n  (5, 'INV-0', 'Beta', 100.0, '2026-04-01', 'R1'),\n  (6, 'INV-1', 'Acme', 0.0, '2026-04-01', 'R0'),\n  (7, 'INV-2', 'Beta', 50.0, '2026-04-01', 'R1'),\n  (8, 'INV-3', 'Acme', 100.0, '2026-04-01', NULL),\n  (9, 'INV-4', 'Beta', 0.0, '2026-04-01', 'R1'),\n  (10, 'INV-0', 'Acme', 50.0, '2026-04-01', 'R0'),\n  (11, 'INV-1', 'Beta', 100.0, '2026-04-01', 'R1'),\n  (12, 'INV-2', 'Acme', 0.0, '2026-04-01', NULL),\n  (13, 'INV-3', 'Beta', 50.0, '2026-04-01', 'R1'),\n  (14, 'INV-4', 'Acme', 100.0, '2026-04-01', 'R0'),\n  (15, 'INV-0', 'Beta', 0.0, '2026-04-01', 'R1'),\n  (16, 'INV-1', 'Acme', 50.0, '2026-04-01', NULL),\n  (17, 'INV-2', 'Beta', 100.0, '2026-04-01', 'R1'),\n  (18, 'INV-3', 'Acme', 0.0, '2026-04-01', 'R0'),\n  (19, 'INV-4', 'Beta', 50.0, '2026-04-01', 'R1'),\n  (20, 'INV-0', 'Acme', 100.0, '2026-04-01', NULL),\n  (21, 'INV-1', 'Beta', 0.0, '2026-04-01', 'R1'),\n  (22, 'INV-2', 'Acme', 50.0, '2026-04-01', 'R0'),\n  (23, 'INV-3', 'Beta', 100.0, '2026-04-01', 'R1'),\n  (24, 'INV-4', 'Acme', 0.0, '2026-04-01', NULL),\n  (25, 'INV-0', 'Beta', 50.0, '2026-04-01', 'R1'),\n  (26, 'INV-1', 'Acme', 100.0, '2026-04-01', 'R0'),\n  (27, 'INV-2', 'Beta', 0.0, '2026-04-01', 'R1'),\n  (28, 'INV-3', 'Acme', 50.0, '2026-04-01', NULL),\n  (29, 'INV-4', 'Beta', 100.0, '2026-04-01', 'R1'),\n  (30, 'INV-0', 'Acme', 0.0, '2026-04-01', 'R0'),\n  (31, 'INV-1', 'Beta', 50.0, '2026-04-01', 'R1'),\n  (32, 'INV-2', 'Acme', 100.0, '2026-04-01', NULL),\n  (33, 'INV-3', 'Beta', 0.0, '2026-04-01', 'R1'),\n  (34, 'INV-4', 'Acme', 50.0, '2026-04-01', 'R0'),\n  (35, 'INV-0', 'Beta', 100.0, '2026-04-01', 'R1'),\n  (36, 'INV-1', 'Acme', 0.0, '2026-04-01', NULL),\n  (37, 'INV-2', 'Beta', 50.0, '2026-04-01', 'R1'),\n  (38, 'INV-3', 'Acme', 100.0, '2026-04-01', 'R0'),\n  (39, 'INV-4', 'Beta', 0.0, '2026-04-01', 'R1'),\n  (40, 'INV-0', 'Acme', 50.0, '2026-04-01', NULL);",
+      "expected": {
+        "columns": ["invoice_no", "payer", "amount", "paid_on", "reference", "keep_row_id", "extra_copies"],
+        "rows": [
+          ["INV-0", "Beta", 100.0, "2026-04-01", "R1", 5, 1],
+          ["INV-1", "Beta", 50.0, "2026-04-01", "R1", 1, 1],
+          ["INV-2", "Beta", 50.0, "2026-04-01", "R1", 7, 1],
+          ["INV-3", "Beta", 0.0, "2026-04-01", "R1", 3, 1],
+          ["INV-4", "Beta", 0.0, "2026-04-01", "R1", 9, 1]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO staging_payments (row_id, invoice_no, payer, amount, paid_on, reference) VALUES\n  (1, 'A', 'B', 5.0, '2026-01-01', ''),\n  (2, 'A', 'B', 5.0, '2026-01-01', NULL);",
+      "expected": {
+        "columns": ["invoice_no", "payer", "amount", "paid_on", "reference", "keep_row_id", "extra_copies"],
+        "rows": []
+      }
+    },
+    {
+      "data": "INSERT INTO staging_payments (row_id, invoice_no, payer, amount, paid_on, reference) VALUES\n  (1, 'Q', 'Z', 0.1, '2026-05-05', 'k'),\n  (2, 'Q', 'Z', 0.1, '2026-05-05', 'k'),\n  (3, 'Q', 'Z', 0.1, '2026-05-05', 'k');",
+      "expected": {
+        "columns": ["invoice_no", "payer", "amount", "paid_on", "reference", "keep_row_id", "extra_copies"],
+        "rows": [
+          ["Q", "Z", 0.1, "2026-05-05", "k", 1, 2]
+        ]
+      }
+    }
+  ],
+  "reference_time_complexity": "O(n)",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "GROUP BY all compared columns: grouping treats NULLs as equal to each other (unlike `=` in a self-join), so the NULL references fall into one group. Keep groups with HAVING COUNT(*) > 1, MIN(row_id) is the survivor and COUNT(*) - 1 the number of rows to remove.",
+  "common_mistakes": ["Self-joining on `a.reference = b.reference`, which never matches NULL references, so their duplicates are missed.", "Including row_id in the GROUP BY, which makes every group unique.", "COALESCE(reference, '') which merges NULL and empty-string references.", "Returning COUNT(*) instead of COUNT(*) - 1 as the number of extra copies."],
+  "hints": ["GROUP BY and `=` disagree about NULL."],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "db_sql_exact_duplicate_rows"
+  },
+  "version": "1.0.0",
+  "skills": ["SQL", "Data Cleaning"],
+  "exercise_type": "sql",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

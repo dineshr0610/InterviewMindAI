@@ -1,0 +1,173 @@
+{
+  "id": "sql_department_headcount",
+  "title": "Department Headcount Report",
+  "kind": "sql",
+  "statement": "Produce the monthly headcount report. Return **every department**, including departments with no active employees, with:\n\n- `department_name`\n- `headcount`: number of employees with `is_active = 1` in the department (0 if none)\n- `avg_salary`: average salary of those active employees, `ROUND(..., 2)`; `NULL` when the department has no active employee\n\nInactive employees and employees without a department are ignored. Return the columns in that order; row order does not matter.",
+  "description": null,
+  "input_format": "Tables `departments(department_id, name)` and `employees(employee_id, full_name, department_id, salary, is_active)`.",
+  "output_format": "Columns: department_name, headcount, avg_salary. Any row order.",
+  "constraints": "At most 100 departments and 5000 employees. Department names are unique.",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 15,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "sql_aggregation",
+  "topics": [
+    "sql_aggregation",
+    "sql_joins"
+  ],
+  "sql": {
+    "schema": "CREATE TABLE departments (\n  department_id INTEGER PRIMARY KEY,\n  name TEXT NOT NULL\n);\nCREATE TABLE employees (\n  employee_id INTEGER PRIMARY KEY,\n  full_name TEXT NOT NULL,\n  department_id INTEGER,        -- NULL while unassigned\n  salary INTEGER NOT NULL,\n  is_active INTEGER NOT NULL    -- 1 = currently employed\n);"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "sql_rows",
+    "order_matters": false
+  },
+  "examples": [
+    {
+      "data": "INSERT INTO departments (department_id, name) VALUES\n  (1, 'Engineering'),\n  (2, 'Sales'),\n  (3, 'Legal');\nINSERT INTO employees (employee_id, full_name, department_id, salary, is_active) VALUES\n  (1, 'Ava', 1, 120000, 1),\n  (2, 'Bo', 1, 100000, 1),\n  (3, 'Cal', 2, 70000, 1),\n  (4, 'Dee', 2, 90000, 0),\n  (5, 'Ed', NULL, 50000, 1);",
+      "expected": {
+        "columns": [
+          "department_name",
+          "headcount",
+          "avg_salary"
+        ],
+        "rows": [
+          [
+            "Engineering",
+            2,
+            110000.0
+          ],
+          [
+            "Sales",
+            1,
+            70000.0
+          ],
+          [
+            "Legal",
+            0,
+            null
+          ]
+        ]
+      },
+      "explanation": "Engineering has 2 active employees averaging 110000.0. Sales has 1 active employee (Dee is inactive). Legal has nobody: headcount 0 and avg_salary NULL. Ed has no department."
+    }
+  ],
+  "tests": [
+    {
+      "data": "INSERT INTO departments (department_id, name) VALUES\n  (1, 'Ops'),\n  (2, 'Support');\nINSERT INTO employees (employee_id, full_name, department_id, salary, is_active) VALUES\n  (1, 'Fa', 1, 50000, 0),\n  (2, 'Gi', 1, 60000, 0),\n  (3, 'Ho', 2, 41000, 1),\n  (4, 'Io', 2, 42000, 1),\n  (5, 'Ju', 2, 42000, 1);",
+      "expected": {
+        "columns": [
+          "department_name",
+          "headcount",
+          "avg_salary"
+        ],
+        "rows": [
+          [
+            "Ops",
+            0,
+            null
+          ],
+          [
+            "Support",
+            3,
+            41666.67
+          ]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO departments (department_id, name) VALUES\n  (1, 'Finance'),\n  (2, 'Research'),\n  (3, 'Design');",
+      "expected": {
+        "columns": [
+          "department_name",
+          "headcount",
+          "avg_salary"
+        ],
+        "rows": [
+          [
+            "Finance",
+            0,
+            null
+          ],
+          [
+            "Research",
+            0,
+            null
+          ],
+          [
+            "Design",
+            0,
+            null
+          ]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO departments (department_id, name) VALUES\n  (7, 'Data');\nINSERT INTO employees (employee_id, full_name, department_id, salary, is_active) VALUES\n  (1, 'Ka', 7, 100001, 1),\n  (2, 'Lu', 7, 100000, 1),\n  (3, 'Mo', 7, 100000, 1);",
+      "expected": {
+        "columns": [
+          "department_name",
+          "headcount",
+          "avg_salary"
+        ],
+        "rows": [
+          [
+            "Data",
+            3,
+            100000.33
+          ]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO departments (department_id, name) VALUES\n  (1, 'HR'),\n  (2, 'IT');\nINSERT INTO employees (employee_id, full_name, department_id, salary, is_active) VALUES\n  (1, 'Ny', NULL, 30000, 1),\n  (2, 'Oz', 2, 80000, 1),\n  (3, 'Pe', 9, 70000, 1);",
+      "expected": {
+        "columns": [
+          "department_name",
+          "headcount",
+          "avg_salary"
+        ],
+        "rows": [
+          [
+            "HR",
+            0,
+            null
+          ],
+          [
+            "IT",
+            1,
+            80000.0
+          ]
+        ]
+      }
+    }
+  ],
+  "reference_time_complexity": "O(d + e)",
+  "reference_space_complexity": "O(d)",
+  "optimal_approach": "Start from departments and LEFT JOIN employees with both conditions in the ON clause (e.department_id = d.department_id AND e.is_active = 1). GROUP BY the department, count a column from the employee side (COUNT(e.employee_id) ignores the NULLs produced for empty departments) and ROUND(AVG(e.salary), 2), which is NULL automatically when no employee matched.",
+  "common_mistakes": [
+    "Putting `is_active = 1` in WHERE, which turns the LEFT JOIN into an inner join and drops empty departments.",
+    "Using COUNT(*), which returns 1 instead of 0 for departments without active employees.",
+    "Starting from employees and losing departments that have nobody.",
+    "Grouping by the department name only when names could repeat (group by the id as well)."
+  ],
+  "hints": [
+    "Where should a filter on the optional side of an outer join go?"
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "sql_department_headcount"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "SQL"
+  ],
+  "exercise_type": "sql",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

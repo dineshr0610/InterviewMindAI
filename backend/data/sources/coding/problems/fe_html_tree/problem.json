@@ -1,0 +1,245 @@
+{
+  "id": "fe_html_tree",
+  "title": "Parse HTML Into a Node Tree",
+  "kind": "function",
+  "statement": "Parse a small, forgiving subset of HTML into a tree.\n\n- An element becomes `{\"tag\": name, \"attrs\": {name: value}, \"children\": [...]}`. Tag and attribute names are lower-cased. Tag names consist of ASCII letters and digits; attribute names of ASCII letters, digits, `-`, `_` and `:`.\n- Attributes are `name=\"value\"`, `name='value'` (whitespace allowed around `=`) or a bare `name` (value `\"\"`). If an attribute repeats, the first one wins. Quoted values may contain any character except their own quote (including `>`).\n- A start tag ending in `/>` and the void tags `br`, `hr`, `img`, `input`, `meta`, `link` never have children and need no end tag.\n- An end tag `</name>` closes the most recently opened, still-open element with that name, together with every element opened after it. An end tag with no matching open element is ignored. Elements still open at the end are closed.\n- Comments `<!-- ... -->` are dropped.\n- Each run of text between markup becomes a text node (a plain string) after trimming spaces, tabs and newlines from both ends; empty runs are dropped. Entities are not decoded.\n\nReturn the list of top-level nodes.",
+  "description": null,
+  "input_format": "html: string",
+  "output_format": "list of nodes (element objects or strings)",
+  "constraints": "0 <= len(html) <= 10^5; `<` only appears as the start of a tag or comment; every tag is terminated by `>`; nesting depth <= 200",
+  "difficulty": "hard",
+  "interview_level": "advanced",
+  "estimated_minutes": 45,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "html_css",
+  "topics": ["html_css", "stacks", "strings"],
+  "signature": {
+    "function": "parse_html",
+    "params": [
+      {
+        "name": "html",
+        "type": "string"
+      }
+    ],
+    "returns": "json"
+  },
+  "languages": ["python", "javascript", "typescript"],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": ["<div class=\"card\"><p>Hello <b>you</b></p><br/></div>"],
+      "expected": [
+        {
+          "tag": "div",
+          "attrs": {
+            "class": "card"
+          },
+          "children": [
+            {
+              "tag": "p",
+              "attrs": {},
+              "children": [
+                "Hello",
+                {
+                  "tag": "b",
+                  "attrs": {},
+                  "children": ["you"]
+                }
+              ]
+            },
+            {
+              "tag": "br",
+              "attrs": {},
+              "children": []
+            }
+          ]
+        }
+      ],
+      "explanation": "`Hello` and `you` are trimmed text nodes; `<br/>` is self-closing."
+    },
+    {
+      "args": ["<ul><li>One<li>Two</ul><p>after"],
+      "expected": [
+        {
+          "tag": "ul",
+          "attrs": {},
+          "children": [
+            {
+              "tag": "li",
+              "attrs": {},
+              "children": [
+                "One",
+                {
+                  "tag": "li",
+                  "attrs": {},
+                  "children": ["Two"]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "tag": "p",
+          "attrs": {},
+          "children": ["after"]
+        }
+      ],
+      "explanation": "There is no implicit closing of `li`, so the second `li` nests inside the first; `</ul>` closes both. The `p` is closed at the end of input."
+    }
+  ],
+  "tests": [
+    {
+      "args": [""],
+      "expected": []
+    },
+    {
+      "args": ["just text"],
+      "expected": ["just text"]
+    },
+    {
+      "args": ["<img src=\"a.png\" alt='x > y'>"],
+      "expected": [
+        {
+          "tag": "img",
+          "attrs": {
+            "src": "a.png",
+            "alt": "x > y"
+          },
+          "children": []
+        }
+      ]
+    },
+    {
+      "args": ["<div><span>a</div>b</span>"],
+      "expected": [
+        {
+          "tag": "div",
+          "attrs": {},
+          "children": [
+            {
+              "tag": "span",
+              "attrs": {},
+              "children": ["a"]
+            }
+          ]
+        },
+        "b"
+      ]
+    },
+    {
+      "args": ["<P CLASS=\"x\" Hidden>Hi</p>"],
+      "expected": [
+        {
+          "tag": "p",
+          "attrs": {
+            "class": "x",
+            "hidden": ""
+          },
+          "children": ["Hi"]
+        }
+      ]
+    },
+    {
+      "args": ["<br/><br><hr />"],
+      "expected": [
+        {
+          "tag": "br",
+          "attrs": {},
+          "children": []
+        },
+        {
+          "tag": "br",
+          "attrs": {},
+          "children": []
+        },
+        {
+          "tag": "hr",
+          "attrs": {},
+          "children": []
+        }
+      ]
+    },
+    {
+      "args": ["<div><!-- note --> text <!---->more</div>"],
+      "expected": [
+        {
+          "tag": "div",
+          "attrs": {},
+          "children": ["text", "more"]
+        }
+      ]
+    },
+    {
+      "args": ["<a href=\"1\" href=\"2\" data-id = \"7\">x</a>"],
+      "expected": [
+        {
+          "tag": "a",
+          "attrs": {
+            "href": "1",
+            "data-id": "7"
+          },
+          "children": ["x"]
+        }
+      ]
+    },
+    {
+      "args": ["<section>\n  <h1>Title</h1>\n  <input disabled value = \"a b\">\n  <p>para one</p>\n</section>\n"],
+      "expected": [
+        {
+          "tag": "section",
+          "attrs": {},
+          "children": [
+            {
+              "tag": "h1",
+              "attrs": {},
+              "children": ["Title"]
+            },
+            {
+              "tag": "input",
+              "attrs": {
+                "disabled": "",
+                "value": "a b"
+              },
+              "children": []
+            },
+            {
+              "tag": "p",
+              "attrs": {},
+              "children": ["para one"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "args": ["</closed>orphan<em>x</em></em>"],
+      "expected": [
+        "orphan",
+        {
+          "tag": "em",
+          "attrs": {},
+          "children": ["x"]
+        }
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(n * d) worst case (O(n) typical), d = nesting depth",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Scan the input once with an index and a stack of open elements (a sentinel root at the bottom). At `<!--` skip to `-->`; at `</` read the name and pop the stack down to the nearest matching element if one exists; at `<` read the tag name and attributes with a small state machine that honours quotes, attach the new element to the stack top and push it unless it is void or self-closing; otherwise read text up to the next `<`, trim it and attach it if non-empty.",
+  "common_mistakes": ["Finding the end of a start tag with the first `>`, which breaks on quoted values containing `>`.", "Popping only one element on an end tag instead of everything opened after the matching element.", "Crashing or popping the root on an unmatched end tag.", "Pushing void elements onto the stack so later content becomes their children.", "Keeping whitespace-only text nodes or not lower-casing names."],
+  "hints": ["Keep a sentinel root on the stack so attaching nodes never needs a special case.", "Parse attributes character by character; quotes change how `>` is interpreted."],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "fe_html_tree"
+  },
+  "version": "1.0.1",
+  "skills": ["HTML"],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

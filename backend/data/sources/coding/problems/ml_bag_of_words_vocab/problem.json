@@ -1,0 +1,808 @@
+{
+  "id": "ml_bag_of_words_vocab",
+  "title": "Bag-of-Words Vectoriser With Vocabulary Limits",
+  "kind": "function",
+  "statement": "Fit a bag-of-words vocabulary on `train_docs` and turn every test document into a vector of term counts.\n\n**Tokenise:** lowercase the text and take every maximal run of characters `a-z` / `0-9` that is **at least 2\ncharacters long**; everything else (spaces, punctuation, other symbols, non-ASCII letters) separates tokens and\n1-character runs are dropped.\n\n**Vocabulary (from training documents only):**\n\n1. document frequency `df(t)` = number of training documents containing `t`; keep terms with\n   `df(t) >= min_df` and `df(t) <= max_df_ratio * len(train_docs)`;\n2. if `max_features > 0` and more terms remain, keep the `max_features` terms with the highest **total count**\n   across the training documents (ties: alphabetical order);\n3. sort the kept terms alphabetically; column `j` is the j-th term.\n\nReturn `{\"vocabulary\": string[], \"matrix\": int[][]}` with one row per **test** document holding the count of\neach vocabulary term (out-of-vocabulary tokens are ignored).",
+  "description": null,
+  "input_format": "train_docs, test_docs: string[]; min_df: int >= 1; max_df_ratio: float in (0, 1]; max_features: int >= 0 (0 = unlimited).",
+  "output_format": "object {\"vocabulary\", \"matrix\"}.",
+  "constraints": "0 <= number of documents <= 2000; each document <= 2000 characters; vocabulary <= 5000 terms.",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 25,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "nlp",
+  "topics": [
+    "nlp",
+    "feature_engineering",
+    "hashing"
+  ],
+  "signature": {
+    "function": "bag_of_words",
+    "params": [
+      {
+        "name": "train_docs",
+        "type": "string[]"
+      },
+      {
+        "name": "test_docs",
+        "type": "string[]"
+      },
+      {
+        "name": "min_df",
+        "type": "int"
+      },
+      {
+        "name": "max_df_ratio",
+        "type": "float"
+      },
+      {
+        "name": "max_features",
+        "type": "int"
+      }
+    ],
+    "returns": "json"
+  },
+  "languages": [
+    "python",
+    "javascript",
+    "typescript"
+  ],
+  "comparison": {
+    "mode": "exact",
+    "abs_tol": 1e-06
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "The cat sat.",
+          "The dog sat down",
+          "A cat!"
+        ],
+        [
+          "cat cat dog",
+          "bird"
+        ],
+        1,
+        1.0,
+        3
+      ],
+      "expected": {
+        "vocabulary": [
+          "cat",
+          "sat",
+          "the"
+        ],
+        "matrix": [
+          [
+            2,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ]
+        ]
+      },
+      "explanation": "Tokens ('a' is too short): the x2, cat x2, sat x2, dog x1, down x1. The top 3 by total count are cat, sat, the (ties alphabetical). Test rows: [2, 0, 0] and [0, 0, 0]."
+    },
+    {
+      "args": [
+        [
+          "x1 y2",
+          "x1 z3",
+          "x1"
+        ],
+        [
+          "x1 z3 z3"
+        ],
+        1,
+        0.5,
+        0
+      ],
+      "expected": {
+        "vocabulary": [
+          "y2",
+          "z3"
+        ],
+        "matrix": [
+          [
+            0,
+            2
+          ]
+        ]
+      },
+      "explanation": "x1 appears in all 3 documents (> 0.5 * 3 = 1.5) and is dropped; y2 and z3 stay: vocabulary [y2, z3], row [0, 2]."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [],
+        [
+          "hello world"
+        ],
+        1,
+        1.0,
+        0
+      ],
+      "expected": {
+        "vocabulary": [],
+        "matrix": [
+          []
+        ]
+      }
+    },
+    {
+      "args": [
+        [
+          "a b c"
+        ],
+        [
+          "a b c"
+        ],
+        1,
+        1.0,
+        0
+      ],
+      "expected": {
+        "vocabulary": [],
+        "matrix": [
+          []
+        ]
+      }
+    },
+    {
+      "args": [
+        [
+          "Deep-Learning, deep_learning; DEEP learning"
+        ],
+        [
+          "deep learning deeper"
+        ],
+        1,
+        1.0,
+        0
+      ],
+      "expected": {
+        "vocabulary": [
+          "deep",
+          "learning"
+        ],
+        "matrix": [
+          [
+            1,
+            1
+          ]
+        ]
+      }
+    },
+    {
+      "args": [
+        [
+          "café menu",
+          "cafe menu"
+        ],
+        [
+          "café",
+          "caf menu"
+        ],
+        2,
+        1.0,
+        0
+      ],
+      "expected": {
+        "vocabulary": [
+          "menu"
+        ],
+        "matrix": [
+          [
+            0
+          ],
+          [
+            1
+          ]
+        ]
+      }
+    },
+    {
+      "args": [
+        [
+          "aa bb",
+          "bb cc",
+          "cc dd",
+          "dd aa"
+        ],
+        [
+          "aa bb cc dd ee"
+        ],
+        2,
+        0.5,
+        0
+      ],
+      "expected": {
+        "vocabulary": [
+          "aa",
+          "bb",
+          "cc",
+          "dd"
+        ],
+        "matrix": [
+          [
+            1,
+            1,
+            1,
+            1
+          ]
+        ]
+      }
+    },
+    {
+      "args": [
+        [
+          "zz yy xx",
+          "zz yy",
+          "zz"
+        ],
+        [
+          "xx yy zz"
+        ],
+        1,
+        1.0,
+        2
+      ],
+      "expected": {
+        "vocabulary": [
+          "yy",
+          "zz"
+        ],
+        "matrix": [
+          [
+            1,
+            1
+          ]
+        ]
+      }
+    },
+    {
+      "args": [
+        [
+          "data 2024 data",
+          "Data 99"
+        ],
+        [
+          "2024 data 9"
+        ],
+        1,
+        1.0,
+        1
+      ],
+      "expected": {
+        "vocabulary": [
+          "data"
+        ],
+        "matrix": [
+          [
+            1
+          ]
+        ]
+      }
+    },
+    {
+      "args": [
+        [
+          "Loss train layer rate feature data boost model layer a feature feature boost rate!",
+          "Weight neural data of model boost.",
+          "Train learning model tree layer epoch learning the!",
+          "Score neural model of data the test.",
+          "Neural weight train loss weight layer the layer!",
+          "Test neural neural a tree rate boost data weight a forest batch weight bias.",
+          "Score batch forest rate rate neural data learning data test learning forest?",
+          "Forest train epoch bias bias model a model neural train.",
+          "Test of epoch train learning model a batch epoch epoch layer!",
+          "Rate neural forest rate epoch layer epoch learning loss neural layer a a tree.",
+          "Loss test epoch boost a rate test model rate!",
+          "Score epoch data forest data!",
+          "Neural train bias neural boost bias epoch the rate tree epoch data bias learning!",
+          "Forest the feature learning tree neural rate of batch rate?",
+          "Weight score a a tree of rate the train rate weight layer.",
+          "Tree forest epoch tree loss loss boost neural forest boost boost neural!",
+          "Weight the bias rate tree boost model epoch learning the batch tree tree?",
+          "Tree rate the train the rate model epoch of data weight boost!",
+          "Layer forest layer boost loss the!",
+          "Batch train score tree feature the neural.",
+          "Learning tree train boost feature learning bias rate data layer test!",
+          "Learning forest batch of score feature forest tree score model neural the batch train.",
+          "Neural a the model epoch feature learning?",
+          "Test the tree batch test forest neural of learning model feature of!",
+          "Bias test rate loss train test.",
+          "Neural neural forest test forest train rate loss model?",
+          "Feature the test.",
+          "Data layer data of data?",
+          "The rate layer loss score weight rate tree!",
+          "Neural rate learning forest learning the neural learning data rate?",
+          "Loss tree data epoch a learning!",
+          "A neural forest batch data.",
+          "Bias bias the layer tree learning learning forest data neural!",
+          "Rate train data loss rate of neural bias rate bias layer learning!",
+          "Weight tree boost?",
+          "The a test test of?",
+          "Weight score forest rate data batch weight learning batch bias!",
+          "Epoch weight tree model feature.",
+          "Layer feature feature train bias batch layer train feature.",
+          "Weight tree a learning test model weight a score batch score test boost loss the!",
+          "Boost boost tree a weight feature model test neural layer neural batch.",
+          "Boost loss rate.",
+          "Forest learning the bias?",
+          "Model a bias test model?",
+          "The score boost epoch of weight neural of data.",
+          "Neural tree model of!",
+          "Feature bias layer test bias batch learning epoch!",
+          "Loss data epoch loss neural layer batch epoch test?",
+          "The batch model score model loss forest of batch train data!",
+          "Feature loss of!",
+          "Loss boost loss layer loss model loss batch rate a score.",
+          "Feature learning train test test a epoch?",
+          "Loss score of tree epoch epoch neural layer bias tree tree model epoch.",
+          "Forest tree data epoch epoch data?",
+          "Forest the model neural tree train train of score learning score loss boost score.",
+          "Learning forest model forest train?",
+          "Test test of train tree of weight neural of epoch rate.",
+          "Data test bias layer?",
+          "Forest train forest layer epoch neural feature score layer score learning?",
+          "Epoch layer weight the bias learning layer epoch the test tree loss batch weight score?",
+          "Bias tree layer epoch of of epoch boost!",
+          "Neural data boost test learning test the!",
+          "A forest loss feature layer epoch score weight batch layer!",
+          "A batch learning learning epoch score learning rate weight batch neural.",
+          "The test tree weight learning feature batch bias rate rate boost bias!",
+          "Weight boost epoch layer!",
+          "Feature tree layer layer data data tree score neural data a model.",
+          "Data boost boost weight batch bias model boost data model learning batch tree feature boost!",
+          "Feature of feature data layer batch of batch?",
+          "The a data forest.",
+          "Rate loss boost data a neural weight!",
+          "Loss a weight test bias bias train neural of batch test forest epoch learning loss!",
+          "Train layer loss tree tree score data.",
+          "Layer of feature boost neural rate feature train tree data test the boost!",
+          "Neural a neural bias data feature data neural learning weight neural neural a?",
+          "Tree layer layer weight neural weight loss a?",
+          "Boost bias train loss learning layer the data train tree bias layer bias neural!",
+          "Of the epoch a tree a loss score data.",
+          "Model tree train?",
+          "Model epoch model tree data the weight data train?"
+        ],
+        [
+          "bias layer layer batch data tree unknown loss zz",
+          "batch zz data model data data tree",
+          "train",
+          "train boost",
+          "loss rate",
+          "unknown batch learning zz model layer test train score",
+          "layer epoch loss train model unknown bias batch data boost batch neural",
+          "forest train epoch score tree zz forest loss learning",
+          "",
+          "forest",
+          "epoch model feature tree test train epoch",
+          "batch train zz data score forest boost weight weight",
+          "zz data feature data batch rate feature boost forest learning batch",
+          "model neural learning score weight feature weight feature",
+          "bias test weight epoch score feature",
+          "boost zz epoch tree rate rate boost tree epoch loss learning",
+          "score score data data score epoch bias epoch",
+          "rate zz model test loss rate unknown boost boost unknown rate",
+          "learning epoch train test bias model layer",
+          "",
+          "zz bias boost batch unknown feature",
+          "rate unknown bias tree model",
+          "",
+          "learning score neural boost loss feature",
+          "zz layer feature"
+        ],
+        2,
+        0.9,
+        12
+      ],
+      "expected": {
+        "vocabulary": [
+          "bias",
+          "boost",
+          "data",
+          "epoch",
+          "layer",
+          "learning",
+          "loss",
+          "neural",
+          "rate",
+          "test",
+          "the",
+          "tree"
+        ],
+        "matrix": [
+          [
+            1,
+            0,
+            1,
+            0,
+            2,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            1
+          ],
+          [
+            0,
+            0,
+            3,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            1,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          [
+            1,
+            1,
+            1,
+            1,
+            1,
+            0,
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            1,
+            0,
+            0,
+            0,
+            0,
+            1
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1
+          ],
+          [
+            0,
+            1,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            2,
+            0,
+            0,
+            1,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            2,
+            0,
+            2,
+            0,
+            1,
+            1,
+            0,
+            2,
+            0,
+            0,
+            2
+          ],
+          [
+            1,
+            0,
+            2,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            3,
+            1,
+            0,
+            0
+          ],
+          [
+            1,
+            0,
+            0,
+            1,
+            1,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            1
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0,
+            0,
+            0,
+            1,
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ]
+      }
+    }
+  ],
+  "reference_time_complexity": "O(total characters + V log V + m * V)",
+  "reference_space_complexity": "O(V)",
+  "optimal_approach": "Tokenise every training document once, collecting total counts and the set of distinct tokens per document for df. Filter by the df bounds, cut to the top max_features by (-count, term), sort alphabetically and build a term -> column map; then count the tokens of each test document through the map.",
+  "common_mistakes": [
+    "Building the vocabulary from test documents (leakage).",
+    "Using total counts instead of document frequency for min_df / max_df.",
+    "Keeping 1-character tokens.",
+    "Applying max_features before the df filters.",
+    "Returning columns in frequency order instead of alphabetical order."
+  ],
+  "hints": [
+    "A set of tokens per document gives its contribution to df."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "ml_bag_of_words_vocab"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Feature Engineering",
+    "Data Preprocessing",
+    "Natural Language Processing"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

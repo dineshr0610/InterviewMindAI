@@ -1,0 +1,137 @@
+{
+  "id": "mbpp_16_text_lowercase_underscore",
+  "title": "Lowercase Words Joined by Underscores",
+  "kind": "function",
+  "supersedes": [
+    "mbpp_16_text_lowercase_underscore"
+  ],
+  "statement": "Return true if the entire string `text` consists of two or more non-empty runs of lowercase letters `a`-`z` joined by single underscores (for example `abc_def` or `a_b_c`), and false otherwise.",
+  "input_format": "text: string",
+  "output_format": "bool",
+  "constraints": "0 <= len(text) <= 10^4; printable ASCII",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 8,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "text_processing",
+  "topics": [
+    "text_processing",
+    "strings",
+    "input_validation"
+  ],
+  "signature": {
+    "function": "text_lowercase_underscore",
+    "params": [
+      {
+        "name": "text",
+        "type": "string"
+      }
+    ],
+    "returns": "bool"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "aab_cbbbc"
+      ],
+      "expected": true,
+      "explanation": "Two lowercase runs, 'aab' and 'cbbbc', joined by one underscore."
+    },
+    {
+      "args": [
+        "aab_Abbbc"
+      ],
+      "expected": false,
+      "explanation": "'Abbbc' contains an uppercase letter."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "Aaab_abbbc"
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        "abc"
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        "a_b_c"
+      ],
+      "expected": true
+    },
+    {
+      "args": [
+        "_abc"
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        "abc_"
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        "ab__cd"
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        ""
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        "ab_cd1"
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        "hello_world_again"
+      ],
+      "expected": true
+    },
+    {
+      "args": [
+        "ab cd"
+      ],
+      "expected": false
+    }
+  ],
+  "reference_time_complexity": "O(n)",
+  "reference_space_complexity": "O(1)",
+  "optimal_approach": "Match the whole string against the regular expression `^[a-z]+(_[a-z]+)+$`, or scan it manually: every character must be a lowercase letter or an underscore, the string must start and end with a letter, underscores may not be adjacent, and at least one underscore must be present.",
+  "common_mistakes": [
+    "Using a search without anchors, so 'Xab_cd' or 'ab_cd!' match a substring and return true",
+    "Accepting a string with no underscore at all",
+    "Accepting leading, trailing or doubled underscores",
+    "Using a case-insensitive check or a character class that includes digits"
+  ],
+  "source": {
+    "id": "google_mbpp",
+    "url": "https://huggingface.co/datasets/google-research-datasets/mbpp",
+    "attribution": "Adapted from Google Research MBPP Sanitized (CC-BY-4.0, https://huggingface.co/datasets/google-research-datasets/mbpp).",
+    "original_id": "mbpp_16_text_lowercase_underscore",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  "version": "2.1.0",
+  "skills": [
+    "Python"
+  ],
+  "exercise_type": "practical",
+  "content_type": "external",
+  "collected_on": "2026-12-01"
+}

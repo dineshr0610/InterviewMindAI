@@ -1,0 +1,1415 @@
+{
+  "id": "js_a11y_audit",
+  "title": "Accessible Names and an Accessibility Audit",
+  "kind": "function",
+  "statement": "Build a small accessibility checker over a document tree given as data. A node is a text string or an element `{ tag, attrs?, children? }` (tags lower-case). Pre-order index: the root is 0, elements only (text strings get no index).\n\n**Hidden**: an element is hidden if it or an ancestor has a `hidden` attribute or `aria-hidden=\"true\"`.\n\n**Accessible name** `name(el)` (simplified W3C accname), with a flag *inRef* (we are inside an `aria-labelledby` traversal) and *fromContent* (we are collecting text from content):\n1. If not *inRef* and `el` is hidden: `\"\"`.\n2. If not *inRef* and `aria-labelledby` is present: for each id in it (space separated) that exists, take `name(target)` with *inRef* = true; join the non-empty results with one space. If that is non-empty, return it.\n3. `aria-label` (trimmed) if non-empty.\n4. Native rules: `img` with an `alt` attribute -> the alt text (even `\"\"`). `input` with `type` `submit`/`reset`/`button` -> its `value` if present, else `\"Submit\"` / `\"Reset\"` / `\"\"`. Other `input` (not `type=\"hidden\"`), `select`, `textarea` -> the names-from-content of every `label` whose `for` equals the control's `id` (document order), plus the closest ancestor `label`, joined with spaces; return it if non-empty.\n5. Name from content, when *inRef* or *fromContent* is set, or `el` is a `button`, an `a` with `href`, `h1`-`h6`, `summary`, `label`, or has `role` `button`, `link`, `heading`, `tab`, `menuitem` or `option`: concatenate, in order, text children as they are and element children as `name(child)` with *fromContent* = true (hidden children are skipped unless *inRef*; `input`/`select`/`textarea` children contribute nothing); join the parts with spaces; return it if non-empty.\n6. `title` attribute (trimmed) if non-empty, else `\"\"`.\nEvery returned name has runs of whitespace collapsed to one space and is trimmed.\n\n**Audit** - report violations as `\"<rule>@<index>\"` (plus `:<detail>` where stated), sorted by index then rule:\n- `image-alt`: an `img` that is not hidden, has no `alt` attribute and an empty name.\n- `control-name`: a `button`, an `a` with `href`, or an element with `role=\"button\"`/`role=\"link\"`, not hidden, with an empty name.\n- `label`: an `input` (type not hidden/submit/reset/button), `select` or `textarea`, not hidden, with an empty name.\n- `aria-ref`: one per id in `aria-labelledby` that matches no element, with detail `:<id>`.\n- `duplicate-id`: an element whose `id` was already used by an earlier element, detail `:<id>`.\n- `heading-order`: a non-hidden heading whose level is more than one deeper than the previous non-hidden heading (the first heading is never reported).\n- `focusable-hidden`: an element with `aria-hidden=\"true\"` that is, or contains, a focusable element: `a` with `href`, `button`, `select`, `textarea`, `input` that is not `type=\"hidden\"` (none of them with `disabled`), or any element with an integer `tabindex >= 0`.\n\nReturn `{ names, violations }` where `names` maps every `id` (its first element) to that element's name. `getElementById` semantics: an id refers to its first element in document order.",
+  "description": null,
+  "input_format": "root: the root element",
+  "output_format": "object {names: {id: name}, violations: [strings]}",
+  "constraints": "at most 3000 nodes; depth at most 100; aria-labelledby lists at most 10 ids",
+  "difficulty": "hard",
+  "interview_level": "advanced",
+  "estimated_minutes": 60,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "dom",
+  "topics": [
+    "dom",
+    "trees",
+    "ui_logic"
+  ],
+  "signature": {
+    "function": "audit_accessibility",
+    "params": [
+      {
+        "name": "root",
+        "type": "json"
+      }
+    ],
+    "returns": "json"
+  },
+  "languages": [
+    "javascript",
+    "typescript"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        {
+          "tag": "main",
+          "children": [
+            {
+              "tag": "h1",
+              "attrs": {
+                "id": "title"
+              },
+              "children": [
+                "Create ",
+                {
+                  "tag": "em",
+                  "children": [
+                    "account"
+                  ]
+                }
+              ]
+            },
+            {
+              "tag": "label",
+              "attrs": {
+                "for": "email"
+              },
+              "children": [
+                "Email ",
+                {
+                  "tag": "span",
+                  "attrs": {
+                    "aria-hidden": "true"
+                  },
+                  "children": [
+                    "*"
+                  ]
+                }
+              ]
+            },
+            {
+              "tag": "input",
+              "attrs": {
+                "id": "email",
+                "type": "email"
+              }
+            },
+            {
+              "tag": "label",
+              "children": [
+                "Password",
+                {
+                  "tag": "input",
+                  "attrs": {
+                    "id": "pw",
+                    "type": "password"
+                  }
+                }
+              ]
+            },
+            {
+              "tag": "input",
+              "attrs": {
+                "id": "phone",
+                "type": "tel"
+              }
+            },
+            {
+              "tag": "button",
+              "attrs": {
+                "id": "go",
+                "type": "submit"
+              },
+              "children": [
+                {
+                  "tag": "img",
+                  "attrs": {
+                    "src": "go.svg",
+                    "alt": ""
+                  }
+                }
+              ]
+            },
+            {
+              "tag": "input",
+              "attrs": {
+                "id": "send",
+                "type": "submit"
+              }
+            },
+            {
+              "tag": "a",
+              "attrs": {
+                "id": "help",
+                "href": "/help",
+                "aria-labelledby": "title helptxt"
+              },
+              "children": [
+                "?"
+              ]
+            },
+            {
+              "tag": "p",
+              "attrs": {
+                "id": "helptxt",
+                "hidden": ""
+              },
+              "children": [
+                "Need help?"
+              ]
+            },
+            {
+              "tag": "h3",
+              "attrs": {
+                "id": "sub"
+              },
+              "children": [
+                "Details"
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "names": {
+          "title": "Create account",
+          "email": "Email",
+          "pw": "Password",
+          "phone": "",
+          "go": "",
+          "send": "Submit",
+          "help": "Create account Need help?",
+          "helptxt": "",
+          "sub": "Details"
+        },
+        "violations": [
+          "label@8",
+          "control-name@9",
+          "heading-order@14"
+        ]
+      },
+      "explanation": "The email label skips its aria-hidden asterisk; the password input is named by its wrapping label; the phone input and the icon-only button (decorative img) have no name; the link takes its name from two referenced elements, one of them hidden; h1 -> h3 skips a level."
+    },
+    {
+      "args": [
+        {
+          "tag": "div",
+          "children": [
+            {
+              "tag": "img",
+              "attrs": {
+                "id": "logo",
+                "src": "l.png"
+              }
+            },
+            {
+              "tag": "img",
+              "attrs": {
+                "id": "deco",
+                "src": "d.png",
+                "alt": ""
+              }
+            },
+            {
+              "tag": "img",
+              "attrs": {
+                "id": "pic",
+                "src": "p.png",
+                "title": " Sunset  photo "
+              }
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "names": {
+          "logo": "",
+          "deco": "",
+          "pic": "Sunset photo"
+        },
+        "violations": [
+          "image-alt@1"
+        ]
+      },
+      "explanation": "A missing alt is a violation unless something else names the image (here the title); alt=\"\" is fine."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        {
+          "tag": "body"
+        }
+      ],
+      "expected": {
+        "names": {},
+        "violations": []
+      }
+    },
+    {
+      "args": [
+        {
+          "tag": "div",
+          "children": [
+            {
+              "tag": "button",
+              "attrs": {
+                "id": "b1",
+                "aria-label": "  Close   dialog "
+              },
+              "children": [
+                "X"
+              ]
+            },
+            {
+              "tag": "div",
+              "attrs": {
+                "role": "button",
+                "id": "b2"
+              },
+              "children": [
+                "Save ",
+                {
+                  "tag": "b",
+                  "children": [
+                    "now"
+                  ]
+                }
+              ]
+            },
+            {
+              "tag": "div",
+              "attrs": {
+                "role": "button",
+                "id": "b3"
+              }
+            },
+            {
+              "tag": "a",
+              "attrs": {
+                "id": "a1"
+              },
+              "children": [
+                ""
+              ]
+            },
+            {
+              "tag": "a",
+              "attrs": {
+                "id": "a2",
+                "href": "#"
+              },
+              "children": [
+                {
+                  "tag": "img",
+                  "attrs": {
+                    "src": "x",
+                    "alt": "Home"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "names": {
+          "b1": "Close dialog",
+          "b2": "Save now",
+          "b3": "",
+          "a1": "",
+          "a2": "Home"
+        },
+        "violations": [
+          "control-name@4"
+        ]
+      }
+    },
+    {
+      "args": [
+        {
+          "tag": "div",
+          "children": [
+            {
+              "tag": "span",
+              "attrs": {
+                "id": "x",
+                "aria-labelledby": "y"
+              },
+              "children": [
+                "X"
+              ]
+            },
+            {
+              "tag": "span",
+              "attrs": {
+                "id": "y",
+                "aria-labelledby": "x"
+              },
+              "children": [
+                "Y"
+              ]
+            },
+            {
+              "tag": "button",
+              "attrs": {
+                "id": "bx",
+                "aria-labelledby": "x y nope"
+              },
+              "children": [
+                "fallback"
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "names": {
+          "x": "Y",
+          "y": "X",
+          "bx": "X Y"
+        },
+        "violations": [
+          "aria-ref@3:nope"
+        ]
+      }
+    },
+    {
+      "args": [
+        {
+          "tag": "div",
+          "children": [
+            {
+              "tag": "div",
+              "attrs": {
+                "id": "dup"
+              },
+              "children": [
+                "first"
+              ]
+            },
+            {
+              "tag": "p",
+              "attrs": {
+                "id": "dup"
+              },
+              "children": [
+                "second"
+              ]
+            },
+            {
+              "tag": "button",
+              "attrs": {
+                "aria-labelledby": "dup"
+              }
+            },
+            {
+              "tag": "h2",
+              "children": [
+                "A"
+              ]
+            },
+            {
+              "tag": "h4",
+              "children": [
+                "B"
+              ]
+            },
+            {
+              "tag": "h2",
+              "children": [
+                "C"
+              ]
+            },
+            {
+              "tag": "h3",
+              "attrs": {
+                "hidden": ""
+              },
+              "children": [
+                "D"
+              ]
+            },
+            {
+              "tag": "h6",
+              "children": [
+                "E"
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "names": {
+          "dup": ""
+        },
+        "violations": [
+          "duplicate-id@2:dup",
+          "heading-order@5",
+          "heading-order@8"
+        ]
+      }
+    },
+    {
+      "args": [
+        {
+          "tag": "div",
+          "children": [
+            {
+              "tag": "div",
+              "attrs": {
+                "aria-hidden": "true"
+              },
+              "children": [
+                {
+                  "tag": "a",
+                  "attrs": {
+                    "href": "/x"
+                  },
+                  "children": [
+                    "x"
+                  ]
+                }
+              ]
+            },
+            {
+              "tag": "div",
+              "attrs": {
+                "aria-hidden": "true"
+              },
+              "children": [
+                {
+                  "tag": "button",
+                  "attrs": {
+                    "disabled": ""
+                  },
+                  "children": [
+                    "off"
+                  ]
+                }
+              ]
+            },
+            {
+              "tag": "span",
+              "attrs": {
+                "aria-hidden": "true",
+                "tabindex": "0"
+              }
+            },
+            {
+              "tag": "span",
+              "attrs": {
+                "aria-hidden": "true",
+                "tabindex": "-1"
+              }
+            },
+            {
+              "tag": "p",
+              "attrs": {
+                "aria-hidden": "true"
+              },
+              "children": [
+                {
+                  "tag": "input",
+                  "attrs": {
+                    "type": "hidden"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "names": {},
+        "violations": [
+          "focusable-hidden@1",
+          "focusable-hidden@5"
+        ]
+      }
+    },
+    {
+      "args": [
+        {
+          "tag": "form",
+          "children": [
+            {
+              "tag": "input",
+              "attrs": {
+                "id": "i1",
+                "type": "reset"
+              }
+            },
+            {
+              "tag": "input",
+              "attrs": {
+                "id": "i2",
+                "type": "button"
+              }
+            },
+            {
+              "tag": "input",
+              "attrs": {
+                "id": "i3",
+                "type": "button",
+                "value": " Go "
+              }
+            },
+            {
+              "tag": "input",
+              "attrs": {
+                "id": "i4",
+                "type": "hidden"
+              }
+            },
+            {
+              "tag": "select",
+              "attrs": {
+                "id": "s1",
+                "title": "Country"
+              }
+            },
+            {
+              "tag": "textarea",
+              "attrs": {
+                "id": "t1"
+              }
+            },
+            {
+              "tag": "label",
+              "attrs": {
+                "for": "t1"
+              },
+              "children": [
+                "Notes"
+              ]
+            },
+            {
+              "tag": "label",
+              "attrs": {
+                "for": "t1"
+              },
+              "children": [
+                "(optional)"
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "names": {
+          "i1": "Reset",
+          "i2": "",
+          "i3": "Go",
+          "i4": "",
+          "s1": "Country",
+          "t1": "Notes (optional)"
+        },
+        "violations": []
+      }
+    },
+    {
+      "args": [
+        {
+          "tag": "nav",
+          "children": [
+            {
+              "tag": "summary",
+              "attrs": {
+                "id": "sum"
+              },
+              "children": [
+                "More ",
+                {
+                  "tag": "img",
+                  "attrs": {
+                    "alt": "arrow"
+                  }
+                }
+              ]
+            },
+            {
+              "tag": "div",
+              "attrs": {
+                "id": "tabs",
+                "role": "tab",
+                "title": "ignored"
+              },
+              "children": [
+                "  Tab   one "
+              ]
+            },
+            {
+              "tag": "div",
+              "attrs": {
+                "id": "plain",
+                "title": "Tooltip"
+              },
+              "children": [
+                "content ignored"
+              ]
+            },
+            {
+              "tag": "label",
+              "attrs": {
+                "id": "lab"
+              },
+              "children": [
+                "Name ",
+                {
+                  "tag": "input",
+                  "attrs": {
+                    "id": "nm",
+                    "value": "Bob"
+                  }
+                },
+                " please"
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "names": {
+          "sum": "More arrow",
+          "tabs": "Tab one",
+          "plain": "Tooltip",
+          "lab": "Name please",
+          "nm": "Name please"
+        },
+        "violations": []
+      }
+    },
+    {
+      "args": [
+        {
+          "tag": "body",
+          "children": [
+            {
+              "tag": "div",
+              "attrs": {
+                "hidden": ""
+              },
+              "children": [
+                {
+                  "tag": "button",
+                  "attrs": {
+                    "id": "hb"
+                  },
+                  "children": [
+                    "hidden button"
+                  ]
+                },
+                {
+                  "tag": "img",
+                  "attrs": {
+                    "id": "himg"
+                  }
+                }
+              ]
+            },
+            {
+              "tag": "span",
+              "attrs": {
+                "id": "ref",
+                "aria-labelledby": "hb"
+              },
+              "children": [
+                "z"
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "names": {
+          "hb": "",
+          "himg": "",
+          "ref": "hidden button"
+        },
+        "violations": []
+      }
+    },
+    {
+      "args": [
+        {
+          "tag": "ul",
+          "children": [
+            {
+              "tag": "li",
+              "children": [
+                {
+                  "tag": "a",
+                  "attrs": {
+                    "href": "/p0",
+                    "id": "l0"
+                  },
+                  "children": [
+                    ""
+                  ]
+                }
+              ]
+            },
+            {
+              "tag": "li",
+              "children": [
+                {
+                  "tag": "a",
+                  "attrs": {
+                    "href": "/p1",
+                    "id": "l1"
+                  },
+                  "children": [
+                    "Page 1"
+                  ]
+                }
+              ]
+            },
+            {
+              "tag": "li",
+              "children": [
+                {
+                  "tag": "a",
+                  "attrs": {
+                    "href": "/p2",
+                    "id": "l2"
+                  },
+                  "children": [
+                    "Page 2"
+                  ]
+                }
+              ]
+            },
+            {
+              "tag": "li",
+              "children": [
+                {
+                  "tag": "a",
+                  "attrs": {
+                    "href": "/p3",
+                    "id": "l3"
+                  },
+                  "children": [
+                    "Page 3"
+                  ]
+                }
+              ]
+            },
+            {
+              "tag": "li",
+              "children": [
+                {
+                  "tag": "a",
+                  "attrs": {
+                    "href": "/p4",
+                    "id": "l4"
+                  },
+                  "children": [
+                    ""
+                  ]
+                }
+              ]
+            },
+            {
+              "tag": "li",
+              "children": [
+                {
+                  "tag": "a",
+                  "attrs": {
+                    "href": "/p5",
+                    "id": "l5"
+                  },
+                  "children": [
+                    "Page 5"
+                  ]
+                }
+              ]
+            },
+            {
+              "tag": "li",
+              "children": [
+                {
+                  "tag": "a",
+                  "attrs": {
+                    "href": "/p6",
+                    "id": "l6"
+                  },
+                  "children": [
+                    "Page 6"
+                  ]
+                }
+              ]
+            },
+            {
+              "tag": "li",
+              "children": [
+                {
+                  "tag": "a",
+                  "attrs": {
+                    "href": "/p7",
+                    "id": "l7"
+                  },
+                  "children": [
+                    "Page 7"
+                  ]
+                }
+              ]
+            },
+            {
+              "tag": "li",
+              "children": [
+                {
+                  "tag": "a",
+                  "attrs": {
+                    "href": "/p8",
+                    "id": "l8"
+                  },
+                  "children": [
+                    ""
+                  ]
+                }
+              ]
+            },
+            {
+              "tag": "li",
+              "children": [
+                {
+                  "tag": "a",
+                  "attrs": {
+                    "href": "/p9",
+                    "id": "l9"
+                  },
+                  "children": [
+                    "Page 9"
+                  ]
+                }
+              ]
+            },
+            {
+              "tag": "li",
+              "children": [
+                {
+                  "tag": "a",
+                  "attrs": {
+                    "href": "/p10",
+                    "id": "l10"
+                  },
+                  "children": [
+                    "Page 10"
+                  ]
+                }
+              ]
+            },
+            {
+              "tag": "li",
+              "children": [
+                {
+                  "tag": "a",
+                  "attrs": {
+                    "href": "/p11",
+                    "id": "l11"
+                  },
+                  "children": [
+                    "Page 11"
+                  ]
+                }
+              ]
+            },
+            {
+              "tag": "li",
+              "children": [
+                {
+                  "tag": "a",
+                  "attrs": {
+                    "href": "/p12",
+                    "id": "l12"
+                  },
+                  "children": [
+                    ""
+                  ]
+                }
+              ]
+            },
+            {
+              "tag": "li",
+              "children": [
+                {
+                  "tag": "a",
+                  "attrs": {
+                    "href": "/p13",
+                    "id": "l13"
+                  },
+                  "children": [
+                    "Page 13"
+                  ]
+                }
+              ]
+            },
+            {
+              "tag": "li",
+              "children": [
+                {
+                  "tag": "a",
+                  "attrs": {
+                    "href": "/p14",
+                    "id": "l14"
+                  },
+                  "children": [
+                    "Page 14"
+                  ]
+                }
+              ]
+            },
+            {
+              "tag": "li",
+              "children": [
+                {
+                  "tag": "a",
+                  "attrs": {
+                    "href": "/p15",
+                    "id": "l15"
+                  },
+                  "children": [
+                    "Page 15"
+                  ]
+                }
+              ]
+            },
+            {
+              "tag": "li",
+              "children": [
+                {
+                  "tag": "a",
+                  "attrs": {
+                    "href": "/p16",
+                    "id": "l16"
+                  },
+                  "children": [
+                    ""
+                  ]
+                }
+              ]
+            },
+            {
+              "tag": "li",
+              "children": [
+                {
+                  "tag": "a",
+                  "attrs": {
+                    "href": "/p17",
+                    "id": "l17"
+                  },
+                  "children": [
+                    "Page 17"
+                  ]
+                }
+              ]
+            },
+            {
+              "tag": "li",
+              "children": [
+                {
+                  "tag": "a",
+                  "attrs": {
+                    "href": "/p18",
+                    "id": "l18"
+                  },
+                  "children": [
+                    "Page 18"
+                  ]
+                }
+              ]
+            },
+            {
+              "tag": "li",
+              "children": [
+                {
+                  "tag": "a",
+                  "attrs": {
+                    "href": "/p19",
+                    "id": "l19"
+                  },
+                  "children": [
+                    "Page 19"
+                  ]
+                }
+              ]
+            },
+            {
+              "tag": "li",
+              "children": [
+                {
+                  "tag": "a",
+                  "attrs": {
+                    "href": "/p20",
+                    "id": "l20"
+                  },
+                  "children": [
+                    ""
+                  ]
+                }
+              ]
+            },
+            {
+              "tag": "li",
+              "children": [
+                {
+                  "tag": "a",
+                  "attrs": {
+                    "href": "/p21",
+                    "id": "l21"
+                  },
+                  "children": [
+                    "Page 21"
+                  ]
+                }
+              ]
+            },
+            {
+              "tag": "li",
+              "children": [
+                {
+                  "tag": "a",
+                  "attrs": {
+                    "href": "/p22",
+                    "id": "l22"
+                  },
+                  "children": [
+                    "Page 22"
+                  ]
+                }
+              ]
+            },
+            {
+              "tag": "li",
+              "children": [
+                {
+                  "tag": "a",
+                  "attrs": {
+                    "href": "/p23",
+                    "id": "l23"
+                  },
+                  "children": [
+                    "Page 23"
+                  ]
+                }
+              ]
+            },
+            {
+              "tag": "li",
+              "children": [
+                {
+                  "tag": "a",
+                  "attrs": {
+                    "href": "/p24",
+                    "id": "l24"
+                  },
+                  "children": [
+                    ""
+                  ]
+                }
+              ]
+            },
+            {
+              "tag": "li",
+              "children": [
+                {
+                  "tag": "a",
+                  "attrs": {
+                    "href": "/p25",
+                    "id": "l25"
+                  },
+                  "children": [
+                    "Page 25"
+                  ]
+                }
+              ]
+            },
+            {
+              "tag": "li",
+              "children": [
+                {
+                  "tag": "a",
+                  "attrs": {
+                    "href": "/p26",
+                    "id": "l26"
+                  },
+                  "children": [
+                    "Page 26"
+                  ]
+                }
+              ]
+            },
+            {
+              "tag": "li",
+              "children": [
+                {
+                  "tag": "a",
+                  "attrs": {
+                    "href": "/p27",
+                    "id": "l27"
+                  },
+                  "children": [
+                    "Page 27"
+                  ]
+                }
+              ]
+            },
+            {
+              "tag": "li",
+              "children": [
+                {
+                  "tag": "a",
+                  "attrs": {
+                    "href": "/p28",
+                    "id": "l28"
+                  },
+                  "children": [
+                    ""
+                  ]
+                }
+              ]
+            },
+            {
+              "tag": "li",
+              "children": [
+                {
+                  "tag": "a",
+                  "attrs": {
+                    "href": "/p29",
+                    "id": "l29"
+                  },
+                  "children": [
+                    "Page 29"
+                  ]
+                }
+              ]
+            },
+            {
+              "tag": "li",
+              "children": [
+                {
+                  "tag": "a",
+                  "attrs": {
+                    "href": "/p30",
+                    "id": "l30"
+                  },
+                  "children": [
+                    "Page 30"
+                  ]
+                }
+              ]
+            },
+            {
+              "tag": "li",
+              "children": [
+                {
+                  "tag": "a",
+                  "attrs": {
+                    "href": "/p31",
+                    "id": "l31"
+                  },
+                  "children": [
+                    "Page 31"
+                  ]
+                }
+              ]
+            },
+            {
+              "tag": "li",
+              "children": [
+                {
+                  "tag": "a",
+                  "attrs": {
+                    "href": "/p32",
+                    "id": "l32"
+                  },
+                  "children": [
+                    ""
+                  ]
+                }
+              ]
+            },
+            {
+              "tag": "li",
+              "children": [
+                {
+                  "tag": "a",
+                  "attrs": {
+                    "href": "/p33",
+                    "id": "l33"
+                  },
+                  "children": [
+                    "Page 33"
+                  ]
+                }
+              ]
+            },
+            {
+              "tag": "li",
+              "children": [
+                {
+                  "tag": "a",
+                  "attrs": {
+                    "href": "/p34",
+                    "id": "l34"
+                  },
+                  "children": [
+                    "Page 34"
+                  ]
+                }
+              ]
+            },
+            {
+              "tag": "li",
+              "children": [
+                {
+                  "tag": "a",
+                  "attrs": {
+                    "href": "/p35",
+                    "id": "l35"
+                  },
+                  "children": [
+                    "Page 35"
+                  ]
+                }
+              ]
+            },
+            {
+              "tag": "li",
+              "children": [
+                {
+                  "tag": "a",
+                  "attrs": {
+                    "href": "/p36",
+                    "id": "l36"
+                  },
+                  "children": [
+                    ""
+                  ]
+                }
+              ]
+            },
+            {
+              "tag": "li",
+              "children": [
+                {
+                  "tag": "a",
+                  "attrs": {
+                    "href": "/p37",
+                    "id": "l37"
+                  },
+                  "children": [
+                    "Page 37"
+                  ]
+                }
+              ]
+            },
+            {
+              "tag": "li",
+              "children": [
+                {
+                  "tag": "a",
+                  "attrs": {
+                    "href": "/p38",
+                    "id": "l38"
+                  },
+                  "children": [
+                    "Page 38"
+                  ]
+                }
+              ]
+            },
+            {
+              "tag": "li",
+              "children": [
+                {
+                  "tag": "a",
+                  "attrs": {
+                    "href": "/p39",
+                    "id": "l39"
+                  },
+                  "children": [
+                    "Page 39"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "names": {
+          "l0": "",
+          "l1": "Page 1",
+          "l2": "Page 2",
+          "l3": "Page 3",
+          "l4": "",
+          "l5": "Page 5",
+          "l6": "Page 6",
+          "l7": "Page 7",
+          "l8": "",
+          "l9": "Page 9",
+          "l10": "Page 10",
+          "l11": "Page 11",
+          "l12": "",
+          "l13": "Page 13",
+          "l14": "Page 14",
+          "l15": "Page 15",
+          "l16": "",
+          "l17": "Page 17",
+          "l18": "Page 18",
+          "l19": "Page 19",
+          "l20": "",
+          "l21": "Page 21",
+          "l22": "Page 22",
+          "l23": "Page 23",
+          "l24": "",
+          "l25": "Page 25",
+          "l26": "Page 26",
+          "l27": "Page 27",
+          "l28": "",
+          "l29": "Page 29",
+          "l30": "Page 30",
+          "l31": "Page 31",
+          "l32": "",
+          "l33": "Page 33",
+          "l34": "Page 34",
+          "l35": "Page 35",
+          "l36": "",
+          "l37": "Page 37",
+          "l38": "Page 38",
+          "l39": "Page 39"
+        },
+        "violations": [
+          "control-name@2",
+          "control-name@10",
+          "control-name@18",
+          "control-name@26",
+          "control-name@34",
+          "control-name@42",
+          "control-name@50",
+          "control-name@58",
+          "control-name@66",
+          "control-name@74"
+        ]
+      }
+    }
+  ],
+  "reference_time_complexity": "O(n * d) worst case for n nodes and depth d (names computed per element with content recursion)",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Index the tree once: pre-order indices, parents, hidden flags (inherited), the first element per id, and labels per `for` id. Implement name(el, inRef, fromContent) as a direct transcription of the six steps, normalising whitespace on every return. The audit is one pre-order pass that tracks seen ids and the previous visible heading level, and checks each rule on the element (focusable-hidden needs a subtree scan).",
+  "common_mistakes": [
+    "Following aria-labelledby again while already inside an aria-labelledby traversal (infinite loops on mutual references).",
+    "Skipping hidden elements that are referenced by aria-labelledby.",
+    "Treating alt=\"\" as missing (it marks a decorative image).",
+    "Taking name from content for generic containers like div.",
+    "Letting the input's own label text include the input value, or forgetting the wrapping label.",
+    "Reporting heading-order for a jump back up (h3 -> h2 is fine)."
+  ],
+  "hints": [
+    "Write name() with explicit inRef/fromContent parameters and follow the steps literally.",
+    "Precompute hidden flags top-down."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "js_a11y_audit"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Web Accessibility",
+    "HTML"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

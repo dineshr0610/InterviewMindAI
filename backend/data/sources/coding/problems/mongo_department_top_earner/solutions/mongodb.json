@@ -1,0 +1,56 @@
+{
+  "collection": "employees",
+  "aggregate": [
+    {
+      "$match": {
+        "salary": {
+          "$ne": null
+        }
+      }
+    },
+    {
+      "$sort": {
+        "dept": 1,
+        "salary": -1,
+        "name": 1
+      }
+    },
+    {
+      "$group": {
+        "_id": "$dept",
+        "top_earner": {
+          "$first": "$name"
+        },
+        "top_salary": {
+          "$first": "$salary"
+        },
+        "headcount": {
+          "$sum": 1
+        },
+        "avg": {
+          "$avg": "$salary"
+        }
+      }
+    },
+    {
+      "$project": {
+        "_id": 0,
+        "dept": "$_id",
+        "top_earner": 1,
+        "top_salary": 1,
+        "headcount": 1,
+        "avg_salary": {
+          "$round": [
+            "$avg",
+            2
+          ]
+        }
+      }
+    },
+    {
+      "$sort": {
+        "dept": 1
+      }
+    }
+  ]
+}

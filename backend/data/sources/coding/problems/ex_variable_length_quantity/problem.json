@@ -1,0 +1,483 @@
+{
+  "id": "ex_variable_length_quantity",
+  "title": "Variable-Length Quantity",
+  "kind": "function",
+  "statement": "Implement variable-length quantity (VLQ) encoding, as used in MIDI files, for unsigned 32-bit integers.\n\nEach integer is split into 7-bit groups, most significant group first. Each group is stored in one byte: the lower 7 bits\nhold the group and the high bit (0x80) is set on every byte **except the last** byte of the integer. Zero is the single\nbyte `0x00`. Examples: `0x40` -> `[0x40]`, `0x80` -> `[0x81, 0x00]`, `0x2000` -> `[0xC0, 0x00]`, `0xFFFFFFFF` ->\n`[0x8F, 0xFF, 0xFF, 0xFF, 0x7F]`.\n\n- `mode = \"encode\"`: encode every integer in `values` and return all the bytes concatenated.\n- `mode = \"decode\"`: `values` is a byte sequence of one or more complete encoded integers; return the decoded integers.\n  All decode inputs end with a complete integer.",
+  "input_format": "mode: string (\"encode\" or \"decode\"), values: long[]",
+  "output_format": "long[]",
+  "constraints": "0 <= value <= 2^32 - 1 (bytes are 0..255); 0 <= length of values <= 10^4",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 25,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "bit_manipulation",
+  "topics": [
+    "bit_manipulation",
+    "arrays"
+  ],
+  "signature": {
+    "function": "vlq",
+    "params": [
+      {
+        "name": "mode",
+        "type": "string"
+      },
+      {
+        "name": "values",
+        "type": "long[]"
+      }
+    ],
+    "returns": "long[]"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "encode",
+        [
+          0
+        ]
+      ],
+      "expected": [
+        0
+      ],
+      "explanation": "Zero."
+    },
+    {
+      "args": [
+        "encode",
+        [
+          64
+        ]
+      ],
+      "expected": [
+        64
+      ],
+      "explanation": "Arbitrary single byte."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "encode",
+        [
+          83
+        ]
+      ],
+      "expected": [
+        83
+      ]
+    },
+    {
+      "args": [
+        "encode",
+        [
+          127
+        ]
+      ],
+      "expected": [
+        127
+      ]
+    },
+    {
+      "args": [
+        "encode",
+        [
+          128
+        ]
+      ],
+      "expected": [
+        129,
+        0
+      ]
+    },
+    {
+      "args": [
+        "encode",
+        [
+          8192
+        ]
+      ],
+      "expected": [
+        192,
+        0
+      ]
+    },
+    {
+      "args": [
+        "encode",
+        [
+          173
+        ]
+      ],
+      "expected": [
+        129,
+        45
+      ]
+    },
+    {
+      "args": [
+        "encode",
+        [
+          16383
+        ]
+      ],
+      "expected": [
+        255,
+        127
+      ]
+    },
+    {
+      "args": [
+        "encode",
+        [
+          16384
+        ]
+      ],
+      "expected": [
+        129,
+        128,
+        0
+      ]
+    },
+    {
+      "args": [
+        "encode",
+        [
+          1048576
+        ]
+      ],
+      "expected": [
+        192,
+        128,
+        0
+      ]
+    },
+    {
+      "args": [
+        "encode",
+        [
+          120220
+        ]
+      ],
+      "expected": [
+        135,
+        171,
+        28
+      ]
+    },
+    {
+      "args": [
+        "encode",
+        [
+          2097151
+        ]
+      ],
+      "expected": [
+        255,
+        255,
+        127
+      ]
+    },
+    {
+      "args": [
+        "encode",
+        [
+          2097152
+        ]
+      ],
+      "expected": [
+        129,
+        128,
+        128,
+        0
+      ]
+    },
+    {
+      "args": [
+        "encode",
+        [
+          134217728
+        ]
+      ],
+      "expected": [
+        192,
+        128,
+        128,
+        0
+      ]
+    },
+    {
+      "args": [
+        "encode",
+        [
+          3503876
+        ]
+      ],
+      "expected": [
+        129,
+        213,
+        238,
+        4
+      ]
+    },
+    {
+      "args": [
+        "encode",
+        [
+          268435455
+        ]
+      ],
+      "expected": [
+        255,
+        255,
+        255,
+        127
+      ]
+    },
+    {
+      "args": [
+        "encode",
+        [
+          268435456
+        ]
+      ],
+      "expected": [
+        129,
+        128,
+        128,
+        128,
+        0
+      ]
+    },
+    {
+      "args": [
+        "encode",
+        [
+          4278190080
+        ]
+      ],
+      "expected": [
+        143,
+        248,
+        128,
+        128,
+        0
+      ]
+    },
+    {
+      "args": [
+        "encode",
+        [
+          2254790917
+        ]
+      ],
+      "expected": [
+        136,
+        179,
+        149,
+        194,
+        5
+      ]
+    },
+    {
+      "args": [
+        "encode",
+        [
+          4294967295
+        ]
+      ],
+      "expected": [
+        143,
+        255,
+        255,
+        255,
+        127
+      ]
+    },
+    {
+      "args": [
+        "encode",
+        [
+          64,
+          127
+        ]
+      ],
+      "expected": [
+        64,
+        127
+      ]
+    },
+    {
+      "args": [
+        "encode",
+        [
+          16384,
+          1193046
+        ]
+      ],
+      "expected": [
+        129,
+        128,
+        0,
+        200,
+        232,
+        86
+      ]
+    },
+    {
+      "args": [
+        "encode",
+        [
+          8192,
+          1193046,
+          268435455,
+          0,
+          16383,
+          16384
+        ]
+      ],
+      "expected": [
+        192,
+        0,
+        200,
+        232,
+        86,
+        255,
+        255,
+        255,
+        127,
+        0,
+        255,
+        127,
+        129,
+        128,
+        0
+      ]
+    },
+    {
+      "args": [
+        "decode",
+        [
+          127
+        ]
+      ],
+      "expected": [
+        127
+      ]
+    },
+    {
+      "args": [
+        "decode",
+        [
+          192,
+          0
+        ]
+      ],
+      "expected": [
+        8192
+      ]
+    },
+    {
+      "args": [
+        "decode",
+        [
+          255,
+          255,
+          127
+        ]
+      ],
+      "expected": [
+        2097151
+      ]
+    },
+    {
+      "args": [
+        "decode",
+        [
+          129,
+          128,
+          128,
+          0
+        ]
+      ],
+      "expected": [
+        2097152
+      ]
+    },
+    {
+      "args": [
+        "decode",
+        [
+          143,
+          255,
+          255,
+          255,
+          127
+        ]
+      ],
+      "expected": [
+        4294967295
+      ]
+    },
+    {
+      "args": [
+        "decode",
+        [
+          192,
+          0,
+          200,
+          232,
+          86,
+          255,
+          255,
+          255,
+          127,
+          0,
+          255,
+          127,
+          129,
+          128,
+          0
+        ]
+      ],
+      "expected": [
+        8192,
+        1193046,
+        268435455,
+        0,
+        16383,
+        16384
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(total bytes)",
+  "reference_space_complexity": "O(total bytes)",
+  "optimal_approach": "Encode each value by repeatedly taking value & 0x7F and shifting right by 7, collecting groups in reverse, then set 0x80 on all but the last emitted byte. Decode by accumulating (acc << 7) | (byte & 0x7F) and emitting the accumulator whenever a byte without the high bit is seen.",
+  "common_mistakes": [
+    "Setting the continuation bit on the last byte instead of the earlier ones",
+    "Emitting groups least-significant first",
+    "Encoding zero as an empty sequence",
+    "Using signed 32-bit shifts so 0xFFFFFFFF overflows (JavaScript << is 32-bit signed)"
+  ],
+  "hints": [
+    "Use multiplication/division by 128 or 64-bit integers to avoid sign problems."
+  ],
+  "source": {
+    "id": "exercism_problem_specifications",
+    "url": "https://github.com/exercism/problem-specifications/tree/58a752d5d7678acddf1e8b11009319eaec364520/exercises/variable-length-quantity",
+    "attribution": "Adapted from exercism/problem-specifications (variable-length-quantity), Copyright (c) Exercism, MIT License.",
+    "original_id": "problem-specifications/variable-length-quantity@58a752d5d7678acddf1e8b11009319eaec364520",
+    "license_url": "https://github.com/exercism/problem-specifications/blob/58a752d5d7678acddf1e8b11009319eaec364520/LICENSE"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Algorithms"
+  ],
+  "exercise_type": "dsa",
+  "content_type": "external",
+  "collected_on": "2026-12-01"
+}

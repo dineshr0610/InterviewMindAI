@@ -1,0 +1,231 @@
+{
+  "id": "jv_discount_strategy_checkout",
+  "title": "Checkout Discounts With the Strategy Pattern",
+  "kind": "function",
+  "statement": "The shop's promotions change every week, so each promotion is a pluggable **strategy** behind one interface. Implement (declare top-level types without `public`):\n\n```java\nrecord Item(String sku, String category, long unitCents, int qty) {}            // given\nrecord Cart(List<Item> items) { long subtotal() { ... } }                       // given: sum of unitCents * qty\n```\n\n- `interface DiscountRule { long discount(Cart cart); String name(); }`\n- `class PercentOffCategory implements DiscountRule` — constructor `(String category, int percent)`, `1 <= percent <= 100`; discount = `floor(categoryTotal * percent / 100)` where `categoryTotal` sums the lines of that category; name `\"PercentOff(<category>,<percent>)\"`.\n- `class BuyXGetYFree implements DiscountRule` — constructor `(String sku, int x, int y)`, `x, y >= 1`; with `q` = total quantity of the SKU over all lines, `(q / (x + y)) * y` units are free, each worth the **lowest** unit price among the SKU's lines; name `\"BuyXGetY(<sku>,<x>,<y>)\"`.\n- `class SpendThreshold implements DiscountRule` — constructor `(long thresholdCents, long offCents)`, `thresholdCents >= 0`, `offCents >= 1`; discount `offCents` when the subtotal is at least the threshold, else 0; name `\"Threshold(<threshold>,<off>)\"`.\n- Invalid constructor arguments throw `IllegalArgumentException`.\n- `class Checkout`:\n  - `Checkout add(DiscountRule rule)` — an **exclusive** rule; `Checkout addStackable(DiscountRule rule)` — a rule that always applies in addition. Both return `this`.\n  - `Receipt checkout(Cart cart)` with `record Receipt(long subtotal, long discount, long total, String applied)`: only the exclusive rule with the largest positive discount is used (ties: the one added first), then every stackable rule with a positive discount. The total discount is capped at the subtotal. `applied` lists the used rule names joined by `+` (exclusive first, then stackables in insertion order), or `\"none\"`.\n\nA hidden driver creates the rules from `\"pct <category> <percent>\"`, `\"bxgy <sku> <x> <y>\"`, `\"thr <threshold> <off>\"` (prefix `\"stack:\"` for stackable), printing `\"ok\"` or `\"invalid\"` per rule, builds the cart from `\"sku,category,unitCents,qty\"` rows and prints `\"subtotal=<s> discount=<d> total=<t> applied=<names>\"`.",
+  "description": null,
+  "input_format": "rules: list of rule specs; items: list of \"sku,category,unitCents,qty\"",
+  "output_format": "one line per rule, then the receipt line",
+  "constraints": "0 <= len(rules) <= 50; 0 <= len(items) <= 500; 0 <= unitCents <= 10^7; 1 <= qty <= 10^4",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 35,
+  "time_limit_ms": 4000,
+  "memory_limit_mb": 256,
+  "primary_topic": "oop",
+  "topics": [
+    "oop",
+    "java",
+    "backend_logic"
+  ],
+  "signature": {
+    "function": "run_checkout",
+    "params": [
+      {
+        "name": "rules",
+        "type": "string[]"
+      },
+      {
+        "name": "items",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "java"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "pct books 10",
+          "bxgy MUG 2 1",
+          "stack:thr 5000 500"
+        ],
+        [
+          "NOVEL,books,1999,2",
+          "MUG,kitchen,800,3",
+          "PEN,office,150,4"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "ok",
+        "subtotal=6998 discount=1300 total=5698 applied=BuyXGetY(MUG,2,1)+Threshold(5000,500)"
+      ],
+      "explanation": "Books: 10% of 3998 = 399; three mugs give one free mug worth 800, the better exclusive rule; the subtotal 6998 also reaches the stackable threshold."
+    },
+    {
+      "args": [
+        [
+          "pct toys 0",
+          "bxgy A 0 1",
+          "thr -1 5",
+          "thr 100 0"
+        ],
+        [
+          "A,toys,100,1"
+        ]
+      ],
+      "expected": [
+        "invalid",
+        "invalid",
+        "invalid",
+        "invalid",
+        "subtotal=100 discount=0 total=100 applied=none"
+      ],
+      "explanation": "All rule arguments are invalid, so no rule applies."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [],
+        []
+      ],
+      "expected": [
+        "subtotal=0 discount=0 total=0 applied=none"
+      ]
+    },
+    {
+      "args": [
+        [
+          "thr 0 300"
+        ],
+        [
+          "X,c,100,2"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "subtotal=200 discount=200 total=0 applied=Threshold(0,300)"
+      ]
+    },
+    {
+      "args": [
+        [
+          "pct a 50",
+          "pct b 50"
+        ],
+        [
+          "X,a,100,1",
+          "Y,b,100,1"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "subtotal=200 discount=50 total=150 applied=PercentOff(a,50)"
+      ]
+    },
+    {
+      "args": [
+        [
+          "bxgy S 1 1"
+        ],
+        [
+          "S,c,500,1",
+          "S,c,300,2",
+          "S,c,900,1"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "subtotal=2000 discount=600 total=1400 applied=BuyXGetY(S,1,1)"
+      ]
+    },
+    {
+      "args": [
+        [
+          "pct c 100",
+          "stack:thr 1 1000"
+        ],
+        [
+          "Q,c,999,1"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "subtotal=999 discount=999 total=0 applied=PercentOff(c,100)+Threshold(1,1000)"
+      ]
+    },
+    {
+      "args": [
+        [
+          "stack:pct c 25",
+          "stack:bxgy Z 3 2",
+          "stack:thr 10000000 1"
+        ],
+        [
+          "Z,c,10000000,10000",
+          "W,d,1,1"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "ok",
+        "subtotal=100000000001 discount=65000000001 total=35000000000 applied=PercentOff(c,25)+BuyXGetY(Z,3,2)+Threshold(10000000,1)"
+      ]
+    },
+    {
+      "args": [
+        [
+          "thr 1000 10",
+          "pct x 1",
+          "bxgy N 4 1"
+        ],
+        [
+          "N,x,201,4",
+          "M,x,1,199"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "ok",
+        "subtotal=1003 discount=10 total=993 applied=Threshold(1000,10)"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(r * n) for r rules and n items",
+  "reference_space_complexity": "O(r)",
+  "optimal_approach": "Each strategy validates its arguments in the constructor and computes its discount from the cart only (no shared mutable state). Checkout keeps two lists. For the exclusive list, iterate in order and replace the best only when a discount is strictly larger; then add the positive stackable discounts, cap the sum with Math.min(subtotal, sum) and build the applied string with a StringJoiner.",
+  "common_mistakes": [
+    "Applying every exclusive rule instead of only the best one.",
+    "Replacing the best rule on ties, so the later rule is reported.",
+    "Using the first line's price instead of the lowest price for free units.",
+    "Letting the discount exceed the subtotal (negative total).",
+    "Doing the percentage with floating point and rounding instead of integer floor division."
+  ],
+  "hints": [
+    "Keep the rule classes ignorant of each other; only Checkout knows the combination policy."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "jv_discount_strategy_checkout"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Java",
+    "Object Oriented Programming",
+    "Design Patterns"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "java": "import java.util.*;\n\nrecord Item(String sku, String category, long unitCents, int qty) {}\n\nrecord Cart(List<Item> items) {\n    long subtotal() {\n        long s = 0;\n        for (Item i : items) s += i.unitCents() * i.qty();\n        return s;\n    }\n}\n\ninterface DiscountRule {\n    long discount(Cart cart);\n\n    String name();\n}\n\n// TODO: PercentOffCategory, BuyXGetYFree, SpendThreshold\n\nrecord Receipt(long subtotal, long discount, long total, String applied) {}\n\nclass Checkout {\n    Checkout add(DiscountRule rule) { return this; }\n\n    Checkout addStackable(DiscountRule rule) { return this; }\n\n    Receipt checkout(Cart cart) { return null; }\n}\n"
+  },
+  "drivers": {
+    "java": "class Driver {\n  static String[] runCheckout(String[] rules, String[] items) {\n    java.util.List<String> out = new java.util.ArrayList<>();\n    Checkout co = new Checkout();\n    for (String spec : rules) {\n      boolean stack = spec.startsWith(\"stack:\");\n      String[] p = (stack ? spec.substring(6) : spec).split(\" \");\n      try {\n        DiscountRule r;\n        if (p[0].equals(\"pct\")) r = new PercentOffCategory(p[1], Integer.parseInt(p[2]));\n        else if (p[0].equals(\"bxgy\")) r = new BuyXGetYFree(p[1], Integer.parseInt(p[2]), Integer.parseInt(p[3]));\n        else r = new SpendThreshold(Long.parseLong(p[1]), Long.parseLong(p[2]));\n        if (stack) co.addStackable(r); else co.add(r);\n        out.add(\"ok\");\n      } catch (IllegalArgumentException e) {\n        out.add(\"invalid\");\n      }\n    }\n    java.util.List<Item> list = new java.util.ArrayList<>();\n    for (String it : items) {\n      String[] p = it.split(\",\");\n      list.add(new Item(p[0], p[1], Long.parseLong(p[2]), Integer.parseInt(p[3])));\n    }\n    Receipt r = co.checkout(new Cart(list));\n    out.add(\"subtotal=\" + r.subtotal() + \" discount=\" + r.discount() + \" total=\" + r.total() + \" applied=\" + r.applied());\n    return out.toArray(new String[0]);\n  }\n}\n"
+  }
+}

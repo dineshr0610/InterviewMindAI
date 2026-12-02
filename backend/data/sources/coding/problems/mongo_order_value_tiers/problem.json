@@ -1,0 +1,474 @@
+{
+  "id": "mongo_order_value_tiers",
+  "title": "Order Value Tiers",
+  "statement": "Write the answer in MongoDB query syntax (find or aggregation pipeline): submit one JSON document.\n\nEach document in `orders` has `_id`, `status` and `total` (an integer amount). Some orders have no `total` or `total: null`; treat their amount as 0.\n\nIgnore orders whose `status` is `\"cancelled\"`. Classify every remaining order by its amount:\n\n- `\"premium\"` when amount >= 500;\n- `\"high\"` when 100 <= amount < 500;\n- `\"standard\"` otherwise.\n\nReturn one document per tier that has at least one order, with exactly the fields `tier`, `orders` (count) and `revenue` (sum of amounts), no `_id`, sorted by `tier` ascending (alphabetically: high, premium, standard).",
+  "input_format": "Collection `orders`: documents `{_id: int, status: string, total?: int | null}`.",
+  "output_format": "Array of `{tier, orders, revenue}` documents sorted by `tier` ascending.",
+  "constraints": "0 <= number of orders <= 20000; 0 <= total <= 10^7.",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 18,
+  "primary_topic": "backend_logic",
+  "topics": [
+    "backend_logic",
+    "data_manipulation",
+    "data_cleaning"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "reference_time_complexity": "O(n)",
+  "reference_space_complexity": "O(1)",
+  "optimal_approach": "`$match` `{status: {$ne: \"cancelled\"}}`, `$addFields` an `amount` with `$ifNull: [\"$total\", 0]`, then `$addFields` a `tier` with nested `$cond` expressions (check the highest threshold first). `$group` by `$tier` with `$sum: 1` and `$sum: \"$amount\"`, `$project` the key into `tier` and `$sort` by it. Only three groups exist, so memory is constant.",
+  "common_mistakes": [
+    "Checking `>= 100` before `>= 500`, which puts premium orders in the high tier.",
+    "Leaving null/missing totals out of the standard tier instead of counting them as 0.",
+    "Using `$gt` instead of `$gte` at the boundaries 100 and 500.",
+    "Emitting tiers with zero orders."
+  ],
+  "hints": [
+    "`$cond` can be nested in its `else` branch.",
+    "`$ifNull` supplies a default for missing or null values."
+  ],
+  "kind": "mongo",
+  "description": "Submit one JSON document in MongoDB query syntax: either a find query `{\"collection\": ..., \"find\": {...}, \"projection\": {...}, \"sort\": {...}, \"skip\": n, \"limit\": n}` or an aggregation `{\"collection\": ..., \"aggregate\": [stages...]}`. The query runs against an in-sandbox MongoDB-compatible engine that supports a documented subset: query operators $eq $ne $gt $gte $lt $lte $in $nin $and $or $nor $not $exists $size $all $elemMatch $regex (with $options), dotted paths, inclusion or exclusion projections, sort/skip/limit, and the stages $match $project $addFields/$set $group ($sum $avg $min $max $first $last $push $addToSet $count) $sort $skip $limit $unwind $count, with field references and the expressions $add $subtract $multiply $divide $concat $toUpper $toLower $size $cond $ifNull $round and comparison expressions.",
+  "examples": [
+    {
+      "data": {
+        "orders": [
+          {
+            "_id": 1,
+            "status": "paid",
+            "total": 720
+          },
+          {
+            "_id": 2,
+            "status": "paid",
+            "total": 150
+          },
+          {
+            "_id": 3,
+            "status": "shipped",
+            "total": 40
+          },
+          {
+            "_id": 4,
+            "status": "cancelled",
+            "total": 900
+          }
+        ]
+      },
+      "expected": [
+        {
+          "tier": "high",
+          "orders": 1,
+          "revenue": 150
+        },
+        {
+          "tier": "premium",
+          "orders": 1,
+          "revenue": 720
+        },
+        {
+          "tier": "standard",
+          "orders": 1,
+          "revenue": 40
+        }
+      ],
+      "explanation": "Order 1 is premium, order 2 high, order 3 standard; the cancelled order is ignored."
+    },
+    {
+      "data": {
+        "orders": [
+          {
+            "_id": 1,
+            "status": "paid",
+            "total": 500
+          },
+          {
+            "_id": 2,
+            "status": "paid"
+          },
+          {
+            "_id": 3,
+            "status": "paid",
+            "total": null
+          },
+          {
+            "_id": 4,
+            "status": "paid",
+            "total": 99
+          }
+        ]
+      },
+      "expected": [
+        {
+          "tier": "premium",
+          "orders": 1,
+          "revenue": 500
+        },
+        {
+          "tier": "standard",
+          "orders": 3,
+          "revenue": 99
+        }
+      ],
+      "explanation": "500 is exactly on the premium boundary. Orders 2 and 3 count as amount 0, so standard has 3 orders and revenue 99. No order is high."
+    }
+  ],
+  "tests": [
+    {
+      "data": {
+        "orders": []
+      },
+      "expected": []
+    },
+    {
+      "data": {
+        "orders": [
+          {
+            "_id": 1,
+            "status": "cancelled",
+            "total": 10
+          },
+          {
+            "_id": 2,
+            "status": "cancelled"
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "data": {
+        "orders": [
+          {
+            "_id": 1,
+            "status": "paid",
+            "total": 100
+          },
+          {
+            "_id": 2,
+            "status": "paid",
+            "total": 499
+          },
+          {
+            "_id": 3,
+            "status": "Cancelled",
+            "total": 600
+          }
+        ]
+      },
+      "expected": [
+        {
+          "tier": "high",
+          "orders": 2,
+          "revenue": 599
+        },
+        {
+          "tier": "premium",
+          "orders": 1,
+          "revenue": 600
+        }
+      ]
+    },
+    {
+      "data": {
+        "orders": [
+          {
+            "_id": 1,
+            "status": "new"
+          },
+          {
+            "_id": 2,
+            "status": "new",
+            "total": 0
+          },
+          {
+            "_id": 3,
+            "status": "new",
+            "total": null
+          }
+        ]
+      },
+      "expected": [
+        {
+          "tier": "standard",
+          "orders": 3,
+          "revenue": 0
+        }
+      ]
+    },
+    {
+      "data": {
+        "orders": [
+          {
+            "_id": 1,
+            "status": "paid",
+            "total": 10000000
+          },
+          {
+            "_id": 2,
+            "status": "paid",
+            "total": 9999999
+          },
+          {
+            "_id": 3,
+            "status": "refunded",
+            "total": 1
+          }
+        ]
+      },
+      "expected": [
+        {
+          "tier": "premium",
+          "orders": 2,
+          "revenue": 19999999
+        },
+        {
+          "tier": "standard",
+          "orders": 1,
+          "revenue": 1
+        }
+      ]
+    },
+    {
+      "data": {
+        "orders": [
+          {
+            "_id": 1,
+            "status": "paid",
+            "total": 61
+          },
+          {
+            "_id": 2,
+            "status": "paid",
+            "total": 122
+          },
+          {
+            "_id": 3,
+            "status": "paid",
+            "total": 183
+          },
+          {
+            "_id": 4,
+            "status": "paid",
+            "total": 244
+          },
+          {
+            "_id": 5,
+            "status": "paid",
+            "total": 305
+          },
+          {
+            "_id": 6,
+            "status": "paid",
+            "total": 366
+          },
+          {
+            "_id": 7,
+            "status": "paid",
+            "total": 427
+          },
+          {
+            "_id": 8,
+            "status": "cancelled",
+            "total": 488
+          },
+          {
+            "_id": 9,
+            "status": "paid",
+            "total": null
+          },
+          {
+            "_id": 10,
+            "status": "paid",
+            "total": 610
+          },
+          {
+            "_id": 11,
+            "status": "paid",
+            "total": 671
+          },
+          {
+            "_id": 12,
+            "status": "paid",
+            "total": 732
+          },
+          {
+            "_id": 13,
+            "status": "paid",
+            "total": 793
+          },
+          {
+            "_id": 14,
+            "status": "paid",
+            "total": 54
+          },
+          {
+            "_id": 15,
+            "status": "paid",
+            "total": 115
+          },
+          {
+            "_id": 16,
+            "status": "cancelled",
+            "total": 176
+          },
+          {
+            "_id": 17,
+            "status": "paid",
+            "total": 237
+          },
+          {
+            "_id": 18,
+            "status": "paid",
+            "total": null
+          },
+          {
+            "_id": 19,
+            "status": "paid",
+            "total": 359
+          },
+          {
+            "_id": 20,
+            "status": "paid",
+            "total": 420
+          },
+          {
+            "_id": 21,
+            "status": "paid",
+            "total": 481
+          },
+          {
+            "_id": 22,
+            "status": "paid",
+            "total": 542
+          },
+          {
+            "_id": 23,
+            "status": "paid",
+            "total": 603
+          },
+          {
+            "_id": 24,
+            "status": "cancelled",
+            "total": 664
+          },
+          {
+            "_id": 25,
+            "status": "paid",
+            "total": 725
+          },
+          {
+            "_id": 26,
+            "status": "paid",
+            "total": 786
+          },
+          {
+            "_id": 27,
+            "status": "paid",
+            "total": null
+          },
+          {
+            "_id": 28,
+            "status": "paid",
+            "total": 108
+          },
+          {
+            "_id": 29,
+            "status": "paid",
+            "total": 169
+          },
+          {
+            "_id": 30,
+            "status": "paid",
+            "total": 230
+          },
+          {
+            "_id": 31,
+            "status": "paid",
+            "total": 291
+          },
+          {
+            "_id": 32,
+            "status": "cancelled",
+            "total": 352
+          },
+          {
+            "_id": 33,
+            "status": "paid",
+            "total": 413
+          },
+          {
+            "_id": 34,
+            "status": "paid",
+            "total": 474
+          },
+          {
+            "_id": 35,
+            "status": "paid",
+            "total": 535
+          },
+          {
+            "_id": 36,
+            "status": "paid",
+            "total": null
+          },
+          {
+            "_id": 37,
+            "status": "paid",
+            "total": 657
+          },
+          {
+            "_id": 38,
+            "status": "paid",
+            "total": 718
+          },
+          {
+            "_id": 39,
+            "status": "paid",
+            "total": 779
+          },
+          {
+            "_id": 40,
+            "status": "cancelled",
+            "total": 40
+          }
+        ]
+      },
+      "expected": [
+        {
+          "tier": "high",
+          "orders": 17,
+          "revenue": 4944
+        },
+        {
+          "tier": "premium",
+          "orders": 12,
+          "revenue": 8151
+        },
+        {
+          "tier": "standard",
+          "orders": 6,
+          "revenue": 115
+        }
+      ]
+    }
+  ],
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": null,
+    "original_id": null
+  },
+  "version": "1.0.0",
+  "skills": [
+    "MongoDB"
+  ],
+  "exercise_type": "mongodb",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

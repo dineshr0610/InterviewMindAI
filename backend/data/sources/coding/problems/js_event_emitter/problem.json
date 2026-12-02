@@ -1,0 +1,313 @@
+{
+  "id": "js_event_emitter",
+  "title": "Event Emitter With once and Unsubscribe",
+  "kind": "function",
+  "statement": "Implement a small publish/subscribe class `Emitter`, the kind of utility UI code uses to connect components.\n\n- `on(event, listener)` registers `listener` and returns an **unsubscribe function**; calling it removes exactly that registration (calling it again does nothing). The same function may be registered several times; each registration is called.\n- `once(event, listener)` registers a listener that is removed right before its first call. It also returns an unsubscribe function, and `off(event, listener)` with the **original** function removes it.\n- `off(event, listener)` removes the **earliest** remaining registration of that function for that event (no-op if none).\n- `emit(event, ...args)` calls the listeners of that event in registration order with `args` and returns `true` if there was at least one listener, else `false`. The list is **snapshotted** when `emit` starts: listeners added during the emit are not called in this round; listeners removed during the emit and not yet called are **not** called.\n- If a listener throws, `emit` still calls the remaining listeners and then rethrows the **first** error.\n- `listenerCount(event)` returns the number of registrations.\n\nThe hidden driver registers named listeners (`A`, `B`, ... which log `<name>:<args>`; `S` removes itself when called; `R` removes `B`; `N` registers `A` during the emit; `X` throws `Error(\"boom\")`) and reports the log after each operation.",
+  "description": null,
+  "input_format": "ops: list of operation strings: `on e L`, `once e L`, `off e L`, `unsub k` (call the k-th unsubscribe function returned so far, 0-based), `emit e args...`, `count e`",
+  "output_format": "list of observation strings",
+  "constraints": "1 <= len(ops) <= 2000",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 20,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "javascript",
+  "topics": [
+    "javascript",
+    "hashing"
+  ],
+  "signature": {
+    "function": "run_emitter",
+    "params": [
+      {
+        "name": "ops",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "javascript",
+    "typescript"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "on click A",
+          "once click B",
+          "on click A",
+          "emit click 1",
+          "emit click 2",
+          "count click"
+        ]
+      ],
+      "expected": [
+        "on",
+        "once",
+        "on",
+        "emit=true [A:1 B:1 A:1]",
+        "emit=true [A:2 A:2]",
+        "count=2"
+      ],
+      "explanation": "A is registered twice and called twice per emit; B runs only on the first emit."
+    },
+    {
+      "args": [
+        [
+          "on save S",
+          "on save A",
+          "emit save x",
+          "emit save y",
+          "emit other",
+          "count save"
+        ]
+      ],
+      "expected": [
+        "on",
+        "on",
+        "emit=true [S:x A:x]",
+        "emit=true [A:y]",
+        "emit=false []",
+        "count=1"
+      ],
+      "explanation": "S removes itself during the first emit; emitting an event without listeners returns false."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          "count x",
+          "emit x",
+          "off x A",
+          "unsub 0"
+        ]
+      ],
+      "expected": [
+        "count=0",
+        "emit=false []",
+        "off",
+        "unsub"
+      ]
+    },
+    {
+      "args": [
+        [
+          "on e A",
+          "on e B",
+          "on e A",
+          "off e A",
+          "emit e 1",
+          "off e A",
+          "emit e 2",
+          "count e"
+        ]
+      ],
+      "expected": [
+        "on",
+        "on",
+        "on",
+        "off",
+        "emit=true [B:1 A:1]",
+        "off",
+        "emit=true [B:2]",
+        "count=1"
+      ]
+    },
+    {
+      "args": [
+        [
+          "on e A",
+          "on e A",
+          "unsub 1",
+          "emit e 1",
+          "unsub 1",
+          "unsub 0",
+          "emit e 2",
+          "count e"
+        ]
+      ],
+      "expected": [
+        "on",
+        "on",
+        "unsub",
+        "emit=true [A:1]",
+        "unsub",
+        "unsub",
+        "emit=false []",
+        "count=0"
+      ]
+    },
+    {
+      "args": [
+        [
+          "on e R",
+          "on e B",
+          "on e C",
+          "emit e 1",
+          "emit e 2"
+        ]
+      ],
+      "expected": [
+        "on",
+        "on",
+        "on",
+        "emit=true [R:1 C:1]",
+        "emit=true [R:2 C:2]"
+      ]
+    },
+    {
+      "args": [
+        [
+          "on e N",
+          "on e B",
+          "emit e 1",
+          "count e",
+          "emit e 2",
+          "count e"
+        ]
+      ],
+      "expected": [
+        "on",
+        "on",
+        "emit=true [N:1 B:1]",
+        "count=3",
+        "emit=true [N:2 B:2 A:2]",
+        "count=4"
+      ]
+    },
+    {
+      "args": [
+        [
+          "once e A",
+          "off e A",
+          "emit e 1",
+          "once e B",
+          "unsub 1",
+          "emit e 2",
+          "once e C",
+          "emit e 3",
+          "emit e 4"
+        ]
+      ],
+      "expected": [
+        "once",
+        "off",
+        "emit=false []",
+        "once",
+        "unsub",
+        "emit=false []",
+        "once",
+        "emit=true [C:3]",
+        "emit=false []"
+      ]
+    },
+    {
+      "args": [
+        [
+          "on e A",
+          "on e X",
+          "on e B",
+          "emit e 1",
+          "on e X",
+          "emit e 2",
+          "count e"
+        ]
+      ],
+      "expected": [
+        "on",
+        "on",
+        "on",
+        "emit=threw boom [A:1 X B:1]",
+        "on",
+        "emit=threw boom [A:2 X B:2 X]",
+        "count=4"
+      ]
+    },
+    {
+      "args": [
+        [
+          "on a A",
+          "on b B",
+          "emit a 1 2 3",
+          "emit b",
+          "off a B",
+          "emit a",
+          "count a",
+          "count b"
+        ]
+      ],
+      "expected": [
+        "on",
+        "on",
+        "emit=true [A:1,2,3]",
+        "emit=true [B:]",
+        "off",
+        "emit=true [A:]",
+        "count=1",
+        "count=1"
+      ]
+    },
+    {
+      "args": [
+        [
+          "on e A",
+          "on e B",
+          "on e C",
+          "unsub 1",
+          "unsub 1",
+          "emit e z",
+          "count e"
+        ]
+      ],
+      "expected": [
+        "on",
+        "on",
+        "on",
+        "unsub",
+        "unsub",
+        "emit=true [A:z C:z]",
+        "count=2"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(k) per emit/off for k listeners of the event",
+  "reference_space_complexity": "O(total registrations)",
+  "optimal_approach": "Store, per event, an array of registration records {fn, once, active}. on/once push a new record and return a closure that deactivates and removes that record. emit copies the array, and for each record that is still active (and, for once, deactivates it before calling) invokes the listener inside try/catch, remembering the first error to rethrow after the loop.",
+  "common_mistakes": [
+    "Iterating the live array while listeners remove themselves, which skips the next listener.",
+    "Wrapping once listeners so that off(event, original) can no longer find them.",
+    "Unsubscribe removing the first registration of the same function instead of its own registration.",
+    "Calling a listener that was removed earlier in the same emit.",
+    "Stopping the emit at the first throwing listener."
+  ],
+  "hints": [
+    "Give every registration its own record object; identity of that object is what unsubscribe removes."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "js_event_emitter"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "JavaScript"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "drivers": {
+    "javascript": "function runEmitter(ops) {\n  const em = new Emitter();\n  const out = [];\n  let log = [];\n  const unsubs = [];\n  const L = {};\n  for (const n of [\"A\", \"B\", \"C\", \"D\"]) L[n] = (...args) => { log.push(n + \":\" + args.join(\",\")); };\n  L.S = (...args) => { log.push(\"S:\" + args.join(\",\")); em.off(currentEvent, L.S); };\n  L.R = (...args) => { log.push(\"R:\" + args.join(\",\")); em.off(currentEvent, L.B); };\n  L.N = (...args) => { log.push(\"N:\" + args.join(\",\")); em.on(currentEvent, L.A); };\n  L.X = () => { log.push(\"X\"); throw new Error(\"boom\"); };\n  let currentEvent = null;\n  for (const op of ops) {\n    const [cmd, ev, ...rest] = op.split(\" \");\n    try {\n      if (cmd === \"on\") { unsubs.push(em.on(ev, L[rest[0]])); out.push(\"on\"); }\n      else if (cmd === \"once\") { unsubs.push(em.once(ev, L[rest[0]])); out.push(\"once\"); }\n      else if (cmd === \"off\") { em.off(ev, L[rest[0]]); out.push(\"off\"); }\n      else if (cmd === \"unsub\") { const f = unsubs[Number(ev)]; if (f) f(); out.push(\"unsub\"); }\n      else if (cmd === \"count\") { out.push(\"count=\" + em.listenerCount(ev)); }\n      else if (cmd === \"emit\") {\n        currentEvent = ev;\n        log = [];\n        let r;\n        try { r = em.emit(ev, ...rest); } catch (e) { r = \"threw \" + e.message; }\n        out.push(\"emit=\" + r + \" [\" + log.join(\" \") + \"]\");\n      }\n    } catch (e) {\n      out.push(\"err \" + e.name + \":\" + e.message);\n    }\n  }\n  return out;\n}\n",
+    "typescript": "function runEmitter(ops) {\n  const em = new Emitter();\n  const out = [];\n  let log = [];\n  const unsubs = [];\n  const L = {};\n  for (const n of [\"A\", \"B\", \"C\", \"D\"]) L[n] = (...args) => { log.push(n + \":\" + args.join(\",\")); };\n  L.S = (...args) => { log.push(\"S:\" + args.join(\",\")); em.off(currentEvent, L.S); };\n  L.R = (...args) => { log.push(\"R:\" + args.join(\",\")); em.off(currentEvent, L.B); };\n  L.N = (...args) => { log.push(\"N:\" + args.join(\",\")); em.on(currentEvent, L.A); };\n  L.X = () => { log.push(\"X\"); throw new Error(\"boom\"); };\n  let currentEvent = null;\n  for (const op of ops) {\n    const [cmd, ev, ...rest] = op.split(\" \");\n    try {\n      if (cmd === \"on\") { unsubs.push(em.on(ev, L[rest[0]])); out.push(\"on\"); }\n      else if (cmd === \"once\") { unsubs.push(em.once(ev, L[rest[0]])); out.push(\"once\"); }\n      else if (cmd === \"off\") { em.off(ev, L[rest[0]]); out.push(\"off\"); }\n      else if (cmd === \"unsub\") { const f = unsubs[Number(ev)]; if (f) f(); out.push(\"unsub\"); }\n      else if (cmd === \"count\") { out.push(\"count=\" + em.listenerCount(ev)); }\n      else if (cmd === \"emit\") {\n        currentEvent = ev;\n        log = [];\n        let r;\n        try { r = em.emit(ev, ...rest); } catch (e) { r = \"threw \" + e.message; }\n        out.push(\"emit=\" + r + \" [\" + log.join(\" \") + \"]\");\n      }\n    } catch (e) {\n      out.push(\"err \" + e.name + \":\" + e.message);\n    }\n  }\n  return out;\n}\n"
+  },
+  "starter_overrides": {
+    "javascript": "class Emitter {\n  on(event, listener) {\n    // TODO: return an unsubscribe function\n  }\n\n  once(event, listener) {\n    // TODO\n  }\n\n  off(event, listener) {\n    // TODO\n  }\n\n  emit(event, ...args) {\n    // TODO: return true if there were listeners\n  }\n\n  listenerCount(event) {\n    // TODO\n  }\n}\n",
+    "typescript": "type Listener = (...args: any[]) => void;\n\nclass Emitter {\n  on(event: string, listener: Listener): () => void {\n    // TODO: return an unsubscribe function\n    return () => {};\n  }\n\n  once(event: string, listener: Listener): () => void {\n    return () => {};\n  }\n\n  off(event: string, listener: Listener): void {}\n\n  emit(event: string, ...args: unknown[]): boolean {\n    return false;\n  }\n\n  listenerCount(event: string): number {\n    return 0;\n  }\n}\n"
+  }
+}

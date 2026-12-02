@@ -1,0 +1,114 @@
+{
+  "id": "db_sql_no_show_rate_by_doctor",
+  "title": "Clinic No-Show Rate per Doctor",
+  "kind": "sql",
+  "statement": "A clinic wants to know which doctors lose the most slots to patients who never arrive. Write one query (SQLite dialect).\n\nAn appointment is **decided** when its `status` is `'completed'` or `'no_show'`; `'cancelled'` and `'scheduled'` appointments are ignored entirely. For every doctor with **at least 3 decided appointments**, return:\n\n- `full_name`\n- `decided`: number of decided appointments\n- `no_shows`: number of decided appointments with status `'no_show'`\n- `no_show_pct`: `100 * no_shows / decided`, `ROUND(..., 1)`\n\nSort by `no_show_pct` descending, then `full_name` ascending.",
+  "description": null,
+  "input_format": "Tables `doctors(doctor_id, full_name, specialty)` and `appointments(appointment_id, doctor_id, patient_id, scheduled_at, status)`.",
+  "output_format": "Columns: full_name, decided, no_shows, no_show_pct, sorted by no_show_pct DESC, full_name ASC.",
+  "constraints": "At most 200 doctors and 50000 appointments. Every appointment references an existing doctor.",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 10,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "sql_aggregation",
+  "topics": ["sql_aggregation", "sql_joins"],
+  "sql": {
+    "schema": "CREATE TABLE doctors (\n  doctor_id INTEGER PRIMARY KEY,\n  full_name TEXT NOT NULL,\n  specialty TEXT NOT NULL\n);\nCREATE TABLE appointments (\n  appointment_id INTEGER PRIMARY KEY,\n  doctor_id INTEGER NOT NULL REFERENCES doctors(doctor_id),\n  patient_id INTEGER NOT NULL,\n  scheduled_at TEXT NOT NULL,   -- 'YYYY-MM-DD HH:MM'\n  status TEXT NOT NULL          -- 'completed', 'no_show', 'cancelled' or 'scheduled'\n);"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "sql_rows",
+    "order_matters": true
+  },
+  "examples": [
+    {
+      "data": "INSERT INTO doctors (doctor_id, full_name, specialty) VALUES\n  (1, 'Dr. Amara Okafor', 'cardiology'),\n  (2, 'Dr. Lena Brandt', 'dermatology'),\n  (3, 'Dr. Ravi Menon', 'pediatrics');\nINSERT INTO appointments (appointment_id, doctor_id, patient_id, scheduled_at, status) VALUES\n  (1, 1, 101, '2026-03-02 10:00', 'completed'),\n  (2, 1, 102, '2026-03-03 11:00', 'no_show'),\n  (3, 1, 103, '2026-03-04 12:00', 'completed'),\n  (4, 1, 104, '2026-03-05 13:00', 'completed'),\n  (5, 1, 105, '2026-03-06 14:00', 'cancelled'),\n  (6, 2, 106, '2026-03-07 15:00', 'no_show'),\n  (7, 2, 107, '2026-03-08 16:00', 'completed'),\n  (8, 2, 108, '2026-03-09 09:00', 'no_show'),\n  (9, 3, 109, '2026-03-10 10:00', 'completed'),\n  (10, 3, 110, '2026-03-11 11:00', 'completed'),\n  (11, 3, 111, '2026-03-12 12:00', 'scheduled'),\n  (12, 3, 112, '2026-03-13 13:00', 'cancelled');",
+      "expected": {
+        "columns": ["full_name", "decided", "no_shows", "no_show_pct"],
+        "rows": [
+          ["Dr. Lena Brandt", 3, 2, 66.7],
+          ["Dr. Amara Okafor", 4, 1, 25.0]
+        ]
+      },
+      "explanation": "Dr. Okafor has 4 decided visits (the cancelled one is ignored), 1 no-show = 25.0%. Dr. Brandt: 2 of 3 = 66.7%. Dr. Menon has only 2 decided visits, below the minimum of 3, so he is left out."
+    },
+    {
+      "data": "INSERT INTO doctors (doctor_id, full_name, specialty) VALUES\n  (1, 'Dr. Hugo Silva', 'orthopedics'),\n  (2, 'Dr. Ana Silva', 'orthopedics');\nINSERT INTO appointments (appointment_id, doctor_id, patient_id, scheduled_at, status) VALUES\n  (1, 1, 101, '2026-03-02 10:00', 'completed'),\n  (2, 1, 102, '2026-03-03 11:00', 'completed'),\n  (3, 1, 103, '2026-03-04 12:00', 'completed'),\n  (4, 2, 104, '2026-03-05 13:00', 'completed'),\n  (5, 2, 105, '2026-03-06 14:00', 'completed'),\n  (6, 2, 106, '2026-03-07 15:00', 'completed'),\n  (7, 2, 107, '2026-03-08 16:00', 'completed');",
+      "expected": {
+        "columns": ["full_name", "decided", "no_shows", "no_show_pct"],
+        "rows": [
+          ["Dr. Ana Silva", 4, 0, 0.0],
+          ["Dr. Hugo Silva", 3, 0, 0.0]
+        ]
+      },
+      "explanation": "Both doctors have no no-shows (0.0%); the tie is broken by full_name ascending, so 'Dr. Ana Silva' comes first."
+    }
+  ],
+  "tests": [
+    {
+      "data": "INSERT INTO doctors (doctor_id, full_name, specialty) VALUES\n  (1, 'Dr. X', 'gp');",
+      "expected": {
+        "columns": ["full_name", "decided", "no_shows", "no_show_pct"],
+        "rows": []
+      }
+    },
+    {
+      "data": "INSERT INTO doctors (doctor_id, full_name, specialty) VALUES\n  (1, 'Dr. Y', 'gp'),\n  (2, 'Dr. Z', 'gp');\nINSERT INTO appointments (appointment_id, doctor_id, patient_id, scheduled_at, status) VALUES\n  (1, 1, 101, '2026-03-02 10:00', 'cancelled'),\n  (2, 1, 102, '2026-03-03 11:00', 'cancelled'),\n  (3, 1, 103, '2026-03-04 12:00', 'scheduled'),\n  (4, 1, 104, '2026-03-05 13:00', 'scheduled'),\n  (5, 1, 105, '2026-03-06 14:00', 'completed'),\n  (6, 1, 106, '2026-03-07 15:00', 'no_show'),\n  (7, 2, 107, '2026-03-08 16:00', 'no_show'),\n  (8, 2, 108, '2026-03-09 09:00', 'no_show'),\n  (9, 2, 109, '2026-03-10 10:00', 'no_show');",
+      "expected": {
+        "columns": ["full_name", "decided", "no_shows", "no_show_pct"],
+        "rows": [
+          ["Dr. Z", 3, 3, 100.0]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO doctors (doctor_id, full_name, specialty) VALUES\n  (1, 'Dr. Iris Chen', 'neurology'),\n  (2, 'Dr. Omar Haddad', 'neurology'),\n  (3, 'Dr. Pia Lund', 'ent');\nINSERT INTO appointments (appointment_id, doctor_id, patient_id, scheduled_at, status) VALUES\n  (1, 1, 101, '2026-03-02 10:00', 'no_show'),\n  (2, 1, 102, '2026-03-03 11:00', 'completed'),\n  (3, 1, 103, '2026-03-04 12:00', 'completed'),\n  (4, 1, 104, '2026-03-05 13:00', 'completed'),\n  (5, 1, 105, '2026-03-06 14:00', 'completed'),\n  (6, 1, 106, '2026-03-07 15:00', 'completed'),\n  (7, 2, 107, '2026-03-08 16:00', 'completed'),\n  (8, 2, 108, '2026-03-09 09:00', 'completed'),\n  (9, 2, 109, '2026-03-10 10:00', 'completed'),\n  (10, 2, 110, '2026-03-11 11:00', 'completed'),\n  (11, 2, 111, '2026-03-12 12:00', 'completed'),\n  (12, 2, 112, '2026-03-13 13:00', 'no_show'),\n  (13, 3, 113, '2026-03-14 14:00', 'no_show'),\n  (14, 3, 114, '2026-03-15 15:00', 'completed'),\n  (15, 3, 115, '2026-03-16 16:00', 'completed');",
+      "expected": {
+        "columns": ["full_name", "decided", "no_shows", "no_show_pct"],
+        "rows": [
+          ["Dr. Pia Lund", 3, 1, 33.3],
+          ["Dr. Iris Chen", 6, 1, 16.7],
+          ["Dr. Omar Haddad", 6, 1, 16.7]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO doctors (doctor_id, full_name, specialty) VALUES\n  (1, 'Dr. Kim', 'gp'),\n  (2, 'Dr. Lee', 'gp'),\n  (3, 'Dr. Moe', 'gp');\nINSERT INTO appointments (appointment_id, doctor_id, patient_id, scheduled_at, status) VALUES\n  (1, 1, 101, '2026-03-02 10:00', 'completed'),\n  (2, 1, 102, '2026-03-03 11:00', 'no_show'),\n  (3, 1, 103, '2026-03-04 12:00', 'completed'),\n  (4, 1, 104, '2026-03-05 13:00', 'no_show'),\n  (5, 1, 105, '2026-03-06 14:00', 'completed'),\n  (6, 1, 106, '2026-03-07 15:00', 'no_show'),\n  (7, 1, 107, '2026-03-08 16:00', 'completed'),\n  (8, 2, 108, '2026-03-09 09:00', 'completed'),\n  (9, 2, 109, '2026-03-10 10:00', 'completed'),\n  (10, 2, 110, '2026-03-11 11:00', 'no_show'),\n  (11, 2, 111, '2026-03-12 12:00', 'no_show'),\n  (12, 2, 112, '2026-03-13 13:00', 'no_show'),\n  (13, 2, 113, '2026-03-14 14:00', 'no_show'),\n  (14, 2, 114, '2026-03-15 15:00', 'no_show'),\n  (15, 2, 115, '2026-03-16 16:00', 'no_show'),\n  (16, 2, 116, '2026-03-17 09:00', 'no_show'),\n  (17, 3, 117, '2026-03-18 10:00', 'no_show'),\n  (18, 3, 118, '2026-03-19 11:00', 'completed'),\n  (19, 3, 119, '2026-03-20 12:00', 'completed'),\n  (20, 3, 120, '2026-03-21 13:00', 'no_show'),\n  (21, 3, 121, '2026-03-22 14:00', 'completed'),\n  (22, 3, 122, '2026-03-23 15:00', 'completed'),\n  (23, 3, 123, '2026-03-24 16:00', 'no_show'),\n  (24, 3, 124, '2026-03-25 09:00', 'completed'),\n  (25, 3, 125, '2026-03-26 10:00', 'completed');",
+      "expected": {
+        "columns": ["full_name", "decided", "no_shows", "no_show_pct"],
+        "rows": [
+          ["Dr. Lee", 9, 7, 77.8],
+          ["Dr. Kim", 7, 3, 42.9],
+          ["Dr. Moe", 9, 3, 33.3]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO doctors (doctor_id, full_name, specialty) VALUES\n  (1, 'Dr. Solo', 'gp'),\n  (2, 'Dr. Absent', 'gp');\nINSERT INTO appointments (appointment_id, doctor_id, patient_id, scheduled_at, status) VALUES\n  (1, 1, 101, '2026-03-02 10:00', 'completed'),\n  (2, 1, 102, '2026-03-03 11:00', 'completed'),\n  (3, 1, 103, '2026-03-04 12:00', 'no_show');",
+      "expected": {
+        "columns": ["full_name", "decided", "no_shows", "no_show_pct"],
+        "rows": [
+          ["Dr. Solo", 3, 1, 33.3]
+        ]
+      }
+    }
+  ],
+  "reference_time_complexity": "O(a + d log d)",
+  "reference_space_complexity": "O(d)",
+  "optimal_approach": "Join doctors to appointments, keep only decided statuses in WHERE, then GROUP BY the doctor. Count rows for `decided`, use a conditional SUM(CASE ...) for no-shows, and filter groups with HAVING COUNT(*) >= 3. Multiply by 100.0 (not 100) so the division is not integer division, then ROUND to one decimal.",
+  "common_mistakes": ["Computing `100 * no_shows / decided` with integers, which truncates to whole percentages.", "Filtering the minimum volume in WHERE instead of HAVING.", "Counting cancelled or scheduled appointments in the denominator.", "Forgetting the secondary sort on full_name for ties."],
+  "hints": ["A conditional aggregate: SUM(CASE WHEN ... THEN 1 ELSE 0 END)."],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "db_sql_no_show_rate_by_doctor"
+  },
+  "version": "1.0.0",
+  "skills": ["SQL"],
+  "exercise_type": "sql",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

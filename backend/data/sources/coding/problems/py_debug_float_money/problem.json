@@ -1,0 +1,243 @@
+{
+  "id": "py_debug_float_money",
+  "title": "Debug: Float Rounding in a Bill Splitter",
+  "kind": "function",
+  "statement": "A restaurant app splits bills, and customers complain that shares are off by a cent and that the shares do not add up\nto the total. The starter code is the current implementation; **find and fix the bugs**.\n\nIntended behaviour of `split_bill(total, people, tip_percent)`:\n\n- `total` is a decimal **string** with up to 2 decimals (e.g. `\"100.05\"`), `people` an int `>= 1`, `tip_percent` a\n  decimal string (e.g. `\"12.5\"`). Invalid people (`< 1`) raises `ValueError`.\n- The tip is `total * tip_percent / 100` rounded to cents with **half-up** rounding (`0.125 -> 0.13`).\n- The grand total is `total + tip`. Each person pays the grand total divided by `people`, **rounded down** to the cent;\n  the remaining cents are given one each to the first people in order, so the shares add up exactly to the grand total.\n- Return `{\"tip\": \"<amount>\", \"grand_total\": \"<amount>\", \"shares\": [\"<amount>\", ...]}` with every amount formatted with\n  exactly 2 decimals.\n\nUse `decimal.Decimal` (never `float`) for money.\n",
+  "description": null,
+  "input_format": "total: string; people: integer; tip_percent: string",
+  "output_format": "the result object, or \"ValueError\" (as returned by the checker)",
+  "constraints": "0 <= total <= 10^9 with at most 2 decimals; -1 <= people <= 1000; 0 <= tip_percent <= 100",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 20,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "python",
+  "topics": [
+    "python",
+    "math"
+  ],
+  "signature": {
+    "function": "check_split",
+    "params": [
+      {
+        "name": "total",
+        "type": "string"
+      },
+      {
+        "name": "people",
+        "type": "int"
+      },
+      {
+        "name": "tip_percent",
+        "type": "string"
+      }
+    ],
+    "returns": "json"
+  },
+  "languages": [
+    "python"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "100.05",
+        3,
+        "15"
+      ],
+      "expected": {
+        "tip": "15.01",
+        "grand_total": "115.06",
+        "shares": [
+          "38.36",
+          "38.35",
+          "38.35"
+        ]
+      },
+      "explanation": "Tip 15.0075 rounds half-up to 15.01; 115.06 split three ways is 38.35 with one cent left over, which the first person pays."
+    },
+    {
+      "args": [
+        "10",
+        4,
+        "12.5"
+      ],
+      "expected": {
+        "tip": "1.25",
+        "grand_total": "11.25",
+        "shares": [
+          "2.82",
+          "2.81",
+          "2.81",
+          "2.81"
+        ]
+      },
+      "explanation": "Tip 1.25; 11.25 splits into four shares of 2.81 plus one extra cent."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "0",
+        2,
+        "20"
+      ],
+      "expected": {
+        "tip": "0.00",
+        "grand_total": "0.00",
+        "shares": [
+          "0.00",
+          "0.00"
+        ]
+      }
+    },
+    {
+      "args": [
+        "1.00",
+        0,
+        "10"
+      ],
+      "expected": "ValueError"
+    },
+    {
+      "args": [
+        "0.01",
+        3,
+        "0"
+      ],
+      "expected": {
+        "tip": "0.00",
+        "grand_total": "0.01",
+        "shares": [
+          "0.01",
+          "0.00",
+          "0.00"
+        ]
+      }
+    },
+    {
+      "args": [
+        "19.99",
+        1,
+        "18"
+      ],
+      "expected": {
+        "tip": "3.60",
+        "grand_total": "23.59",
+        "shares": [
+          "23.59"
+        ]
+      }
+    },
+    {
+      "args": [
+        "2.50",
+        1,
+        "5"
+      ],
+      "expected": {
+        "tip": "0.13",
+        "grand_total": "2.63",
+        "shares": [
+          "2.63"
+        ]
+      }
+    },
+    {
+      "args": [
+        "1000000000",
+        7,
+        "10"
+      ],
+      "expected": {
+        "tip": "100000000.00",
+        "grand_total": "1100000000.00",
+        "shares": [
+          "157142857.15",
+          "157142857.15",
+          "157142857.14",
+          "157142857.14",
+          "157142857.14",
+          "157142857.14",
+          "157142857.14"
+        ]
+      }
+    },
+    {
+      "args": [
+        "33.33",
+        10,
+        "12.5"
+      ],
+      "expected": {
+        "tip": "4.17",
+        "grand_total": "37.50",
+        "shares": [
+          "3.75",
+          "3.75",
+          "3.75",
+          "3.75",
+          "3.75",
+          "3.75",
+          "3.75",
+          "3.75",
+          "3.75",
+          "3.75"
+        ]
+      }
+    },
+    {
+      "args": [
+        "0.10",
+        5,
+        "33.3"
+      ],
+      "expected": {
+        "tip": "0.03",
+        "grand_total": "0.13",
+        "shares": [
+          "0.03",
+          "0.03",
+          "0.03",
+          "0.02",
+          "0.02"
+        ]
+      }
+    }
+  ],
+  "reference_time_complexity": "O(people)",
+  "reference_space_complexity": "O(people)",
+  "optimal_approach": "Parse with Decimal(str). tip = (total * pct / 100).quantize(Decimal('0.01'), ROUND_HALF_UP). Work in integer cents: cents = int(grand * 100), base, extra = divmod(cents, people); the first `extra` people pay base + 1 cent. Format with quantize or f'{value:.2f}' on Decimals.",
+  "common_mistakes": [
+    "Converting to float, so 100.05 * 1.15 is 115.05749999...",
+    "Using round(), which rounds half to even and works on binary floats.",
+    "Giving everyone the same rounded share so the sum is off by a few cents.",
+    "Rounding each share up, so the restaurant receives more than the bill."
+  ],
+  "hints": [
+    "Decimal('0.125').quantize(Decimal('0.01'), rounding=ROUND_HALF_UP) == Decimal('0.13')."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "py_debug_float_money"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Python",
+    "Debugging"
+  ],
+  "exercise_type": "debugging",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "python": "def split_bill(total, people, tip_percent):\n    if people < 1:\n        raise ValueError(\"people must be >= 1\")\n    amount = float(total)\n    tip = round(amount * float(tip_percent) / 100, 2)\n    grand_total = amount + tip\n    share = round(grand_total / people, 2)\n    return {\n        \"tip\": f\"{tip:.2f}\",\n        \"grand_total\": f\"{grand_total:.2f}\",\n        \"shares\": [f\"{share:.2f}\"] * people,\n    }\n"
+  },
+  "drivers": {
+    "python": "def check_split(total, people, tip_percent):\n    try:\n        return split_bill(total, people, tip_percent)\n    except ValueError:\n        return \"ValueError\"\n"
+  }
+}

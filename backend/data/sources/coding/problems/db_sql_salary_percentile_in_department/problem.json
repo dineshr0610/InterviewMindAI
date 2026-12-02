@@ -1,0 +1,406 @@
+{
+  "id": "db_sql_salary_percentile_in_department",
+  "title": "Salary Percentile Within Department",
+  "kind": "sql",
+  "statement": "HR's pay-equity review needs each employee's relative position inside their own department. Write one query (SQLite dialect).\n\nFor every employee whose `salary` is not `NULL` (contractors have `NULL` and are excluded everywhere, including from their colleagues' calculations) return:\n\n- `employee_id`\n- `department`\n- `salary`\n- `salary_percentile`: `100 * (r - 1) / (n - 1)`, `ROUND(..., 1)`, where `n` is the number of salaried employees in the department and `r` is the employee's rank by salary ascending, with equal salaries sharing the lowest rank (so `r - 1` is the number of colleagues earning strictly less). When `n = 1` the percentile is `0`.\n\nRow order does not matter.",
+  "description": null,
+  "input_format": "Table `employees(employee_id, full_name, department, salary, hired_on)`.",
+  "output_format": "Columns: employee_id, department, salary, salary_percentile. Any row order.",
+  "constraints": "At most 100000 employees and 500 departments.",
+  "difficulty": "easy",
+  "interview_level": "intermediate",
+  "estimated_minutes": 15,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "sql_window_functions",
+  "topics": [
+    "sql_window_functions",
+    "sql_basics"
+  ],
+  "sql": {
+    "schema": "CREATE TABLE employees (\n  employee_id INTEGER PRIMARY KEY,\n  full_name TEXT NOT NULL,\n  department TEXT NOT NULL,\n  salary INTEGER,               -- NULL for contractors paid by invoice\n  hired_on TEXT NOT NULL\n);"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "sql_rows",
+    "order_matters": false
+  },
+  "examples": [
+    {
+      "data": "INSERT INTO employees (employee_id, full_name, department, salary, hired_on) VALUES\n  (1, 'Asha', 'Data', 90000, '2021-01-04'),\n  (2, 'Ben', 'Data', 70000, '2022-03-01'),\n  (3, 'Chloe', 'Data', 110000, '2019-07-15'),\n  (4, 'Dev', 'Data', 70000, '2023-05-20'),\n  (5, 'Eli', 'Support', 40000, '2020-02-02'),\n  (6, 'Fay', 'Support', NULL, '2024-01-10');",
+      "expected": {
+        "columns": [
+          "employee_id",
+          "department",
+          "salary",
+          "salary_percentile"
+        ],
+        "rows": [
+          [
+            2,
+            "Data",
+            70000,
+            0.0
+          ],
+          [
+            4,
+            "Data",
+            70000,
+            0.0
+          ],
+          [
+            1,
+            "Data",
+            90000,
+            66.7
+          ],
+          [
+            3,
+            "Data",
+            110000,
+            100.0
+          ],
+          [
+            5,
+            "Support",
+            40000,
+            0.0
+          ]
+        ]
+      },
+      "explanation": "In Data the salaries sorted are 70000, 70000, 90000, 110000. Ben and Dev tie at the bottom (0.0); Asha has 2 colleagues below her out of 3 others = 66.7; Chloe 100.0. Eli is alone in Support (0.0) once the contractor Fay (NULL salary) is excluded."
+    },
+    {
+      "data": "INSERT INTO employees (employee_id, full_name, department, salary, hired_on) VALUES\n  (1, 'Gil', 'Ops', 50000, '2020-01-01'),\n  (2, 'Hana', 'Ops', 60000, '2020-01-01'),\n  (3, 'Ivo', 'Ops', 70000, '2020-01-01'),\n  (4, 'Jin', 'Ops', 80000, '2020-01-01'),\n  (5, 'Kai', 'Ops', 90000, '2020-01-01');",
+      "expected": {
+        "columns": [
+          "employee_id",
+          "department",
+          "salary",
+          "salary_percentile"
+        ],
+        "rows": [
+          [
+            1,
+            "Ops",
+            50000,
+            0.0
+          ],
+          [
+            2,
+            "Ops",
+            60000,
+            25.0
+          ],
+          [
+            3,
+            "Ops",
+            70000,
+            50.0
+          ],
+          [
+            4,
+            "Ops",
+            80000,
+            75.0
+          ],
+          [
+            5,
+            "Ops",
+            90000,
+            100.0
+          ]
+        ]
+      },
+      "explanation": "Five distinct salaries: percentiles 0, 25, 50, 75 and 100."
+    }
+  ],
+  "tests": [
+    {
+      "data": "INSERT INTO employees (employee_id, full_name, department, salary, hired_on) VALUES\n  (1, 'C1', 'X', NULL, '2020-01-01'),\n  (2, 'C2', 'X', NULL, '2020-01-01');",
+      "expected": {
+        "columns": [
+          "employee_id",
+          "department",
+          "salary",
+          "salary_percentile"
+        ],
+        "rows": []
+      }
+    },
+    {
+      "data": "INSERT INTO employees (employee_id, full_name, department, salary, hired_on) VALUES\n  (1, 'A', 'Lab', 100, '2020-01-01'),\n  (2, 'B', 'Lab', 100, '2020-01-01'),\n  (3, 'C', 'Lab', 100, '2020-01-01');",
+      "expected": {
+        "columns": [
+          "employee_id",
+          "department",
+          "salary",
+          "salary_percentile"
+        ],
+        "rows": [
+          [
+            1,
+            "Lab",
+            100,
+            0.0
+          ],
+          [
+            2,
+            "Lab",
+            100,
+            0.0
+          ],
+          [
+            3,
+            "Lab",
+            100,
+            0.0
+          ]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO employees (employee_id, full_name, department, salary, hired_on) VALUES\n  (1, 'E1', 'Legal', 49000, '2020-01-01'),\n  (2, 'E2', 'IT', 68000, '2020-01-01'),\n  (3, 'E3', 'Sales', 37000, '2020-01-01'),\n  (4, 'E4', 'Legal', 56000, '2020-01-01'),\n  (5, 'E5', 'IT', 75000, '2020-01-01'),\n  (6, 'E6', 'Sales', 44000, '2020-01-01'),\n  (7, 'E7', 'Legal', 63000, '2020-01-01'),\n  (8, 'E8', 'IT', 32000, '2020-01-01'),\n  (9, 'E9', 'Sales', 51000, '2020-01-01'),\n  (10, 'E10', 'Legal', 70000, '2020-01-01'),\n  (11, 'E11', 'IT', 39000, '2020-01-01'),\n  (12, 'E12', 'Sales', 58000, '2020-01-01'),\n  (13, 'E13', 'Legal', 77000, '2020-01-01'),\n  (14, 'E14', 'IT', 46000, '2020-01-01'),\n  (15, 'E15', 'Sales', 65000, '2020-01-01'),\n  (16, 'E16', 'Legal', 34000, '2020-01-01'),\n  (17, 'E17', 'IT', 53000, '2020-01-01'),\n  (18, 'E18', 'Sales', 72000, '2020-01-01'),\n  (19, 'E19', 'Legal', 41000, '2020-01-01'),\n  (20, 'E20', 'IT', 60000, '2020-01-01'),\n  (21, 'E21', 'Sales', 79000, '2020-01-01'),\n  (22, 'E22', 'Legal', 48000, '2020-01-01'),\n  (23, 'E23', 'IT', 67000, '2020-01-01'),\n  (24, 'E24', 'Sales', 36000, '2020-01-01');",
+      "expected": {
+        "columns": [
+          "employee_id",
+          "department",
+          "salary",
+          "salary_percentile"
+        ],
+        "rows": [
+          [
+            8,
+            "IT",
+            32000,
+            0.0
+          ],
+          [
+            11,
+            "IT",
+            39000,
+            14.3
+          ],
+          [
+            14,
+            "IT",
+            46000,
+            28.6
+          ],
+          [
+            17,
+            "IT",
+            53000,
+            42.9
+          ],
+          [
+            20,
+            "IT",
+            60000,
+            57.1
+          ],
+          [
+            23,
+            "IT",
+            67000,
+            71.4
+          ],
+          [
+            2,
+            "IT",
+            68000,
+            85.7
+          ],
+          [
+            5,
+            "IT",
+            75000,
+            100.0
+          ],
+          [
+            16,
+            "Legal",
+            34000,
+            0.0
+          ],
+          [
+            19,
+            "Legal",
+            41000,
+            14.3
+          ],
+          [
+            22,
+            "Legal",
+            48000,
+            28.6
+          ],
+          [
+            1,
+            "Legal",
+            49000,
+            42.9
+          ],
+          [
+            4,
+            "Legal",
+            56000,
+            57.1
+          ],
+          [
+            7,
+            "Legal",
+            63000,
+            71.4
+          ],
+          [
+            10,
+            "Legal",
+            70000,
+            85.7
+          ],
+          [
+            13,
+            "Legal",
+            77000,
+            100.0
+          ],
+          [
+            24,
+            "Sales",
+            36000,
+            0.0
+          ],
+          [
+            3,
+            "Sales",
+            37000,
+            14.3
+          ],
+          [
+            6,
+            "Sales",
+            44000,
+            28.6
+          ],
+          [
+            9,
+            "Sales",
+            51000,
+            42.9
+          ],
+          [
+            12,
+            "Sales",
+            58000,
+            57.1
+          ],
+          [
+            15,
+            "Sales",
+            65000,
+            71.4
+          ],
+          [
+            18,
+            "Sales",
+            72000,
+            85.7
+          ],
+          [
+            21,
+            "Sales",
+            79000,
+            100.0
+          ]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO employees (employee_id, full_name, department, salary, hired_on) VALUES\n  (1, 'P', 'Finance', 65000, '2020-01-01'),\n  (2, 'Q', 'Finance', 80000, '2020-01-01'),\n  (3, 'R', 'Finance', NULL, '2020-01-01'),\n  (4, 'S', 'Finance', 72000, '2020-01-01'),\n  (5, 'T', 'Finance', 72000, '2020-01-01'),\n  (6, 'U', 'Finance', 81000, '2020-01-01'),\n  (7, 'V', 'Finance', 90000, '2020-01-01');",
+      "expected": {
+        "columns": [
+          "employee_id",
+          "department",
+          "salary",
+          "salary_percentile"
+        ],
+        "rows": [
+          [
+            1,
+            "Finance",
+            65000,
+            0.0
+          ],
+          [
+            4,
+            "Finance",
+            72000,
+            20.0
+          ],
+          [
+            5,
+            "Finance",
+            72000,
+            20.0
+          ],
+          [
+            2,
+            "Finance",
+            80000,
+            60.0
+          ],
+          [
+            6,
+            "Finance",
+            81000,
+            80.0
+          ],
+          [
+            7,
+            "Finance",
+            90000,
+            100.0
+          ]
+        ]
+      }
+    },
+    {
+      "data": "",
+      "expected": {
+        "columns": [
+          "employee_id",
+          "department",
+          "salary",
+          "salary_percentile"
+        ],
+        "rows": []
+      }
+    }
+  ],
+  "reference_time_complexity": "O(n log n)",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "The definition is exactly PERCENT_RANK(): (rank - 1) / (rows in partition - 1), and 0 for a single-row partition. Filter NULL salaries in WHERE (which runs before window functions, so contractors do not inflate n), then PERCENT_RANK() OVER (PARTITION BY department ORDER BY salary) * 100 rounded to one decimal.",
+  "common_mistakes": [
+    "Using ROW_NUMBER, which gives tied salaries different percentiles.",
+    "Using CUME_DIST, which counts colleagues earning less OR EQUAL.",
+    "Leaving NULL salaries in the partition (they sort first and shift everyone).",
+    "Dividing by n instead of n - 1."
+  ],
+  "hints": [
+    "Which ranking window function returns (rank - 1) / (n - 1)?"
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "db_sql_salary_percentile_in_department"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "SQL"
+  ],
+  "exercise_type": "sql",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

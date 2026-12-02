@@ -1,0 +1,548 @@
+{
+  "id": "py_lazy_chunk_window",
+  "title": "Lazy Chunking and Sliding-Window Generators",
+  "kind": "function",
+  "statement": "A log-shipping job streams records from an iterator that may be huge or **infinite**, so nothing may be read ahead.\nImplement two lazy helpers:\n\n- `chunked(iterable, size)` yields consecutive **lists** of `size` items; the last list may be shorter; an empty input\n  yields nothing.\n- `windowed(iterable, n, step=1)` yields **tuples** of `n` consecutive items, starting at positions `0, step, 2*step, ...`.\n  Only full windows are produced (a trailing partial window is dropped). `step` may be larger than `n` (items in between\n  are skipped).\n\nBoth must accept any iterable (lists, generators, infinite iterators), return an iterator, and be **lazy**: to produce the\n`k`-th result they may pull at most `k*size` items (`chunked`) or `(k-1)*step + n` items (`windowed`) from the source.\nInvalid sizes (`size < 1`, `n < 1`, `step < 1`) raise `ValueError` no later than when the first result is requested.\n\nThe hidden checker wraps the data in a counting iterator, takes at most `take` results (`take = -1` means \"consume\neverything\") and reports the results, the number of items pulled from the source and the Python type names of the\nresults. `data = null` means the infinite source `0, 1, 2, ...`.\n",
+  "description": null,
+  "input_format": "kind: \"chunked\" or \"windowed\"; data: list of integers or null (infinite source); a: size / n; b: step (ignored for chunked); take: maximum number of results (-1 = all)",
+  "output_format": "object {\"out\": results as lists, \"pulled\": items pulled from the source, \"types\": sorted distinct result type names} or the string \"ValueError\"",
+  "constraints": "0 <= len(data) <= 10^5; -1 <= a, b <= 1000; take <= 1000 (take must be >= 0 for the infinite source)",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 25,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "python",
+  "topics": [
+    "python",
+    "sliding_window",
+    "collections"
+  ],
+  "signature": {
+    "function": "probe",
+    "params": [
+      {
+        "name": "kind",
+        "type": "string"
+      },
+      {
+        "name": "data",
+        "type": "json"
+      },
+      {
+        "name": "a",
+        "type": "int"
+      },
+      {
+        "name": "b",
+        "type": "int"
+      },
+      {
+        "name": "take",
+        "type": "int"
+      }
+    ],
+    "returns": "json"
+  },
+  "languages": [
+    "python"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "chunked",
+        [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        3,
+        0,
+        -1
+      ],
+      "expected": {
+        "out": [
+          [
+            1,
+            2,
+            3
+          ],
+          [
+            4,
+            5,
+            6
+          ],
+          [
+            7
+          ]
+        ],
+        "pulled": 7,
+        "types": [
+          "list"
+        ]
+      },
+      "explanation": "Seven items in lists of three; the last chunk is shorter. All 7 items are pulled."
+    },
+    {
+      "args": [
+        "windowed",
+        null,
+        3,
+        2,
+        3
+      ],
+      "expected": {
+        "out": [
+          [
+            0,
+            1,
+            2
+          ],
+          [
+            2,
+            3,
+            4
+          ],
+          [
+            4,
+            5,
+            6
+          ]
+        ],
+        "pulled": 7,
+        "types": [
+          "tuple"
+        ]
+      },
+      "explanation": "Infinite source 0,1,2,...: windows start at 0, 2 and 4. Producing the third window needs (3-1)*2 + 3 = 7 items, so exactly 7 are pulled."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "chunked",
+        [],
+        2,
+        0,
+        -1
+      ],
+      "expected": {
+        "out": [],
+        "pulled": 0,
+        "types": []
+      }
+    },
+    {
+      "args": [
+        "chunked",
+        [
+          1,
+          2,
+          3
+        ],
+        0,
+        0,
+        -1
+      ],
+      "expected": "ValueError"
+    },
+    {
+      "args": [
+        "windowed",
+        [
+          1,
+          2
+        ],
+        0,
+        1,
+        -1
+      ],
+      "expected": "ValueError"
+    },
+    {
+      "args": [
+        "windowed",
+        [
+          1,
+          2,
+          3
+        ],
+        2,
+        0,
+        -1
+      ],
+      "expected": "ValueError"
+    },
+    {
+      "args": [
+        "chunked",
+        null,
+        4,
+        0,
+        2
+      ],
+      "expected": {
+        "out": [
+          [
+            0,
+            1,
+            2,
+            3
+          ],
+          [
+            4,
+            5,
+            6,
+            7
+          ]
+        ],
+        "pulled": 8,
+        "types": [
+          "list"
+        ]
+      }
+    },
+    {
+      "args": [
+        "windowed",
+        [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        2,
+        1,
+        -1
+      ],
+      "expected": {
+        "out": [
+          [
+            1,
+            2
+          ],
+          [
+            2,
+            3
+          ],
+          [
+            3,
+            4
+          ],
+          [
+            4,
+            5
+          ]
+        ],
+        "pulled": 5,
+        "types": [
+          "tuple"
+        ]
+      }
+    },
+    {
+      "args": [
+        "windowed",
+        [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        2,
+        4,
+        -1
+      ],
+      "expected": {
+        "out": [
+          [
+            1,
+            2
+          ],
+          [
+            5,
+            6
+          ],
+          [
+            9,
+            10
+          ]
+        ],
+        "pulled": 10,
+        "types": [
+          "tuple"
+        ]
+      }
+    },
+    {
+      "args": [
+        "windowed",
+        [
+          1,
+          2,
+          3
+        ],
+        5,
+        1,
+        -1
+      ],
+      "expected": {
+        "out": [],
+        "pulled": 3,
+        "types": []
+      }
+    },
+    {
+      "args": [
+        "windowed",
+        [
+          7,
+          7,
+          7,
+          7
+        ],
+        4,
+        3,
+        -1
+      ],
+      "expected": {
+        "out": [
+          [
+            7,
+            7,
+            7,
+            7
+          ]
+        ],
+        "pulled": 4,
+        "types": [
+          "tuple"
+        ]
+      }
+    },
+    {
+      "args": [
+        "chunked",
+        [
+          5,
+          -1,
+          5,
+          -1,
+          0
+        ],
+        1,
+        0,
+        3
+      ],
+      "expected": {
+        "out": [
+          [
+            5
+          ],
+          [
+            -1
+          ],
+          [
+            5
+          ]
+        ],
+        "pulled": 3,
+        "types": [
+          "list"
+        ]
+      }
+    },
+    {
+      "args": [
+        "windowed",
+        null,
+        1,
+        1,
+        5
+      ],
+      "expected": {
+        "out": [
+          [
+            0
+          ],
+          [
+            1
+          ],
+          [
+            2
+          ],
+          [
+            3
+          ],
+          [
+            4
+          ]
+        ],
+        "pulled": 5,
+        "types": [
+          "tuple"
+        ]
+      }
+    },
+    {
+      "args": [
+        "windowed",
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        3,
+        3,
+        -1
+      ],
+      "expected": {
+        "out": [
+          [
+            0,
+            1,
+            2
+          ],
+          [
+            3,
+            4,
+            5
+          ],
+          [
+            6,
+            7,
+            8
+          ]
+        ],
+        "pulled": 11,
+        "types": [
+          "tuple"
+        ]
+      }
+    },
+    {
+      "args": [
+        "chunked",
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        10,
+        0,
+        -1
+      ],
+      "expected": {
+        "out": [
+          [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ]
+        ],
+        "pulled": 10,
+        "types": [
+          "list"
+        ]
+      }
+    },
+    {
+      "args": [
+        "windowed",
+        null,
+        4,
+        1000,
+        2
+      ],
+      "expected": {
+        "out": [
+          [
+            0,
+            1,
+            2,
+            3
+          ],
+          [
+            1000,
+            1001,
+            1002,
+            1003
+          ]
+        ],
+        "pulled": 1004,
+        "types": [
+          "tuple"
+        ]
+      }
+    }
+  ],
+  "reference_time_complexity": "O(total items pulled * n) for windowed tuples, O(items) for chunked",
+  "reference_space_complexity": "O(size) / O(n)",
+  "optimal_approach": "Call iter() on the input once. chunked repeatedly takes list(islice(it, size)) and stops on an empty list. windowed fills a deque(maxlen=n) with the first n items, yields tuple(window), then for each next window pulls step items (appending to the deque when step <= n, or skipping step - n items and refilling when step > n), stopping as soon as a full window cannot be formed. Validate the arguments at the start of the generator body.",
+  "common_mistakes": [
+    "Converting the input to a list first (never finishes on an infinite iterator and reads ahead).",
+    "Peeking one extra item to detect the end, pulling more than allowed.",
+    "Yielding the trailing partial window or yielding lists instead of tuples from windowed.",
+    "Calling iter() inside the loop, which restarts list inputs.",
+    "Mishandling step > n (items between windows must be skipped, not included)."
+  ],
+  "hints": [
+    "itertools.islice(it, k) pulls at most k items from it.",
+    "A collections.deque with maxlen=n drops the oldest item automatically."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "py_lazy_chunk_window"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Python"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "python": "from collections import deque\nfrom itertools import islice\n\n\ndef chunked(iterable, size):\n    \"\"\"Yield lists of `size` consecutive items (the last one may be shorter).\"\"\"\n    pass\n\n\ndef windowed(iterable, n, step=1):\n    \"\"\"Yield tuples of `n` consecutive items starting every `step` items (full windows only).\"\"\"\n    pass\n"
+  },
+  "drivers": {
+    "python": "import itertools as _it\n\n\ndef probe(kind, data, a, b, take):\n    pulled = [0]\n\n    def source():\n        seq = _it.count() if data is None else data\n        for x in seq:\n            pulled[0] += 1\n            yield x\n\n    try:\n        gen = chunked(source(), a) if kind == \"chunked\" else windowed(source(), a, b)\n        if iter(gen) is not gen:\n            return \"not an iterator\"\n        out = []\n        while take < 0 or len(out) < take:\n            try:\n                out.append(next(gen))\n            except StopIteration:\n                break\n    except ValueError:\n        return \"ValueError\"\n    return {\"out\": [list(x) for x in out], \"pulled\": pulled[0], \"types\": sorted({type(x).__name__ for x in out})}\n"
+  }
+}

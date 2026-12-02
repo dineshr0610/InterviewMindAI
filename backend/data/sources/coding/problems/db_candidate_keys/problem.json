@@ -1,0 +1,314 @@
+{
+  "id": "db_candidate_keys",
+  "title": "Find All Candidate Keys of a Relation",
+  "kind": "function",
+  "statement": "Given a relation's attributes and its functional dependencies, list **all candidate keys**: minimal sets of attributes whose closure is the whole relation (a superkey with no proper subset that is also a superkey).\n\nDependencies use the format `\"A,B->C\"` (comma-separated attributes, left side may be empty). The closure of a set X is obtained by repeatedly adding the right side of every dependency whose left side is contained in X.\n\nReturn each key as its attribute names sorted ascending and joined with `,`. Sort the keys by number of attributes, then lexicographically by the joined string. A relation without dependencies has the set of all attributes as its only key.",
+  "description": null,
+  "input_format": "attributes: list of distinct attribute names; fds: list of `\"lhs->rhs\"` strings using only those names.",
+  "output_format": "List of strings, one per candidate key, sorted by size then lexicographically.",
+  "constraints": "1 <= len(attributes) <= 12; 0 <= len(fds) <= 40; names are 1-20 characters of [a-z0-9_].",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "database_design",
+  "topics": [
+    "database_design",
+    "bit_manipulation",
+    "backtracking"
+  ],
+  "signature": {
+    "function": "candidate_keys",
+    "params": [
+      {
+        "name": "attributes",
+        "type": "string[]"
+      },
+      {
+        "name": "fds",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "student_id",
+          "course_id",
+          "grade",
+          "student_name",
+          "instructor"
+        ],
+        [
+          "student_id,course_id->grade",
+          "student_id->student_name",
+          "course_id->instructor"
+        ]
+      ],
+      "expected": [
+        "course_id,student_id"
+      ],
+      "explanation": "student_id and course_id never appear on a right side, so both are in every key; together they determine everything. The only key is course_id,student_id."
+    },
+    {
+      "args": [
+        [
+          "city",
+          "street",
+          "zip"
+        ],
+        [
+          "city,street->zip",
+          "zip->city"
+        ]
+      ],
+      "expected": [
+        "city,street",
+        "street,zip"
+      ],
+      "explanation": "street is in every key. {street,city} determines zip, and {street,zip} determines city, so there are two candidate keys of size 2."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          "a"
+        ],
+        []
+      ],
+      "expected": [
+        "a"
+      ]
+    },
+    {
+      "args": [
+        [
+          "a",
+          "b",
+          "c"
+        ],
+        []
+      ],
+      "expected": [
+        "a,b,c"
+      ]
+    },
+    {
+      "args": [
+        [
+          "a",
+          "b",
+          "c",
+          "d"
+        ],
+        [
+          "a->b",
+          "b->c",
+          "c->d",
+          "d->a"
+        ]
+      ],
+      "expected": [
+        "a",
+        "b",
+        "c",
+        "d"
+      ]
+    },
+    {
+      "args": [
+        [
+          "emp",
+          "dept",
+          "proj",
+          "hours"
+        ],
+        [
+          "emp,proj->hours",
+          "emp->dept"
+        ]
+      ],
+      "expected": [
+        "emp,proj"
+      ]
+    },
+    {
+      "args": [
+        [
+          "x",
+          "y"
+        ],
+        [
+          "->y"
+        ]
+      ],
+      "expected": [
+        "x"
+      ]
+    },
+    {
+      "args": [
+        [
+          "a",
+          "b",
+          "c",
+          "d",
+          "e",
+          "f",
+          "g",
+          "h"
+        ],
+        [
+          "f,g->h",
+          "h->g",
+          "a->c",
+          "f->d",
+          "g->e",
+          "d->a",
+          "g->c",
+          "g->b",
+          "c->f"
+        ]
+      ],
+      "expected": [
+        "g",
+        "h"
+      ]
+    },
+    {
+      "args": [
+        [
+          "a",
+          "b",
+          "c",
+          "d",
+          "e",
+          "f",
+          "g",
+          "h",
+          "i",
+          "j"
+        ],
+        [
+          "h->e",
+          "a->d",
+          "f,j->a",
+          "h,d->i",
+          "d->j",
+          "j,b->h",
+          "b,f->i",
+          "h,b->e",
+          "b,a->f",
+          "h,d->a",
+          "d,g->f",
+          "j,b->c"
+        ]
+      ],
+      "expected": [
+        "a,b,g",
+        "b,d,g",
+        "b,f,g,j"
+      ]
+    },
+    {
+      "args": [
+        [
+          "a",
+          "b",
+          "c",
+          "d",
+          "e",
+          "f",
+          "g",
+          "h",
+          "i",
+          "j",
+          "k",
+          "l"
+        ],
+        [
+          "c,g->a",
+          "i->b",
+          "j,a->k",
+          "a->c",
+          "g,b->e",
+          "i->g",
+          "j->b",
+          "k->l",
+          "j->k",
+          "a,d->b",
+          "e->h",
+          "i->b",
+          "i,k->c",
+          "j->k"
+        ]
+      ],
+      "expected": [
+        "d,f,i,j"
+      ]
+    },
+    {
+      "args": [
+        [
+          "a",
+          "b",
+          "c",
+          "d",
+          "e",
+          "f",
+          "g",
+          "h",
+          "i",
+          "j",
+          "k",
+          "l"
+        ],
+        [
+          "f->h",
+          "d->a",
+          "c->e",
+          "g->l",
+          "h->i",
+          "g,h->l"
+        ]
+      ],
+      "expected": [
+        "b,c,d,f,g,j,k"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(2^n * f * n)",
+  "reference_space_complexity": "O(2^n)",
+  "optimal_approach": "Attributes that never appear on a right side must be in every key, and attributes that appear only on right sides can never be in a key, which shrinks the search. Enumerate candidate sets in order of increasing size (bitmasks or combinations), skip any set containing an already found key (it would not be minimal), and keep the sets whose closure covers all attributes.",
+  "common_mistakes": [
+    "Returning superkeys that are not minimal.",
+    "Stopping after the first key found: a relation can have several keys of different sizes (e.g. {city,street} and {street,zip}).",
+    "Checking minimality only against keys of the same size.",
+    "Forgetting that an attribute can be part of a key even if it appears on a right side (cyclic dependencies)."
+  ],
+  "hints": [
+    "Which attributes must belong to every key?",
+    "Enumerate by increasing size and prune supersets of found keys."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "db_candidate_keys"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Normalization"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

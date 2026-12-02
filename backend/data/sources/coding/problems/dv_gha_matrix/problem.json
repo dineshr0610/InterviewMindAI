@@ -1,0 +1,234 @@
+{
+  "id": "dv_gha_matrix",
+  "title": "Expand a GitHub Actions Job Matrix",
+  "kind": "function",
+  "statement": "Before adding a new runner image you want to know exactly which jobs a `strategy.matrix` produces. Implement GitHub Actions' documented matrix expansion (`matrix` is the parsed YAML object; nothing is run).\n\n1. **Product.** Every key other than `include` and `exclude` maps to a list of scalar values. The base combinations are the cartesian product of these lists, with keys in the given order and the **first key varying slowest**. If there are no such keys there are no base combinations; if any list is empty there are none either.\n2. **exclude** (applied first): remove every base combination for which some exclude entry matches - every key/value of the entry is present and equal in the combination (partial entries are allowed).\n3. **include** (processed in order, after exclusion): for each entry, look at every remaining base combination. The entry can be added to a combination if it does not change any of the combination's **original** matrix values (keys that are not original matrix keys never block, and values added by earlier include entries may be overwritten). Add the entry's key/values to every combination where it can be added. If it can be added to none, it becomes a new, separate combination (new combinations are not considered by later include entries).\n\nReturn each combination as `key=value` pairs sorted by key and joined by `,` - the base combinations in product order, followed by the new combinations from include in order. Values are strings, integers or booleans (`true`/`false`).",
+  "input_format": "matrix: JSON object.",
+  "output_format": "list of strings, one per job.",
+  "constraints": "At most 6 matrix keys, product size <= 256, at most 50 include/exclude entries; keys and string values contain no `,` or `=`; all values used for one key (in the lists, include and exclude) have the same type.",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 25,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "config_processing",
+  "topics": ["config_processing", "backtracking", "hashing"],
+  "signature": {
+    "function": "expand_matrix",
+    "params": [
+      {
+        "name": "matrix",
+        "type": "json"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": ["python", "javascript", "typescript"],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        {
+          "os": ["ubuntu", "windows"],
+          "node": [18, 20],
+          "exclude": [
+            {
+              "os": "windows",
+              "node": 18
+            }
+          ],
+          "include": [
+            {
+              "experimental": false
+            },
+            {
+              "node": 20,
+              "experimental": true
+            },
+            {
+              "os": "macos",
+              "node": 20
+            }
+          ]
+        }
+      ],
+      "expected": ["experimental=false,node=18,os=ubuntu", "experimental=true,node=20,os=ubuntu", "experimental=true,node=20,os=windows", "node=20,os=macos"],
+      "explanation": "The product has 4 jobs; windows/18 is excluded. `experimental: false` is added everywhere, then overwritten with true for node 20 jobs. macos is not an original os value, so it becomes an extra job."
+    },
+    {
+      "args": [
+        {
+          "include": [
+            {
+              "target": "x86_64"
+            },
+            {
+              "target": "aarch64",
+              "cross": true
+            }
+          ]
+        }
+      ],
+      "expected": ["target=x86_64", "cross=true,target=aarch64"],
+      "explanation": "Without matrix keys each include entry is its own job."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        {}
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        {
+          "py": ["3.11"],
+          "db": []
+        }
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        {
+          "a": [1, 2],
+          "b": ["x", "y"],
+          "c": [true, false]
+        }
+      ],
+      "expected": ["a=1,b=x,c=true", "a=1,b=x,c=false", "a=1,b=y,c=true", "a=1,b=y,c=false", "a=2,b=x,c=true", "a=2,b=x,c=false", "a=2,b=y,c=true", "a=2,b=y,c=false"]
+    },
+    {
+      "args": [
+        {
+          "a": [1, 2],
+          "b": ["x", "y"],
+          "exclude": [
+            {
+              "a": 1
+            },
+            {
+              "b": "y",
+              "a": 2
+            },
+            {
+              "zzz": 1
+            }
+          ]
+        }
+      ],
+      "expected": ["a=2,b=x"]
+    },
+    {
+      "args": [
+        {
+          "fruit": ["kiwi", "plum"],
+          "pet": ["fish", "owl"],
+          "include": [
+            {
+              "hue": "red"
+            },
+            {
+              "hue": "blue",
+              "pet": "fish"
+            },
+            {
+              "fruit": "kiwi",
+              "size": 3
+            },
+            {
+              "fruit": "lime"
+            },
+            {
+              "fruit": "lime",
+              "pet": "fish"
+            },
+            {
+              "pet": "owl",
+              "hue": "gold",
+              "fruit": "plum"
+            }
+          ]
+        }
+      ],
+      "expected": ["fruit=kiwi,hue=blue,pet=fish,size=3", "fruit=kiwi,hue=red,pet=owl,size=3", "fruit=plum,hue=blue,pet=fish", "fruit=plum,hue=gold,pet=owl", "fruit=lime", "fruit=lime,pet=fish"]
+    },
+    {
+      "args": [
+        {
+          "v": [1, 1],
+          "include": [
+            {
+              "v": 1,
+              "tag": "dup"
+            }
+          ]
+        }
+      ],
+      "expected": ["tag=dup,v=1", "tag=dup,v=1"]
+    },
+    {
+      "args": [
+        {
+          "os": ["linux"],
+          "exclude": [
+            {
+              "os": "linux"
+            }
+          ],
+          "include": [
+            {
+              "os": "linux",
+              "arch": "arm"
+            }
+          ]
+        }
+      ],
+      "expected": ["arch=arm,os=linux"]
+    },
+    {
+      "args": [
+        {
+          "k": ["a", "b", "c"],
+          "include": [
+            {
+              "k": "b",
+              "x": 1
+            },
+            {
+              "k": "b",
+              "x": 2
+            },
+            {
+              "x": 9
+            },
+            {
+              "k": "c",
+              "k2": "z"
+            }
+          ]
+        }
+      ],
+      "expected": ["k=a,x=9", "k=b,x=9", "k=c,k2=z,x=9"]
+    }
+  ],
+  "reference_time_complexity": "O(P * (I + E) * K) for P combinations, I includes, E excludes and K keys",
+  "reference_space_complexity": "O(P * K)",
+  "optimal_approach": "Build the product iteratively, filter it with the exclude entries, then process include entries against the original values of each surviving base combination (keep originals separate from added keys so added keys can be overwritten but originals never are). Collect unmatched include entries as standalone combinations and render each combination with sorted keys.",
+  "common_mistakes": ["Applying include before exclude.", "Letting an include entry overwrite an original matrix value instead of creating a new combination.", "Blocking an include because it conflicts with a value added by an earlier include.", "Matching later include entries against combinations created by earlier includes.", "Rendering booleans as True/False or in the wrong product order."],
+  "hints": ["Remember which keys were original matrix keys for each combination."],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "dv_gha_matrix"
+  },
+  "version": "1.0.0",
+  "skills": ["GitHub Actions", "CI/CD"],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

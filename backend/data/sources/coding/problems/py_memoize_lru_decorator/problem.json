@@ -1,0 +1,484 @@
+{
+  "id": "py_memoize_lru_decorator",
+  "title": "Memoize Decorator With LRU Eviction",
+  "kind": "function",
+  "statement": "Implement a caching decorator factory `memoize(maxsize)` for pure, expensive functions — without using\n`functools.lru_cache` or `functools.cache` (their keying rules differ from the ones below).\n\nRules:\n\n- `maxsize` is a positive integer or `None` (unbounded). Any other value (0, negatives) makes `memoize` raise `ValueError`.\n- The cache key is the positional arguments plus the keyword arguments, where **keyword order does not matter**:\n  `f(1, y=2, scale=3)` and `f(1, scale=3, y=2)` share an entry. Passing a value positionally or by keyword gives\n  different keys (no signature binding is required).\n- If any argument (positional or keyword value) is **unhashable**, the call bypasses the cache: the function runs and\n  nothing is stored. Such calls count as `bypass`, not as hits or misses.\n- On a miss the function runs; if it **raises**, the exception propagates and nothing is cached (the miss is still counted).\n- When storing a new entry would exceed `maxsize`, evict the **least recently used** entry. A hit makes an entry the most\n  recently used.\n- The wrapper keeps the original `__name__`/`__doc__` (`functools.wraps`) and exposes\n  `cache_info()` returning a dict `{\"hits\": int, \"misses\": int, \"bypass\": int, \"size\": int}` and `cache_clear()`\n  which empties the cache and resets all counters.\n\nThe hidden checker decorates `cost(x, y=0, scale=1)` (it returns `(x + y) * scale`, where a list `x` is summed first,\nand raises `KeyError` when `x == 13`). Each op is either `\"f <args...>\"` (tokens are JSON values, `name=value` tokens are\nkeyword arguments; records `v=<result>` or `error`), `\"info\"` (records `h,m,b,s` counters), `\"clear\"`, `\"runs\"`\n(how many times the body executed) or `\"name\"`.\n",
+  "description": null,
+  "input_format": "maxsize: integer passed to memoize (the checker passes None when maxsize == -1); ops: list of operation strings",
+  "output_format": "list of observation strings, or [\"ValueError\"] when memoize rejects maxsize",
+  "constraints": "-3 <= maxsize <= 100 (-1 stands for None); 0 <= len(ops) <= 300; integers in calls fit in 32 bits",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "python",
+  "topics": [
+    "python",
+    "caching",
+    "hashing"
+  ],
+  "signature": {
+    "function": "run_memo",
+    "params": [
+      {
+        "name": "maxsize",
+        "type": "int"
+      },
+      {
+        "name": "ops",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "python"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        2,
+        [
+          "f 1",
+          "f 1",
+          "f 2 y=3",
+          "f 1",
+          "f 5",
+          "f 2 y=3",
+          "info",
+          "runs"
+        ]
+      ],
+      "expected": [
+        "v=1",
+        "v=1",
+        "v=5",
+        "v=1",
+        "v=5",
+        "v=5",
+        "h=2,m=4,b=0,s=2",
+        "runs=4"
+      ],
+      "explanation": "1 misses then hits. f(2, y=3) misses. f(1) hits and becomes most recent, so storing f(5) evicts f(2, y=3), which then misses again: 2 hits, 4 misses, size 2, 4 body runs."
+    },
+    {
+      "args": [
+        -1,
+        [
+          "f 1 y=2 scale=3",
+          "f 1 scale=3 y=2",
+          "f [1,2]",
+          "f [1,2]",
+          "f 13",
+          "f 13",
+          "info",
+          "name"
+        ]
+      ],
+      "expected": [
+        "v=9",
+        "v=9",
+        "v=3",
+        "v=3",
+        "error",
+        "error",
+        "h=1,m=3,b=2,s=1",
+        "cost|Compute a cost."
+      ],
+      "explanation": "maxsize None. Keyword order does not matter (one hit). Lists are unhashable and bypass the cache twice. The KeyError from x == 13 is not cached, so both calls miss."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        0,
+        [
+          "f 1"
+        ]
+      ],
+      "expected": [
+        "ValueError"
+      ]
+    },
+    {
+      "args": [
+        -3,
+        [
+          "info"
+        ]
+      ],
+      "expected": [
+        "ValueError"
+      ]
+    },
+    {
+      "args": [
+        1,
+        [
+          "f 1",
+          "f 2",
+          "f 1",
+          "f 1",
+          "info",
+          "clear",
+          "info",
+          "f 1",
+          "info",
+          "runs"
+        ]
+      ],
+      "expected": [
+        "v=1",
+        "v=2",
+        "v=1",
+        "v=1",
+        "h=1,m=3,b=0,s=1",
+        "cleared",
+        "h=0,m=0,b=0,s=0",
+        "v=1",
+        "h=0,m=1,b=0,s=1",
+        "runs=4"
+      ]
+    },
+    {
+      "args": [
+        3,
+        [
+          "f 1",
+          "f 2",
+          "f 3",
+          "f 1",
+          "f 4",
+          "f 2",
+          "f 3",
+          "f 1",
+          "info"
+        ]
+      ],
+      "expected": [
+        "v=1",
+        "v=2",
+        "v=3",
+        "v=1",
+        "v=4",
+        "v=2",
+        "v=3",
+        "v=1",
+        "h=1,m=7,b=0,s=3"
+      ]
+    },
+    {
+      "args": [
+        2,
+        [
+          "f 1 2",
+          "f 1 y=2",
+          "f x=1 y=2",
+          "f y=2 x=1",
+          "info",
+          "runs"
+        ]
+      ],
+      "expected": [
+        "v=3",
+        "v=3",
+        "v=3",
+        "v=3",
+        "h=1,m=3,b=0,s=2",
+        "runs=3"
+      ]
+    },
+    {
+      "args": [
+        5,
+        []
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        2,
+        [
+          "f 1 scale=[2]",
+          "f 1 scale=[2]",
+          "f 0 y=0",
+          "f 0",
+          "info"
+        ]
+      ],
+      "expected": [
+        "v=[2]",
+        "v=[2]",
+        "v=0",
+        "v=0",
+        "h=0,m=2,b=2,s=2"
+      ]
+    },
+    {
+      "args": [
+        100,
+        [
+          "f 0",
+          "f 1",
+          "f 2",
+          "f 3",
+          "f 4",
+          "f 5",
+          "f 6",
+          "f 0",
+          "f 1",
+          "f 2",
+          "f 3",
+          "f 4",
+          "f 5",
+          "f 6",
+          "f 0",
+          "f 1",
+          "f 2",
+          "f 3",
+          "f 4",
+          "f 5",
+          "f 6",
+          "f 0",
+          "f 1",
+          "f 2",
+          "f 3",
+          "f 4",
+          "f 5",
+          "f 6",
+          "f 0",
+          "f 1",
+          "f 2",
+          "f 3",
+          "f 4",
+          "f 5",
+          "f 6",
+          "f 0",
+          "f 1",
+          "f 2",
+          "f 3",
+          "f 4",
+          "f 5",
+          "f 6",
+          "f 0",
+          "f 1",
+          "f 2",
+          "f 3",
+          "f 4",
+          "f 5",
+          "f 6",
+          "f 0",
+          "f 1",
+          "f 2",
+          "f 3",
+          "f 4",
+          "f 5",
+          "f 6",
+          "f 0",
+          "f 1",
+          "f 2",
+          "f 3",
+          "info",
+          "runs"
+        ]
+      ],
+      "expected": [
+        "v=0",
+        "v=1",
+        "v=2",
+        "v=3",
+        "v=4",
+        "v=5",
+        "v=6",
+        "v=0",
+        "v=1",
+        "v=2",
+        "v=3",
+        "v=4",
+        "v=5",
+        "v=6",
+        "v=0",
+        "v=1",
+        "v=2",
+        "v=3",
+        "v=4",
+        "v=5",
+        "v=6",
+        "v=0",
+        "v=1",
+        "v=2",
+        "v=3",
+        "v=4",
+        "v=5",
+        "v=6",
+        "v=0",
+        "v=1",
+        "v=2",
+        "v=3",
+        "v=4",
+        "v=5",
+        "v=6",
+        "v=0",
+        "v=1",
+        "v=2",
+        "v=3",
+        "v=4",
+        "v=5",
+        "v=6",
+        "v=0",
+        "v=1",
+        "v=2",
+        "v=3",
+        "v=4",
+        "v=5",
+        "v=6",
+        "v=0",
+        "v=1",
+        "v=2",
+        "v=3",
+        "v=4",
+        "v=5",
+        "v=6",
+        "v=0",
+        "v=1",
+        "v=2",
+        "v=3",
+        "h=53,m=7,b=0,s=7",
+        "runs=7"
+      ]
+    },
+    {
+      "args": [
+        4,
+        [
+          "f 0",
+          "f 1",
+          "f 2",
+          "f 3",
+          "f 4",
+          "f 5",
+          "f 0",
+          "f 1",
+          "f 2",
+          "f 3",
+          "f 4",
+          "f 5",
+          "f 0",
+          "f 1",
+          "f 2",
+          "f 3",
+          "f 4",
+          "f 5",
+          "f 0",
+          "f 1",
+          "f 2",
+          "f 3",
+          "f 4",
+          "f 5",
+          "f 0",
+          "f 1",
+          "f 2",
+          "f 3",
+          "f 4",
+          "f 5",
+          "f 0",
+          "f 1",
+          "f 2",
+          "f 3",
+          "f 4",
+          "f 5",
+          "f 0",
+          "f 1",
+          "f 2",
+          "f 3",
+          "info",
+          "runs",
+          "name"
+        ]
+      ],
+      "expected": [
+        "v=0",
+        "v=1",
+        "v=2",
+        "v=3",
+        "v=4",
+        "v=5",
+        "v=0",
+        "v=1",
+        "v=2",
+        "v=3",
+        "v=4",
+        "v=5",
+        "v=0",
+        "v=1",
+        "v=2",
+        "v=3",
+        "v=4",
+        "v=5",
+        "v=0",
+        "v=1",
+        "v=2",
+        "v=3",
+        "v=4",
+        "v=5",
+        "v=0",
+        "v=1",
+        "v=2",
+        "v=3",
+        "v=4",
+        "v=5",
+        "v=0",
+        "v=1",
+        "v=2",
+        "v=3",
+        "v=4",
+        "v=5",
+        "v=0",
+        "v=1",
+        "v=2",
+        "v=3",
+        "h=0,m=40,b=0,s=4",
+        "runs=40",
+        "cost|Compute a cost."
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(1) average per call",
+  "reference_space_complexity": "O(maxsize)",
+  "optimal_approach": "Build the key as (args, frozenset-free sorted tuple of kwargs items) so keyword order is irrelevant; test hashability with hash() inside try/except TypeError and bypass the cache when it fails. Keep entries in an OrderedDict (or dict with delete/re-insert) so a hit moves the key to the end and eviction pops the first item. Count hits/misses/bypasses in closure state and expose cache_info/cache_clear as attributes on the functools.wraps wrapper.",
+  "common_mistakes": [
+    "Using the raw kwargs dict order in the key, so f(y=1, s=2) and f(s=2, y=1) miss.",
+    "Crashing with TypeError on unhashable arguments instead of bypassing the cache.",
+    "Caching exceptions or storing a placeholder when the function raises.",
+    "Evicting the oldest inserted entry instead of the least recently used one (hits must refresh recency).",
+    "Accepting maxsize=0 or negative values."
+  ],
+  "hints": [
+    "sorted(kwargs.items()) gives an order-independent keyword part of the key.",
+    "collections.OrderedDict.move_to_end and popitem(last=False) implement LRU in O(1)."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "py_memoize_lru_decorator"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Python",
+    "Caching"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "python": "import functools\nfrom collections import OrderedDict\n\n\ndef memoize(maxsize=128):\n    \"\"\"Return an LRU-caching decorator (see the statement for the exact rules).\"\"\"\n    pass\n"
+  },
+  "drivers": {
+    "python": "import json as _json\n\n\ndef run_memo(maxsize, ops):\n    size = None if maxsize == -1 else maxsize\n    try:\n        deco = memoize(size)\n    except ValueError:\n        return [\"ValueError\"]\n    runs = []\n\n    def cost(x, y=0, scale=1):\n        \"\"\"Compute a cost.\"\"\"\n        runs.append(1)\n        if x == 13:\n            raise KeyError(\"unlucky\")\n        base = sum(x) if isinstance(x, list) else x\n        return (base + y) * scale\n\n    f = deco(cost)\n    out = []\n    for op in ops:\n        parts = op.split()\n        if parts[0] == \"f\":\n            args, kwargs = [], {}\n            for tok in parts[1:]:\n                if \"=\" in tok:\n                    k, v = tok.split(\"=\", 1)\n                    kwargs[k] = _json.loads(v)\n                else:\n                    args.append(_json.loads(tok))\n            try:\n                out.append(\"v=%s\" % f(*args, **kwargs))\n            except KeyError:\n                out.append(\"error\")\n        elif parts[0] == \"info\":\n            i = f.cache_info()\n            out.append(\"h=%d,m=%d,b=%d,s=%d\" % (i[\"hits\"], i[\"misses\"], i[\"bypass\"], i[\"size\"]))\n        elif parts[0] == \"clear\":\n            f.cache_clear()\n            out.append(\"cleared\")\n        elif parts[0] == \"runs\":\n            out.append(\"runs=%d\" % len(runs))\n        elif parts[0] == \"name\":\n            out.append(f.__name__ + \"|\" + str(f.__doc__))\n    return out\n"
+  }
+}

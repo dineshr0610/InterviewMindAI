@@ -1,0 +1,165 @@
+{
+  "id": "py_testing_spy_patch",
+  "title": "Minimal Test Spy and patch() Context Manager",
+  "kind": "function",
+  "statement": "Rule for this exercise: write your own spy and patch helpers (do not import `unittest` or\n`unittest.mock`):\n\n`Spy(target=None, *, returns=None, side_effect=None)` is a callable test double:\n\n- Every call is recorded — **even when it raises** — as a tuple `(args, kwargs)` in the list `spy.calls`\n  (`args` a tuple, `kwargs` a dict); `spy.call_count` is the number of calls.\n- Result of a call, in priority order:\n  1. `side_effect` is an exception **class or instance** → raise it;\n  2. `side_effect` is a list → each call consumes the next item: an exception instance is raised, any other value is\n     returned; when the list is exhausted raise `AssertionError(\"side_effect exhausted\")`;\n  3. `side_effect` is another callable → return `side_effect(*args, **kwargs)`;\n  4. `target` is given → return `target(*args, **kwargs)` (a spy that wraps the real function);\n  5. otherwise return `returns`.\n- `assert_called_with(*args, **kwargs)` checks the **last** call; `assert_called_once_with(...)` additionally requires\n  exactly one call; `assert_any_call(...)` checks any call; `assert_not_called()`. On failure each raises\n  `AssertionError` (also when there were no calls).\n- `reset()` clears the recorded calls and restarts a `side_effect` list from its first item.\n\n`patch(obj, name, replacement)` is a context manager that sets attribute `name` of `obj` to `replacement`, yields the\nreplacement, and afterwards **restores** the original value — even if the block raises — or deletes the attribute if\nit did not exist before.\n\nThe hidden checker runs named scenarios against your helpers and records what it observes.\n",
+  "description": null,
+  "input_format": "scenario: scenario name",
+  "output_format": "list of observation strings",
+  "constraints": "scenarios make at most 100 calls",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 35,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "testing",
+  "topics": [
+    "testing",
+    "python",
+    "oop"
+  ],
+  "signature": {
+    "function": "run_scenario",
+    "params": [
+      {
+        "name": "scenario",
+        "type": "string"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "python"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "returns"
+      ],
+      "expected": [
+        "call -> 42",
+        "call -> 42",
+        "count 2",
+        "calls [((1,), {'b': 2}), ((), {})]",
+        "last -> None",
+        "last-wrong -> AssertionError",
+        "any -> None",
+        "once -> AssertionError"
+      ],
+      "explanation": "Both calls return 42 and are recorded with their args and kwargs. The last call had no arguments, so checking it against (1, b=2) fails while assert_any_call finds it; there were two calls, so assert_called_once_with fails."
+    },
+    {
+      "args": [
+        "patch"
+      ],
+      "expected": [
+        "same True",
+        "send -> 'stubbed'",
+        "restored -> 'sent:b@x.io:bye'",
+        "spy saw -> None",
+        "inside test@x.io",
+        "after error noreply@example.com",
+        "temp t-1",
+        "has trace_id False"
+      ],
+      "explanation": "Inside the block the instance method is replaced by the spy; afterwards the real method is back. A class attribute is restored even though the block raised, and an attribute that did not exist is removed again."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "never"
+      ],
+      "expected": [
+        "not_called -> None",
+        "called_with -> AssertionError",
+        "any -> AssertionError",
+        "call -> None",
+        "not_called -> AssertionError",
+        "once -> None"
+      ]
+    },
+    {
+      "args": [
+        "side_effects"
+      ],
+      "expected": [
+        "call -> 1",
+        "call -> raised ValueError",
+        "call -> 'three'",
+        "call -> AssertionError",
+        "count 4",
+        "after reset -> 1",
+        "count 1"
+      ]
+    },
+    {
+      "args": [
+        "exception_class"
+      ],
+      "expected": [
+        "call -> raised TimeoutError",
+        "call2 -> raised KeyError",
+        "recorded 1 1"
+      ]
+    },
+    {
+      "args": [
+        "callable"
+      ],
+      "expected": [
+        "call -> 42",
+        "wrap -> 'HI'",
+        "wrap-last -> None"
+      ]
+    },
+    {
+      "args": [
+        "many"
+      ],
+      "expected": [
+        "count 100",
+        "last -> None",
+        "any -> None",
+        "any-missing -> AssertionError",
+        "kw-mismatch -> AssertionError"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(1) per call, O(calls) for assert_any_call",
+  "reference_space_complexity": "O(calls)",
+  "optimal_approach": "Implement __call__ to append (args, kwargs) first, then resolve the behaviour in the documented order: isinstance(side_effect, BaseException) or (isinstance(side_effect, type) and issubclass(side_effect, BaseException)) -> raise; list -> index into it with a cursor; callable -> delegate; target -> delegate; else returns. The assertion helpers compare stored (args, kwargs) tuples. patch is a @contextmanager that remembers whether the attribute existed (hasattr / a sentinel from getattr) and restores or deletes it in a finally block.",
+  "common_mistakes": [
+    "Recording the call only after a successful return, so raising calls are missing.",
+    "Treating an exception class as an ordinary callable and calling it instead of raising.",
+    "Restoring the attribute only on success (no finally).",
+    "Setting the attribute back to None instead of deleting it when it did not exist.",
+    "assert_called_with checking the first call instead of the last one."
+  ],
+  "hints": [
+    "contextlib.contextmanager plus try/finally around `yield` restores state on errors."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "py_testing_spy_patch"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Python",
+    "Testing"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "python": "import contextlib\n\n\nclass Spy:\n    def __init__(self, target=None, *, returns=None, side_effect=None):\n        self.calls = []\n\n    def __call__(self, *args, **kwargs):\n        pass\n\n    @property\n    def call_count(self):\n        return len(self.calls)\n\n    def assert_called_with(self, *args, **kwargs):\n        pass\n\n    def assert_called_once_with(self, *args, **kwargs):\n        pass\n\n    def assert_any_call(self, *args, **kwargs):\n        pass\n\n    def assert_not_called(self):\n        pass\n\n    def reset(self):\n        pass\n\n\n@contextlib.contextmanager\ndef patch(obj, name, replacement):\n    yield replacement\n"
+  },
+  "drivers": {
+    "python": "class _Mailer:\n    sender = \"noreply@example.com\"\n\n    def send(self, to, subject, urgent=False):\n        return \"sent:%s:%s\" % (to, subject)\n\n\ndef _try(out, label, fn, *a, **k):\n    try:\n        result = fn(*a, **k)\n        out.append(\"%s -> %r\" % (label, result))\n    except AssertionError:\n        out.append(label + \" -> AssertionError\")\n    except Exception as exc:\n        out.append(\"%s -> raised %s\" % (label, type(exc).__name__))\n\n\ndef run_scenario(scenario):\n    out = []\n    if scenario == \"returns\":\n        s = Spy(returns=42)\n        _try(out, \"call\", s, 1, b=2)\n        _try(out, \"call\", s)\n        out.append(\"count %d\" % s.call_count)\n        out.append(\"calls %r\" % (s.calls,))\n        _try(out, \"last\", s.assert_called_with)\n        _try(out, \"last-wrong\", s.assert_called_with, 1, b=2)\n        _try(out, \"any\", s.assert_any_call, 1, b=2)\n        _try(out, \"once\", s.assert_called_once_with)\n    elif scenario == \"never\":\n        s = Spy()\n        _try(out, \"not_called\", s.assert_not_called)\n        _try(out, \"called_with\", s.assert_called_with)\n        _try(out, \"any\", s.assert_any_call)\n        _try(out, \"call\", s, \"x\")\n        _try(out, \"not_called\", s.assert_not_called)\n        _try(out, \"once\", s.assert_called_once_with, \"x\")\n    elif scenario == \"side_effects\":\n        s = Spy(side_effect=[1, ValueError(\"bad\"), \"three\"])\n        for _ in range(4):\n            _try(out, \"call\", s, \"q\")\n        out.append(\"count %d\" % s.call_count)\n        s.reset()\n        _try(out, \"after reset\", s, \"r\")\n        out.append(\"count %d\" % s.call_count)\n    elif scenario == \"exception_class\":\n        s = Spy(side_effect=TimeoutError, returns=\"never\")\n        _try(out, \"call\", s, 5)\n        s2 = Spy(side_effect=KeyError(\"k\"))\n        _try(out, \"call2\", s2)\n        out.append(\"recorded %d %d\" % (s.call_count, s2.call_count))\n    elif scenario == \"callable\":\n        s = Spy(side_effect=lambda a, b=0: a * 10 + b, returns=\"ignored\")\n        _try(out, \"call\", s, 4, b=2)\n        w = Spy(target=lambda x: x.upper())\n        _try(out, \"wrap\", w, \"hi\")\n        _try(out, \"wrap-last\", w.assert_called_once_with, \"hi\")\n    elif scenario == \"patch\":\n        m = _Mailer()\n        spy = Spy(returns=\"stubbed\")\n        with patch(m, \"send\", spy) as p:\n            out.append(\"same %s\" % (p is spy))\n            _try(out, \"send\", m.send, \"a@x.io\", \"hello\", urgent=True)\n        _try(out, \"restored\", m.send, \"b@x.io\", \"bye\")\n        _try(out, \"spy saw\", spy.assert_called_once_with, \"a@x.io\", \"hello\", urgent=True)\n        try:\n            with patch(_Mailer, \"sender\", \"test@x.io\"):\n                out.append(\"inside \" + m.sender)\n                raise RuntimeError(\"boom\")\n        except RuntimeError:\n            out.append(\"after error \" + m.sender)\n        with patch(m, \"trace_id\", \"t-1\"):\n            out.append(\"temp \" + m.trace_id)\n        out.append(\"has trace_id %s\" % hasattr(m, \"trace_id\"))\n    elif scenario == \"many\":\n        s = Spy(target=abs)\n        for i in range(-50, 50):\n            s(i)\n        out.append(\"count %d\" % s.call_count)\n        _try(out, \"last\", s.assert_called_with, 49)\n        _try(out, \"any\", s.assert_any_call, -50)\n        _try(out, \"any-missing\", s.assert_any_call, 50)\n        _try(out, \"kw-mismatch\", s.assert_any_call, -50, extra=1)\n    return out\n"
+  }
+}

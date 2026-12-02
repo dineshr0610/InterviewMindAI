@@ -1,0 +1,481 @@
+{
+  "id": "py_debug_late_binding",
+  "title": "Debug: Late-Binding Closures in Validation Rules",
+  "kind": "function",
+  "statement": "A form-validation module builds one checking function per rule in a loop. Every rule seems to check the **last** field\nonly, and the event handlers all report the wrong index. The starter code is the current implementation; **find and\nfix the bugs**.\n\nIntended behaviour:\n\n- `make_validators(rules)` takes a list of `(field, low, high)` rules and returns a list of functions, one per rule in\n  the same order. The function for a rule takes a record (dict) and returns `True` when `record[field]` exists, is a\n  number (int or float, not bool) and lies in `[low, high]`, else `False`.\n- `failed_fields(record, rules)` returns the fields (in rule order) whose validator returns `False`.\n- `make_handlers(names)` returns a dict mapping each name to a function `handler(payload)` that returns\n  `\"<name>#<index>:<payload>\"`, where `index` is the position of the name in `names`.\n- `make_scalers(factors)` returns a list of functions; the i-th multiplies its argument by `factors[i]`.\n",
+  "description": null,
+  "input_format": "record: object; rules: list of [field, low, high]; names: list of strings; factors: list of numbers",
+  "output_format": "object {\"failed\": list, \"handlers\": list of strings (each handler called with payload 'p'), \"scaled\": list (each scaler applied to 10)}",
+  "constraints": "0 <= len(rules), len(names), len(factors) <= 100",
+  "difficulty": "easy",
+  "interview_level": "intermediate",
+  "estimated_minutes": 15,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "python",
+  "topics": [
+    "python",
+    "functional"
+  ],
+  "signature": {
+    "function": "run_rules",
+    "params": [
+      {
+        "name": "record",
+        "type": "json"
+      },
+      {
+        "name": "rules",
+        "type": "json"
+      },
+      {
+        "name": "names",
+        "type": "string[]"
+      },
+      {
+        "name": "factors",
+        "type": "json"
+      }
+    ],
+    "returns": "json"
+  },
+  "languages": [
+    "python"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        {
+          "age": 34,
+          "score": 120
+        },
+        [
+          [
+            "age",
+            18,
+            99
+          ],
+          [
+            "score",
+            0,
+            100
+          ]
+        ],
+        [
+          "save",
+          "cancel"
+        ],
+        [
+          2,
+          3
+        ]
+      ],
+      "expected": {
+        "failed": [
+          "score"
+        ],
+        "handlers": [
+          "save#0:p",
+          "cancel#1:p"
+        ],
+        "scaled": [
+          20,
+          30
+        ]
+      },
+      "explanation": "Only score is out of range. Each handler reports its own name and index, and each scaler its own factor."
+    },
+    {
+      "args": [
+        {
+          "age": 17
+        },
+        [
+          [
+            "age",
+            18,
+            99
+          ],
+          [
+            "height",
+            100,
+            250
+          ]
+        ],
+        [
+          "only"
+        ],
+        []
+      ],
+      "expected": {
+        "failed": [
+          "age",
+          "height"
+        ],
+        "handlers": [
+          "only#0:p"
+        ],
+        "scaled": []
+      },
+      "explanation": "age is too low and height is missing."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        {},
+        [],
+        [],
+        []
+      ],
+      "expected": {
+        "failed": [],
+        "handlers": [],
+        "scaled": []
+      }
+    },
+    {
+      "args": [
+        {
+          "a": true,
+          "b": 5.5,
+          "c": "7"
+        },
+        [
+          [
+            "a",
+            0,
+            1
+          ],
+          [
+            "b",
+            5,
+            6
+          ],
+          [
+            "c",
+            0,
+            10
+          ]
+        ],
+        [
+          "x",
+          "y",
+          "z"
+        ],
+        [
+          0,
+          -1,
+          0.5
+        ]
+      ],
+      "expected": {
+        "failed": [
+          "a",
+          "c"
+        ],
+        "handlers": [
+          "x#0:p",
+          "y#1:p",
+          "z#2:p"
+        ],
+        "scaled": [
+          0,
+          -10,
+          5.0
+        ]
+      }
+    },
+    {
+      "args": [
+        {
+          "t": 0
+        },
+        [
+          [
+            "t",
+            0,
+            0
+          ],
+          [
+            "t",
+            1,
+            2
+          ],
+          [
+            "t",
+            -1,
+            0
+          ]
+        ],
+        [
+          "a",
+          "b",
+          "a2"
+        ],
+        [
+          1
+        ]
+      ],
+      "expected": {
+        "failed": [
+          "t"
+        ],
+        "handlers": [
+          "a#0:p",
+          "b#1:p",
+          "a2#2:p"
+        ],
+        "scaled": [
+          10
+        ]
+      }
+    },
+    {
+      "args": [
+        {
+          "x0": 0,
+          "x1": 1,
+          "x2": 2,
+          "x3": 3,
+          "x4": 4,
+          "x5": 5,
+          "x6": 6,
+          "x7": 7,
+          "x8": 8,
+          "x9": 9,
+          "x10": 10,
+          "x11": 11,
+          "x12": 12,
+          "x13": 13,
+          "x14": 14,
+          "x15": 15,
+          "x16": 16,
+          "x17": 17,
+          "x18": 18,
+          "x19": 19
+        },
+        [
+          [
+            "x0",
+            0,
+            10
+          ],
+          [
+            "x1",
+            0,
+            10
+          ],
+          [
+            "x2",
+            0,
+            10
+          ],
+          [
+            "x3",
+            0,
+            10
+          ],
+          [
+            "x4",
+            0,
+            10
+          ],
+          [
+            "x5",
+            0,
+            10
+          ],
+          [
+            "x6",
+            0,
+            10
+          ],
+          [
+            "x7",
+            0,
+            10
+          ],
+          [
+            "x8",
+            0,
+            10
+          ],
+          [
+            "x9",
+            0,
+            10
+          ],
+          [
+            "x10",
+            0,
+            10
+          ],
+          [
+            "x11",
+            0,
+            10
+          ],
+          [
+            "x12",
+            0,
+            10
+          ],
+          [
+            "x13",
+            0,
+            10
+          ],
+          [
+            "x14",
+            0,
+            10
+          ],
+          [
+            "x15",
+            0,
+            10
+          ],
+          [
+            "x16",
+            0,
+            10
+          ],
+          [
+            "x17",
+            0,
+            10
+          ],
+          [
+            "x18",
+            0,
+            10
+          ],
+          [
+            "x19",
+            0,
+            10
+          ]
+        ],
+        [
+          "h0",
+          "h1",
+          "h2",
+          "h3",
+          "h4"
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4
+        ]
+      ],
+      "expected": {
+        "failed": [
+          "x11",
+          "x12",
+          "x13",
+          "x14",
+          "x15",
+          "x16",
+          "x17",
+          "x18",
+          "x19"
+        ],
+        "handlers": [
+          "h0#0:p",
+          "h1#1:p",
+          "h2#2:p",
+          "h3#3:p",
+          "h4#4:p"
+        ],
+        "scaled": [
+          0,
+          10,
+          20,
+          30,
+          40
+        ]
+      }
+    },
+    {
+      "args": [
+        {
+          "low": -5,
+          "high": 1000000000.0
+        },
+        [
+          [
+            "low",
+            -5,
+            -5
+          ],
+          [
+            "high",
+            0,
+            1000000000.0
+          ],
+          [
+            "mid",
+            0,
+            1
+          ]
+        ],
+        [
+          "näme"
+        ],
+        [
+          1.5
+        ]
+      ],
+      "expected": {
+        "failed": [
+          "mid"
+        ],
+        "handlers": [
+          "näme#0:p"
+        ],
+        "scaled": [
+          15.0
+        ]
+      }
+    }
+  ],
+  "reference_time_complexity": "O(r) per record",
+  "reference_space_complexity": "O(r)",
+  "optimal_approach": "Closures capture variables, not values: a lambda or def created in a loop looks up the loop variable when it is called, after the loop has finished. Bind the current values at creation time with default arguments (lambda rec, f=field, lo=low, hi=high: ...), functools.partial, or a small factory function that receives the values as parameters.",
+  "common_mistakes": [
+    "Fixing only one of the three loops.",
+    "Using default arguments but forgetting one of the captured variables (e.g. capturing field but not high).",
+    "Accepting booleans as numbers (True is an int).",
+    "Using record[field] and raising KeyError for missing fields instead of returning False."
+  ],
+  "hints": [
+    "What value does `field` have when the validator is finally called?"
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "py_debug_late_binding"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Python",
+    "Debugging"
+  ],
+  "exercise_type": "debugging",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "python": "def make_validators(rules):\n    validators = []\n    for field, low, high in rules:\n        validators.append(lambda record: isinstance(record.get(field), (int, float))\n                          and low <= record[field] <= high)\n    return validators\n\n\ndef failed_fields(record, rules):\n    checks = make_validators(rules)\n    return [rule[0] for rule, check in zip(rules, checks) if not check(record)]\n\n\ndef make_handlers(names):\n    handlers = {}\n    for index, name in enumerate(names):\n        def handler(payload):\n            return f\"{name}#{index}:{payload}\"\n        handlers[name] = handler\n    return handlers\n\n\ndef make_scalers(factors):\n    return [lambda x: x * f for f in factors]\n"
+  },
+  "drivers": {
+    "python": "def run_rules(record, rules, names, factors):\n    handlers = make_handlers(names)\n    return {\"failed\": failed_fields(record, [tuple(r) for r in rules]),\n            \"handlers\": [handlers[n](\"p\") for n in names],\n            \"scaled\": [s(10) for s in make_scalers(factors)]}\n"
+  }
+}

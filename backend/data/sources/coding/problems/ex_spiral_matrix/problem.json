@@ -1,0 +1,187 @@
+{
+  "id": "ex_spiral_matrix",
+  "title": "Spiral Matrix",
+  "kind": "function",
+  "statement": "Return a `size` x `size` matrix filled with the numbers 1 to size*size in a clockwise spiral, starting at the top-left corner and moving right first.",
+  "input_format": "size: int",
+  "output_format": "int[][] (size rows of size numbers)",
+  "constraints": "0 <= size <= 100",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 20,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "matrices",
+  "topics": [
+    "matrices",
+    "simulation",
+    "arrays"
+  ],
+  "signature": {
+    "function": "spiral_matrix",
+    "params": [
+      {
+        "name": "size",
+        "type": "int"
+      }
+    ],
+    "returns": "int[][]"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        3
+      ],
+      "expected": [
+        [
+          1,
+          2,
+          3
+        ],
+        [
+          8,
+          9,
+          4
+        ],
+        [
+          7,
+          6,
+          5
+        ]
+      ],
+      "explanation": "Numbers 1..9 are placed clockwise from the top-left corner, spiralling inwards."
+    },
+    {
+      "args": [
+        2
+      ],
+      "expected": [
+        [
+          1,
+          2
+        ],
+        [
+          4,
+          3
+        ]
+      ],
+      "explanation": "Top row 1, 2, then down to 3 and left to 4."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        0
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        1
+      ],
+      "expected": [
+        [
+          1
+        ]
+      ]
+    },
+    {
+      "args": [
+        4
+      ],
+      "expected": [
+        [
+          1,
+          2,
+          3,
+          4
+        ],
+        [
+          12,
+          13,
+          14,
+          5
+        ],
+        [
+          11,
+          16,
+          15,
+          6
+        ],
+        [
+          10,
+          9,
+          8,
+          7
+        ]
+      ]
+    },
+    {
+      "args": [
+        5
+      ],
+      "expected": [
+        [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        [
+          16,
+          17,
+          18,
+          19,
+          6
+        ],
+        [
+          15,
+          24,
+          25,
+          20,
+          7
+        ],
+        [
+          14,
+          23,
+          22,
+          21,
+          8
+        ],
+        [
+          13,
+          12,
+          11,
+          10,
+          9
+        ]
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(n^2)",
+  "reference_space_complexity": "O(n^2)",
+  "optimal_approach": "Simulate the walk: keep a direction (right, down, left, up) and turn clockwise whenever the next cell is outside the grid or already filled. Alternatively shrink four boundaries (top, bottom, left, right) after filling each side. Every cell is written exactly once.",
+  "common_mistakes": [
+    "Overwriting the corner cells when switching direction",
+    "Mishandling odd sizes where the centre cell is filled last",
+    "Returning [[]] instead of [] for size 0"
+  ],
+  "source": {
+    "id": "exercism_problem_specifications",
+    "url": "https://github.com/exercism/problem-specifications/tree/main/exercises/spiral-matrix",
+    "attribution": "Adapted from exercism/problem-specifications (spiral-matrix), Copyright (c) 2014, 2019, 2021 Exercism, MIT License.",
+    "original_id": "spiral-matrix@58a752d5d7678acddf1e8b11009319eaec364520 (fetched 2026-12-01)",
+    "license_url": "https://github.com/exercism/problem-specifications/blob/main/LICENSE"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Algorithms"
+  ],
+  "exercise_type": "dsa",
+  "content_type": "external",
+  "collected_on": "2026-12-01"
+}

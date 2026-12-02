@@ -1,0 +1,368 @@
+{
+  "id": "bk_retry_budget",
+  "title": "Client Retries With Backoff and a Retry Budget",
+  "kind": "function",
+  "statement": "An HTTP client used for service-to-service calls retries failed requests, but must not amplify an outage. Simulate its retry policy.\n\nEach request is `[method, idempotency_key, attempts]` where `attempts` is a comma-separated list of what the server would answer to the 1st, 2nd, ... attempt: a status code, optionally with a `Retry-After` value in seconds as `503:2`, or `ERR` for a connection error. (If more attempts are made than listed, the last item repeats.)\n\nRules:\n- An attempt **succeeds** unless its result is `ERR`, `429`, `502`, `503` or `504` (retryable failures). Any other status, including other 4xx/5xx, is final.\n- Only requests whose method is `GET`, `HEAD`, `PUT` or `DELETE`, or that carry an idempotency key (`yes`), may be retried.\n- At most `max_attempts` attempts per request.\n- Before retry number `k` (k = 1 for the second attempt), wait `min(cap, base * 2^(k-1))` ms, or `max(that, retry_after * 1000)` if the failed attempt carried `Retry-After`.\n- **Retry budget**: a retry is only allowed if `retries_so_far < requests_so_far * ratio / 100 + reserve` (integer division), where `requests_so_far` counts requests started so far **including the current one** and `retries_so_far` counts retries already made by all earlier and the current request.\n\nFor each request return `\"<last result> attempts=<n> waited=<total wait ms>\"`, appending `\" budget\"` when a retry was refused because of the budget. `<last result>` is the result of the last attempt made (`ERR` or the status code, without the Retry-After suffix).",
+  "description": null,
+  "input_format": "max_attempts, base, cap, ratio, reserve: ints; requests: list of [method, idempotency_key, attempts]",
+  "output_format": "list of result strings, one per request",
+  "constraints": "1 <= max_attempts <= 10; 1 <= base <= cap <= 10^6; 0 <= ratio <= 100; 0 <= reserve <= 1000; 0 <= len(requests) <= 5000; Retry-After values <= 3600",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "backend_logic",
+  "topics": [
+    "backend_logic",
+    "rate_limiting",
+    "networking"
+  ],
+  "signature": {
+    "function": "run_client",
+    "params": [
+      {
+        "name": "max_attempts",
+        "type": "int"
+      },
+      {
+        "name": "base",
+        "type": "int"
+      },
+      {
+        "name": "cap",
+        "type": "int"
+      },
+      {
+        "name": "ratio",
+        "type": "int"
+      },
+      {
+        "name": "reserve",
+        "type": "int"
+      },
+      {
+        "name": "requests",
+        "type": "string[][]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        4,
+        100,
+        1000,
+        10,
+        5,
+        [
+          [
+            "GET",
+            "no",
+            "503,503,200"
+          ],
+          [
+            "POST",
+            "no",
+            "ERR,200"
+          ],
+          [
+            "POST",
+            "yes",
+            "429:3,200"
+          ],
+          [
+            "GET",
+            "no",
+            "500"
+          ]
+        ]
+      ],
+      "expected": [
+        "200 attempts=3 waited=300",
+        "ERR attempts=1 waited=0",
+        "200 attempts=2 waited=3000",
+        "500 attempts=1 waited=0"
+      ],
+      "explanation": "The GET is retried twice with 100 and 200 ms of backoff. A POST without idempotency key is not retried. The keyed POST waits 3000 ms because Retry-After (3 s) exceeds the 100 ms backoff. 500 is not retryable."
+    },
+    {
+      "args": [
+        5,
+        50,
+        120,
+        0,
+        1,
+        [
+          [
+            "GET",
+            "no",
+            "503"
+          ],
+          [
+            "GET",
+            "no",
+            "503,200"
+          ]
+        ]
+      ],
+      "expected": [
+        "503 attempts=2 waited=50 budget",
+        "503 attempts=1 waited=0 budget"
+      ],
+      "explanation": "With ratio 0 the budget allows a single retry in total (reserve 1): the first request uses it (50 ms) and fails, the next one is refused immediately."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        3,
+        10,
+        100,
+        10,
+        0,
+        []
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        3,
+        10,
+        100,
+        100,
+        0,
+        [
+          [
+            "DELETE",
+            "no",
+            "ERR"
+          ],
+          [
+            "PUT",
+            "no",
+            "504,504,504,200"
+          ],
+          [
+            "HEAD",
+            "no",
+            "502,201"
+          ]
+        ]
+      ],
+      "expected": [
+        "ERR attempts=2 waited=10 budget",
+        "504 attempts=2 waited=10 budget",
+        "201 attempts=2 waited=10"
+      ]
+    },
+    {
+      "args": [
+        10,
+        10,
+        100,
+        100,
+        100,
+        [
+          [
+            "GET",
+            "no",
+            "503"
+          ],
+          [
+            "PATCH",
+            "no",
+            "503,200"
+          ],
+          [
+            "PATCH",
+            "yes",
+            "503,200"
+          ],
+          [
+            "GET",
+            "no",
+            "404"
+          ]
+        ]
+      ],
+      "expected": [
+        "503 attempts=10 waited=650",
+        "503 attempts=1 waited=0",
+        "200 attempts=2 waited=10",
+        "404 attempts=1 waited=0"
+      ]
+    },
+    {
+      "args": [
+        6,
+        1,
+        1000000,
+        50,
+        0,
+        [
+          [
+            "GET",
+            "no",
+            "200"
+          ],
+          [
+            "GET",
+            "no",
+            "429,429,429,429,429,200"
+          ],
+          [
+            "GET",
+            "no",
+            "429:1,200"
+          ],
+          [
+            "GET",
+            "no",
+            "503:3600,503:0,200"
+          ]
+        ]
+      ],
+      "expected": [
+        "200 attempts=1 waited=0",
+        "429 attempts=2 waited=1 budget",
+        "429 attempts=1 waited=0 budget",
+        "503 attempts=2 waited=3600000 budget"
+      ]
+    },
+    {
+      "args": [
+        1,
+        10,
+        10,
+        100,
+        100,
+        [
+          [
+            "GET",
+            "no",
+            "503,200"
+          ]
+        ]
+      ],
+      "expected": [
+        "503 attempts=1 waited=0"
+      ]
+    },
+    {
+      "args": [
+        4,
+        1000,
+        1500,
+        20,
+        2,
+        [
+          [
+            "GET",
+            "no",
+            "ERR,ERR,ERR,ERR"
+          ],
+          [
+            "GET",
+            "no",
+            "ERR,ERR,ERR,ERR"
+          ],
+          [
+            "GET",
+            "no",
+            "ERR,ERR,ERR,ERR"
+          ],
+          [
+            "GET",
+            "no",
+            "ERR,ERR,ERR,ERR"
+          ],
+          [
+            "GET",
+            "no",
+            "ERR,ERR,ERR,ERR"
+          ],
+          [
+            "GET",
+            "no",
+            "ERR,ERR,ERR,ERR"
+          ],
+          [
+            "GET",
+            "no",
+            "ERR,ERR,ERR,ERR"
+          ],
+          [
+            "GET",
+            "no",
+            "ERR,ERR,ERR,ERR"
+          ],
+          [
+            "GET",
+            "no",
+            "ERR,ERR,ERR,ERR"
+          ],
+          [
+            "GET",
+            "no",
+            "ERR,ERR,ERR,ERR"
+          ],
+          [
+            "GET",
+            "no",
+            "ERR,ERR,ERR,ERR"
+          ],
+          [
+            "GET",
+            "no",
+            "ERR,ERR,ERR,ERR"
+          ]
+        ]
+      ],
+      "expected": [
+        "ERR attempts=3 waited=2500 budget",
+        "ERR attempts=1 waited=0 budget",
+        "ERR attempts=1 waited=0 budget",
+        "ERR attempts=1 waited=0 budget",
+        "ERR attempts=2 waited=1000 budget",
+        "ERR attempts=1 waited=0 budget",
+        "ERR attempts=1 waited=0 budget",
+        "ERR attempts=1 waited=0 budget",
+        "ERR attempts=1 waited=0 budget",
+        "ERR attempts=2 waited=1000 budget",
+        "ERR attempts=1 waited=0 budget",
+        "ERR attempts=1 waited=0 budget"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(total attempts)",
+  "reference_space_complexity": "O(1) besides the input",
+  "optimal_approach": "Process the requests in order with two global counters (requests started, retries made). For each request walk its attempts: stop on success or a non-retryable status, stop when the method is not safe to retry, when max_attempts is reached or when the budget check fails; otherwise add the capped exponential backoff (or the larger Retry-After) to the wait and count a retry.",
+  "common_mistakes": [
+    "Retrying non-idempotent POST requests without an idempotency key.",
+    "Ignoring Retry-After, or using it even when the backoff is longer.",
+    "Letting the backoff grow without the cap.",
+    "Applying the budget per request instead of globally, which lets retries multiply during an outage.",
+    "Retrying 500 or 400 responses."
+  ],
+  "hints": [],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "bk_retry_budget"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "HTTP",
+    "Microservices"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

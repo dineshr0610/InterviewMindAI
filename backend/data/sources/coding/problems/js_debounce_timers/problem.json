@@ -1,0 +1,443 @@
+{
+  "id": "js_debounce_timers",
+  "title": "Debounce With leading, trailing and maxWait",
+  "kind": "function",
+  "statement": "Implement `debounce(fn, wait, options, timers)`, as used for search inputs and resize handlers. Use **only** the injected `timers` object (`timers.setTimeout(cb, ms)`, `timers.clearTimeout(id)`, `timers.now()`); the hidden tests drive a fake clock and the real timer functions are not advanced.\n\n`options = { leading = false, trailing = true, maxWait }`. A **burst** starts with a call made while no wait timer is running and lasts until the wait timer fires (or `cancel`/`flush`).\n- Every call to `debounced(...args)` (re)starts the wait timer to fire `wait` ms after this call and remembers the call's arguments and `this`.\n- If the call starts a burst and `leading` is true, `fn` is invoked immediately with these arguments (they are then not pending). Otherwise the arguments become **pending** (replacing older pending ones).\n- When the wait timer fires: if arguments are pending and `trailing` is true, invoke `fn` with them; pending arguments are dropped either way and the burst ends.\n- `maxWait` (optional): when arguments become pending and no max timer is running, start a max timer of `maxWait` ms; when it fires and arguments are pending, invoke `fn` with them (the wait timer keeps running). Any invocation stops the max timer.\n- `fn` is invoked with the remembered `this` and arguments. `debounced` returns the result of the latest invocation so far (`undefined` before the first).\n- `debounced.cancel()` stops both timers and drops pending arguments. `debounced.flush()` invokes `fn` now if arguments are pending, stops both timers (ending the burst) and returns the latest result. `debounced.pending()` returns whether the wait timer is running.\n\nThe hidden driver plays a script of timed actions; at equal times, due timers fire before the script action. It logs each invocation as `fn(<arg>)[<this tag>]@<time>` and the results of `pending`, `flush` and calls that return a value.",
+  "description": null,
+  "input_format": "wait: integer ms; leading, trailing: booleans; max_wait: integer (0 means no maxWait); script: list of `\"<time> call <x>\"`, `\"<time> cancel\"`, `\"<time> flush\"`, `\"<time> pending\"` with non-decreasing times",
+  "output_format": "list of logged events",
+  "constraints": "1 <= wait <= 10^4; 0 <= max_wait <= 10^5; 1 <= len(script) <= 2000",
+  "difficulty": "hard",
+  "interview_level": "advanced",
+  "estimated_minutes": 45,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "async_programming",
+  "topics": [
+    "async_programming",
+    "ui_logic",
+    "javascript"
+  ],
+  "signature": {
+    "function": "drive_debounce",
+    "params": [
+      {
+        "name": "wait",
+        "type": "int"
+      },
+      {
+        "name": "leading",
+        "type": "bool"
+      },
+      {
+        "name": "trailing",
+        "type": "bool"
+      },
+      {
+        "name": "max_wait",
+        "type": "int"
+      },
+      {
+        "name": "script",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "javascript",
+    "typescript"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        100,
+        false,
+        true,
+        0,
+        [
+          "0 call a",
+          "50 call b",
+          "120 call c",
+          "300 pending"
+        ]
+      ],
+      "expected": [
+        "fn(c)[H]@220",
+        "pending=false@300",
+        "timers left=0"
+      ],
+      "explanation": "Calls at 0, 50, 120 keep restarting the timer; only `c` runs, 100 ms after the last call (at 220)."
+    },
+    {
+      "args": [
+        100,
+        true,
+        true,
+        250,
+        [
+          "0 call a",
+          "60 call b",
+          "120 call c",
+          "180 call d",
+          "240 call e",
+          "300 call f"
+        ]
+      ],
+      "expected": [
+        "fn(a)[H]@0",
+        "call a returned r:a@0",
+        "call b returned r:a@60",
+        "call c returned r:a@120",
+        "call d returned r:a@180",
+        "call e returned r:a@240",
+        "call f returned r:a@300",
+        "fn(f)[H]@310",
+        "timers left=0"
+      ],
+      "explanation": "`a` runs immediately (leading). `b` becomes pending at 60 and starts the max timer, which fires at 310 after `f` replaced the pending arguments; the trailing call at 400 has nothing left."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        50,
+        false,
+        true,
+        0,
+        [
+          "0 call a"
+        ]
+      ],
+      "expected": [
+        "fn(a)[H]@50",
+        "timers left=0"
+      ]
+    },
+    {
+      "args": [
+        50,
+        true,
+        false,
+        0,
+        [
+          "0 call a",
+          "10 call b",
+          "20 call c",
+          "100 call d"
+        ]
+      ],
+      "expected": [
+        "fn(a)[H]@0",
+        "call a returned r:a@0",
+        "call b returned r:a@10",
+        "call c returned r:a@20",
+        "fn(d)[H]@100",
+        "call d returned r:d@100",
+        "timers left=0"
+      ]
+    },
+    {
+      "args": [
+        50,
+        true,
+        true,
+        0,
+        [
+          "0 call a",
+          "100 call b",
+          "110 call c"
+        ]
+      ],
+      "expected": [
+        "fn(a)[H]@0",
+        "call a returned r:a@0",
+        "fn(b)[H]@100",
+        "call b returned r:b@100",
+        "call c returned r:b@110",
+        "fn(c)[H]@160",
+        "timers left=0"
+      ]
+    },
+    {
+      "args": [
+        50,
+        false,
+        true,
+        0,
+        [
+          "0 call a",
+          "10 cancel",
+          "20 pending",
+          "100 pending"
+        ]
+      ],
+      "expected": [
+        "cancel@10",
+        "pending=false@20",
+        "pending=false@100",
+        "timers left=0"
+      ]
+    },
+    {
+      "args": [
+        50,
+        false,
+        true,
+        0,
+        [
+          "0 call a",
+          "10 call b",
+          "20 flush",
+          "25 pending",
+          "30 flush",
+          "200 call c",
+          "200 pending"
+        ]
+      ],
+      "expected": [
+        "fn(b)[H]@20",
+        "flush -> r:b@20",
+        "pending=false@25",
+        "flush -> r:b@30",
+        "call c returned r:b@200",
+        "pending=true@200",
+        "fn(c)[H]@250",
+        "timers left=0"
+      ]
+    },
+    {
+      "args": [
+        50,
+        false,
+        true,
+        0,
+        [
+          "0 call a",
+          "50 call b"
+        ]
+      ],
+      "expected": [
+        "fn(a)[H]@50",
+        "call b returned r:a@50",
+        "fn(b)[H]@100",
+        "timers left=0"
+      ]
+    },
+    {
+      "args": [
+        100,
+        false,
+        true,
+        150,
+        [
+          "0 call x0",
+          "40 call x1",
+          "80 call x2",
+          "120 call x3",
+          "160 call x4",
+          "200 call x5",
+          "240 call x6",
+          "280 call x7",
+          "320 call x8",
+          "360 call x9",
+          "400 call x10",
+          "440 call x11"
+        ]
+      ],
+      "expected": [
+        "fn(x3)[H]@150",
+        "call x4 returned r:x3@160",
+        "call x5 returned r:x3@200",
+        "call x6 returned r:x3@240",
+        "call x7 returned r:x3@280",
+        "fn(x7)[H]@310",
+        "call x8 returned r:x7@320",
+        "call x9 returned r:x7@360",
+        "call x10 returned r:x7@400",
+        "call x11 returned r:x7@440",
+        "fn(x11)[H]@470",
+        "timers left=0"
+      ]
+    },
+    {
+      "args": [
+        30,
+        false,
+        false,
+        0,
+        [
+          "0 call a",
+          "10 call b",
+          "100 flush"
+        ]
+      ],
+      "expected": [
+        "flush -> undefined@100",
+        "timers left=0"
+      ]
+    },
+    {
+      "args": [
+        10,
+        true,
+        true,
+        25,
+        [
+          "0 call k0",
+          "3 call k1",
+          "6 call k2",
+          "9 call k3",
+          "12 call k4",
+          "15 call k5",
+          "18 call k6",
+          "21 call k7",
+          "24 call k8",
+          "27 call k9",
+          "30 call k10",
+          "33 call k11",
+          "36 call k12",
+          "39 call k13",
+          "42 call k14",
+          "45 call k15",
+          "48 call k16",
+          "51 call k17",
+          "54 call k18",
+          "57 call k19",
+          "60 call k20",
+          "63 call k21",
+          "66 call k22",
+          "69 call k23",
+          "72 call k24",
+          "75 call k25",
+          "78 call k26",
+          "81 call k27",
+          "84 call k28",
+          "87 call k29",
+          "90 call k30",
+          "93 call k31",
+          "96 call k32",
+          "99 call k33",
+          "102 call k34",
+          "105 call k35",
+          "108 call k36",
+          "111 call k37",
+          "114 call k38",
+          "117 call k39",
+          "500 pending"
+        ]
+      ],
+      "expected": [
+        "fn(k0)[H]@0",
+        "call k0 returned r:k0@0",
+        "call k1 returned r:k0@3",
+        "call k2 returned r:k0@6",
+        "call k3 returned r:k0@9",
+        "call k4 returned r:k0@12",
+        "call k5 returned r:k0@15",
+        "call k6 returned r:k0@18",
+        "call k7 returned r:k0@21",
+        "call k8 returned r:k0@24",
+        "call k9 returned r:k0@27",
+        "fn(k9)[H]@28",
+        "call k10 returned r:k9@30",
+        "call k11 returned r:k9@33",
+        "call k12 returned r:k9@36",
+        "call k13 returned r:k9@39",
+        "call k14 returned r:k9@42",
+        "call k15 returned r:k9@45",
+        "call k16 returned r:k9@48",
+        "call k17 returned r:k9@51",
+        "call k18 returned r:k9@54",
+        "fn(k18)[H]@55",
+        "call k19 returned r:k18@57",
+        "call k20 returned r:k18@60",
+        "call k21 returned r:k18@63",
+        "call k22 returned r:k18@66",
+        "call k23 returned r:k18@69",
+        "call k24 returned r:k18@72",
+        "call k25 returned r:k18@75",
+        "call k26 returned r:k18@78",
+        "call k27 returned r:k18@81",
+        "fn(k27)[H]@82",
+        "call k28 returned r:k27@84",
+        "call k29 returned r:k27@87",
+        "call k30 returned r:k27@90",
+        "call k31 returned r:k27@93",
+        "call k32 returned r:k27@96",
+        "call k33 returned r:k27@99",
+        "call k34 returned r:k27@102",
+        "call k35 returned r:k27@105",
+        "call k36 returned r:k27@108",
+        "fn(k36)[H]@109",
+        "call k37 returned r:k36@111",
+        "call k38 returned r:k36@114",
+        "call k39 returned r:k36@117",
+        "fn(k39)[H]@127",
+        "pending=false@500",
+        "timers left=0"
+      ]
+    },
+    {
+      "args": [
+        1000,
+        false,
+        true,
+        0,
+        [
+          "0 call a",
+          "999 call b",
+          "1999 call c",
+          "2999 pending",
+          "3000 pending"
+        ]
+      ],
+      "expected": [
+        "fn(b)[H]@1999",
+        "call c returned r:b@1999",
+        "fn(c)[H]@2999",
+        "pending=false@2999",
+        "pending=false@3000",
+        "timers left=0"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(1) per call",
+  "reference_space_complexity": "O(1)",
+  "optimal_approach": "Keep the wait timer id, the max timer id, the pending {args, thisArg} (or null) and the last result in the closure. A call checks whether a burst is starting (no wait timer), invokes immediately for leading or stores the pending call, restarts the wait timer and starts the max timer if needed. A single invoke() helper clears pending and the max timer before calling fn.apply. The wait-timer callback invokes only when trailing is enabled and something is pending.",
+  "common_mistakes": [
+    "Using the global setTimeout instead of the injected timers.",
+    "Invoking the trailing call even though the leading call already consumed the only call in the burst.",
+    "Not restarting the wait timer on every call.",
+    "Letting maxWait fire repeatedly without pending arguments, or not restarting it for the next pending call.",
+    "Losing `this` by calling fn(...args) instead of fn.apply(thisArg, args)."
+  ],
+  "hints": [
+    "Write invoke() once and make every path (leading, trailing, maxWait, flush) use it."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "js_debounce_timers"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Asynchronous JavaScript",
+    "JavaScript"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "drivers": {
+    "javascript": "function driveDebounce(wait, leading, trailing, maxWait, script) {\n  let now = 0, seq = 0;\n  const timers = new Map();\n  const clock = {\n    setTimeout: (cb, ms) => { const id = ++seq; timers.set(id, { at: now + Math.max(0, ms || 0), cb, id }); return id; },\n    clearTimeout: (id) => { timers.delete(id); },\n    now: () => now,\n  };\n  const log = [];\n  function fn(x) { log.push(\"fn(\" + x + \")[\" + (this && this.tag ? this.tag : \"-\") + \"]@\" + now); return \"r:\" + x; }\n  const opts = { leading, trailing };\n  if (maxWait > 0) opts.maxWait = maxWait;\n  const host = { tag: \"H\" };\n  host.d = debounce(fn, wait, opts, clock);\n  const fireUntil = (t) => {\n    while (true) {\n      let next = null;\n      for (const tm of timers.values()) if (tm.at <= t && (!next || tm.at < next.at || (tm.at === next.at && tm.id < next.id))) next = tm;\n      if (!next) break;\n      timers.delete(next.id);\n      now = next.at;\n      next.cb();\n    }\n    now = t;\n  };\n  for (const line of script) {\n    const [ts, cmd, arg] = line.split(\" \");\n    fireUntil(Number(ts));\n    if (cmd === \"call\") {\n      const r = host.d(arg);\n      if (r !== undefined) log.push(\"call \" + arg + \" returned \" + r + \"@\" + now);\n    } else if (cmd === \"cancel\") { host.d.cancel(); log.push(\"cancel@\" + now); }\n    else if (cmd === \"flush\") { log.push(\"flush -> \" + host.d.flush() + \"@\" + now); }\n    else if (cmd === \"pending\") { log.push(\"pending=\" + host.d.pending() + \"@\" + now); }\n  }\n  fireUntil(now + 10 * (wait + maxWait) + 1);\n  log.push(\"timers left=\" + timers.size);\n  return log;\n}\n",
+    "typescript": "function driveDebounce(wait, leading, trailing, maxWait, script) {\n  let now = 0, seq = 0;\n  const timers = new Map();\n  const clock = {\n    setTimeout: (cb, ms) => { const id = ++seq; timers.set(id, { at: now + Math.max(0, ms || 0), cb, id }); return id; },\n    clearTimeout: (id) => { timers.delete(id); },\n    now: () => now,\n  };\n  const log = [];\n  function fn(x) { log.push(\"fn(\" + x + \")[\" + (this && this.tag ? this.tag : \"-\") + \"]@\" + now); return \"r:\" + x; }\n  const opts = { leading, trailing };\n  if (maxWait > 0) opts.maxWait = maxWait;\n  const host = { tag: \"H\" };\n  host.d = debounce(fn, wait, opts, clock);\n  const fireUntil = (t) => {\n    while (true) {\n      let next = null;\n      for (const tm of timers.values()) if (tm.at <= t && (!next || tm.at < next.at || (tm.at === next.at && tm.id < next.id))) next = tm;\n      if (!next) break;\n      timers.delete(next.id);\n      now = next.at;\n      next.cb();\n    }\n    now = t;\n  };\n  for (const line of script) {\n    const [ts, cmd, arg] = line.split(\" \");\n    fireUntil(Number(ts));\n    if (cmd === \"call\") {\n      const r = host.d(arg);\n      if (r !== undefined) log.push(\"call \" + arg + \" returned \" + r + \"@\" + now);\n    } else if (cmd === \"cancel\") { host.d.cancel(); log.push(\"cancel@\" + now); }\n    else if (cmd === \"flush\") { log.push(\"flush -> \" + host.d.flush() + \"@\" + now); }\n    else if (cmd === \"pending\") { log.push(\"pending=\" + host.d.pending() + \"@\" + now); }\n  }\n  fireUntil(now + 10 * (wait + maxWait) + 1);\n  log.push(\"timers left=\" + timers.size);\n  return log;\n}\n"
+  },
+  "starter_overrides": {
+    "javascript": "/**\n * @param {Function} fn\n * @param {number} wait\n * @param {{leading?: boolean, trailing?: boolean, maxWait?: number}} options\n * @param {{setTimeout: Function, clearTimeout: Function, now: () => number}} timers\n */\nfunction debounce(fn, wait, options = {}, timers) {\n  const debounced = function (...args) {\n    // TODO\n  };\n  debounced.cancel = () => {};\n  debounced.flush = () => {};\n  debounced.pending = () => false;\n  return debounced;\n}\n",
+    "typescript": "interface DebounceOptions { leading?: boolean; trailing?: boolean; maxWait?: number }\ninterface Timers {\n  setTimeout(cb: () => void, ms: number): number;\n  clearTimeout(id: number): void;\n  now(): number;\n}\ntype Debounced<F extends (...args: any[]) => any> = ((...args: Parameters<F>) => ReturnType<F> | undefined) & {\n  cancel(): void;\n  flush(): ReturnType<F> | undefined;\n  pending(): boolean;\n};\n\nfunction debounce<F extends (...args: any[]) => any>(fn: F, wait: number, options: DebounceOptions = {}, timers: Timers): Debounced<F> {\n  // TODO\n  throw new Error(\"not implemented\");\n}\n"
+  }
+}

@@ -1,0 +1,489 @@
+{
+  "id": "fe_event_loop_order",
+  "title": "Event Loop Log Order",
+  "kind": "function",
+  "statement": "Simulate a JavaScript-style event loop and return the order of log messages.\n\nA script is a list of operations:\n- `{\"op\": \"log\", \"msg\": s}` appends `s` to the output immediately.\n- `{\"op\": \"micro\", \"body\": [...]}` queues `body` as a microtask (like `queueMicrotask` or a resolved promise's `then`).\n- `{\"op\": \"timeout\", \"delay\": d, \"body\": [...]}` schedules `body` as a timer task due at `now + d`.\n\nExecution: the clock starts at 0. Run the script synchronously, then run microtasks in FIFO order until the microtask queue is empty (microtasks queued while draining also run). Then repeatedly take the timer with the smallest due time (ties: the one scheduled first), set the clock to its due time, run its body, and drain the microtask queue again. Stop when no timers remain. Microtasks never advance the clock.",
+  "description": null,
+  "input_format": "script: list of operation objects (bodies nest arbitrarily)",
+  "output_format": "list of strings in the order they were logged",
+  "constraints": "total operations <= 2000; 0 <= delay <= 10^6; nesting depth <= 50",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "async_programming",
+  "topics": [
+    "async_programming",
+    "javascript",
+    "queues",
+    "heaps"
+  ],
+  "signature": {
+    "function": "event_loop_log",
+    "params": [
+      {
+        "name": "script",
+        "type": "json"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "python",
+    "javascript",
+    "typescript"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          {
+            "op": "log",
+            "msg": "start"
+          },
+          {
+            "op": "timeout",
+            "delay": 0,
+            "body": [
+              {
+                "op": "log",
+                "msg": "timeout"
+              }
+            ]
+          },
+          {
+            "op": "micro",
+            "body": [
+              {
+                "op": "log",
+                "msg": "micro 1"
+              },
+              {
+                "op": "micro",
+                "body": [
+                  {
+                    "op": "log",
+                    "msg": "micro 2"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "log",
+            "msg": "end"
+          }
+        ]
+      ],
+      "expected": [
+        "start",
+        "end",
+        "micro 1",
+        "micro 2",
+        "timeout"
+      ],
+      "explanation": "Synchronous logs first, then both microtasks (the nested one is queued while draining), then the timer."
+    },
+    {
+      "args": [
+        [
+          {
+            "op": "timeout",
+            "delay": 100,
+            "body": [
+              {
+                "op": "log",
+                "msg": "slow"
+              }
+            ]
+          },
+          {
+            "op": "timeout",
+            "delay": 10,
+            "body": [
+              {
+                "op": "log",
+                "msg": "fast"
+              },
+              {
+                "op": "timeout",
+                "delay": 50,
+                "body": [
+                  {
+                    "op": "log",
+                    "msg": "chained"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "timeout",
+            "delay": 60,
+            "body": [
+              {
+                "op": "log",
+                "msg": "mid"
+              }
+            ]
+          }
+        ]
+      ],
+      "expected": [
+        "fast",
+        "mid",
+        "chained",
+        "slow"
+      ],
+      "explanation": "fast runs at 10 and schedules chained at 60. mid was also due at 60 but was scheduled earlier, so it runs first; slow runs last at 100."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        []
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        [
+          {
+            "op": "log",
+            "msg": "a"
+          },
+          {
+            "op": "log",
+            "msg": "b"
+          }
+        ]
+      ],
+      "expected": [
+        "a",
+        "b"
+      ]
+    },
+    {
+      "args": [
+        [
+          {
+            "op": "micro",
+            "body": [
+              {
+                "op": "log",
+                "msg": "m1"
+              },
+              {
+                "op": "timeout",
+                "delay": 0,
+                "body": [
+                  {
+                    "op": "log",
+                    "msg": "t-from-micro"
+                  }
+                ]
+              },
+              {
+                "op": "micro",
+                "body": [
+                  {
+                    "op": "log",
+                    "msg": "m3"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "micro",
+            "body": [
+              {
+                "op": "log",
+                "msg": "m2"
+              }
+            ]
+          },
+          {
+            "op": "timeout",
+            "delay": 0,
+            "body": [
+              {
+                "op": "log",
+                "msg": "t0"
+              }
+            ]
+          }
+        ]
+      ],
+      "expected": [
+        "m1",
+        "m2",
+        "m3",
+        "t0",
+        "t-from-micro"
+      ]
+    },
+    {
+      "args": [
+        [
+          {
+            "op": "timeout",
+            "delay": 5,
+            "body": [
+              {
+                "op": "log",
+                "msg": "t5"
+              },
+              {
+                "op": "micro",
+                "body": [
+                  {
+                    "op": "log",
+                    "msg": "t5-micro"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "timeout",
+            "delay": 5,
+            "body": [
+              {
+                "op": "log",
+                "msg": "t5b"
+              }
+            ]
+          },
+          {
+            "op": "timeout",
+            "delay": 1,
+            "body": [
+              {
+                "op": "log",
+                "msg": "t1"
+              }
+            ]
+          }
+        ]
+      ],
+      "expected": [
+        "t1",
+        "t5",
+        "t5-micro",
+        "t5b"
+      ]
+    },
+    {
+      "args": [
+        [
+          {
+            "op": "timeout",
+            "delay": 0,
+            "body": [
+              {
+                "op": "timeout",
+                "delay": 0,
+                "body": [
+                  {
+                    "op": "timeout",
+                    "delay": 0,
+                    "body": [
+                      {
+                        "op": "log",
+                        "msg": "third"
+                      }
+                    ]
+                  },
+                  {
+                    "op": "log",
+                    "msg": "second"
+                  }
+                ]
+              },
+              {
+                "op": "log",
+                "msg": "first"
+              }
+            ]
+          }
+        ]
+      ],
+      "expected": [
+        "first",
+        "second",
+        "third"
+      ]
+    },
+    {
+      "args": [
+        [
+          {
+            "op": "timeout",
+            "delay": 30,
+            "body": [
+              {
+                "op": "log",
+                "msg": "a"
+              }
+            ]
+          },
+          {
+            "op": "timeout",
+            "delay": 10,
+            "body": [
+              {
+                "op": "timeout",
+                "delay": 15,
+                "body": [
+                  {
+                    "op": "log",
+                    "msg": "b"
+                  }
+                ]
+              },
+              {
+                "op": "timeout",
+                "delay": 25,
+                "body": [
+                  {
+                    "op": "log",
+                    "msg": "c"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "timeout",
+            "delay": 35,
+            "body": [
+              {
+                "op": "log",
+                "msg": "d"
+              }
+            ]
+          }
+        ]
+      ],
+      "expected": [
+        "b",
+        "a",
+        "d",
+        "c"
+      ]
+    },
+    {
+      "args": [
+        [
+          {
+            "op": "micro",
+            "body": [
+              {
+                "op": "micro",
+                "body": [
+                  {
+                    "op": "micro",
+                    "body": [
+                      {
+                        "op": "log",
+                        "msg": "deep micro"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "log",
+            "msg": "sync"
+          },
+          {
+            "op": "timeout",
+            "delay": 0,
+            "body": [
+              {
+                "op": "micro",
+                "body": [
+                  {
+                    "op": "log",
+                    "msg": "micro after timer"
+                  }
+                ]
+              },
+              {
+                "op": "log",
+                "msg": "timer"
+              }
+            ]
+          }
+        ]
+      ],
+      "expected": [
+        "sync",
+        "deep micro",
+        "timer",
+        "micro after timer"
+      ]
+    },
+    {
+      "args": [
+        [
+          {
+            "op": "timeout",
+            "delay": 1000000,
+            "body": [
+              {
+                "op": "log",
+                "msg": "late"
+              }
+            ]
+          },
+          {
+            "op": "micro",
+            "body": [
+              {
+                "op": "log",
+                "msg": "first micro"
+              }
+            ]
+          }
+        ]
+      ],
+      "expected": [
+        "first micro",
+        "late"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(n log n) with a heap of timers",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Keep a FIFO queue for microtasks and a min-heap of timers keyed by (due time, scheduling sequence number). Running a body appends logs, enqueues microtasks and pushes timers due at the current clock plus delay. After the script and after every timer, drain the microtask queue completely before popping the next timer and moving the clock to its due time.",
+  "common_mistakes": [
+    "Running a zero-delay timer before pending microtasks.",
+    "Draining only the microtasks that existed when draining started.",
+    "Computing a nested timer's due time from 0 instead of from the current clock.",
+    "Breaking ties between equal due times by delay instead of by scheduling order."
+  ],
+  "hints": [
+    "A sequence counter makes the heap ordering stable for equal due times."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "fe_event_loop_order"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Event Loop"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

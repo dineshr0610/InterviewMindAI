@@ -1,0 +1,297 @@
+{
+  "id": "db_conflict_serializable_order",
+  "title": "Conflict-Serializability of a Schedule",
+  "kind": "function",
+  "statement": "A concurrency-control lecture asks whether an interleaved schedule of transactions is **conflict-serializable**, and if so which serial order it is equivalent to.\n\nEach operation is `\"R<t>(<item>)\"` or `\"W<t>(<item>)\"` (read or write of a data item by transaction t). Two operations **conflict** if they belong to different transactions, access the same item and at least one of them is a write. Build the precedence graph with an edge Ti -> Tj whenever an operation of Ti precedes a conflicting operation of Tj in the schedule.\n\nIf the graph is acyclic, return an equivalent serial order of **all** transactions appearing in the schedule; when several exist, return the one that is smallest lexicographically (compare transaction numbers as integers, position by position). If the graph has a cycle, return an empty list.",
+  "description": null,
+  "input_format": "schedule: list of operation strings.",
+  "output_format": "int[]: transaction numbers in serial order, or [] if not conflict-serializable.",
+  "constraints": "1 <= len(schedule) <= 20000; 1 <= t <= 99; item names are [a-z0-9_]+ with at most 30 characters.",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "database_design",
+  "topics": [
+    "database_design",
+    "graphs",
+    "heaps"
+  ],
+  "signature": {
+    "function": "conflict_serial_order",
+    "params": [
+      {
+        "name": "schedule",
+        "type": "string[]"
+      }
+    ],
+    "returns": "int[]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "R1(x)",
+          "R2(x)",
+          "W1(x)",
+          "W2(x)"
+        ]
+      ],
+      "expected": [],
+      "explanation": "R1(x) precedes W2(x) (edge 1 -> 2) and R2(x) precedes W1(x) (edge 2 -> 1): a cycle, so the classic lost-update schedule is not conflict-serializable."
+    },
+    {
+      "args": [
+        [
+          "R2(balance)",
+          "W2(balance)",
+          "R1(balance)",
+          "R3(audit)",
+          "W1(balance)",
+          "W3(audit)"
+        ]
+      ],
+      "expected": [
+        2,
+        1,
+        3
+      ],
+      "explanation": "T2 reads and writes balance before T1 touches it (edges 2 -> 1); T3 only uses audit and has no conflicts. Valid orders put 2 before 1; the smallest is [2, 1, 3]."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          "R5(a)"
+        ]
+      ],
+      "expected": [
+        5
+      ]
+    },
+    {
+      "args": [
+        [
+          "R1(a)",
+          "R2(a)",
+          "R3(a)"
+        ]
+      ],
+      "expected": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "args": [
+        [
+          "W3(a)",
+          "W1(b)",
+          "R2(c)",
+          "W2(a)",
+          "R1(a)"
+        ]
+      ],
+      "expected": [
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "args": [
+        [
+          "R1(x)",
+          "W2(y)",
+          "W1(y)",
+          "R3(x)",
+          "W3(z)",
+          "R2(z)"
+        ]
+      ],
+      "expected": [
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "args": [
+        [
+          "W1(x)",
+          "W1(x)",
+          "R1(x)",
+          "W10(x)",
+          "R2(y)",
+          "W9(y)"
+        ]
+      ],
+      "expected": [
+        1,
+        2,
+        9,
+        10
+      ]
+    },
+    {
+      "args": [
+        [
+          "R1(c)",
+          "R4(d)",
+          "R4(b)",
+          "R4(a)",
+          "R4(e)",
+          "R4(c)",
+          "W2(e)",
+          "R3(a)",
+          "R1(e)",
+          "R4(b)",
+          "R1(e)",
+          "R4(d)"
+        ]
+      ],
+      "expected": [
+        3,
+        4,
+        2,
+        1
+      ]
+    },
+    {
+      "args": [
+        [
+          "R1(b)",
+          "R2(e)",
+          "R5(d)",
+          "W1(c)",
+          "R4(f)",
+          "W4(e)",
+          "R1(f)",
+          "R3(g)",
+          "R5(c)",
+          "W2(d)",
+          "R1(c)",
+          "R2(c)",
+          "W5(f)",
+          "W5(c)"
+        ]
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        [
+          "R5(p17)",
+          "R3(p29)",
+          "W4(p20)",
+          "W1(p19)",
+          "R4(p8)",
+          "W2(p6)",
+          "W4(p17)",
+          "W4(p12)",
+          "W2(p7)",
+          "W2(p27)",
+          "W4(p23)",
+          "R6(p24)",
+          "R2(p24)",
+          "W1(p9)",
+          "R3(p15)",
+          "W6(p29)",
+          "R6(p25)",
+          "R4(p23)",
+          "W4(p29)",
+          "R3(p3)"
+        ]
+      ],
+      "expected": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        4
+      ]
+    },
+    {
+      "args": [
+        [
+          "R3(q6)",
+          "W4(q30)",
+          "R1(q4)",
+          "R4(q35)",
+          "R7(q48)",
+          "R2(q33)",
+          "W3(q17)",
+          "R7(q6)",
+          "R2(q59)",
+          "R7(q41)",
+          "R7(q17)",
+          "R2(q19)",
+          "R6(q55)",
+          "W7(q54)",
+          "R1(q54)",
+          "W3(q42)",
+          "R5(q15)",
+          "R2(q30)",
+          "R1(q59)",
+          "W7(q19)",
+          "R3(q36)",
+          "W3(q54)",
+          "W2(q26)",
+          "R5(q18)",
+          "R4(q10)"
+        ]
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        [
+          "W2(b)",
+          "W3(a)",
+          "R1(a)",
+          "R1(b)",
+          "R1(b)",
+          "W1(a)"
+        ]
+      ],
+      "expected": [
+        2,
+        3,
+        1
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(n * T + T^2 log T)",
+  "reference_space_complexity": "O(T^2 + items * T)",
+  "optimal_approach": "Scan the schedule once, keeping per item the sets of transactions that have read it and written it so far. A read conflicts with earlier writers; a write conflicts with earlier readers and writers; add an edge from each such transaction to the current one. Then run Kahn's topological sort with a min-heap: it either orders all transactions (the smallest such order) or gets stuck on a cycle.",
+  "common_mistakes": [
+    "Adding edges for read-read pairs, which do not conflict.",
+    "Adding edges in the wrong direction (later -> earlier).",
+    "Adding self-edges for operations of the same transaction.",
+    "Returning any topological order instead of the smallest one, or comparing transaction numbers as strings (T10 < T9)."
+  ],
+  "hints": [
+    "The schedule is conflict-serializable exactly when the precedence graph is acyclic."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "db_conflict_serializable_order"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Transactions"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

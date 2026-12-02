@@ -1,0 +1,711 @@
+{
+  "id": "py_config_exception_hierarchy",
+  "title": "Config Loader With a Custom Exception Hierarchy",
+  "kind": "function",
+  "statement": "Design the exceptions of a configuration loader and use exception **chaining** and **exception groups** correctly.\n\nException classes (each stores the offending key in `.key`; `__init__(self, key, message)`):\n\n- `ConfigError(Exception)` — the base class.\n- `MissingKeyError(ConfigError, KeyError)` — a required key is absent.\n- `InvalidValueError(ConfigError, ValueError)` — a value cannot be converted; also stores the raw string in `.value`\n  (`__init__(self, key, value, message)`).\n- `UnknownKeyError(ConfigError)` — the raw config contains a key that is not in the schema.\n\n`parse_config(raw, schema)`: `raw` maps keys to strings; `schema` maps keys to `{\"type\": T, \"required\": bool,\n\"default\": value}` with `T` in `int`, `port`, `bool`, `str`. Check unknown keys first (ascending key order), then the\nschema keys in ascending order, and raise the **first** problem found:\n\n- missing required key → `MissingKeyError`; missing optional key → use `default`.\n- `int`: `int(value.strip())`; on failure raise `InvalidValueError` **chained from** the original `ValueError`\n  (`raise ... from exc`).\n- `port`: like `int` (same chaining when not an integer); an integer outside `1..65535` raises `InvalidValueError` with the\n  context suppressed (`raise ... from None`).\n- `bool`: case-insensitive `true/yes/1` or `false/no/0` (after stripping); anything else raises `InvalidValueError`\n  `from None`.\n- `str`: the value unchanged.\n\n`parse_many(raws, schema)` parses every config; if any fail it raises\n`ExceptionGroup(\"invalid configs\", errors)` with the errors in input order, after adding the note `\"config #<i>\"`\n(0-based index) to each error with `add_note`. Otherwise it returns the list of parsed dicts.\n\nThe hidden checker reports parsed results, or for each error its class name, `.key`, whether it is a `KeyError` /\n`ValueError` / `ConfigError`, the class name of `__cause__`, `__suppress_context__`, and its notes; for a group also its\nmessage and how many errors `eg.subgroup(MissingKeyError)` keeps.\n",
+  "description": null,
+  "input_format": "raws: list of objects (string -> string); schema: object; many: bool (false = parse_config(raws[0]), true = parse_many(raws))",
+  "output_format": "parsed object / list, or an error description object (see statement)",
+  "constraints": "1 <= len(raws) <= 20; at most 30 keys per config; values have at most 30 characters",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "python",
+  "topics": [
+    "python",
+    "oop",
+    "input_validation"
+  ],
+  "signature": {
+    "function": "run_config",
+    "params": [
+      {
+        "name": "raws",
+        "type": "json"
+      },
+      {
+        "name": "schema",
+        "type": "json"
+      },
+      {
+        "name": "many",
+        "type": "bool"
+      }
+    ],
+    "returns": "json"
+  },
+  "languages": [
+    "python"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          {
+            "host": "db.local",
+            "port": " 5432 ",
+            "debug": "Yes"
+          }
+        ],
+        {
+          "host": {
+            "type": "str",
+            "required": true
+          },
+          "port": {
+            "type": "port",
+            "required": false,
+            "default": 8080
+          },
+          "debug": {
+            "type": "bool",
+            "required": false,
+            "default": false
+          },
+          "workers": {
+            "type": "int",
+            "required": false,
+            "default": 4
+          }
+        },
+        false
+      ],
+      "expected": {
+        "debug": true,
+        "host": "db.local",
+        "port": 5432,
+        "workers": 4
+      },
+      "explanation": "port is stripped and converted; debug 'Yes' is true; workers falls back to its default."
+    },
+    {
+      "args": [
+        [
+          {
+            "host": "a",
+            "workers": "many"
+          }
+        ],
+        {
+          "host": {
+            "type": "str",
+            "required": true
+          },
+          "port": {
+            "type": "port",
+            "required": false,
+            "default": 8080
+          },
+          "debug": {
+            "type": "bool",
+            "required": false,
+            "default": false
+          },
+          "workers": {
+            "type": "int",
+            "required": false,
+            "default": 4
+          }
+        },
+        false
+      ],
+      "expected": {
+        "error": "InvalidValueError",
+        "key": "workers",
+        "value": "many",
+        "is_key_error": false,
+        "is_value_error": true,
+        "is_config_error": true,
+        "cause": "ValueError",
+        "suppress_context": true,
+        "notes": []
+      },
+      "explanation": "'many' is not an integer: InvalidValueError (also a ValueError) chained from the original ValueError."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          {
+            "port": "70000"
+          }
+        ],
+        {
+          "host": {
+            "type": "str",
+            "required": true
+          },
+          "port": {
+            "type": "port",
+            "required": false,
+            "default": 8080
+          },
+          "debug": {
+            "type": "bool",
+            "required": false,
+            "default": false
+          },
+          "workers": {
+            "type": "int",
+            "required": false,
+            "default": 4
+          }
+        },
+        false
+      ],
+      "expected": {
+        "error": "MissingKeyError",
+        "key": "host",
+        "value": null,
+        "is_key_error": true,
+        "is_value_error": false,
+        "is_config_error": true,
+        "cause": null,
+        "suppress_context": false,
+        "notes": []
+      }
+    },
+    {
+      "args": [
+        [
+          {
+            "host": "a",
+            "port": "70000"
+          }
+        ],
+        {
+          "host": {
+            "type": "str",
+            "required": true
+          },
+          "port": {
+            "type": "port",
+            "required": false,
+            "default": 8080
+          },
+          "debug": {
+            "type": "bool",
+            "required": false,
+            "default": false
+          },
+          "workers": {
+            "type": "int",
+            "required": false,
+            "default": 4
+          }
+        },
+        false
+      ],
+      "expected": {
+        "error": "InvalidValueError",
+        "key": "port",
+        "value": "70000",
+        "is_key_error": false,
+        "is_value_error": true,
+        "is_config_error": true,
+        "cause": null,
+        "suppress_context": true,
+        "notes": []
+      }
+    },
+    {
+      "args": [
+        [
+          {
+            "host": "a",
+            "port": "http"
+          }
+        ],
+        {
+          "host": {
+            "type": "str",
+            "required": true
+          },
+          "port": {
+            "type": "port",
+            "required": false,
+            "default": 8080
+          },
+          "debug": {
+            "type": "bool",
+            "required": false,
+            "default": false
+          },
+          "workers": {
+            "type": "int",
+            "required": false,
+            "default": 4
+          }
+        },
+        false
+      ],
+      "expected": {
+        "error": "InvalidValueError",
+        "key": "port",
+        "value": "http",
+        "is_key_error": false,
+        "is_value_error": true,
+        "is_config_error": true,
+        "cause": "ValueError",
+        "suppress_context": true,
+        "notes": []
+      }
+    },
+    {
+      "args": [
+        [
+          {
+            "host": "a",
+            "debug": "maybe"
+          }
+        ],
+        {
+          "host": {
+            "type": "str",
+            "required": true
+          },
+          "port": {
+            "type": "port",
+            "required": false,
+            "default": 8080
+          },
+          "debug": {
+            "type": "bool",
+            "required": false,
+            "default": false
+          },
+          "workers": {
+            "type": "int",
+            "required": false,
+            "default": 4
+          }
+        },
+        false
+      ],
+      "expected": {
+        "error": "InvalidValueError",
+        "key": "debug",
+        "value": "maybe",
+        "is_key_error": false,
+        "is_value_error": true,
+        "is_config_error": true,
+        "cause": null,
+        "suppress_context": true,
+        "notes": []
+      }
+    },
+    {
+      "args": [
+        [
+          {
+            "host": "a",
+            "zone": "eu",
+            "colour": "red"
+          }
+        ],
+        {
+          "host": {
+            "type": "str",
+            "required": true
+          },
+          "port": {
+            "type": "port",
+            "required": false,
+            "default": 8080
+          },
+          "debug": {
+            "type": "bool",
+            "required": false,
+            "default": false
+          },
+          "workers": {
+            "type": "int",
+            "required": false,
+            "default": 4
+          }
+        },
+        false
+      ],
+      "expected": {
+        "error": "UnknownKeyError",
+        "key": "colour",
+        "value": null,
+        "is_key_error": false,
+        "is_value_error": false,
+        "is_config_error": true,
+        "cause": null,
+        "suppress_context": false,
+        "notes": []
+      }
+    },
+    {
+      "args": [
+        [
+          {
+            "host": "a",
+            "workers": "x",
+            "debug": "x"
+          }
+        ],
+        {
+          "host": {
+            "type": "str",
+            "required": true
+          },
+          "port": {
+            "type": "port",
+            "required": false,
+            "default": 8080
+          },
+          "debug": {
+            "type": "bool",
+            "required": false,
+            "default": false
+          },
+          "workers": {
+            "type": "int",
+            "required": false,
+            "default": 4
+          }
+        },
+        false
+      ],
+      "expected": {
+        "error": "InvalidValueError",
+        "key": "debug",
+        "value": "x",
+        "is_key_error": false,
+        "is_value_error": true,
+        "is_config_error": true,
+        "cause": null,
+        "suppress_context": true,
+        "notes": []
+      }
+    },
+    {
+      "args": [
+        [
+          {
+            "port": "0",
+            "debug": "x"
+          }
+        ],
+        {
+          "host": {
+            "type": "str",
+            "required": true
+          },
+          "port": {
+            "type": "port",
+            "required": false,
+            "default": 8080
+          },
+          "debug": {
+            "type": "bool",
+            "required": false,
+            "default": false
+          },
+          "workers": {
+            "type": "int",
+            "required": false,
+            "default": 4
+          }
+        },
+        false
+      ],
+      "expected": {
+        "error": "InvalidValueError",
+        "key": "debug",
+        "value": "x",
+        "is_key_error": false,
+        "is_value_error": true,
+        "is_config_error": true,
+        "cause": null,
+        "suppress_context": true,
+        "notes": []
+      }
+    },
+    {
+      "args": [
+        [
+          {
+            "host": "a"
+          },
+          {
+            "host": "b",
+            "port": "0"
+          },
+          {},
+          {
+            "host": "c",
+            "debug": "FALSE",
+            "workers": "-2"
+          }
+        ],
+        {
+          "host": {
+            "type": "str",
+            "required": true
+          },
+          "port": {
+            "type": "port",
+            "required": false,
+            "default": 8080
+          },
+          "debug": {
+            "type": "bool",
+            "required": false,
+            "default": false
+          },
+          "workers": {
+            "type": "int",
+            "required": false,
+            "default": 4
+          }
+        },
+        true
+      ],
+      "expected": {
+        "group": "invalid configs",
+        "errors": [
+          {
+            "error": "InvalidValueError",
+            "key": "port",
+            "value": "0",
+            "is_key_error": false,
+            "is_value_error": true,
+            "is_config_error": true,
+            "cause": null,
+            "suppress_context": true,
+            "notes": [
+              "config #1"
+            ]
+          },
+          {
+            "error": "MissingKeyError",
+            "key": "host",
+            "value": null,
+            "is_key_error": true,
+            "is_value_error": false,
+            "is_config_error": true,
+            "cause": null,
+            "suppress_context": false,
+            "notes": [
+              "config #2"
+            ]
+          }
+        ],
+        "missing": 1
+      }
+    },
+    {
+      "args": [
+        [
+          {
+            "host": "a"
+          },
+          {
+            "host": "b",
+            "workers": "007"
+          }
+        ],
+        {
+          "host": {
+            "type": "str",
+            "required": true
+          },
+          "port": {
+            "type": "port",
+            "required": false,
+            "default": 8080
+          },
+          "debug": {
+            "type": "bool",
+            "required": false,
+            "default": false
+          },
+          "workers": {
+            "type": "int",
+            "required": false,
+            "default": 4
+          }
+        },
+        true
+      ],
+      "expected": [
+        {
+          "debug": false,
+          "host": "a",
+          "port": 8080,
+          "workers": 4
+        },
+        {
+          "debug": false,
+          "host": "b",
+          "port": 8080,
+          "workers": 7
+        }
+      ]
+    },
+    {
+      "args": [
+        [
+          {},
+          {
+            "debug": "1"
+          }
+        ],
+        {
+          "host": {
+            "type": "str",
+            "required": true
+          },
+          "port": {
+            "type": "port",
+            "required": false,
+            "default": 8080
+          },
+          "debug": {
+            "type": "bool",
+            "required": false,
+            "default": false
+          },
+          "workers": {
+            "type": "int",
+            "required": false,
+            "default": 4
+          }
+        },
+        true
+      ],
+      "expected": {
+        "group": "invalid configs",
+        "errors": [
+          {
+            "error": "MissingKeyError",
+            "key": "host",
+            "value": null,
+            "is_key_error": true,
+            "is_value_error": false,
+            "is_config_error": true,
+            "cause": null,
+            "suppress_context": false,
+            "notes": [
+              "config #0"
+            ]
+          },
+          {
+            "error": "MissingKeyError",
+            "key": "host",
+            "value": null,
+            "is_key_error": true,
+            "is_value_error": false,
+            "is_config_error": true,
+            "cause": null,
+            "suppress_context": false,
+            "notes": [
+              "config #1"
+            ]
+          }
+        ],
+        "missing": 2
+      }
+    },
+    {
+      "args": [
+        [
+          {}
+        ],
+        {
+          "name": {
+            "type": "str",
+            "required": false,
+            "default": "anon"
+          }
+        },
+        false
+      ],
+      "expected": {
+        "name": "anon"
+      }
+    },
+    {
+      "args": [
+        [
+          {
+            "host": "über",
+            "port": "65535",
+            "debug": " no "
+          }
+        ],
+        {
+          "host": {
+            "type": "str",
+            "required": true
+          },
+          "port": {
+            "type": "port",
+            "required": false,
+            "default": 8080
+          },
+          "debug": {
+            "type": "bool",
+            "required": false,
+            "default": false
+          },
+          "workers": {
+            "type": "int",
+            "required": false,
+            "default": 4
+          }
+        },
+        false
+      ],
+      "expected": {
+        "debug": false,
+        "host": "über",
+        "port": 65535,
+        "workers": 4
+      }
+    }
+  ],
+  "reference_time_complexity": "O(k log k) per config with k keys",
+  "reference_space_complexity": "O(k)",
+  "optimal_approach": "Give ConfigError an __init__(key, message) that stores key and calls super().__init__(message); the multiple-inheritance subclasses then are both ConfigErrors and built-in KeyError/ValueError so existing handlers keep working. Convert inside try/except ValueError and re-raise InvalidValueError(...) from exc to keep the cause; use `from None` where the original context is noise. parse_many collects exceptions, calls exc.add_note(...) and raises ExceptionGroup once at the end.",
+  "common_mistakes": [
+    "Raising plain ValueError/KeyError, so callers cannot catch ConfigError.",
+    "Losing the original exception (no `from exc`), or chaining where `from None` was required.",
+    "Checking schema keys in dict order instead of sorted order, reporting a different first error.",
+    "Treating any non-empty string as True for bool values.",
+    "Stopping parse_many at the first failure instead of collecting all of them."
+  ],
+  "hints": [
+    "`raise New(...) from exc` sets __cause__; `from None` sets __suppress_context__ = True.",
+    "ExceptionGroup.subgroup(cls) returns a group with only matching exceptions (or None)."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "py_config_exception_hierarchy"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Python"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "python": "class ConfigError(Exception):\n    def __init__(self, key, message):\n        pass\n\n\nclass MissingKeyError(ConfigError, KeyError):\n    pass\n\n\nclass InvalidValueError(ConfigError, ValueError):\n    def __init__(self, key, value, message):\n        pass\n\n\nclass UnknownKeyError(ConfigError):\n    pass\n\n\ndef parse_config(raw, schema):\n    pass\n\n\ndef parse_many(raws, schema):\n    pass\n"
+  },
+  "drivers": {
+    "python": "def _describe(e):\n    cause = e.__cause__\n    return {\"error\": type(e).__name__, \"key\": getattr(e, \"key\", None), \"value\": getattr(e, \"value\", None),\n            \"is_key_error\": isinstance(e, KeyError), \"is_value_error\": isinstance(e, ValueError),\n            \"is_config_error\": isinstance(e, ConfigError),\n            \"cause\": type(cause).__name__ if cause is not None else None,\n            \"suppress_context\": bool(e.__suppress_context__), \"notes\": list(getattr(e, \"__notes__\", []))}\n\n\ndef run_config(raws, schema, many):\n    try:\n        if not many:\n            return parse_config(raws[0], schema)\n        return parse_many(raws, schema)\n    except ExceptionGroup as eg:\n        sub = eg.subgroup(MissingKeyError)\n        return {\"group\": eg.message, \"errors\": [_describe(e) for e in eg.exceptions],\n                \"missing\": 0 if sub is None else len(sub.exceptions)}\n    except ConfigError as e:\n        return _describe(e)\n"
+  }
+}

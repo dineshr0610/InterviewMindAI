@@ -1,0 +1,544 @@
+{
+  "id": "be_rbac_check",
+  "title": "Role-Based Access Control With Inheritance",
+  "kind": "function",
+  "statement": "Evaluate permission checks against a role-based access control policy.\n\nEach policy row is `[role, kind, target]`:\n- `[R, \"inherits\", P]`: role `R` also has every rule of role `P` (transitively; cycles may exist).\n- `[R, \"allow\", pattern]` / `[R, \"deny\", pattern]`: an allow or deny rule.\n\nA pattern is `resource:action` where either part may be `*` (any), or the single string `*` (anything). A requested permission is always a literal `resource:action`.\n\nA user holds `user_roles` and every role they inherit. A request is granted when no deny rule of the user's roles matches it and at least one allow rule matches it (deny overrides allow; default deny). Return one boolean per request.",
+  "description": null,
+  "input_format": "policies: list of [role, kind, target]; user_roles: list of strings; requests: list of strings",
+  "output_format": "list of booleans",
+  "constraints": "0 <= len(policies) <= 2000; 0 <= len(user_roles) <= 50; 0 <= len(requests) <= 2000",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 25,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "authentication",
+  "topics": [
+    "authentication",
+    "backend_logic",
+    "graphs"
+  ],
+  "signature": {
+    "function": "check_permissions",
+    "params": [
+      {
+        "name": "policies",
+        "type": "string[][]"
+      },
+      {
+        "name": "user_roles",
+        "type": "string[]"
+      },
+      {
+        "name": "requests",
+        "type": "string[]"
+      }
+    ],
+    "returns": "bool[]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          [
+            "viewer",
+            "allow",
+            "articles:read"
+          ],
+          [
+            "viewer",
+            "allow",
+            "comments:read"
+          ],
+          [
+            "editor",
+            "inherits",
+            "viewer"
+          ],
+          [
+            "editor",
+            "allow",
+            "articles:*"
+          ],
+          [
+            "editor",
+            "deny",
+            "articles:delete"
+          ],
+          [
+            "admin",
+            "inherits",
+            "editor"
+          ],
+          [
+            "admin",
+            "allow",
+            "*:delete"
+          ],
+          [
+            "support",
+            "allow",
+            "tickets:*"
+          ]
+        ],
+        [
+          "editor"
+        ],
+        [
+          "articles:read",
+          "articles:publish",
+          "articles:delete",
+          "tickets:read"
+        ]
+      ],
+      "expected": [
+        true,
+        true,
+        false,
+        false
+      ],
+      "explanation": "editor inherits viewer, so it can read and do any article action except delete, which is denied. It has no ticket rules."
+    },
+    {
+      "args": [
+        [
+          [
+            "viewer",
+            "allow",
+            "articles:read"
+          ],
+          [
+            "viewer",
+            "allow",
+            "comments:read"
+          ],
+          [
+            "editor",
+            "inherits",
+            "viewer"
+          ],
+          [
+            "editor",
+            "allow",
+            "articles:*"
+          ],
+          [
+            "editor",
+            "deny",
+            "articles:delete"
+          ],
+          [
+            "admin",
+            "inherits",
+            "editor"
+          ],
+          [
+            "admin",
+            "allow",
+            "*:delete"
+          ],
+          [
+            "support",
+            "allow",
+            "tickets:*"
+          ]
+        ],
+        [
+          "admin"
+        ],
+        [
+          "articles:delete",
+          "comments:delete"
+        ]
+      ],
+      "expected": [
+        false,
+        true
+      ],
+      "explanation": "admin inherits editor's deny on articles:delete, which overrides admin's `*:delete` allow; comments:delete is allowed."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          [
+            "viewer",
+            "allow",
+            "articles:read"
+          ],
+          [
+            "viewer",
+            "allow",
+            "comments:read"
+          ],
+          [
+            "editor",
+            "inherits",
+            "viewer"
+          ],
+          [
+            "editor",
+            "allow",
+            "articles:*"
+          ],
+          [
+            "editor",
+            "deny",
+            "articles:delete"
+          ],
+          [
+            "admin",
+            "inherits",
+            "editor"
+          ],
+          [
+            "admin",
+            "allow",
+            "*:delete"
+          ],
+          [
+            "support",
+            "allow",
+            "tickets:*"
+          ]
+        ],
+        [],
+        [
+          "articles:read"
+        ]
+      ],
+      "expected": [
+        false
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            "viewer",
+            "allow",
+            "articles:read"
+          ],
+          [
+            "viewer",
+            "allow",
+            "comments:read"
+          ],
+          [
+            "editor",
+            "inherits",
+            "viewer"
+          ],
+          [
+            "editor",
+            "allow",
+            "articles:*"
+          ],
+          [
+            "editor",
+            "deny",
+            "articles:delete"
+          ],
+          [
+            "admin",
+            "inherits",
+            "editor"
+          ],
+          [
+            "admin",
+            "allow",
+            "*:delete"
+          ],
+          [
+            "support",
+            "allow",
+            "tickets:*"
+          ]
+        ],
+        [
+          "ghost"
+        ],
+        [
+          "articles:read"
+        ]
+      ],
+      "expected": [
+        false
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            "viewer",
+            "allow",
+            "articles:read"
+          ],
+          [
+            "viewer",
+            "allow",
+            "comments:read"
+          ],
+          [
+            "editor",
+            "inherits",
+            "viewer"
+          ],
+          [
+            "editor",
+            "allow",
+            "articles:*"
+          ],
+          [
+            "editor",
+            "deny",
+            "articles:delete"
+          ],
+          [
+            "admin",
+            "inherits",
+            "editor"
+          ],
+          [
+            "admin",
+            "allow",
+            "*:delete"
+          ],
+          [
+            "support",
+            "allow",
+            "tickets:*"
+          ]
+        ],
+        [
+          "viewer",
+          "support"
+        ],
+        [
+          "tickets:close",
+          "comments:read",
+          "comments:write",
+          "articles:read"
+        ]
+      ],
+      "expected": [
+        true,
+        true,
+        false,
+        true
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            "a",
+            "inherits",
+            "b"
+          ],
+          [
+            "b",
+            "inherits",
+            "c"
+          ],
+          [
+            "c",
+            "inherits",
+            "a"
+          ],
+          [
+            "c",
+            "allow",
+            "x:y"
+          ]
+        ],
+        [
+          "a"
+        ],
+        [
+          "x:y",
+          "x:z"
+        ]
+      ],
+      "expected": [
+        true,
+        false
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            "root",
+            "allow",
+            "*"
+          ],
+          [
+            "root",
+            "deny",
+            "billing:*"
+          ]
+        ],
+        [
+          "root"
+        ],
+        [
+          "billing:read",
+          "users:create",
+          "anything:else"
+        ]
+      ],
+      "expected": [
+        false,
+        true,
+        true
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            "r",
+            "allow",
+            "*:read"
+          ],
+          [
+            "r",
+            "deny",
+            "secrets:read"
+          ],
+          [
+            "r",
+            "allow",
+            "logs:write"
+          ]
+        ],
+        [
+          "r"
+        ],
+        [
+          "notes:read",
+          "secrets:read",
+          "logs:write",
+          "logs:delete",
+          "secrets:write"
+        ]
+      ],
+      "expected": [
+        true,
+        false,
+        true,
+        false,
+        false
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            "a",
+            "allow",
+            "docs:read"
+          ],
+          [
+            "b",
+            "deny",
+            "docs:read"
+          ]
+        ],
+        [
+          "a",
+          "b"
+        ],
+        [
+          "docs:read"
+        ]
+      ],
+      "expected": [
+        false
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            "viewer",
+            "allow",
+            "articles:read"
+          ],
+          [
+            "viewer",
+            "allow",
+            "comments:read"
+          ],
+          [
+            "editor",
+            "inherits",
+            "viewer"
+          ],
+          [
+            "editor",
+            "allow",
+            "articles:*"
+          ],
+          [
+            "editor",
+            "deny",
+            "articles:delete"
+          ],
+          [
+            "admin",
+            "inherits",
+            "editor"
+          ],
+          [
+            "admin",
+            "allow",
+            "*:delete"
+          ],
+          [
+            "support",
+            "allow",
+            "tickets:*"
+          ]
+        ],
+        [
+          "admin",
+          "support"
+        ],
+        []
+      ],
+      "expected": []
+    }
+  ],
+  "reference_time_complexity": "O(P + Q * R) for P policies, Q requests and R rules of the effective roles",
+  "reference_space_complexity": "O(P)",
+  "optimal_approach": "Group the policy rows by role into inherits/allow/deny lists. Compute the user's effective roles with a DFS or BFS over the inheritance edges, using a visited set so cycles terminate. Gather the allow and deny patterns of those roles, then for each request check deny patterns first and allow patterns second, matching each part of the pattern literally or with `*`.",
+  "common_mistakes": [
+    "Infinite recursion on inheritance cycles.",
+    "Letting an allow rule override a deny rule from an inherited role.",
+    "Granting access when no rule matches (must be default deny).",
+    "Treating `*` patterns as substring or prefix matches instead of whole-part wildcards."
+  ],
+  "hints": [
+    "Collect effective roles with a visited set before evaluating any request."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "be_rbac_check"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Authorization"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

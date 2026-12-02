@@ -1,0 +1,111 @@
+{
+  "id": "dv_artifact_promotion",
+  "title": "Artifact Promotion Gate Across Environments",
+  "kind": "function",
+  "statement": "A release pipeline promotes immutable build artifacts through `dev -> staging -> prod`. Implement the gate that accepts or rejects each deployment request from an event log. (This is the policy engine only; nothing is deployed.)\n\nEvents are strings with the time (integer seconds, non-decreasing) as the last field:\n\n- `build <artifact> <author> <t>` registers an artifact (artifact names are unique; build order matters).\n- `approve <artifact> <user> <t>` records a prod approval. Approvals for unknown artifacts and by the artifact's own author are ignored (four-eyes rule); repeated approvals by the same user count once.\n- `verify <artifact> <env> <pass|fail> <t>` is a test-suite result. It only counts if `<artifact>` is currently deployed in `<env>`. `pass` marks the artifact verified in that env since `t` (a later pass does not move that time); `fail` removes the verification.\n- `deploy <artifact> <env> <t>` is a request. Check in this order and reject with the first failing reason:\n  1. the artifact must have been built: `unknown artifact`;\n  2. for staging and prod, the artifact must be verified in the previous environment: `not verified in <prev>`, and verified for at least `soak_seconds` (`t - since >= soak_seconds`): `soak time not met in <prev>`;\n  3. for prod only: at least 2 approvals: `needs 2 approvals`; `t` must not be inside a freeze window `[start, end)`: `change freeze`; and it must not be built earlier than the artifact currently in prod: `older than current prod`.\n  On acceptance the artifact becomes the one deployed in that env. If it was not already the deployed artifact there, any earlier verification of it in that env is cleared (a fresh deployment must be re-verified).\n- `rollback <artifact> <t>` redeploys to prod an artifact that was accepted to prod before, bypassing soak, approvals, freezes and the age check (emergency path); otherwise it is rejected with `never ran in prod`.\n\nReturn one line per `deploy`/`rollback` event: `ACCEPT deploy <artifact> <env>`, `REJECT deploy <artifact> <env>: <reason>`, `ACCEPT rollback <artifact> prod` or `REJECT rollback <artifact>: never ran in prod`.",
+  "input_format": "events: list of strings; soak_seconds: int; freeze_windows: list of [start, end] pairs.",
+  "output_format": "list of strings, one per deploy/rollback event.",
+  "constraints": "At most 10^4 events; times and soak in [0, 10^9]; at most 100 freeze windows; names contain no spaces.",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 35,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "versioning",
+  "topics": ["versioning", "simulation", "hashing"],
+  "signature": {
+    "function": "promotion_gate",
+    "params": [
+      {
+        "name": "events",
+        "type": "string[]"
+      },
+      {
+        "name": "soak_seconds",
+        "type": "int"
+      },
+      {
+        "name": "freeze_windows",
+        "type": "int[][]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        ["build a1 alice 0", "deploy a1 dev 10", "verify a1 dev pass 20", "deploy a1 staging 50", "deploy a1 staging 130", "verify a1 staging pass 140", "approve a1 alice 150", "approve a1 bob 160", "deploy a1 prod 300", "approve a1 carol 310", "deploy a1 prod 320", "deploy a1 prod 500"],
+        100,
+        [[400, 600]]
+      ],
+      "expected": ["ACCEPT deploy a1 dev", "REJECT deploy a1 staging: soak time not met in dev", "ACCEPT deploy a1 staging", "REJECT deploy a1 prod: needs 2 approvals", "ACCEPT deploy a1 prod", "REJECT deploy a1 prod: change freeze"],
+      "explanation": "Staging at 50 is only 30 s after the dev verification (soak 100). At 130 the dev soak is met. Alice cannot approve her own build, so prod at 300 has only Bob's approval; Carol's approval makes the 320 request pass. The request at 500 falls in the freeze window [400, 600)."
+    },
+    {
+      "args": [
+        ["build a1 dan 0", "build a2 dan 1", "deploy a2 dev 2", "verify a2 dev pass 2", "deploy a2 staging 2", "verify a2 staging pass 3", "approve a2 eve 3", "approve a2 fay 3", "deploy a2 prod 3", "deploy a1 prod 4", "rollback a1 5", "rollback a2 6"],
+        0,
+        []
+      ],
+      "expected": ["ACCEPT deploy a2 dev", "ACCEPT deploy a2 staging", "ACCEPT deploy a2 prod", "REJECT deploy a1 prod: not verified in staging", "REJECT rollback a1: never ran in prod", "ACCEPT rollback a2 prod"],
+      "explanation": "With no soak time a2 reaches prod. a1 was never verified anywhere and was never in prod, so its deploy and rollback are rejected; rolling back to a2 is allowed."
+    }
+  ],
+  "tests": [
+    {
+      "args": [[], 10, []],
+      "expected": []
+    },
+    {
+      "args": [["deploy ghost dev 1", "rollback ghost 2", "build x u 3", "deploy x staging 4", "deploy x dev 5", "deploy x dev 6"], 0, []],
+      "expected": ["REJECT deploy ghost dev: unknown artifact", "REJECT rollback ghost: never ran in prod", "REJECT deploy x staging: not verified in dev", "ACCEPT deploy x dev", "ACCEPT deploy x dev"]
+    },
+    {
+      "args": [
+        ["build x u 0", "deploy x dev 0", "verify x staging pass 1", "verify x dev fail 2", "verify x dev pass 3", "verify x dev pass 50", "deploy x staging 52", "deploy x staging 53"],
+        50,
+        []
+      ],
+      "expected": ["ACCEPT deploy x dev", "REJECT deploy x staging: soak time not met in dev", "ACCEPT deploy x staging"]
+    },
+    {
+      "args": [["build x u 0", "deploy x dev 0", "verify x dev pass 0", "verify x dev fail 5", "deploy x staging 10", "verify x dev pass 10", "deploy x staging 10"], 0, []],
+      "expected": ["ACCEPT deploy x dev", "REJECT deploy x staging: not verified in dev", "ACCEPT deploy x staging"]
+    },
+    {
+      "args": [
+        ["build a u 0", "build b u 0", "deploy a dev 0", "verify a dev pass 0", "deploy b dev 1", "verify a dev pass 2", "deploy a staging 3", "verify a staging pass 3", "deploy b staging 4", "deploy a dev 5", "deploy a staging 6", "approve a v 7", "approve a v 7", "approve a w 7", "deploy a prod 8"],
+        0,
+        []
+      ],
+      "expected": ["ACCEPT deploy a dev", "ACCEPT deploy b dev", "ACCEPT deploy a staging", "REJECT deploy b staging: not verified in dev", "ACCEPT deploy a dev", "REJECT deploy a staging: not verified in dev", "ACCEPT deploy a prod"]
+    },
+    {
+      "args": [
+        ["build old u 0", "build new u 1", "deploy old dev 1", "verify old dev pass 1", "deploy old staging 1", "verify old staging pass 1", "approve old p 1", "approve old q 1", "deploy new dev 1", "verify new dev pass 1", "deploy new staging 1", "verify new staging pass 1", "approve new p 1", "approve new q 1", "deploy new prod 10", "deploy old prod 20", "rollback old 21", "rollback new 22", "deploy old prod 30", "deploy new prod 99", "deploy new prod 100"],
+        0,
+        [[99, 100]]
+      ],
+      "expected": ["ACCEPT deploy old dev", "ACCEPT deploy old staging", "ACCEPT deploy new dev", "ACCEPT deploy new staging", "ACCEPT deploy new prod", "REJECT deploy old prod: older than current prod", "REJECT rollback old: never ran in prod", "ACCEPT rollback new prod", "REJECT deploy old prod: older than current prod", "REJECT deploy new prod: change freeze", "ACCEPT deploy new prod"]
+    }
+  ],
+  "reference_time_complexity": "O(E * W) for E events and W freeze windows",
+  "reference_space_complexity": "O(E)",
+  "optimal_approach": "Keep a small state machine: artifacts with author, build sequence and approver set; the artifact deployed per environment; the time each (artifact, env) pair became verified; and the set of artifacts that ever ran in prod. Process events in order, applying the deploy checks in the specified order so the first failing rule gives the reason.",
+  "common_mistakes": ["Counting a verification of an artifact that is not the one currently deployed in that environment.", "Letting authors approve their own artifacts or counting duplicate approvals.", "Treating freeze windows as closed intervals.", "Applying soak/approval rules to emergency rollbacks.", "Keeping an old verification after the artifact is redeployed over a different one."],
+  "hints": ["Key verification by (artifact, environment) and store the first passing time."],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "dv_artifact_promotion"
+  },
+  "version": "1.0.0",
+  "skills": ["CI/CD"],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

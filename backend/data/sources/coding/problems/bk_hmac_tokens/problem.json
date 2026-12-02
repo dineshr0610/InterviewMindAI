@@ -1,0 +1,137 @@
+{
+  "id": "bk_hmac_tokens",
+  "title": "Sign and Verify HMAC-SHA256 Access Tokens",
+  "kind": "function",
+  "statement": "A service issues compact signed access tokens and verifies them on every request. Implement both sides.\n\n**Keys.** `keys` lists signing keys as `\"kid:secret\"`. New tokens are always signed with the **first** key; any listed key is accepted for verification (this allows key rotation).\n\n**Token format.** `<kid>.<payload>.<signature>` where\n- `payload` is the base64url encoding (alphabet `A-Z a-z 0-9 - _`, **no** `=` padding) of the UTF-8 text `\"<sub>|<iat>|<exp>\"` (subject, issued-at and expiry as decimal integers);\n- `signature` is the lower-case hex HMAC-SHA256 of the ASCII string `\"<kid>.<payload>\"` keyed with the secret's UTF-8 bytes.\n\n**Operations** (`skew` is the tolerated clock difference in seconds):\n- `\"sign <sub> <now> <ttl>\"` -> the token for `sub` with `iat = now`, `exp = now + ttl`.\n- `\"verify <token> <now>\"` -> the first failing check, in this order:\n  1. `\"malformed\"`: not exactly three `.`-separated parts, an empty kid or payload, a payload with a character outside the base64url alphabet or whose length mod 4 is 1, or a signature that is not 64 lower-case hex characters;\n  2. `\"unknown key\"`: kid not in `keys`;\n  3. `\"bad signature\"`: the signature does not match (compare in constant time);\n  4. `\"malformed\"`: the decoded payload is not `sub|iat|exp` with a non-empty sub and two digit-only numbers;\n  5. `\"expired\"` if `now >= exp + skew`; `\"not yet valid\"` if `iat > now + skew`;\n  6. otherwise `\"valid <sub>\"`.\n\nThe signature is checked **before** the payload is parsed, so unauthenticated data is never interpreted.",
+  "description": null,
+  "input_format": "keys: list of \"kid:secret\"; skew: int; ops: list of operation strings",
+  "output_format": "list with one token or verification result per operation",
+  "constraints": "1 <= len(keys) <= 10; 0 <= skew <= 600; 0 <= len(ops) <= 500; subjects are ASCII without spaces or \"|\"; 0 <= now, ttl <= 10^10; kids and secrets are ASCII without \":\" or \".\"",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 35,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "authentication",
+  "topics": ["authentication", "secure_coding", "strings"],
+  "signature": {
+    "function": "token_ops",
+    "params": [
+      {
+        "name": "keys",
+        "type": "string[]"
+      },
+      {
+        "name": "skew",
+        "type": "int"
+      },
+      {
+        "name": "ops",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        ["k2:new-secret", "k1:old-secret"],
+        30,
+        ["sign alice 1000 600", "verify k2.YWxpY2V8MTAwMHwxNjAw.956995e1f18f98b790ed4523a56dd36f7f56efd195969953365a662902a7b588 1500", "verify k2.YWxpY2V8MTAwMHwxNjAw.956995e1f18f98b790ed4523a56dd36f7f56efd195969953365a662902a7b588 1629", "verify k2.YWxpY2V8MTAwMHwxNjAw.956995e1f18f98b790ed4523a56dd36f7f56efd195969953365a662902a7b588 1630"]
+      ],
+      "expected": ["k2.YWxpY2V8MTAwMHwxNjAw.956995e1f18f98b790ed4523a56dd36f7f56efd195969953365a662902a7b588", "valid alice", "valid alice", "expired"],
+      "explanation": "The token is signed with the first key k2. It is valid at 1500 and still at 1629 thanks to the 30 s skew; at 1630 = exp + skew it has expired."
+    },
+    {
+      "args": [
+        ["k2:new-secret", "k1:old-secret"],
+        0,
+        ["verify k1.Ym9ifDkwMHw1MDAw.1c93fd3309ab5754b22a660bc4771176ed91cf7b45c1c7ce20807cad8e2a49bf 1000", "verify k2.YWxpY2V8MTAwMHwxNjAw.43de9a968f5fcba55ccdf9689a3af073858e9af26e0631f67a7d378aa07c2bfe 1000", "verify k1.YWxpY2V8MTAwMHwxNjAw.956995e1f18f98b790ed4523a56dd36f7f56efd195969953365a662902a7b588 1000", "verify abc.def 1000"]
+      ],
+      "expected": ["valid bob", "bad signature", "bad signature", "malformed"],
+      "explanation": "A token signed with the older key k1 is still accepted. Replacing the signature or the kid breaks the signature check. The last token has only two parts."
+    }
+  ],
+  "tests": [
+    {
+      "args": [["k2:new-secret", "k1:old-secret"], 0, []],
+      "expected": []
+    },
+    {
+      "args": [
+        ["k2:new-secret", "k1:old-secret"],
+        0,
+        ["sign bob 0 0", "sign svc-api 1700000000 3600", "sign x 10000000000 10000000000"]
+      ],
+      "expected": ["k2.Ym9ifDB8MA.aff44fc245800e6867bb21f63eb6e19fa595885e10200665bec6d5c9dddfd839", "k2.c3ZjLWFwaXwxNzAwMDAwMDAwfDE3MDAwMDM2MDA.1242a322db29feed9f02055b0b4df7f80a0368a113db91806e3a183c061a2bf1", "k2.eHwxMDAwMDAwMDAwMHwyMDAwMDAwMDAwMA.51bf3fc3a0c804edfac48dddfc424fdc6b86a1452413696a82ccae5bfb39d3f6"]
+    },
+    {
+      "args": [
+        ["k2:new-secret", "k1:old-secret"],
+        0,
+        ["verify k2.Y2Fyb2x8MTJhfDk5.55be249ebe651009da4982c7ccdde00c31301c00bf416c8ff6666100c837ba27 50", "verify k2.fDF8OTk5OTk5OTk5OTk.53936d75da6c0b451cdb357cd52438ecf038d5bd3a09c0b234417402c99bff6d 50", "verify k2.eHwxfDJ8Mw.a0adaad207e7b88274a2ba43da0cd1d57f8bb29ceadbd5f39350616bb6cc8920 50", "verify k2.__58MXwy.b6ac457fb7f4bae9d821d4e3a3334db797c67055825d36990ede1409ce49c05b 1"]
+      ],
+      "expected": ["malformed", "malformed", "malformed", "malformed"]
+    },
+    {
+      "args": [
+        ["k2:new-secret", "k1:old-secret"],
+        60,
+        ["verify k2.ZGF2ZXwyMDAwfDMwMDA.09e77b431222f0061794d779c748e6568fa256478c5402aed269cf4aa3fd8115 1939", "verify k2.ZGF2ZXwyMDAwfDMwMDA.09e77b431222f0061794d779c748e6568fa256478c5402aed269cf4aa3fd8115 1940", "verify k2.ZGF2ZXwyMDAwfDMwMDA.09e77b431222f0061794d779c748e6568fa256478c5402aed269cf4aa3fd8115 3059", "verify k2.ZGF2ZXwyMDAwfDMwMDA.09e77b431222f0061794d779c748e6568fa256478c5402aed269cf4aa3fd8115 3060"]
+      ],
+      "expected": ["not yet valid", "valid dave", "valid dave", "expired"]
+    },
+    {
+      "args": [
+        ["k2:new-secret", "k1:old-secret"],
+        0,
+        ["verify k9.ZXZlfDF8OTk5OTk.382210710edb056f99eb93f78196c9aa33efffcb379c786340f2a76c24f25e1c 1", "verify .ZXZlfDF8OTk5OTk.382210710edb056f99eb93f78196c9aa33efffcb379c786340f2a76c24f25e1c 1", "verify k2.em_Dq3wxMHwyMA.e753b2ae62e3e4690606fa095698a0e0d251cec14691d94f44298d713e9dfbf9 15"]
+      ],
+      "expected": ["unknown key", "malformed", "valid zoë"]
+    },
+    {
+      "args": [
+        ["k2:new-secret", "k1:old-secret"],
+        0,
+        ["verify K2.YWXPY2V8MTAWMHWXNJAW.956995E1F18F98B790ED4523A56DD36F7F56EFD195969953365A662902A7B588 1000", "verify k2.YWxpY2V8MTAwMHwxNjAw.956995e1f18f98b790ed4523a56dd36f7f56efd195969953365a662902a7b5880 1000", "verify k2..YWxpY2V8MTAwMHwxNjAw.956995e1f18f98b790ed4523a56dd36f7f56efd195969953365a662902a7b588 1000", "verify k2.YWxpY2V8MTAwMHwxNjAwA.956995e1f18f98b790ed4523a56dd36f7f56efd195969953365a662902a7b588 1000"]
+      ],
+      "expected": ["malformed", "malformed", "malformed", "malformed"]
+    },
+    {
+      "args": [
+        ["k2:new-secret", "k1:old-secret"],
+        0,
+        ["verify k2.YWxpY2V8MTAwMHwxNjAw==.956995e1f18f98b790ed4523a56dd36f7f56efd195969953365a662902a7b588 1000", "verify k2.YWxpY2V8MTAwMHwxNjA+.956995e1f18f98b790ed4523a56dd36f7f56efd195969953365a662902a7b588 1000"]
+      ],
+      "expected": ["malformed", "malformed"]
+    },
+    {
+      "args": [
+        ["only:s3cr3t"],
+        5,
+        ["sign u1 100 10", "verify only.dTF8MTAwfDExMA.0fb13330df2c780546d8509f69d2079450d7b26767f943fc15efbbf47b1ae1f5 114", "verify only.dTF8MTAwfDExMA.0fb13330df2c780546d8509f69d2079450d7b26767f943fc15efbbf47b1ae1f5 115"]
+      ],
+      "expected": ["only.dTF8MTAwfDExMA.0fb13330df2c780546d8509f69d2079450d7b26767f943fc15efbbf47b1ae1f5", "valid u1", "expired"]
+    }
+  ],
+  "reference_time_complexity": "O(total token length) per operation",
+  "reference_space_complexity": "O(k)",
+  "optimal_approach": "Signing: build the claim text, base64url-encode it without padding, and append the hex HMAC of \"kid.payload\" computed with the first key. Verifying: validate the shape cheaply, look up the key by kid, recompute the HMAC and compare with a constant-time function, and only then decode and parse the payload and apply the expiry and not-before checks with the allowed skew.",
+  "common_mistakes": ["Parsing or trusting the payload before verifying the signature.", "Comparing signatures with == (timing side channel) instead of a constant-time comparison.", "Signing only the payload, so the kid can be swapped to another key.", "Keeping the = padding or using the standard base64 alphabet.", "Off-by-one at the expiry boundary (expired when now >= exp + skew)."],
+  "hints": ["Python: hmac.new(key, msg, hashlib.sha256).hexdigest() and hmac.compare_digest. Java: javax.crypto.Mac \"HmacSHA256\" and MessageDigest.isEqual. JavaScript: crypto.createHmac and crypto.timingSafeEqual."],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "bk_hmac_tokens"
+  },
+  "version": "1.0.0",
+  "skills": ["Authentication"],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

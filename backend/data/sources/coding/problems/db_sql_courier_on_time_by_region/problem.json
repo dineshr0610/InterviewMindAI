@@ -1,0 +1,114 @@
+{
+  "id": "db_sql_courier_on_time_by_region",
+  "title": "Courier On-Time Rate and Worst Region",
+  "kind": "sql",
+  "statement": "Operations reviews couriers by their on-time delivery rate and the region where they perform worst. Write one query (SQLite dialect).\n\nOnly delivered parcels (`delivered_at` not NULL) are considered. A delivery is **on time** when `delivered_at <= promised_at`. For every courier with at least one delivered parcel return:\n\n- `courier_id`\n- `delivered`: number of delivered parcels\n- `on_time_pct`: on-time percentage over all the courier's delivered parcels, `ROUND(..., 1)`\n- `worst_region`: among the courier's regions with **at least 2** delivered parcels, the one with the lowest on-time percentage (ties by region name ascending); `NULL` if no region qualifies\n- `worst_region_pct`: that region's on-time percentage, `ROUND(..., 1)`, or `NULL`\n\nRow order does not matter.",
+  "description": null,
+  "input_format": "Table `deliveries(delivery_id, courier_id, region, promised_at, delivered_at)`; timestamps are 'YYYY-MM-DD HH:MM'.",
+  "output_format": "Columns: courier_id, delivered, on_time_pct, worst_region, worst_region_pct. Any row order.",
+  "constraints": "At most 2000000 deliveries, 5000 couriers and 100 regions.",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 25,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "sql_aggregation",
+  "topics": ["sql_aggregation", "sql_window_functions", "sql_joins"],
+  "sql": {
+    "schema": "CREATE TABLE deliveries (\n  delivery_id INTEGER PRIMARY KEY,\n  courier_id INTEGER NOT NULL,\n  region TEXT NOT NULL,\n  promised_at TEXT NOT NULL,    -- 'YYYY-MM-DD HH:MM'\n  delivered_at TEXT             -- NULL while still in transit\n);"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "sql_rows",
+    "order_matters": false
+  },
+  "examples": [
+    {
+      "data": "INSERT INTO deliveries (delivery_id, courier_id, region, promised_at, delivered_at) VALUES\n  (1, 1, 'north', '2026-04-02 18:00', '2026-04-02 17:30'),\n  (2, 1, 'north', '2026-04-03 18:00', '2026-04-03 17:30'),\n  (3, 1, 'north', '2026-04-04 18:00', '2026-04-04 19:15'),\n  (4, 1, 'north', '2026-04-05 18:00', '2026-04-05 17:30'),\n  (5, 1, 'south', '2026-04-06 18:00', '2026-04-06 19:15'),\n  (6, 1, 'south', '2026-04-07 18:00', '2026-04-07 17:30'),\n  (7, 1, 'east', '2026-04-08 18:00', '2026-04-08 19:15'),\n  (8, 2, 'north', '2026-04-09 18:00', '2026-04-09 17:30'),\n  (9, 2, 'north', '2026-04-10 18:00', '2026-04-10 18:00'),\n  (10, 2, 'north', '2026-04-11 18:00', NULL),\n  (11, 3, 'west', '2026-04-12 18:00', '2026-04-12 19:15'),\n  (12, 3, 'west', '2026-04-13 18:00', NULL),\n  (13, 3, 'west', '2026-04-14 18:00', NULL);",
+      "expected": {
+        "columns": ["courier_id", "delivered", "on_time_pct", "worst_region", "worst_region_pct"],
+        "rows": [
+          [1, 7, 57.1, "south", 50.0],
+          [2, 2, 100.0, "north", 100.0],
+          [3, 1, 0.0, null, null]
+        ]
+      },
+      "explanation": "Courier 1 delivered 7 parcels, 4 on time = 57.1%. North (3 of 4 = 75%) and south (1 of 2 = 50%) have at least 2 deliveries; east has only one, so the worst qualifying region is south at 50.0. Courier 2: both delivered parcels are on time (delivering exactly at the promised minute counts), the third is still in transit; its only region has 2 deliveries at 100%. Courier 3 has one delivered parcel, so no region qualifies and the worst columns are NULL."
+    },
+    {
+      "data": "INSERT INTO deliveries (delivery_id, courier_id, region, promised_at, delivered_at) VALUES\n  (1, 7, 'b', '2026-04-02 18:00', '2026-04-02 17:30'),\n  (2, 7, 'b', '2026-04-03 18:00', '2026-04-03 19:15'),\n  (3, 7, 'a', '2026-04-04 18:00', '2026-04-04 19:15'),\n  (4, 7, 'a', '2026-04-05 18:00', '2026-04-05 17:30'),\n  (5, 7, 'c', '2026-04-06 18:00', '2026-04-06 17:30'),\n  (6, 7, 'c', '2026-04-07 18:00', '2026-04-07 17:30'),\n  (7, 7, 'c', '2026-04-08 18:00', '2026-04-08 17:30');",
+      "expected": {
+        "columns": ["courier_id", "delivered", "on_time_pct", "worst_region", "worst_region_pct"],
+        "rows": [
+          [7, 7, 71.4, "a", 50.0]
+        ]
+      },
+      "explanation": "Regions a and b tie at 50%; the tie is broken by region name, so a is reported."
+    }
+  ],
+  "tests": [
+    {
+      "data": "",
+      "expected": {
+        "columns": ["courier_id", "delivered", "on_time_pct", "worst_region", "worst_region_pct"],
+        "rows": []
+      }
+    },
+    {
+      "data": "INSERT INTO deliveries (delivery_id, courier_id, region, promised_at, delivered_at) VALUES\n  (1, 1, 'x', '2026-04-02 18:00', NULL),\n  (2, 1, 'x', '2026-04-03 18:00', NULL),\n  (3, 2, 'y', '2026-04-04 18:00', NULL);",
+      "expected": {
+        "columns": ["courier_id", "delivered", "on_time_pct", "worst_region", "worst_region_pct"],
+        "rows": []
+      }
+    },
+    {
+      "data": "INSERT INTO deliveries (delivery_id, courier_id, region, promised_at, delivered_at) VALUES\n  (1, 1, 'north', '2026-04-02 18:00', '2026-04-02 19:15'),\n  (2, 1, 'north', '2026-04-03 18:00', '2026-04-03 19:15'),\n  (3, 1, 'south', '2026-04-04 18:00', '2026-04-04 19:15'),\n  (4, 1, 'south', '2026-04-05 18:00', '2026-04-05 19:15'),\n  (5, 1, 'central', '2026-04-06 18:00', '2026-04-06 18:00'),\n  (6, 1, 'central', '2026-04-07 18:00', '2026-04-07 18:00'),\n  (7, 2, 'north', '2026-04-08 18:00', '2026-04-08 17:30'),\n  (8, 2, 'north', '2026-04-09 18:00', '2026-04-09 17:30'),\n  (9, 2, 'north', '2026-04-10 18:00', '2026-04-10 17:30'),\n  (10, 2, 'south', '2026-04-11 18:00', '2026-04-11 17:30'),\n  (11, 2, 'south', '2026-04-12 18:00', '2026-04-12 17:30'),\n  (12, 2, 'south', '2026-04-13 18:00', '2026-04-13 17:30'),\n  (13, 2, 'central', '2026-04-14 18:00', '2026-04-14 19:15'),\n  (14, 2, 'central', '2026-04-15 18:00', '2026-04-15 19:15'),\n  (15, 2, 'central', '2026-04-16 18:00', '2026-04-16 19:15'),\n  (16, 3, 'north', '2026-04-17 18:00', '2026-04-17 18:00'),\n  (17, 3, 'north', '2026-04-18 18:00', '2026-04-18 18:00'),\n  (18, 3, 'north', '2026-04-19 18:00', NULL),\n  (19, 3, 'north', '2026-04-20 18:00', '2026-04-20 18:00'),\n  (20, 3, 'south', '2026-04-21 18:00', '2026-04-21 18:00'),\n  (21, 3, 'south', '2026-04-22 18:00', '2026-04-22 18:00'),\n  (22, 3, 'south', '2026-04-23 18:00', NULL),\n  (23, 3, 'south', '2026-04-24 18:00', '2026-04-24 18:00'),\n  (24, 3, 'central', '2026-04-25 18:00', '2026-04-25 17:30'),\n  (25, 3, 'central', '2026-04-26 18:00', '2026-04-26 17:30'),\n  (26, 3, 'central', '2026-04-27 18:00', NULL),\n  (27, 3, 'central', '2026-04-01 18:00', '2026-04-01 17:30'),\n  (28, 4, 'north', '2026-04-02 18:00', '2026-04-02 19:15'),\n  (29, 4, 'south', '2026-04-03 18:00', '2026-04-03 19:15'),\n  (30, 4, 'central', '2026-04-04 18:00', '2026-04-04 18:00'),\n  (31, 5, 'north', '2026-04-05 18:00', NULL),\n  (32, 5, 'north', '2026-04-06 18:00', '2026-04-06 17:30'),\n  (33, 5, 'south', '2026-04-07 18:00', NULL),\n  (34, 5, 'south', '2026-04-08 18:00', '2026-04-08 17:30'),\n  (35, 5, 'central', '2026-04-09 18:00', NULL),\n  (36, 5, 'central', '2026-04-10 18:00', '2026-04-10 19:15'),\n  (37, 6, 'north', '2026-04-11 18:00', '2026-04-11 18:00'),\n  (38, 6, 'north', '2026-04-12 18:00', '2026-04-12 18:00'),\n  (39, 6, 'north', '2026-04-13 18:00', '2026-04-13 18:00'),\n  (40, 6, 'south', '2026-04-14 18:00', '2026-04-14 18:00'),\n  (41, 6, 'south', '2026-04-15 18:00', '2026-04-15 18:00'),\n  (42, 6, 'south', '2026-04-16 18:00', '2026-04-16 18:00'),\n  (43, 6, 'central', '2026-04-17 18:00', '2026-04-17 17:30'),\n  (44, 6, 'central', '2026-04-18 18:00', '2026-04-18 17:30'),\n  (45, 6, 'central', '2026-04-19 18:00', '2026-04-19 17:30');",
+      "expected": {
+        "columns": ["courier_id", "delivered", "on_time_pct", "worst_region", "worst_region_pct"],
+        "rows": [
+          [1, 6, 33.3, "north", 0.0],
+          [2, 9, 66.7, "central", 0.0],
+          [3, 9, 100.0, "central", 100.0],
+          [4, 3, 33.3, null, null],
+          [5, 3, 66.7, null, null],
+          [6, 9, 100.0, "central", 100.0]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO deliveries (delivery_id, courier_id, region, promised_at, delivered_at) VALUES\n  (1, 4, 'z', '2026-04-02 18:00', '2026-04-02 19:15'),\n  (2, 4, 'z', '2026-04-03 18:00', '2026-04-03 19:15'),\n  (3, 4, 'z', '2026-04-04 18:00', '2026-04-04 19:15'),\n  (4, 4, 'y', '2026-04-05 18:00', '2026-04-05 19:15'),\n  (5, 4, 'y', '2026-04-06 18:00', '2026-04-06 19:15'),\n  (6, 5, 'q', '2026-04-07 18:00', '2026-04-07 18:00'),\n  (7, 5, 'q', '2026-04-08 18:00', '2026-04-08 18:00');",
+      "expected": {
+        "columns": ["courier_id", "delivered", "on_time_pct", "worst_region", "worst_region_pct"],
+        "rows": [
+          [4, 5, 0.0, "y", 0.0],
+          [5, 2, 100.0, "q", 100.0]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO deliveries (delivery_id, courier_id, region, promised_at, delivered_at) VALUES\n  (1, 9, 'm', '2026-04-02 18:00', '2026-04-02 17:30'),\n  (2, 9, 'm', '2026-04-03 18:00', '2026-04-03 19:15'),\n  (3, 9, 'm', '2026-04-04 18:00', '2026-04-04 19:15'),\n  (4, 9, 'n', '2026-04-05 18:00', '2026-04-05 17:30'),\n  (5, 9, 'n', '2026-04-06 18:00', '2026-04-06 17:30'),\n  (6, 9, 'n', '2026-04-07 18:00', '2026-04-07 19:15'),\n  (7, 9, 'o', '2026-04-08 18:00', '2026-04-08 19:15');",
+      "expected": {
+        "columns": ["courier_id", "delivered", "on_time_pct", "worst_region", "worst_region_pct"],
+        "rows": [
+          [9, 7, 42.9, "m", 33.3]
+        ]
+      }
+    }
+  ],
+  "reference_time_complexity": "O(n log n)",
+  "reference_space_complexity": "O(c * r)",
+  "optimal_approach": "Aggregate twice: once per (courier, region) to get each region's size and rate, and once per courier for the overall rate. Rank the qualifying regions (n >= 2) per courier with ROW_NUMBER() ORDER BY pct, region and LEFT JOIN the rank-1 row to the per-courier aggregate so couriers without a qualifying region keep NULLs. The overall rate must be computed from the parcels, not as an average of the regional rates.",
+  "common_mistakes": ["Averaging the regional percentages instead of computing the overall rate from all parcels.", "Counting in-transit parcels (NULL delivered_at) as late.", "Using MIN(pct) and joining back, which returns several rows when regions tie.", "Inner-joining the worst-region result and losing couriers with no qualifying region."],
+  "hints": ["Compute the per-region table first, then derive both outputs from it and the raw rows."],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "db_sql_courier_on_time_by_region"
+  },
+  "version": "1.0.0",
+  "skills": ["SQL", "Data Analysis"],
+  "exercise_type": "sql",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

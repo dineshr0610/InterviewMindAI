@@ -160,11 +160,26 @@ def test_migrations_006_007_render_rls_and_lockdown():
     root = Path(__file__).resolve().parents[1]
     out = subprocess.run(
         [sys.executable, "-m", "alembic", "-x", "url=postgresql+asyncpg://u:p@localhost/x", "upgrade",
-         "005_canonical_dataset_catalog:head", "--sql"],
+         "005_canonical_dataset_catalog:007_lock_down_public_schema", "--sql"],
         cwd=root, capture_output=True, text=True, check=True,
     ).stdout
     assert out.count("CREATE TABLE") == 3 and "DROP TABLE" not in out
     assert "ENABLE ROW LEVEL SECURITY" in out and "REVOKE ALL ON ALL TABLES IN SCHEMA public FROM anon" in out
+
+
+def test_stage3_migrations_render_without_drops_and_lock_down_new_tables():
+    root = Path(__file__).resolve().parents[1]
+    out = subprocess.run(
+        [sys.executable, "-m", "alembic", "-x", "url=postgresql+asyncpg://u:p@localhost/x", "upgrade",
+         "007_lock_down_public_schema:head", "--sql"],
+        cwd=root, capture_output=True, text=True, check=True,
+    ).stdout
+    assert "DROP TABLE" not in out and "DROP COLUMN" not in out
+    for table in ("coding_sessions", "coding_submissions", "coding_execution_results", "coding_evaluation_results",
+                  "coding_reference_solutions", "role_coding_topics", "code_execution_usage"):
+        assert f"CREATE TABLE IF NOT EXISTS {table}" in out, table
+    assert "ENABLE ROW LEVEL SECURITY" in out and "REVOKE ALL ON public.%I FROM anon, authenticated" in out
+    assert "uq_coding_sessions_one_active" in out and "WHERE status = 'active'" in out
 
 
 async def test_link_table_changes_are_updated_not_reported_unchanged(engine, bundle):

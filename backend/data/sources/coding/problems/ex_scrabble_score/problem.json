@@ -1,0 +1,126 @@
+{
+  "id": "ex_scrabble_score",
+  "title": "Scrabble Word Score",
+  "kind": "function",
+  "statement": "Return the Scrabble score of `word`, ignoring case. Letter values: A E I O U L N R S T = 1; D G = 2; B C M P = 3; F H V W Y = 4; K = 5; J X = 8; Q Z = 10.",
+  "input_format": "word: string of ASCII letters",
+  "output_format": "int",
+  "constraints": "0 <= len(word) <= 1000; ASCII letters only",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 8,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "hashing",
+  "topics": [
+    "hashing",
+    "strings"
+  ],
+  "signature": {
+    "function": "scrabble_score",
+    "params": [
+      {
+        "name": "word",
+        "type": "string"
+      }
+    ],
+    "returns": "int"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "zoo"
+      ],
+      "expected": 12,
+      "explanation": "z = 10, o = 1, o = 1."
+    },
+    {
+      "args": [
+        "OxyphenButazone"
+      ],
+      "expected": 41,
+      "explanation": "Case does not matter; letter values sum to 41."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "a"
+      ],
+      "expected": 1
+    },
+    {
+      "args": [
+        "A"
+      ],
+      "expected": 1
+    },
+    {
+      "args": [
+        "f"
+      ],
+      "expected": 4
+    },
+    {
+      "args": [
+        "at"
+      ],
+      "expected": 2
+    },
+    {
+      "args": [
+        "street"
+      ],
+      "expected": 6
+    },
+    {
+      "args": [
+        "quirky"
+      ],
+      "expected": 22
+    },
+    {
+      "args": [
+        "pinata"
+      ],
+      "expected": 8
+    },
+    {
+      "args": [
+        ""
+      ],
+      "expected": 0
+    },
+    {
+      "args": [
+        "abcdefghijklmnopqrstuvwxyz"
+      ],
+      "expected": 87
+    }
+  ],
+  "reference_time_complexity": "O(n)",
+  "reference_space_complexity": "O(1)",
+  "optimal_approach": "Precompute a 26-entry table (or map) from letter to value, then sum table[lower(c)] over the word's characters.",
+  "common_mistakes": [
+    "Forgetting upper-case letters",
+    "Mistyping a letter's value in the table",
+    "Returning a non-zero score for the empty word"
+  ],
+  "source": {
+    "id": "exercism_problem_specifications",
+    "url": "https://github.com/exercism/problem-specifications/tree/main/exercises/scrabble-score",
+    "attribution": "Adapted from exercism/problem-specifications (scrabble-score), Copyright (c) 2014, 2019, 2021 Exercism, MIT License.",
+    "original_id": "scrabble-score@58a752d5d7678acddf1e8b11009319eaec364520 (fetched 2026-12-01)",
+    "license_url": "https://github.com/exercism/problem-specifications/blob/main/LICENSE"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Data Structures"
+  ],
+  "exercise_type": "practical",
+  "content_type": "external",
+  "collected_on": "2026-12-01"
+}

@@ -1,0 +1,240 @@
+{
+  "id": "jv_sealed_shape_records",
+  "title": "Sealed Interface, Records and Switch Expressions for Shapes",
+  "kind": "function",
+  "statement": "A floor-plan estimator models shapes with modern Java 17 features: a **sealed** interface, **records** with compact-constructor validation, a **switch expression** for parsing and **pattern matching for `instanceof`**. Declare top-level types without `public`.\n\n- `sealed interface Shape permits Circle, Rect, Triangle` with `double area()` and `double perimeter()`, and\n  `static Shape parse(String spec)` — `spec` is `\"circle <r>\"`, `\"rect <w> <h>\"`, `\"square <s>\"` (a `Rect` with equal sides) or `\"tri <a> <b> <c>\"` (numbers parsed with `Double.parseDouble`). Use a switch expression on the kind; an unknown kind or a wrong number of values throws `IllegalArgumentException`.\n- `record Circle(double r)`, `record Rect(double w, double h)`, `record Triangle(double a, double b, double c)` implementing `Shape`. Compact constructors throw `IllegalArgumentException` unless every value is `> 0` and, for triangles, each side is **strictly** shorter than the sum of the other two.\n  - Circle: area `Math.PI * r * r`, perimeter `2 * Math.PI * r`. Rect: `w * h` and `2 * (w + h)`. Triangle: Heron's formula `Math.sqrt(s * (s - a) * (s - b) * (s - c))` with `s = (a + b + c) / 2`, perimeter `a + b + c`.\n- `final class Shapes` with static methods:\n  - `String describe(Shape s)` — using `instanceof` patterns: `\"circle r=<r>\"`, `\"square side=<w>\"` (a `Rect` with `w == h`), `\"rect <w>x<h>\"`, `\"triangle equilateral|isosceles|scalene\"`. Numbers are formatted with `String.format(Locale.ROOT, \"%.2f\", x)`.\n  - `Shape scale(Shape s, double k)` — a new shape with every length multiplied by `k`; `k <= 0` throws `IllegalArgumentException`.\n  - `double totalArea(List<? extends Shape> shapes)`\n\nA hidden driver parses every spec and returns `\"<describe> area=<%.2f> perimeter=<%.2f>\"` or `\"invalid\"`, then, if at least one spec was valid, `\"total=<%.2f>\"`, `\"largest=<describe of the first shape with the maximum area>\"`, `\"scaled=<describe of the first valid shape scaled by 2> area=<%.2f>\"` and `\"sameAsCopy=<parse(spec).equals(parse(spec)) for that first spec>\"`. Finally it returns `\"squareIsRect=\" + parse(\"square 3\").equals(parse(\"rect 3 3\"))`.",
+  "description": null,
+  "input_format": "specs: list of shape specs as described",
+  "output_format": "list of strings as described (all numbers formatted by String.format(Locale.ROOT, \"%.2f\", x))",
+  "constraints": "0 <= len(specs) <= 500; values are decimal numbers between -10^4 and 10^4",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 4000,
+  "memory_limit_mb": 256,
+  "primary_topic": "oop",
+  "topics": [
+    "oop",
+    "java"
+  ],
+  "signature": {
+    "function": "describe_shapes",
+    "params": [
+      {
+        "name": "specs",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "java"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "circle 1",
+          "square 2.5",
+          "tri 3 4 5",
+          "rect 2 3"
+        ]
+      ],
+      "expected": [
+        "circle r=1.00 area=3.14 perimeter=6.28",
+        "square side=2.50 area=6.25 perimeter=10.00",
+        "triangle scalene area=6.00 perimeter=12.00",
+        "rect 2.00x3.00 area=6.00 perimeter=10.00",
+        "total=21.39",
+        "largest=square side=2.50",
+        "scaled=circle r=2.00 area=12.57",
+        "sameAsCopy=true",
+        "squareIsRect=true"
+      ],
+      "explanation": "The unit circle has area pi; the 3-4-5 triangle has area 6 by Heron's formula; the square is stored as a Rect."
+    },
+    {
+      "args": [
+        [
+          "tri 1 2 3",
+          "hexagon 2",
+          "rect 2",
+          "circle -1",
+          "rect 0.125 8"
+        ]
+      ],
+      "expected": [
+        "invalid",
+        "invalid",
+        "invalid",
+        "invalid",
+        "rect 0.13x8.00 area=1.00 perimeter=16.25",
+        "total=1.00",
+        "largest=rect 0.13x8.00",
+        "scaled=rect 0.25x16.00 area=4.00",
+        "sameAsCopy=true",
+        "squareIsRect=true"
+      ],
+      "explanation": "1+2 = 3 is a degenerate triangle; unknown kinds, missing values and non-positive sizes are invalid. 0.125 formats as 0.13 (HALF_UP)."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        []
+      ],
+      "expected": [
+        "squareIsRect=true"
+      ]
+    },
+    {
+      "args": [
+        [
+          "circle 0"
+        ]
+      ],
+      "expected": [
+        "invalid",
+        "squareIsRect=true"
+      ]
+    },
+    {
+      "args": [
+        [
+          "tri 2 2 2",
+          "tri 2 2 3",
+          "tri 3 4 6",
+          "tri 5 5 9.99"
+        ]
+      ],
+      "expected": [
+        "triangle equilateral area=1.73 perimeter=6.00",
+        "triangle isosceles area=1.98 perimeter=7.00",
+        "triangle scalene area=5.33 perimeter=13.00",
+        "triangle isosceles area=1.12 perimeter=19.99",
+        "total=10.17",
+        "largest=triangle scalene",
+        "scaled=triangle equilateral area=6.93",
+        "sameAsCopy=true",
+        "squareIsRect=true"
+      ]
+    },
+    {
+      "args": [
+        [
+          "rect 1 1",
+          "square 1",
+          "rect 1 2",
+          "circle 0.5"
+        ]
+      ],
+      "expected": [
+        "square side=1.00 area=1.00 perimeter=4.00",
+        "square side=1.00 area=1.00 perimeter=4.00",
+        "rect 1.00x2.00 area=2.00 perimeter=6.00",
+        "circle r=0.50 area=0.79 perimeter=3.14",
+        "total=4.79",
+        "largest=rect 1.00x2.00",
+        "scaled=square side=2.00 area=4.00",
+        "sameAsCopy=true",
+        "squareIsRect=true"
+      ]
+    },
+    {
+      "args": [
+        [
+          "square 10000",
+          "circle 10000",
+          "rect 0.001 0.001"
+        ]
+      ],
+      "expected": [
+        "square side=10000.00 area=100000000.00 perimeter=40000.00",
+        "circle r=10000.00 area=314159265.36 perimeter=62831.85",
+        "square side=0.00 area=0.00 perimeter=0.00",
+        "total=414159265.36",
+        "largest=circle r=10000.00",
+        "scaled=square side=20000.00 area=400000000.00",
+        "sameAsCopy=true",
+        "squareIsRect=true"
+      ]
+    },
+    {
+      "args": [
+        [
+          "circle 1 2",
+          "tri 1 1",
+          "square",
+          "rect 3 4",
+          "circle 2.5"
+        ]
+      ],
+      "expected": [
+        "invalid",
+        "invalid",
+        "invalid",
+        "rect 3.00x4.00 area=12.00 perimeter=14.00",
+        "circle r=2.50 area=19.63 perimeter=15.71",
+        "total=31.63",
+        "largest=circle r=2.50",
+        "scaled=rect 6.00x8.00 area=48.00",
+        "sameAsCopy=true",
+        "squareIsRect=true"
+      ]
+    },
+    {
+      "args": [
+        [
+          "tri 0.5 0.5 0.7071",
+          "rect 1.005 2.675",
+          "circle 0.375"
+        ]
+      ],
+      "expected": [
+        "triangle isosceles area=0.12 perimeter=1.71",
+        "rect 1.01x2.68 area=2.69 perimeter=7.36",
+        "circle r=0.38 area=0.44 perimeter=2.36",
+        "total=3.26",
+        "largest=rect 1.01x2.68",
+        "scaled=triangle isosceles area=0.50",
+        "sameAsCopy=true",
+        "squareIsRect=true"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(n)",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Declare the sealed interface with a static parse method that splits the spec and switches on the kind with arrow labels, each branch checking the number of values and calling the record constructor (default -> throw). Put validation in compact constructors (record Rect { Rect { if (w <= 0 || h <= 0) throw ...; } }). describe chains if (s instanceof Circle c) ... else if (s instanceof Rect r) ...; scale rebuilds the record with scaled components. Records give value-based equals/hashCode for free, so a square equals the rect with the same sides.",
+  "common_mistakes": [
+    "Allowing degenerate triangles where one side equals the sum of the other two.",
+    "Validating in parse instead of the record constructor, so scale or direct construction can create invalid shapes.",
+    "Creating a separate Square type, which breaks equality with the equivalent Rect.",
+    "Using Locale-dependent String.format (decimal commas)."
+  ],
+  "hints": [
+    "A record's compact constructor runs before the fields are assigned and can validate the parameters."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "jv_sealed_shape_records"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Java",
+    "Object Oriented Programming"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "java": "import java.util.*;\n\nsealed interface Shape permits Circle, Rect, Triangle {\n    double area();\n\n    double perimeter();\n\n    static Shape parse(String spec) {\n        // TODO: switch expression\n        throw new IllegalArgumentException(\"TODO\");\n    }\n}\n\nrecord Circle(double r) implements Shape {\n    public double area() { return 0; }\n    public double perimeter() { return 0; }\n}\n\nrecord Rect(double w, double h) implements Shape {\n    public double area() { return 0; }\n    public double perimeter() { return 0; }\n}\n\nrecord Triangle(double a, double b, double c) implements Shape {\n    public double area() { return 0; }\n    public double perimeter() { return 0; }\n}\n\nfinal class Shapes {\n    private Shapes() {}\n\n    static String describe(Shape s) { return \"\"; }\n\n    static Shape scale(Shape s, double k) { return s; }\n\n    static double totalArea(List<? extends Shape> shapes) { return 0; }\n}\n"
+  },
+  "drivers": {
+    "java": "class Driver {\n  static String f(double x) { return String.format(java.util.Locale.ROOT, \"%.2f\", x); }\n\n  static String[] describeShapes(String[] specs) {\n    java.util.List<String> out = new java.util.ArrayList<>();\n    java.util.List<Shape> valid = new java.util.ArrayList<>();\n    String firstSpec = null;\n    for (String s : specs) {\n      try {\n        Shape sh = Shape.parse(s);\n        valid.add(sh);\n        if (firstSpec == null) firstSpec = s;\n        out.add(Shapes.describe(sh) + \" area=\" + f(sh.area()) + \" perimeter=\" + f(sh.perimeter()));\n      } catch (IllegalArgumentException e) {\n        out.add(\"invalid\");\n      }\n    }\n    if (!valid.isEmpty()) {\n      java.util.List<? extends Shape> view = valid;\n      out.add(\"total=\" + f(Shapes.totalArea(view)));\n      Shape best = valid.get(0);\n      for (Shape s : valid) if (s.area() > best.area()) best = s;\n      out.add(\"largest=\" + Shapes.describe(best));\n      Shape sc = Shapes.scale(valid.get(0), 2);\n      out.add(\"scaled=\" + Shapes.describe(sc) + \" area=\" + f(sc.area()));\n      out.add(\"sameAsCopy=\" + Shape.parse(firstSpec).equals(Shape.parse(firstSpec)));\n    }\n    out.add(\"squareIsRect=\" + Shape.parse(\"square 3\").equals(Shape.parse(\"rect 3 3\")));\n    return out.toArray(new String[0]);\n  }\n}\n"
+  }
+}

@@ -1,0 +1,516 @@
+{
+  "id": "dv_alert_grouping",
+  "title": "Alertmanager-Style Grouping, Deduplication and Repeat Notifications",
+  "kind": "function",
+  "statement": "Paging on every single alert causes alert storms. Reproduce how an Alertmanager route batches alerts into notifications (a model of its timers; nothing is sent). `route` has `group_by` (label names), `group_wait`, `group_interval` and `repeat_interval` (seconds).\n\nEvents `{t, id, status, labels}` arrive in non-decreasing `t`; `id` identifies an alert (repeated firing events for the same id are duplicates). An alert's **group key** is `name=value` for each `group_by` label in order (missing labels have an empty value), joined by `,`; with an empty `group_by` the key is `all`.\n\n**Events at time t** (processed before any flush at `t`):\n\n- `firing`: if the group does not exist, create it with its first flush at `t + group_wait`. Mark the alert firing in the group.\n- `resolved`: if the group exists and contains the alert, mark it resolved; otherwise ignore the event.\n\n**Flush of a group at time f** (groups due at the same time are flushed in key order):\n\n1. `firing` = the group's firing ids; `resolved` = its resolved ids that were in the firing list of the group's previous notification.\n2. Send a notification if the firing set differs from the previous notification's firing set, or `resolved` is non-empty, or (a notification was sent before, `f - last_sent >= repeat_interval` and `firing` is non-empty). Record `<f> [<key>] firing=<ids> resolved=<ids>` (ids sorted, joined by `,`, or `-` if none).\n3. Drop all resolved alerts from the group (reported or not). If no alert is left, delete the group (a later firing alert creates a new one with a fresh `group_wait`). Otherwise schedule the next flush at `f + group_interval`.\n\nSimulate up to and including time `horizon` and return the notifications in order.",
+  "input_format": "events: list of objects; route: object; horizon: int.",
+  "output_format": "list of strings.",
+  "constraints": "At most 5000 events; times in [0, horizon]; horizon <= 10^5; 0 <= group_wait; 1 <= group_interval, repeat_interval <= 10^5; ids and label values contain no spaces, commas or brackets.",
+  "difficulty": "hard",
+  "interview_level": "advanced",
+  "estimated_minutes": 45,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "simulation",
+  "topics": ["simulation", "log_processing", "hashing"],
+  "signature": {
+    "function": "group_notifications",
+    "params": [
+      {
+        "name": "events",
+        "type": "json"
+      },
+      {
+        "name": "route",
+        "type": "json"
+      },
+      {
+        "name": "horizon",
+        "type": "int"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": ["python", "javascript", "typescript"],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          {
+            "t": 0,
+            "id": "db-1",
+            "status": "firing",
+            "labels": {
+              "alertname": "HighLatency",
+              "cluster": "eu"
+            }
+          },
+          {
+            "t": 10,
+            "id": "db-2",
+            "status": "firing",
+            "labels": {
+              "alertname": "HighLatency",
+              "cluster": "eu"
+            }
+          },
+          {
+            "t": 10,
+            "id": "db-1",
+            "status": "firing",
+            "labels": {
+              "alertname": "HighLatency",
+              "cluster": "eu"
+            }
+          },
+          {
+            "t": 20,
+            "id": "web-1",
+            "status": "firing",
+            "labels": {
+              "alertname": "HighLatency",
+              "cluster": "us"
+            }
+          },
+          {
+            "t": 100,
+            "id": "db-3",
+            "status": "firing",
+            "labels": {
+              "alertname": "HighLatency",
+              "cluster": "eu"
+            }
+          },
+          {
+            "t": 500,
+            "id": "db-1",
+            "status": "resolved",
+            "labels": {
+              "alertname": "HighLatency",
+              "cluster": "eu"
+            }
+          }
+        ],
+        {
+          "group_by": ["alertname", "cluster"],
+          "group_wait": 30,
+          "group_interval": 300,
+          "repeat_interval": 3600
+        },
+        5000
+      ],
+      "expected": ["30 [alertname=HighLatency,cluster=eu] firing=db-1,db-2 resolved=-", "50 [alertname=HighLatency,cluster=us] firing=web-1 resolved=-", "330 [alertname=HighLatency,cluster=eu] firing=db-1,db-2,db-3 resolved=-", "630 [alertname=HighLatency,cluster=eu] firing=db-2,db-3 resolved=db-1", "3650 [alertname=HighLatency,cluster=us] firing=web-1 resolved=-", "4230 [alertname=HighLatency,cluster=eu] firing=db-2,db-3 resolved=-"],
+      "explanation": "The eu group waits 30 s and sends db-1 and db-2 together (the duplicate db-1 is ignored); db-3 joins later and is sent at the next interval tick (330). db-1's resolution is reported at 630. The us group is flushed at 50. Without changes, groups are re-notified only after repeat_interval (3600 s after their last notification)."
+    },
+    {
+      "args": [
+        [
+          {
+            "t": 0,
+            "id": "a",
+            "status": "firing",
+            "labels": {
+              "alertname": "X"
+            }
+          },
+          {
+            "t": 5,
+            "id": "a",
+            "status": "resolved",
+            "labels": {
+              "alertname": "X"
+            }
+          },
+          {
+            "t": 40,
+            "id": "b",
+            "status": "firing",
+            "labels": {
+              "alertname": "X"
+            }
+          }
+        ],
+        {
+          "group_by": [],
+          "group_wait": 10,
+          "group_interval": 20,
+          "repeat_interval": 1000
+        },
+        100
+      ],
+      "expected": ["50 [all] firing=b resolved=-"],
+      "explanation": "Alert a resolves before the first flush at 10, so nothing is sent and the group is deleted. b creates a new group, flushed at 50."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [],
+        {
+          "group_by": ["alertname", "cluster"],
+          "group_wait": 30,
+          "group_interval": 300,
+          "repeat_interval": 3600
+        },
+        100
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        [
+          {
+            "t": 0,
+            "id": "x",
+            "status": "firing",
+            "labels": {
+              "alertname": "A"
+            }
+          }
+        ],
+        {
+          "group_by": ["alertname"],
+          "group_wait": 0,
+          "group_interval": 5,
+          "repeat_interval": 10
+        },
+        26
+      ],
+      "expected": ["0 [alertname=A] firing=x resolved=-", "10 [alertname=A] firing=x resolved=-", "20 [alertname=A] firing=x resolved=-"]
+    },
+    {
+      "args": [
+        [
+          {
+            "t": 0,
+            "id": "x",
+            "status": "firing",
+            "labels": {
+              "alertname": "A",
+              "cluster": "c1"
+            }
+          },
+          {
+            "t": 0,
+            "id": "y",
+            "status": "firing",
+            "labels": {
+              "alertname": "A"
+            }
+          },
+          {
+            "t": 0,
+            "id": "z",
+            "status": "firing",
+            "labels": {
+              "alertname": "B",
+              "cluster": "c1"
+            }
+          },
+          {
+            "t": 1,
+            "id": "nope",
+            "status": "resolved",
+            "labels": {
+              "alertname": "A",
+              "cluster": "c1"
+            }
+          },
+          {
+            "t": 2,
+            "id": "x",
+            "status": "resolved",
+            "labels": {
+              "alertname": "A",
+              "cluster": "c2"
+            }
+          }
+        ],
+        {
+          "group_by": ["alertname", "cluster"],
+          "group_wait": 30,
+          "group_interval": 300,
+          "repeat_interval": 3600
+        },
+        40
+      ],
+      "expected": ["30 [alertname=A,cluster=] firing=y resolved=-", "30 [alertname=A,cluster=c1] firing=x resolved=-", "30 [alertname=B,cluster=c1] firing=z resolved=-"]
+    },
+    {
+      "args": [
+        [
+          {
+            "t": 0,
+            "id": "x",
+            "status": "firing",
+            "labels": {
+              "alertname": "A"
+            }
+          },
+          {
+            "t": 0,
+            "id": "y",
+            "status": "firing",
+            "labels": {
+              "alertname": "A"
+            }
+          },
+          {
+            "t": 31,
+            "id": "x",
+            "status": "resolved",
+            "labels": {
+              "alertname": "A"
+            }
+          },
+          {
+            "t": 31,
+            "id": "y",
+            "status": "resolved",
+            "labels": {
+              "alertname": "A"
+            }
+          },
+          {
+            "t": 32,
+            "id": "x",
+            "status": "firing",
+            "labels": {
+              "alertname": "A"
+            }
+          }
+        ],
+        {
+          "group_by": ["alertname"],
+          "group_wait": 30,
+          "group_interval": 10,
+          "repeat_interval": 100
+        },
+        200
+      ],
+      "expected": ["30 [alertname=A] firing=x,y resolved=-", "40 [alertname=A] firing=x resolved=y", "140 [alertname=A] firing=x resolved=-"]
+    },
+    {
+      "args": [
+        [
+          {
+            "t": 0,
+            "id": "p",
+            "status": "firing",
+            "labels": {
+              "sev": "crit"
+            }
+          },
+          {
+            "t": 1,
+            "id": "q",
+            "status": "firing",
+            "labels": {
+              "sev": "crit"
+            }
+          },
+          {
+            "t": 15,
+            "id": "p",
+            "status": "resolved",
+            "labels": {
+              "sev": "crit"
+            }
+          },
+          {
+            "t": 16,
+            "id": "p",
+            "status": "firing",
+            "labels": {
+              "sev": "crit"
+            }
+          },
+          {
+            "t": 29,
+            "id": "q",
+            "status": "resolved",
+            "labels": {
+              "sev": "crit"
+            }
+          }
+        ],
+        {
+          "group_by": ["sev"],
+          "group_wait": 5,
+          "group_interval": 10,
+          "repeat_interval": 15
+        },
+        60
+      ],
+      "expected": ["5 [sev=crit] firing=p,q resolved=-", "15 [sev=crit] firing=q resolved=p", "25 [sev=crit] firing=p,q resolved=-", "35 [sev=crit] firing=p resolved=q", "55 [sev=crit] firing=p resolved=-"]
+    },
+    {
+      "args": [
+        [
+          {
+            "t": 0,
+            "id": "n00",
+            "status": "firing",
+            "labels": {
+              "alertname": "Disk",
+              "node": "n0"
+            }
+          },
+          {
+            "t": 5,
+            "id": "n05",
+            "status": "firing",
+            "labels": {
+              "alertname": "Disk",
+              "node": "n2"
+            }
+          },
+          {
+            "t": 10,
+            "id": "n03",
+            "status": "firing",
+            "labels": {
+              "alertname": "Disk",
+              "node": "n1"
+            }
+          },
+          {
+            "t": 15,
+            "id": "n01",
+            "status": "firing",
+            "labels": {
+              "alertname": "Disk",
+              "node": "n0"
+            }
+          },
+          {
+            "t": 20,
+            "id": "n06",
+            "status": "firing",
+            "labels": {
+              "alertname": "Disk",
+              "node": "n2"
+            }
+          },
+          {
+            "t": 25,
+            "id": "n04",
+            "status": "firing",
+            "labels": {
+              "alertname": "Disk",
+              "node": "n1"
+            }
+          },
+          {
+            "t": 30,
+            "id": "n02",
+            "status": "firing",
+            "labels": {
+              "alertname": "Disk",
+              "node": "n0"
+            }
+          },
+          {
+            "t": 35,
+            "id": "n00",
+            "status": "firing",
+            "labels": {
+              "alertname": "Disk",
+              "node": "n2"
+            }
+          },
+          {
+            "t": 40,
+            "id": "n05",
+            "status": "firing",
+            "labels": {
+              "alertname": "Disk",
+              "node": "n1"
+            }
+          },
+          {
+            "t": 45,
+            "id": "n03",
+            "status": "firing",
+            "labels": {
+              "alertname": "Disk",
+              "node": "n0"
+            }
+          },
+          {
+            "t": 50,
+            "id": "n01",
+            "status": "firing",
+            "labels": {
+              "alertname": "Disk",
+              "node": "n2"
+            }
+          },
+          {
+            "t": 55,
+            "id": "n06",
+            "status": "firing",
+            "labels": {
+              "alertname": "Disk",
+              "node": "n1"
+            }
+          },
+          {
+            "t": 60,
+            "id": "n04",
+            "status": "firing",
+            "labels": {
+              "alertname": "Disk",
+              "node": "n0"
+            }
+          },
+          {
+            "t": 65,
+            "id": "n02",
+            "status": "firing",
+            "labels": {
+              "alertname": "Disk",
+              "node": "n2"
+            }
+          },
+          {
+            "t": 80,
+            "id": "n00",
+            "status": "resolved",
+            "labels": {
+              "alertname": "Disk",
+              "node": "n0"
+            }
+          }
+        ],
+        {
+          "group_by": ["node"],
+          "group_wait": 15,
+          "group_interval": 25,
+          "repeat_interval": 50
+        },
+        200
+      ],
+      "expected": ["15 [node=n0] firing=n00,n01 resolved=-", "20 [node=n2] firing=n05,n06 resolved=-", "25 [node=n1] firing=n03,n04 resolved=-", "40 [node=n0] firing=n00,n01,n02 resolved=-", "45 [node=n2] firing=n00,n05,n06 resolved=-", "50 [node=n1] firing=n03,n04,n05 resolved=-", "65 [node=n0] firing=n00,n01,n02,n03,n04 resolved=-", "70 [node=n2] firing=n00,n01,n02,n05,n06 resolved=-", "75 [node=n1] firing=n03,n04,n05,n06 resolved=-", "90 [node=n0] firing=n01,n02,n03,n04 resolved=n00", "120 [node=n2] firing=n00,n01,n02,n05,n06 resolved=-", "125 [node=n1] firing=n03,n04,n05,n06 resolved=-", "140 [node=n0] firing=n01,n02,n03,n04 resolved=-", "170 [node=n2] firing=n00,n01,n02,n05,n06 resolved=-", "175 [node=n1] firing=n03,n04,n05,n06 resolved=-", "190 [node=n0] firing=n01,n02,n03,n04 resolved=-"]
+    }
+  ],
+  "reference_time_complexity": "O((E + F) * (G + A log A)) for flushes F, groups G and alerts per group A",
+  "reference_space_complexity": "O(E)",
+  "optimal_approach": "Keep per-group state: alert statuses, the firing set of the last notification, the last send time and the next flush time. Advance an event-driven clock to the next event or flush time, apply all events at that time, then flush the due groups in key order, deciding between 'changed', 'resolved to report' and 'repeat' exactly as specified.",
+  "common_mistakes": ["Sending immediately on the first alert instead of waiting `group_wait` to batch related alerts.", "Starting a new `group_wait` for alerts that join an existing group (they wait for the next `group_interval` tick).", "Re-notifying on every interval even though nothing changed (ignoring `repeat_interval`).", "Reporting resolutions of alerts that were never notified as firing.", "Treating duplicate firing events as new alerts."],
+  "hints": ["The only interesting times are event times and scheduled flush times."],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "dv_alert_grouping"
+  },
+  "version": "1.0.0",
+  "skills": ["Observability", "Prometheus"],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

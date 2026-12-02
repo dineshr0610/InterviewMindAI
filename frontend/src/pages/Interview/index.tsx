@@ -1,12 +1,12 @@
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { Header } from '../../components/layout/Header'
 import { Footer } from '../../components/layout/Footer'
 import { PerformanceAnalysis } from '../../components/interview/PerformanceAnalysis'
-import { CodingTest } from '../../components/interview/CodingTest'
 import { FinalReport } from '../../components/interview/FinalReport'
 import { StageProgress } from '../../components/interview/StageProgress'
 import { interviewService } from '../../services/interviewService'
+import { codingStorage } from '../../services/codingService'
 import type { FinalAssessment } from '../../types'
 import { ChatTimeline } from '../../components/interview/ChatTimeline'
 import { Button } from '../../components/ui/Button'
@@ -30,6 +30,7 @@ import { useInterviewerState } from '../../hooks/useInterviewerState'
 
 export default function InterviewPage() {
   const navigate = useNavigate()
+  const location = useLocation()
   const {
     session,
     isLoading,
@@ -45,22 +46,20 @@ export default function InterviewPage() {
   const [recording, setRecording] = useState(false)
   const [questionSpeaking, setQuestionSpeaking] = useState(false)
   const [isListeningForInput, setIsListeningForInput] = useState(false)
-  // Post-interview stage flow: Stage 2 review -> Stage 3 coding -> Stage 4 report.
-  const [postStage, setPostStage] = useState<'review' | 'coding' | 'report'>('review')
+  // Post-interview stage flow: Stage 2 review -> Stage 3 coding (/coding/:interviewId) -> Stage 4 report.
+  const [postStage, setPostStage] = useState<'review' | 'report'>('review')
   const [codingSkipped, setCodingSkipped] = useState(false)
   const [assessment, setAssessment] = useState<FinalAssessment | null>(null)
   const [reportError, setReportError] = useState<string | null>(null)
   const [reportLoading, setReportLoading] = useState(false)
 
-  const openReport = async (fromCoding: FinalAssessment | null, skipped: boolean) => {
+  // Always re-fetched: the backend rebuilds the final assessment when the coding round completes.
+  const openReport = async (skipped: boolean) => {
     if (!session) return
     setCodingSkipped(skipped)
     setPostStage('report')
     setReportError(null)
-    if (fromCoding) {
-      setAssessment(fromCoding)
-      return
-    }
+    setAssessment(null)
     setReportLoading(true)
     try {
       setAssessment(await interviewService.getFinalAssessment(session.id))
@@ -72,6 +71,21 @@ export default function InterviewPage() {
   }
 
   const media = useMediaDevices()
+
+  // Returning from the coding round: show the refreshed Stage 4 report.
+  const returnState = location.state as { codingCompleted?: boolean; interviewId?: string } | null
+  useEffect(() => {
+    if (session && returnState?.codingCompleted && returnState.interviewId === session.id) {
+      void openReport(false)
+      navigate('.', { replace: true, state: null })
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [returnState?.codingCompleted, session?.id])
+
+  const storedCoding = session ? codingStorage.getSession(session.id) : null
+  const openCoding = () => {
+    if (session) navigate(`/coding/${session.id}`)
+  }
 
   // Request camera/mic access once when the interview page loads. This never
   // blocks the interview — if it fails we gracefully fall back to text.
@@ -220,23 +234,14 @@ export default function InterviewPage() {
                 <Card className="space-y-3 text-center">
                   <h2 className="text-lg font-bold text-text">What&apos;s next</h2>
                   <p className="text-sm text-text-secondary">
-                    Stage 3 is an optional coding test. You can skip it and go straight to the final report.
+                    Stage 3 is an optional, timed coding round with problems chosen for your role. You can skip it and go straight to the final report.
                   </p>
                   <div className="flex flex-col justify-center gap-3 sm:flex-row sm:flex-wrap">
-                    <Button onClick={() => setPostStage('coding')}>Continue to Stage 3: Coding Test</Button>
-                    <Button variant="ghost" onClick={() => openReport(null, true)}>Skip coding and view final report</Button>
+                    <Button onClick={openCoding}>{storedCoding ? 'Resume coding round' : 'Start coding round'}</Button>
+                    <Button variant="ghost" onClick={() => openReport(true)}>Skip coding and view final report</Button>
                   </div>
                 </Card>
               </>
-            )}
-
-            {postStage === 'coding' && (
-              <CodingTest
-                interviewId={session.id}
-                difficulty={session.currentDifficulty || session.difficulty}
-                onFinished={(fa) => openReport(fa, false)}
-                onSkip={() => openReport(null, true)}
-              />
             )}
 
             {postStage === 'report' && (
@@ -253,7 +258,7 @@ export default function InterviewPage() {
                   <ErrorState
                     title="The final report could not be loaded"
                     message={reportError}
-                    onRetry={() => openReport(null, codingSkipped)}
+                    onRetry={() => openReport(codingSkipped)}
                   />
                 )}
                 {!reportLoading && !reportError && !assessment && (
@@ -262,7 +267,7 @@ export default function InterviewPage() {
                 {assessment && !reportLoading && <FinalReport assessment={assessment} interviewId={session.id} />}
                 <div className="flex flex-col justify-center gap-3 sm:flex-row sm:flex-wrap">
                   {codingSkipped && (
-                    <Button variant="outline" onClick={() => setPostStage('coding')}>Take the coding test</Button>
+                    <Button variant="outline" onClick={openCoding}>{storedCoding ? 'Resume coding round' : 'Take the coding round'}</Button>
                   )}
                   <Button variant="outline" onClick={() => navigate('/')}>Start New Interview</Button>
                 </div>

@@ -1,0 +1,204 @@
+{
+  "id": "jv_enum_role_permissions",
+  "title": "Role Permissions With Enums, EnumSet and EnumMap",
+  "kind": "function",
+  "statement": "An admin console models roles and permissions with Java enums. Implement (declare top-level types without `public`):\n\n- `enum Permission { READ, WRITE, DELETE, EXPORT, MANAGE_USERS }` (exactly this order).\n- `enum Role { VIEWER, EDITOR, MANAGER, ADMIN }` (exactly this order), each constant constructed with its permissions and backed by an `EnumSet`:\n  - VIEWER: READ; EDITOR: READ, WRITE, EXPORT; MANAGER: READ, WRITE, DELETE, EXPORT; ADMIN: every permission.\n  - `static Role parse(String s)` — trims and ignores case (`\" editor \"` is EDITOR); `null` or an unknown name throws `IllegalArgumentException`.\n  - `boolean can(Permission p)`.\n  - `Set<Permission> grants()` — an **unmodifiable** view, iterating in declaration order.\n  - `boolean outranks(Role other)` — `true` if this role is declared after `other`.\n- `final class AccessPolicy` with static methods:\n  - `EnumMap<Permission, Integer> holders(List<Role> roles)` — for **every** permission (also those with zero holders) how many roles in the list grant it (duplicates count twice).\n  - `Role minimalRoleFor(Set<Permission> needed)` — the first role in declaration order that grants all of `needed`; `null` if none does.\n\nA hidden driver answers queries, one line each:\n`\"can <role> <PERM>\"` -> `\"true\"`/`\"false\"`, or `\"invalid\"` if `parse` throws; `\"grants <role>\"` -> permissions joined by `,`; `\"outranks <a> <b>\"`; `\"holders <r1,r2,...>\"` (or `\"holders -\"` for an empty list) -> `\"READ=<n>,WRITE=<n>,...\"` in map order; `\"minimal <P1,P2,...>\"` (or `\"minimal -\"`) -> the role or `\"none\"`; `\"mutate <role>\"` -> `\"blocked\"` if `grants().add(...)` throws `UnsupportedOperationException`, otherwise `\"mutable\"`.",
+  "description": null,
+  "input_format": "queries: list of query strings as described; the role token of \"can\" is everything between the command and the last space",
+  "output_format": "list of strings, one per query",
+  "constraints": "1 <= len(queries) <= 500",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 20,
+  "time_limit_ms": 4000,
+  "memory_limit_mb": 256,
+  "primary_topic": "java",
+  "topics": [
+    "java",
+    "oop",
+    "collections"
+  ],
+  "signature": {
+    "function": "check_access",
+    "params": [
+      {
+        "name": "queries",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "java"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "can editor WRITE",
+          "can VIEWER DELETE",
+          "grants manager",
+          "outranks ADMIN editor"
+        ]
+      ],
+      "expected": [
+        "true",
+        "false",
+        "READ,WRITE,DELETE,EXPORT",
+        "true"
+      ],
+      "explanation": "Role names are parsed case-insensitively; MANAGER's permissions print in declaration order."
+    },
+    {
+      "args": [
+        [
+          "holders VIEWER,EDITOR,EDITOR",
+          "minimal DELETE,EXPORT",
+          "minimal MANAGE_USERS",
+          "can intern READ"
+        ]
+      ],
+      "expected": [
+        "READ=3,WRITE=2,DELETE=0,EXPORT=2,MANAGE_USERS=0",
+        "MANAGER",
+        "ADMIN",
+        "invalid"
+      ],
+      "explanation": "Every permission appears in the EnumMap, even with 0 holders; INTERN is not a role."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          "holders -",
+          "minimal -",
+          "mutate admin",
+          "mutate viewer"
+        ]
+      ],
+      "expected": [
+        "READ=0,WRITE=0,DELETE=0,EXPORT=0,MANAGE_USERS=0",
+        "VIEWER",
+        "blocked",
+        "blocked"
+      ]
+    },
+    {
+      "args": [
+        [
+          "can  admin  MANAGE_USERS",
+          "can Admin DELETE",
+          "can manager MANAGE_USERS",
+          "grants viewer",
+          "grants ADMIN"
+        ]
+      ],
+      "expected": [
+        "true",
+        "true",
+        "false",
+        "READ",
+        "READ,WRITE,DELETE,EXPORT,MANAGE_USERS"
+      ]
+    },
+    {
+      "args": [
+        [
+          "outranks viewer viewer",
+          "outranks viewer admin",
+          "outranks manager editor",
+          "outranks boss viewer"
+        ]
+      ],
+      "expected": [
+        "false",
+        "false",
+        "true",
+        "invalid"
+      ]
+    },
+    {
+      "args": [
+        [
+          "minimal READ",
+          "minimal WRITE",
+          "minimal READ,WRITE,DELETE,EXPORT,MANAGE_USERS",
+          "minimal EXPORT"
+        ]
+      ],
+      "expected": [
+        "VIEWER",
+        "EDITOR",
+        "ADMIN",
+        "EDITOR"
+      ]
+    },
+    {
+      "args": [
+        [
+          "holders ADMIN,ADMIN,manager,viewer",
+          "holders editor,nobody",
+          "grants ",
+          "can  READ"
+        ]
+      ],
+      "expected": [
+        "READ=4,WRITE=3,DELETE=3,EXPORT=3,MANAGE_USERS=2",
+        "invalid",
+        "invalid",
+        "invalid"
+      ]
+    },
+    {
+      "args": [
+        [
+          "mutate editor",
+          "mutate ghost",
+          "can EDITOR EXPORT",
+          "can editor DELETE"
+        ]
+      ],
+      "expected": [
+        "blocked",
+        "invalid",
+        "true",
+        "false"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(1) per can/grants; O(r) for holders over r roles",
+  "reference_space_complexity": "O(1)",
+  "optimal_approach": "Give Role a constructor Role(Permission... ps) that stores Collections.unmodifiableSet(EnumSet.copyOf(Arrays.asList(ps))) (EnumSet.allOf for ADMIN, EnumSet.noneOf for an empty list). parse uses valueOf(s.trim().toUpperCase(Locale.ROOT)) and converts both NullPointerException and IllegalArgumentException into IllegalArgumentException. outranks compares ordinal(). holders starts from an EnumMap with every permission set to 0. minimalRoleFor loops over values() and returns the first role whose set containsAll(needed).",
+  "common_mistakes": [
+    "Returning the internal EnumSet, which callers can modify.",
+    "Leaving permissions with zero holders out of the EnumMap.",
+    "Using String.toUpperCase() without Locale.ROOT (breaks under a Turkish default locale).",
+    "Letting parse(null) throw NullPointerException instead of IllegalArgumentException."
+  ],
+  "hints": [
+    "Enum constructors can take varargs; EnumSet.copyOf needs a non-empty collection."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "jv_enum_role_permissions"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Java"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "java": "import java.util.*;\n\nenum Permission { READ, WRITE, DELETE, EXPORT, MANAGE_USERS }\n\nenum Role {\n    VIEWER, EDITOR, MANAGER, ADMIN;   // TODO: constructor arguments\n\n    static Role parse(String s) {\n        throw new IllegalArgumentException(\"TODO\");\n    }\n\n    boolean can(Permission p) { return false; }\n\n    Set<Permission> grants() { return Set.of(); }\n\n    boolean outranks(Role other) { return false; }\n}\n\nfinal class AccessPolicy {\n    private AccessPolicy() {}\n\n    static EnumMap<Permission, Integer> holders(List<Role> roles) {\n        return new EnumMap<>(Permission.class);\n    }\n\n    static Role minimalRoleFor(Set<Permission> needed) {\n        return null;\n    }\n}\n"
+  },
+  "drivers": {
+    "java": "class Driver {\n  static java.util.List<Role> roles(String csv) {\n    java.util.List<Role> rs = new java.util.ArrayList<>();\n    if (!csv.equals(\"-\")) for (String s : csv.split(\",\")) rs.add(Role.parse(s));\n    return rs;\n  }\n\n  static String[] checkAccess(String[] queries) {\n    String[] out = new String[queries.length];\n    for (int i = 0; i < queries.length; i++) {\n      String q = queries[i];\n      String cmd = q.substring(0, q.indexOf(' '));\n      String rest = q.substring(q.indexOf(' ') + 1);\n      try {\n        switch (cmd) {\n          case \"can\": {\n            int k = rest.lastIndexOf(' ');\n            out[i] = String.valueOf(Role.parse(rest.substring(0, k)).can(Permission.valueOf(rest.substring(k + 1))));\n            break;\n          }\n          case \"grants\": {\n            java.util.StringJoiner j = new java.util.StringJoiner(\",\");\n            for (Permission p : Role.parse(rest).grants()) j.add(p.name());\n            out[i] = j.toString();\n            break;\n          }\n          case \"outranks\": {\n            String[] p = rest.split(\" \");\n            out[i] = String.valueOf(Role.parse(p[0]).outranks(Role.parse(p[1])));\n            break;\n          }\n          case \"holders\": {\n            java.util.StringJoiner j = new java.util.StringJoiner(\",\");\n            for (java.util.Map.Entry<Permission, Integer> e : AccessPolicy.holders(roles(rest)).entrySet()) j.add(e.getKey() + \"=\" + e.getValue());\n            out[i] = j.toString();\n            break;\n          }\n          case \"minimal\": {\n            java.util.Set<Permission> need = java.util.EnumSet.noneOf(Permission.class);\n            if (!rest.equals(\"-\")) for (String s : rest.split(\",\")) need.add(Permission.valueOf(s));\n            Role r = AccessPolicy.minimalRoleFor(need);\n            out[i] = r == null ? \"none\" : r.name();\n            break;\n          }\n          default: {\n            try { Role.parse(rest).grants().add(Permission.MANAGE_USERS); out[i] = \"mutable\"; }\n            catch (UnsupportedOperationException e) { out[i] = \"blocked\"; }\n          }\n        }\n      } catch (IllegalArgumentException e) {\n        out[i] = \"invalid\";\n      }\n    }\n    return out;\n  }\n}\n"
+  }
+}

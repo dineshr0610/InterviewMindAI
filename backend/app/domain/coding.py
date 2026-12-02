@@ -22,7 +22,8 @@ import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from app.domain.code_sandbox import EXECUTION_ENABLED, run_python_function, values_equal
+from app.domain.code_sandbox import EXECUTION_ENABLED, run_python_function, values_equal  # noqa: F401
+from app.execution.judge import outputs_match
 
 DIFFICULTY_ORDER = ["Easy", "Medium", "Hard"]
 
@@ -51,7 +52,13 @@ def select_coding_problem(
     the role check); raises ``LookupError`` if the role has no problems.
     """
     asked = set(asked_problem_ids or [])
-    role_problems = [p for p in _problems() if role_id in p["roles"]]
+    # Legacy single-problem flow (deprecated; the coding round uses app.services.coding_round_service):
+    # it can only run plain Python function problems: no hidden test drivers (language-specific problems),
+    # no numpy/pandas runtime requirements and no debugging starters. The coding round handles all of those.
+    role_problems = [p for p in _problems() if role_id in p["roles"] and p.get("kind", "function") == "function"
+                     and (not p.get("languages") or "python" in p["languages"])
+                     and not (p.get("drivers") or {}).get("python") and not p.get("runtime_requirements")
+                     and p.get("exercise_type") != "debugging"]
     if not role_problems:
         raise LookupError(f"No coding problems are defined for role '{role_id}'.")
     candidates = [p for p in role_problems if p["id"] not in asked] or role_problems
@@ -267,7 +274,7 @@ def execute_submission(problem: Dict[str, Any], source_code: str) -> Dict[str, A
     test_results = []
     for index, (kind, test) in enumerate(tests):
         r = by_index.get(index, {"actual": None, "error": "No result", "elapsed_ms": None})
-        passed = r.get("error") is None and values_equal(r.get("actual"), test["expected"])
+        passed = r.get("error") is None and outputs_match(r.get("actual"), test["expected"], problem.get("comparison"))
         entry = {"index": index, "kind": kind, "passed": passed, "error": r.get("error"), "elapsed_ms": r.get("elapsed_ms")}
         if kind == "example":  # hidden inputs/expected outputs are never revealed
             entry.update({"input": test["args"], "expected": test["expected"], "actual": r.get("actual")})

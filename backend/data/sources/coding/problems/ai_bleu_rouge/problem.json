@@ -1,0 +1,83 @@
+{
+  "id": "ai_bleu_rouge",
+  "title": "Sentence BLEU and ROUGE-L for Generated Text",
+  "kind": "function",
+  "statement": "An evaluation harness scores a model's `candidate` sentence against one or more human `references`. Return `[bleu, rouge_l]`.\n\n**Tokens**: lowercase and split on whitespace (for the candidate and every reference).\n\n**BLEU** (let `c` = candidate length):\n- For `n = 1..4`: the clipped match count `m_n` = sum over distinct candidate n-grams `g` of `min(count of g in candidate, max over references of count of g in that reference)`; the total `t_n = max(c - n + 1, 0)`.\n- Precisions: `p_1 = m_1 / t_1`; for `n >= 2` use add-one smoothing `p_n = (m_n + 1) / (t_n + 1)`.\n- If `c = 0` or `m_1 = 0`, BLEU is `0`.\n- Brevity penalty: `r` = the reference length closest to `c` (on a tie, the shorter one). `BP = 1` if `c > r`, otherwise `exp(1 - r / c)`.\n- `BLEU = BP * exp((ln p_1 + ln p_2 + ln p_3 + ln p_4) / 4)`.\n\n**ROUGE-L**: for each reference compute the length `L` of the longest common subsequence of tokens; `P = L / c`, `R = L / len(ref)`, `F = 2PR / (P + R)` (0 when `L = 0`). ROUGE-L is the maximum `F` over the references.\n\nValues are compared with an absolute tolerance of 1e-6.",
+  "description": null,
+  "input_format": "candidate: string; references: string[] (at least one, each with at least one token).",
+  "output_format": "float[] of length 2: [bleu, rouge_l].",
+  "constraints": "candidate and each reference have <= 400 tokens; 1 <= len(references) <= 8.",
+  "difficulty": "hard",
+  "interview_level": "advanced",
+  "estimated_minutes": 45,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "ml_metrics",
+  "topics": [
+    "ml_metrics",
+    "nlp",
+    "dynamic_programming"
+  ],
+  "signature": {
+    "function": "bleu_rouge",
+    "params": [
+      {
+        "name": "candidate",
+        "type": "string"
+      },
+      {
+        "name": "references",
+        "type": "string[]"
+      }
+    ],
+    "returns": "float[]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "float",
+    "abs_tol": 1e-06
+  },
+  "examples": [
+    {"args": ["the cat sat on the mat", ["the cat is on the mat"]], "expected": [0.485492, 0.833333], "explanation": "Unigram matches 5/6; bigram matches (the cat, on the, the mat) = 3 -> (3+1)/(5+1); trigram (on the mat) 1 -> 2/5; 4-gram 0 -> 1/4. c = r = 6 so BP = 1, BLEU = (5/6 * 4/6 * 2/5 * 1/4)^(1/4) = 0.485492. LCS = the cat on the mat = 5, P = R = 5/6, ROUGE-L = 0.833333."},
+    {"args": ["cat", ["a cat sat here", "cat on mat"]], "expected": [0.135335, 0.5], "explanation": "p_1 = 1, p_2..p_4 = (0+1)/(0+1) = 1. Closest reference length to 1 is 3, so BP = exp(1 - 3) = 0.135335. ROUGE-L: best is the second reference, P = 1, R = 1/3, F = 0.5."}
+  ],
+  "tests": [
+    {"args": ["", ["anything"]], "expected": [0.0, 0.0]},
+    {"args": ["   ", ["anything at all"]], "expected": [0.0, 0.0]},
+    {"args": ["zebra", ["the cat"]], "expected": [0.0, 0.0]},
+    {"args": ["The Cat", ["the cat"]], "expected": [1.0, 1.0]},
+    {"args": ["the the the the the the the", ["the cat is on the mat", "there is a cat on the mat"]], "expected": [0.192056, 0.307692]},
+    {"args": ["a b c d", ["a b", "a b c d e f"]], "expected": [1.0, 0.8]},
+    {"args": ["a b c d e", ["x y z w", "a b c d e f"]], "expected": [1.0, 0.909091]},
+    {"args": ["one two three four five six", ["one two three", "six five four three two one"]], "expected": [0.472871, 0.666667]},
+    {"args": ["the model writes a grounded answer with citations", ["the model writes an answer with citations", "a grounded answer with citations is written by the model"]], "expected": [0.747674, 0.8]},
+    {"args": ["writes with citations passages answer the writes quickly writes grounded citations relevant citations a answer citations with the a citations a answer then writes a writes citations answer retrieves model grounded grounded a citations with retrieves and with passages grounded a then grounded model writes a retrieves passages retrieves with citations and and a the answer then grounded passages model relevant a quickly with with writes writes passages with relevant writes a model answer model answer quickly passages model retrieves then model a model retrieves retrieves with writes and grounded relevant with relevant writes relevant citations then the a and passages model a a writes grounded the grounded model writes with and passages and model model relevant quickly writes then grounded writes model with quickly retrieves the and retrieves then writes and answer a with then grounded model citations then writes answer answer then quickly retrieves citations model with retrieves relevant writes relevant passages grounded a quickly answer quickly retrieves relevant a the quickly and and model citations retrieves a and a quickly quickly then with passages retrieves relevant then the grounded model retrieves relevant model quickly citations retrieves answer retrieves writes passages quickly a then model writes with passages model then writes writes then and writes with relevant passages the grounded answer model the a grounded and answer with then the with passages with and the answer answer retrieves grounded model a writes the a the the with model and retrieves relevant quickly and quickly and citations a answer a and quickly model relevant quickly quickly answer relevant a relevant passages model answer then the relevant the model citations then and retrieves a passages relevant the and and a", ["relevant and then retrieves relevant with the model retrieves relevant citations a relevant then answer the writes writes writes then writes grounded relevant quickly then model writes relevant citations the with passages a then writes then with model answer passages model quickly model then grounded quickly then model answer the and relevant with model writes answer a relevant grounded citations retrieves grounded model a the writes with relevant retrieves quickly grounded writes with grounded writes passages a and quickly then retrieves retrieves citations grounded model a with and with and answer quickly writes a grounded relevant passages retrieves and a passages a answer model citations quickly a with a relevant and relevant the passages and relevant passages the then passages then passages quickly with then retrieves answer then model retrieves answer quickly the relevant citations retrieves passages model the citations citations then and quickly retrieves grounded then relevant retrieves then grounded writes then then model grounded model passages with model the model answer model citations a a and retrieves citations a writes with retrieves grounded model relevant the retrieves and then answer grounded model with passages and and and the answer quickly writes relevant the grounded the quickly citations citations quickly grounded retrieves retrieves and then writes model model relevant grounded relevant writes citations writes citations retrieves then model model grounded with writes answer retrieves with writes a with model with writes grounded then quickly and writes relevant the relevant the writes model model relevant with the with grounded grounded the answer and quickly then a model with citations grounded a quickly with grounded relevant a relevant and a then with a answer relevant the passages grounded passages model with and then relevant answer passages model a then with and citations with quickly and a passages answer quickly and citations", "passages answer quickly model relevant writes and then grounded quickly passages relevant passages then grounded then quickly answer a with with and quickly answer grounded grounded and answer then relevant writes quickly a a quickly model passages retrieves model writes with quickly passages then citations model grounded quickly quickly passages passages passages citations quickly a passages passages answer then relevant and relevant relevant citations a with writes relevant relevant quickly citations grounded a quickly relevant and writes citations model citations model then model answer retrieves citations grounded then the citations retrieves the grounded relevant answer passages model model writes writes quickly answer passages grounded model retrieves grounded and quickly answer model and citations the quickly model quickly retrieves answer citations and quickly model quickly relevant with the grounded citations and relevant passages with and and model a model with grounded and then retrieves retrieves passages then retrieves then with citations model model a relevant model passages retrieves and with relevant model the the a citations with retrieves quickly retrieves a answer and passages relevant with a writes model grounded with model retrieves with retrieves relevant and relevant then retrieves retrieves retrieves citations writes the with writes grounded answer grounded passages then quickly then grounded answer with and with grounded with writes quickly and with quickly citations a retrieves passages passages answer writes quickly retrieves quickly quickly passages writes answer a a citations a passages citations relevant grounded a then citations retrieves quickly writes answer writes model passages then the the quickly and a passages and then with the grounded retrieves quickly with the model quickly retrieves writes grounded retrieves citations quickly then grounded answer grounded model and a the grounded with answer and and model and answer model writes quickly retrieves answer relevant writes and grounded and and citations citations", "then and with answer answer the with retrieves with answer answer and the the relevant a and writes and writes a retrieves passages retrieves answer passages citations the citations writes with passages grounded answer passages writes quickly passages passages then quickly writes writes answer answer model writes answer writes and retrieves grounded with model and with grounded answer writes and writes grounded then relevant a a with grounded retrieves citations retrieves a quickly the model a citations answer citations passages relevant retrieves answer then passages citations relevant model the the writes with quickly relevant and and the the with the with retrieves grounded passages answer passages the the quickly relevant and and quickly model then relevant quickly the quickly answer model a a relevant writes citations with quickly then model then a retrieves model retrieves answer with citations citations answer with and grounded then answer the passages then with answer relevant the passages model citations writes and with retrieves relevant the then quickly with passages passages passages a passages grounded the then citations relevant with with with with relevant relevant model citations citations answer quickly citations writes retrieves with quickly and relevant answer model then and a quickly a answer writes writes quickly grounded and grounded retrieves grounded retrieves writes model relevant a citations and grounded retrieves a relevant relevant then with answer grounded relevant and with retrieves grounded citations passages model writes and grounded retrieves answer relevant with grounded then quickly the and then and citations passages model model then answer quickly answer quickly writes then grounded the writes and a with quickly relevant the citations the with grounded with a and and with writes grounded model grounded retrieves model the writes passages model a the relevant relevant answer model the and and then with and writes grounded retrieves"]], "expected": [0.234223, 0.413793]}
+  ],
+  "reference_time_complexity": "O(R * (c + r) + R * c * r) for R references",
+  "reference_space_complexity": "O(c + r)",
+  "optimal_approach": "Count candidate n-grams with a hash map, and for every n-gram keep its maximum count over references, so clipping is one min per distinct n-gram. Pick the closest reference length with a (|len - c|, len) key for the brevity penalty and combine log precisions. ROUGE-L is the classic two-row LCS dynamic programme per reference.",
+  "common_mistakes": [
+    "Clipping against the sum of reference counts instead of the maximum in any single reference.",
+    "Smoothing the unigram precision as well, or not smoothing higher orders.",
+    "Using the shortest or the average reference length for the brevity penalty.",
+    "Applying the brevity penalty when the candidate is longer than the reference.",
+    "Computing ROUGE-L with the longest common substring instead of subsequence, or averaging over references instead of taking the maximum."
+  ],
+  "hints": [
+    "Represent an n-gram as a tuple (or joined string) so it can be a dictionary key."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "ai_bleu_rouge"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Model Evaluation",
+    "Natural Language Processing"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

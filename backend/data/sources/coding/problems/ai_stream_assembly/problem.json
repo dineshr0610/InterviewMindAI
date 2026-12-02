@@ -1,0 +1,3868 @@
+{
+  "id": "ai_stream_assembly",
+  "title": "Assemble a Streamed LLM Response",
+  "kind": "function",
+  "statement": "A streaming chat-completion endpoint sends a response as small events. A flaky proxy may deliver them out of order and may deliver some twice. Rebuild the final message(s).\n\nEvery event is an object with an integer `seq` and a `type`; most also carry an integer `choice` (the generation index when several completions are streamed at once):\n\n- `{\"type\": \"text\", \"choice\", \"delta\"}` - append `delta` to the choice's text;\n- `{\"type\": \"tool_start\", \"choice\", \"call\", \"id\", \"name\"}` - open tool call number `call` of that choice (ignored if that call number is already open for the choice);\n- `{\"type\": \"tool_args\", \"choice\", \"call\", \"delta\"}` - append `delta` to that call's argument text (ignored if the call was not opened earlier in the stream);\n- `{\"type\": \"finish\", \"choice\", \"reason\"}` - set the choice's finish reason;\n- `{\"type\": \"error\", \"message\"}` - the stream broke.\n\nProcessing rules:\n\n1. If several events share a `seq`, keep only the first one in input order. Then process events by ascending `seq`.\n2. A choice exists from its first processed event. Events for a choice that has already finished are ignored.\n3. An `error` event stops processing: every existing choice without a finish reason gets `\"error\"`, and all later events are ignored. Events of any other unknown type are ignored (but still create their choice).\n\nReturn a list with one object per choice, ordered by choice number: `{\"choice\": c, \"text\": ..., \"tool_calls\": [...], \"finish_reason\": reason or null}`. `tool_calls` is ordered by call number; each entry is `{\"id\", \"name\", \"arguments\"}` where `arguments` is the argument text parsed as strict JSON if it is an object, `{}` if the text is empty or only whitespace, and otherwise `{\"_raw\": <the text>}` (invalid JSON, or valid JSON that is not an object).",
+  "description": null,
+  "input_format": "events: list of event objects as described.",
+  "output_format": "list of choice objects as described.",
+  "constraints": "0 <= len(events) <= 2 * 10^4; 0 <= seq <= 10^9; 0 <= choice, call <= 100; total delta length <= 10^6.",
+  "difficulty": "medium",
+  "interview_level": "advanced",
+  "estimated_minutes": 40,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "hashing",
+  "topics": [
+    "hashing",
+    "sorting",
+    "text_processing"
+  ],
+  "signature": {
+    "function": "assemble_stream",
+    "params": [
+      {
+        "name": "events",
+        "type": "json"
+      }
+    ],
+    "returns": "json"
+  },
+  "languages": [
+    "python",
+    "javascript"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          {
+            "seq": 2,
+            "type": "text",
+            "choice": 0,
+            "delta": "lo"
+          },
+          {
+            "seq": 1,
+            "type": "text",
+            "choice": 0,
+            "delta": "Hel"
+          },
+          {
+            "seq": 2,
+            "type": "text",
+            "choice": 0,
+            "delta": "lo"
+          },
+          {
+            "seq": 3,
+            "type": "text",
+            "choice": 0,
+            "delta": "!"
+          },
+          {
+            "seq": 4,
+            "type": "finish",
+            "choice": 0,
+            "reason": "stop"
+          }
+        ]
+      ],
+      "expected": [
+        {
+          "choice": 0,
+          "text": "Hello!",
+          "tool_calls": [],
+          "finish_reason": "stop"
+        }
+      ],
+      "explanation": "Sorted by seq the deltas are 'Hel', 'lo', '!'; the second event with seq 2 is a duplicate and is dropped."
+    },
+    {
+      "args": [
+        [
+          {
+            "seq": 1,
+            "type": "tool_start",
+            "choice": 0,
+            "call": 0,
+            "id": "call_1",
+            "name": "get_weather"
+          },
+          {
+            "seq": 2,
+            "type": "tool_args",
+            "choice": 0,
+            "call": 0,
+            "delta": "{\"city\": "
+          },
+          {
+            "seq": 3,
+            "type": "tool_args",
+            "choice": 0,
+            "call": 0,
+            "delta": "\"Oslo\"}"
+          },
+          {
+            "seq": 4,
+            "type": "finish",
+            "choice": 0,
+            "reason": "tool_calls"
+          },
+          {
+            "seq": 5,
+            "type": "text",
+            "choice": 0,
+            "delta": "late"
+          },
+          {
+            "seq": 6,
+            "type": "text",
+            "choice": 1,
+            "delta": "Partial"
+          },
+          {
+            "seq": 7,
+            "type": "error",
+            "message": "connection reset"
+          },
+          {
+            "seq": 8,
+            "type": "text",
+            "choice": 1,
+            "delta": " ignored"
+          }
+        ]
+      ],
+      "expected": [
+        {
+          "choice": 0,
+          "text": "",
+          "tool_calls": [
+            {
+              "id": "call_1",
+              "name": "get_weather",
+              "arguments": {
+                "city": "Oslo"
+              }
+            }
+          ],
+          "finish_reason": "tool_calls"
+        },
+        {
+          "choice": 1,
+          "text": "Partial",
+          "tool_calls": [],
+          "finish_reason": "error"
+        }
+      ],
+      "explanation": "Choice 0 has one tool call whose argument fragments form {\"city\": \"Oslo\"}; its text after finishing is ignored. Choice 1 is cut by the error event, so its finish reason is 'error'."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        []
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        [
+          {
+            "seq": 0,
+            "type": "error",
+            "message": "connection reset"
+          },
+          {
+            "seq": 1,
+            "type": "text",
+            "choice": 0,
+            "delta": "never"
+          }
+        ]
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        [
+          {
+            "seq": 5,
+            "type": "text",
+            "choice": 0,
+            "delta": "b"
+          },
+          {
+            "seq": 5,
+            "type": "text",
+            "choice": 0,
+            "delta": "X"
+          },
+          {
+            "seq": 4,
+            "type": "text",
+            "choice": 0,
+            "delta": "a"
+          },
+          {
+            "seq": 9,
+            "type": "text",
+            "choice": 0,
+            "delta": "c"
+          }
+        ]
+      ],
+      "expected": [
+        {
+          "choice": 0,
+          "text": "abc",
+          "tool_calls": [],
+          "finish_reason": null
+        }
+      ]
+    },
+    {
+      "args": [
+        [
+          {
+            "seq": 1,
+            "type": "text",
+            "choice": 2,
+            "delta": "two"
+          },
+          {
+            "seq": 2,
+            "type": "text",
+            "choice": 0,
+            "delta": "zero"
+          },
+          {
+            "seq": 3,
+            "type": "finish",
+            "choice": 2,
+            "reason": "stop"
+          },
+          {
+            "seq": 4,
+            "type": "text",
+            "choice": 2,
+            "delta": "after"
+          },
+          {
+            "seq": 5,
+            "type": "ping",
+            "choice": 7
+          }
+        ]
+      ],
+      "expected": [
+        {
+          "choice": 0,
+          "text": "zero",
+          "tool_calls": [],
+          "finish_reason": null
+        },
+        {
+          "choice": 2,
+          "text": "two",
+          "tool_calls": [],
+          "finish_reason": "stop"
+        },
+        {
+          "choice": 7,
+          "text": "",
+          "tool_calls": [],
+          "finish_reason": null
+        }
+      ]
+    },
+    {
+      "args": [
+        [
+          {
+            "seq": 1,
+            "type": "tool_args",
+            "choice": 0,
+            "call": 0,
+            "delta": "{\"a\": 1}"
+          },
+          {
+            "seq": 2,
+            "type": "tool_start",
+            "choice": 0,
+            "call": 0,
+            "id": "c0",
+            "name": "f"
+          },
+          {
+            "seq": 3,
+            "type": "tool_args",
+            "choice": 0,
+            "call": 0,
+            "delta": "{\"b\": 2}"
+          },
+          {
+            "seq": 4,
+            "type": "tool_start",
+            "choice": 0,
+            "call": 0,
+            "id": "c0b",
+            "name": "g"
+          },
+          {
+            "seq": 5,
+            "type": "finish",
+            "choice": 0,
+            "reason": "tool_calls"
+          }
+        ]
+      ],
+      "expected": [
+        {
+          "choice": 0,
+          "text": "",
+          "tool_calls": [
+            {
+              "id": "c0",
+              "name": "f",
+              "arguments": {
+                "b": 2
+              }
+            }
+          ],
+          "finish_reason": "tool_calls"
+        }
+      ]
+    },
+    {
+      "args": [
+        [
+          {
+            "seq": 1,
+            "type": "tool_start",
+            "choice": 0,
+            "call": 1,
+            "id": "second",
+            "name": "g"
+          },
+          {
+            "seq": 2,
+            "type": "tool_start",
+            "choice": 0,
+            "call": 0,
+            "id": "first",
+            "name": "f"
+          },
+          {
+            "seq": 3,
+            "type": "tool_args",
+            "choice": 0,
+            "call": 1,
+            "delta": "  "
+          },
+          {
+            "seq": 4,
+            "type": "tool_args",
+            "choice": 0,
+            "call": 0,
+            "delta": "[1, 2]"
+          },
+          {
+            "seq": 5,
+            "type": "tool_start",
+            "choice": 0,
+            "call": 2,
+            "id": "third",
+            "name": "h"
+          },
+          {
+            "seq": 6,
+            "type": "tool_args",
+            "choice": 0,
+            "call": 2,
+            "delta": "{\"x\": NaN}"
+          },
+          {
+            "seq": 7,
+            "type": "tool_start",
+            "choice": 0,
+            "call": 3,
+            "id": "fourth",
+            "name": "k"
+          },
+          {
+            "seq": 8,
+            "type": "tool_args",
+            "choice": 0,
+            "call": 3,
+            "delta": "{\"q\": \"caf\\u00e9\", \"n\": [true, null]}"
+          }
+        ]
+      ],
+      "expected": [
+        {
+          "choice": 0,
+          "text": "",
+          "tool_calls": [
+            {
+              "id": "first",
+              "name": "f",
+              "arguments": {
+                "_raw": "[1, 2]"
+              }
+            },
+            {
+              "id": "second",
+              "name": "g",
+              "arguments": {}
+            },
+            {
+              "id": "third",
+              "name": "h",
+              "arguments": {
+                "_raw": "{\"x\": NaN}"
+              }
+            },
+            {
+              "id": "fourth",
+              "name": "k",
+              "arguments": {
+                "q": "café",
+                "n": [
+                  true,
+                  null
+                ]
+              }
+            }
+          ],
+          "finish_reason": null
+        }
+      ]
+    },
+    {
+      "args": [
+        [
+          {
+            "seq": 10,
+            "type": "text",
+            "choice": 0,
+            "delta": "café "
+          },
+          {
+            "seq": 11,
+            "type": "text",
+            "choice": 0,
+            "delta": "☕"
+          },
+          {
+            "seq": 12,
+            "type": "finish",
+            "choice": 0,
+            "reason": "stop"
+          },
+          {
+            "seq": 13,
+            "type": "finish",
+            "choice": 0,
+            "reason": "length"
+          }
+        ]
+      ],
+      "expected": [
+        {
+          "choice": 0,
+          "text": "café ☕",
+          "tool_calls": [],
+          "finish_reason": "stop"
+        }
+      ]
+    },
+    {
+      "args": [
+        [
+          {
+            "seq": 3,
+            "type": "text",
+            "choice": 1,
+            "delta": "b"
+          },
+          {
+            "seq": 2,
+            "type": "error",
+            "message": "connection reset"
+          },
+          {
+            "seq": 1,
+            "type": "text",
+            "choice": 1,
+            "delta": "a"
+          },
+          {
+            "seq": 0,
+            "type": "finish",
+            "choice": 0,
+            "reason": "stop"
+          }
+        ]
+      ],
+      "expected": [
+        {
+          "choice": 0,
+          "text": "",
+          "tool_calls": [],
+          "finish_reason": "stop"
+        },
+        {
+          "choice": 1,
+          "text": "a",
+          "tool_calls": [],
+          "finish_reason": "error"
+        }
+      ]
+    },
+    {
+      "args": [
+        [
+          {
+            "seq": 2,
+            "type": "tool_args",
+            "choice": 0,
+            "call": 0,
+            "delta": "7"
+          },
+          {
+            "seq": 1,
+            "type": "tool_start",
+            "choice": 0,
+            "call": 0,
+            "id": "c",
+            "name": "count"
+          },
+          {
+            "seq": 1000000000,
+            "type": "text",
+            "choice": 0,
+            "delta": "end"
+          }
+        ]
+      ],
+      "expected": [
+        {
+          "choice": 0,
+          "text": "end",
+          "tool_calls": [
+            {
+              "id": "c",
+              "name": "count",
+              "arguments": {
+                "_raw": "7"
+              }
+            }
+          ],
+          "finish_reason": null
+        }
+      ]
+    },
+    {
+      "args": [
+        [
+          {
+            "seq": 409,
+            "type": "text",
+            "choice": 1,
+            "delta": "x82"
+          },
+          {
+            "seq": 330,
+            "type": "text",
+            "choice": 1,
+            "delta": "x3"
+          },
+          {
+            "seq": 105,
+            "type": "text",
+            "choice": 0,
+            "delta": "augmented "
+          },
+          {
+            "seq": 276,
+            "type": "text",
+            "choice": 0,
+            "delta": "DUP"
+          },
+          {
+            "seq": 406,
+            "type": "text",
+            "choice": 1,
+            "delta": "x79"
+          },
+          {
+            "seq": 94,
+            "type": "text",
+            "choice": 0,
+            "delta": "documents "
+          },
+          {
+            "seq": 6,
+            "type": "text",
+            "choice": 0,
+            "delta": "DUP"
+          },
+          {
+            "seq": 107,
+            "type": "text",
+            "choice": 0,
+            "delta": "grounds "
+          },
+          {
+            "seq": 390,
+            "type": "text",
+            "choice": 1,
+            "delta": "DUP"
+          },
+          {
+            "seq": 25,
+            "type": "text",
+            "choice": 0,
+            "delta": "augmented "
+          },
+          {
+            "seq": 274,
+            "type": "text",
+            "choice": 0,
+            "delta": "generation "
+          },
+          {
+            "seq": 38,
+            "type": "text",
+            "choice": 0,
+            "delta": "documents "
+          },
+          {
+            "seq": 160,
+            "type": "text",
+            "choice": 0,
+            "delta": "DUP"
+          },
+          {
+            "seq": 407,
+            "type": "text",
+            "choice": 1,
+            "delta": "x80"
+          },
+          {
+            "seq": 434,
+            "type": "text",
+            "choice": 1,
+            "delta": "x107"
+          },
+          {
+            "seq": 425,
+            "type": "text",
+            "choice": 1,
+            "delta": "x98"
+          },
+          {
+            "seq": 49,
+            "type": "text",
+            "choice": 0,
+            "delta": "augmented "
+          },
+          {
+            "seq": 59,
+            "type": "text",
+            "choice": 0,
+            "delta": "grounds "
+          },
+          {
+            "seq": 26,
+            "type": "text",
+            "choice": 0,
+            "delta": "generation "
+          },
+          {
+            "seq": 63,
+            "type": "text",
+            "choice": 0,
+            "delta": ". "
+          },
+          {
+            "seq": 260,
+            "type": "text",
+            "choice": 0,
+            "delta": "answers "
+          },
+          {
+            "seq": 175,
+            "type": "text",
+            "choice": 0,
+            "delta": ". "
+          },
+          {
+            "seq": 448,
+            "type": "text",
+            "choice": 1,
+            "delta": "DUP"
+          },
+          {
+            "seq": 117,
+            "type": "text",
+            "choice": 0,
+            "delta": "in "
+          },
+          {
+            "seq": 302,
+            "type": "text",
+            "choice": 0,
+            "delta": "documents "
+          },
+          {
+            "seq": 102,
+            "type": "text",
+            "choice": 0,
+            "delta": "documents "
+          },
+          {
+            "seq": 12,
+            "type": "text",
+            "choice": 0,
+            "delta": "answers "
+          },
+          {
+            "seq": 204,
+            "type": "text",
+            "choice": 0,
+            "delta": "answers "
+          },
+          {
+            "seq": 427,
+            "type": "text",
+            "choice": 1,
+            "delta": "x100"
+          },
+          {
+            "seq": 145,
+            "type": "text",
+            "choice": 0,
+            "delta": "augmented "
+          },
+          {
+            "seq": 462,
+            "type": "text",
+            "choice": 1,
+            "delta": "x135"
+          },
+          {
+            "seq": 203,
+            "type": "text",
+            "choice": 0,
+            "delta": "grounds "
+          },
+          {
+            "seq": 360,
+            "type": "text",
+            "choice": 1,
+            "delta": "x33"
+          },
+          {
+            "seq": 2,
+            "type": "text",
+            "choice": 0,
+            "delta": "generation "
+          },
+          {
+            "seq": 114,
+            "type": "text",
+            "choice": 0,
+            "delta": "generation "
+          },
+          {
+            "seq": 101,
+            "type": "text",
+            "choice": 0,
+            "delta": "DUP"
+          },
+          {
+            "seq": 327,
+            "type": "text",
+            "choice": 1,
+            "delta": "x0"
+          },
+          {
+            "seq": 229,
+            "type": "text",
+            "choice": 0,
+            "delta": "in "
+          },
+          {
+            "seq": 278,
+            "type": "text",
+            "choice": 0,
+            "delta": "DUP"
+          },
+          {
+            "seq": 435,
+            "type": "text",
+            "choice": 1,
+            "delta": "x108"
+          },
+          {
+            "seq": 343,
+            "type": "text",
+            "choice": 1,
+            "delta": "x16"
+          },
+          {
+            "seq": 95,
+            "type": "text",
+            "choice": 0,
+            "delta": ". "
+          },
+          {
+            "seq": 65,
+            "type": "text",
+            "choice": 0,
+            "delta": "augmented "
+          },
+          {
+            "seq": 316,
+            "type": "text",
+            "choice": 0,
+            "delta": "answers "
+          },
+          {
+            "seq": 160,
+            "type": "text",
+            "choice": 0,
+            "delta": "Retrieval "
+          },
+          {
+            "seq": 341,
+            "type": "text",
+            "choice": 1,
+            "delta": "x14"
+          },
+          {
+            "seq": 80,
+            "type": "text",
+            "choice": 0,
+            "delta": "DUP"
+          },
+          {
+            "seq": 276,
+            "type": "text",
+            "choice": 0,
+            "delta": "answers "
+          },
+          {
+            "seq": 53,
+            "type": "text",
+            "choice": 0,
+            "delta": "in "
+          },
+          {
+            "seq": 449,
+            "type": "text",
+            "choice": 1,
+            "delta": "x122"
+          },
+          {
+            "seq": 335,
+            "type": "text",
+            "choice": 1,
+            "delta": "x8"
+          },
+          {
+            "seq": 290,
+            "type": "text",
+            "choice": 0,
+            "delta": "generation "
+          },
+          {
+            "seq": 344,
+            "type": "text",
+            "choice": 1,
+            "delta": "x17"
+          },
+          {
+            "seq": 137,
+            "type": "text",
+            "choice": 0,
+            "delta": "augmented "
+          },
+          {
+            "seq": 254,
+            "type": "text",
+            "choice": 0,
+            "delta": "documents "
+          },
+          {
+            "seq": 61,
+            "type": "text",
+            "choice": 0,
+            "delta": "in "
+          },
+          {
+            "seq": 393,
+            "type": "text",
+            "choice": 1,
+            "delta": "x66"
+          },
+          {
+            "seq": 43,
+            "type": "text",
+            "choice": 0,
+            "delta": "grounds "
+          },
+          {
+            "seq": 328,
+            "type": "text",
+            "choice": 1,
+            "delta": "x1"
+          },
+          {
+            "seq": 133,
+            "type": "text",
+            "choice": 0,
+            "delta": "in "
+          },
+          {
+            "seq": 258,
+            "type": "text",
+            "choice": 0,
+            "delta": "generation "
+          },
+          {
+            "seq": 428,
+            "type": "text",
+            "choice": 1,
+            "delta": "x101"
+          },
+          {
+            "seq": 44,
+            "type": "text",
+            "choice": 0,
+            "delta": "answers "
+          },
+          {
+            "seq": 172,
+            "type": "text",
+            "choice": 0,
+            "delta": "answers "
+          },
+          {
+            "seq": 146,
+            "type": "text",
+            "choice": 0,
+            "delta": "generation "
+          },
+          {
+            "seq": 451,
+            "type": "text",
+            "choice": 1,
+            "delta": "x124"
+          },
+          {
+            "seq": 389,
+            "type": "text",
+            "choice": 1,
+            "delta": "x62"
+          },
+          {
+            "seq": 377,
+            "type": "text",
+            "choice": 1,
+            "delta": "x50"
+          },
+          {
+            "seq": 395,
+            "type": "text",
+            "choice": 1,
+            "delta": "x68"
+          },
+          {
+            "seq": 463,
+            "type": "text",
+            "choice": 1,
+            "delta": "x136"
+          },
+          {
+            "seq": 374,
+            "type": "text",
+            "choice": 1,
+            "delta": "DUP"
+          },
+          {
+            "seq": 472,
+            "type": "text",
+            "choice": 1,
+            "delta": "x145"
+          },
+          {
+            "seq": 1,
+            "type": "text",
+            "choice": 0,
+            "delta": "augmented "
+          },
+          {
+            "seq": 235,
+            "type": "text",
+            "choice": 0,
+            "delta": "grounds "
+          },
+          {
+            "seq": 130,
+            "type": "text",
+            "choice": 0,
+            "delta": "generation "
+          },
+          {
+            "seq": 124,
+            "type": "text",
+            "choice": 0,
+            "delta": "answers "
+          },
+          {
+            "seq": 153,
+            "type": "text",
+            "choice": 0,
+            "delta": "augmented "
+          },
+          {
+            "seq": 170,
+            "type": "text",
+            "choice": 0,
+            "delta": "generation "
+          },
+          {
+            "seq": 7,
+            "type": "text",
+            "choice": 0,
+            "delta": ". "
+          },
+          {
+            "seq": 35,
+            "type": "text",
+            "choice": 0,
+            "delta": "grounds "
+          },
+          {
+            "seq": 202,
+            "type": "text",
+            "choice": 0,
+            "delta": "generation "
+          },
+          {
+            "seq": 219,
+            "type": "text",
+            "choice": 0,
+            "delta": "grounds "
+          },
+          {
+            "seq": 13,
+            "type": "text",
+            "choice": 0,
+            "delta": "in "
+          },
+          {
+            "seq": 71,
+            "type": "text",
+            "choice": 0,
+            "delta": ". "
+          },
+          {
+            "seq": 287,
+            "type": "text",
+            "choice": 0,
+            "delta": ". "
+          },
+          {
+            "seq": 422,
+            "type": "text",
+            "choice": 1,
+            "delta": "x95"
+          },
+          {
+            "seq": 134,
+            "type": "text",
+            "choice": 0,
+            "delta": "documents "
+          },
+          {
+            "seq": 385,
+            "type": "text",
+            "choice": 1,
+            "delta": "x58"
+          },
+          {
+            "seq": 20,
+            "type": "text",
+            "choice": 0,
+            "delta": "answers "
+          },
+          {
+            "seq": 52,
+            "type": "text",
+            "choice": 0,
+            "delta": "answers "
+          },
+          {
+            "seq": 111,
+            "type": "text",
+            "choice": 0,
+            "delta": ". "
+          },
+          {
+            "seq": 418,
+            "type": "text",
+            "choice": 1,
+            "delta": "x91"
+          },
+          {
+            "seq": 372,
+            "type": "text",
+            "choice": 1,
+            "delta": "x45"
+          },
+          {
+            "seq": 19,
+            "type": "text",
+            "choice": 0,
+            "delta": "grounds "
+          },
+          {
+            "seq": 294,
+            "type": "text",
+            "choice": 0,
+            "delta": "documents "
+          },
+          {
+            "seq": 446,
+            "type": "text",
+            "choice": 1,
+            "delta": "x119"
+          },
+          {
+            "seq": 37,
+            "type": "text",
+            "choice": 0,
+            "delta": "in "
+          },
+          {
+            "seq": 361,
+            "type": "text",
+            "choice": 1,
+            "delta": "x34"
+          },
+          {
+            "seq": 349,
+            "type": "text",
+            "choice": 1,
+            "delta": "x22"
+          },
+          {
+            "seq": 0,
+            "type": "text",
+            "choice": 0,
+            "delta": "DUP"
+          },
+          {
+            "seq": 437,
+            "type": "text",
+            "choice": 1,
+            "delta": "x110"
+          },
+          {
+            "seq": 391,
+            "type": "text",
+            "choice": 1,
+            "delta": "x64"
+          },
+          {
+            "seq": 183,
+            "type": "text",
+            "choice": 0,
+            "delta": "DUP"
+          },
+          {
+            "seq": 164,
+            "type": "text",
+            "choice": 0,
+            "delta": "answers "
+          },
+          {
+            "seq": 15,
+            "type": "text",
+            "choice": 0,
+            "delta": ". "
+          },
+          {
+            "seq": 148,
+            "type": "text",
+            "choice": 0,
+            "delta": "answers "
+          },
+          {
+            "seq": 57,
+            "type": "text",
+            "choice": 0,
+            "delta": "DUP"
+          },
+          {
+            "seq": 163,
+            "type": "text",
+            "choice": 0,
+            "delta": "grounds "
+          },
+          {
+            "seq": 51,
+            "type": "text",
+            "choice": 0,
+            "delta": "grounds "
+          },
+          {
+            "seq": 298,
+            "type": "text",
+            "choice": 0,
+            "delta": "generation "
+          },
+          {
+            "seq": 405,
+            "type": "text",
+            "choice": 1,
+            "delta": "x78"
+          },
+          {
+            "seq": 293,
+            "type": "text",
+            "choice": 0,
+            "delta": "in "
+          },
+          {
+            "seq": 336,
+            "type": "text",
+            "choice": 1,
+            "delta": "x9"
+          },
+          {
+            "seq": 473,
+            "type": "text",
+            "choice": 1,
+            "delta": "x146"
+          },
+          {
+            "seq": 129,
+            "type": "text",
+            "choice": 0,
+            "delta": "augmented "
+          },
+          {
+            "seq": 131,
+            "type": "text",
+            "choice": 0,
+            "delta": "grounds "
+          },
+          {
+            "seq": 376,
+            "type": "text",
+            "choice": 1,
+            "delta": "x49"
+          },
+          {
+            "seq": 198,
+            "type": "text",
+            "choice": 0,
+            "delta": "documents "
+          },
+          {
+            "seq": 282,
+            "type": "text",
+            "choice": 0,
+            "delta": "generation "
+          },
+          {
+            "seq": 197,
+            "type": "text",
+            "choice": 0,
+            "delta": "in "
+          },
+          {
+            "seq": 29,
+            "type": "text",
+            "choice": 0,
+            "delta": "in "
+          },
+          {
+            "seq": 93,
+            "type": "text",
+            "choice": 0,
+            "delta": "in "
+          },
+          {
+            "seq": 8,
+            "type": "text",
+            "choice": 0,
+            "delta": "Retrieval "
+          },
+          {
+            "seq": 177,
+            "type": "text",
+            "choice": 0,
+            "delta": "augmented "
+          },
+          {
+            "seq": 103,
+            "type": "text",
+            "choice": 0,
+            "delta": ". "
+          },
+          {
+            "seq": 69,
+            "type": "text",
+            "choice": 0,
+            "delta": "in "
+          },
+          {
+            "seq": 227,
+            "type": "text",
+            "choice": 0,
+            "delta": "grounds "
+          },
+          {
+            "seq": 108,
+            "type": "text",
+            "choice": 0,
+            "delta": "answers "
+          },
+          {
+            "seq": 367,
+            "type": "text",
+            "choice": 1,
+            "delta": "x40"
+          },
+          {
+            "seq": 314,
+            "type": "text",
+            "choice": 0,
+            "delta": "generation "
+          },
+          {
+            "seq": 458,
+            "type": "text",
+            "choice": 1,
+            "delta": "x131"
+          },
+          {
+            "seq": 284,
+            "type": "text",
+            "choice": 0,
+            "delta": "answers "
+          },
+          {
+            "seq": 42,
+            "type": "text",
+            "choice": 0,
+            "delta": "generation "
+          },
+          {
+            "seq": 277,
+            "type": "text",
+            "choice": 0,
+            "delta": "in "
+          },
+          {
+            "seq": 79,
+            "type": "text",
+            "choice": 0,
+            "delta": ". "
+          },
+          {
+            "seq": 120,
+            "type": "text",
+            "choice": 0,
+            "delta": "Retrieval "
+          },
+          {
+            "seq": 52,
+            "type": "text",
+            "choice": 0,
+            "delta": "DUP"
+          },
+          {
+            "seq": 334,
+            "type": "text",
+            "choice": 1,
+            "delta": "x7"
+          },
+          {
+            "seq": 439,
+            "type": "text",
+            "choice": 1,
+            "delta": "x112"
+          },
+          {
+            "seq": 216,
+            "type": "text",
+            "choice": 0,
+            "delta": "Retrieval "
+          },
+          {
+            "seq": 417,
+            "type": "text",
+            "choice": 1,
+            "delta": "x90"
+          },
+          {
+            "seq": 119,
+            "type": "text",
+            "choice": 0,
+            "delta": ". "
+          },
+          {
+            "seq": 167,
+            "type": "text",
+            "choice": 0,
+            "delta": ". "
+          },
+          {
+            "seq": 50,
+            "type": "text",
+            "choice": 0,
+            "delta": "generation "
+          },
+          {
+            "seq": 196,
+            "type": "text",
+            "choice": 0,
+            "delta": "answers "
+          },
+          {
+            "seq": 278,
+            "type": "text",
+            "choice": 0,
+            "delta": "documents "
+          },
+          {
+            "seq": 223,
+            "type": "text",
+            "choice": 0,
+            "delta": ". "
+          },
+          {
+            "seq": 123,
+            "type": "text",
+            "choice": 0,
+            "delta": "grounds "
+          },
+          {
+            "seq": 340,
+            "type": "text",
+            "choice": 1,
+            "delta": "x13"
+          },
+          {
+            "seq": 266,
+            "type": "text",
+            "choice": 0,
+            "delta": "generation "
+          },
+          {
+            "seq": 127,
+            "type": "text",
+            "choice": 0,
+            "delta": "DUP"
+          },
+          {
+            "seq": 436,
+            "type": "text",
+            "choice": 1,
+            "delta": "x109"
+          },
+          {
+            "seq": 107,
+            "type": "text",
+            "choice": 0,
+            "delta": "DUP"
+          },
+          {
+            "seq": 371,
+            "type": "text",
+            "choice": 1,
+            "delta": "x44"
+          },
+          {
+            "seq": 238,
+            "type": "text",
+            "choice": 0,
+            "delta": "DUP"
+          },
+          {
+            "seq": 116,
+            "type": "text",
+            "choice": 0,
+            "delta": "answers "
+          },
+          {
+            "seq": 454,
+            "type": "text",
+            "choice": 1,
+            "delta": "x127"
+          },
+          {
+            "seq": 370,
+            "type": "text",
+            "choice": 1,
+            "delta": "x43"
+          },
+          {
+            "seq": 246,
+            "type": "text",
+            "choice": 0,
+            "delta": "documents "
+          },
+          {
+            "seq": 467,
+            "type": "text",
+            "choice": 1,
+            "delta": "x140"
+          },
+          {
+            "seq": 33,
+            "type": "text",
+            "choice": 0,
+            "delta": "augmented "
+          },
+          {
+            "seq": 269,
+            "type": "text",
+            "choice": 0,
+            "delta": "in "
+          },
+          {
+            "seq": 292,
+            "type": "text",
+            "choice": 0,
+            "delta": "answers "
+          },
+          {
+            "seq": 250,
+            "type": "text",
+            "choice": 0,
+            "delta": "generation "
+          },
+          {
+            "seq": 118,
+            "type": "text",
+            "choice": 0,
+            "delta": "documents "
+          },
+          {
+            "seq": 205,
+            "type": "text",
+            "choice": 0,
+            "delta": "in "
+          },
+          {
+            "seq": 354,
+            "type": "text",
+            "choice": 1,
+            "delta": "x27"
+          },
+          {
+            "seq": 337,
+            "type": "text",
+            "choice": 1,
+            "delta": "x10"
+          },
+          {
+            "seq": 384,
+            "type": "text",
+            "choice": 1,
+            "delta": "x57"
+          },
+          {
+            "seq": 394,
+            "type": "text",
+            "choice": 1,
+            "delta": "x67"
+          },
+          {
+            "seq": 380,
+            "type": "text",
+            "choice": 1,
+            "delta": "x53"
+          },
+          {
+            "seq": 259,
+            "type": "text",
+            "choice": 0,
+            "delta": "grounds "
+          },
+          {
+            "seq": 401,
+            "type": "text",
+            "choice": 1,
+            "delta": "x74"
+          },
+          {
+            "seq": 366,
+            "type": "text",
+            "choice": 1,
+            "delta": "x39"
+          },
+          {
+            "seq": 332,
+            "type": "text",
+            "choice": 1,
+            "delta": "DUP"
+          },
+          {
+            "seq": 400,
+            "type": "text",
+            "choice": 1,
+            "delta": "x73"
+          },
+          {
+            "seq": 324,
+            "type": "tool_args",
+            "choice": 0,
+            "call": 0,
+            "delta": "databases\", "
+          },
+          {
+            "seq": 165,
+            "type": "text",
+            "choice": 0,
+            "delta": "in "
+          },
+          {
+            "seq": 132,
+            "type": "text",
+            "choice": 0,
+            "delta": "answers "
+          },
+          {
+            "seq": 217,
+            "type": "text",
+            "choice": 0,
+            "delta": "augmented "
+          },
+          {
+            "seq": 415,
+            "type": "text",
+            "choice": 1,
+            "delta": "x88"
+          },
+          {
+            "seq": 299,
+            "type": "text",
+            "choice": 0,
+            "delta": "grounds "
+          },
+          {
+            "seq": 199,
+            "type": "text",
+            "choice": 0,
+            "delta": ". "
+          },
+          {
+            "seq": 208,
+            "type": "text",
+            "choice": 0,
+            "delta": "Retrieval "
+          },
+          {
+            "seq": 39,
+            "type": "text",
+            "choice": 0,
+            "delta": ". "
+          },
+          {
+            "seq": 295,
+            "type": "text",
+            "choice": 0,
+            "delta": ". "
+          },
+          {
+            "seq": 476,
+            "type": "text",
+            "choice": 1,
+            "delta": "x149"
+          },
+          {
+            "seq": 402,
+            "type": "text",
+            "choice": 1,
+            "delta": "x75"
+          },
+          {
+            "seq": 126,
+            "type": "text",
+            "choice": 0,
+            "delta": "DUP"
+          },
+          {
+            "seq": 444,
+            "type": "text",
+            "choice": 1,
+            "delta": "DUP"
+          },
+          {
+            "seq": 200,
+            "type": "text",
+            "choice": 0,
+            "delta": "Retrieval "
+          },
+          {
+            "seq": 70,
+            "type": "text",
+            "choice": 0,
+            "delta": "documents "
+          },
+          {
+            "seq": 356,
+            "type": "text",
+            "choice": 1,
+            "delta": "x29"
+          },
+          {
+            "seq": 136,
+            "type": "text",
+            "choice": 0,
+            "delta": "Retrieval "
+          },
+          {
+            "seq": 470,
+            "type": "text",
+            "choice": 1,
+            "delta": "x143"
+          },
+          {
+            "seq": 67,
+            "type": "text",
+            "choice": 0,
+            "delta": "DUP"
+          },
+          {
+            "seq": 433,
+            "type": "text",
+            "choice": 1,
+            "delta": "x106"
+          },
+          {
+            "seq": 253,
+            "type": "text",
+            "choice": 0,
+            "delta": "in "
+          },
+          {
+            "seq": 10,
+            "type": "text",
+            "choice": 0,
+            "delta": "generation "
+          },
+          {
+            "seq": 382,
+            "type": "text",
+            "choice": 1,
+            "delta": "x55"
+          },
+          {
+            "seq": 62,
+            "type": "text",
+            "choice": 0,
+            "delta": "documents "
+          },
+          {
+            "seq": 113,
+            "type": "text",
+            "choice": 0,
+            "delta": "augmented "
+          },
+          {
+            "seq": 450,
+            "type": "text",
+            "choice": 1,
+            "delta": "x123"
+          },
+          {
+            "seq": 168,
+            "type": "text",
+            "choice": 0,
+            "delta": "Retrieval "
+          },
+          {
+            "seq": 31,
+            "type": "text",
+            "choice": 0,
+            "delta": ". "
+          },
+          {
+            "seq": 6,
+            "type": "text",
+            "choice": 0,
+            "delta": "documents "
+          },
+          {
+            "seq": 226,
+            "type": "text",
+            "choice": 0,
+            "delta": "generation "
+          },
+          {
+            "seq": 358,
+            "type": "text",
+            "choice": 1,
+            "delta": "x31"
+          },
+          {
+            "seq": 73,
+            "type": "text",
+            "choice": 0,
+            "delta": "augmented "
+          },
+          {
+            "seq": 353,
+            "type": "text",
+            "choice": 1,
+            "delta": "DUP"
+          },
+          {
+            "seq": 78,
+            "type": "text",
+            "choice": 0,
+            "delta": "documents "
+          },
+          {
+            "seq": 306,
+            "type": "text",
+            "choice": 0,
+            "delta": "generation "
+          },
+          {
+            "seq": 347,
+            "type": "text",
+            "choice": 1,
+            "delta": "x20"
+          },
+          {
+            "seq": 413,
+            "type": "text",
+            "choice": 1,
+            "delta": "x86"
+          },
+          {
+            "seq": 64,
+            "type": "text",
+            "choice": 0,
+            "delta": "Retrieval "
+          },
+          {
+            "seq": 127,
+            "type": "text",
+            "choice": 0,
+            "delta": ". "
+          },
+          {
+            "seq": 77,
+            "type": "text",
+            "choice": 0,
+            "delta": "in "
+          },
+          {
+            "seq": 261,
+            "type": "text",
+            "choice": 0,
+            "delta": "in "
+          },
+          {
+            "seq": 36,
+            "type": "text",
+            "choice": 0,
+            "delta": "DUP"
+          },
+          {
+            "seq": 220,
+            "type": "text",
+            "choice": 0,
+            "delta": "answers "
+          },
+          {
+            "seq": 152,
+            "type": "text",
+            "choice": 0,
+            "delta": "Retrieval "
+          },
+          {
+            "seq": 318,
+            "type": "text",
+            "choice": 0,
+            "delta": "documents "
+          },
+          {
+            "seq": 218,
+            "type": "text",
+            "choice": 0,
+            "delta": "generation "
+          },
+          {
+            "seq": 98,
+            "type": "text",
+            "choice": 0,
+            "delta": "generation "
+          },
+          {
+            "seq": 387,
+            "type": "text",
+            "choice": 1,
+            "delta": "x60"
+          },
+          {
+            "seq": 478,
+            "type": "finish",
+            "choice": 1,
+            "reason": "length"
+          },
+          {
+            "seq": 122,
+            "type": "text",
+            "choice": 0,
+            "delta": "generation "
+          },
+          {
+            "seq": 420,
+            "type": "text",
+            "choice": 1,
+            "delta": "x93"
+          },
+          {
+            "seq": 126,
+            "type": "text",
+            "choice": 0,
+            "delta": "documents "
+          },
+          {
+            "seq": 381,
+            "type": "text",
+            "choice": 1,
+            "delta": "x54"
+          },
+          {
+            "seq": 110,
+            "type": "text",
+            "choice": 0,
+            "delta": "documents "
+          },
+          {
+            "seq": 109,
+            "type": "text",
+            "choice": 0,
+            "delta": "in "
+          },
+          {
+            "seq": 96,
+            "type": "text",
+            "choice": 0,
+            "delta": "Retrieval "
+          },
+          {
+            "seq": 64,
+            "type": "text",
+            "choice": 0,
+            "delta": "DUP"
+          },
+          {
+            "seq": 364,
+            "type": "text",
+            "choice": 1,
+            "delta": "x37"
+          },
+          {
+            "seq": 224,
+            "type": "text",
+            "choice": 0,
+            "delta": "Retrieval "
+          },
+          {
+            "seq": 161,
+            "type": "text",
+            "choice": 0,
+            "delta": "augmented "
+          },
+          {
+            "seq": 243,
+            "type": "text",
+            "choice": 0,
+            "delta": "grounds "
+          },
+          {
+            "seq": 310,
+            "type": "text",
+            "choice": 0,
+            "delta": "documents "
+          },
+          {
+            "seq": 309,
+            "type": "text",
+            "choice": 0,
+            "delta": "in "
+          },
+          {
+            "seq": 157,
+            "type": "text",
+            "choice": 0,
+            "delta": "in "
+          },
+          {
+            "seq": 234,
+            "type": "text",
+            "choice": 0,
+            "delta": "generation "
+          },
+          {
+            "seq": 271,
+            "type": "text",
+            "choice": 0,
+            "delta": "DUP"
+          },
+          {
+            "seq": 83,
+            "type": "text",
+            "choice": 0,
+            "delta": "grounds "
+          },
+          {
+            "seq": 461,
+            "type": "text",
+            "choice": 1,
+            "delta": "DUP"
+          },
+          {
+            "seq": 97,
+            "type": "text",
+            "choice": 0,
+            "delta": "augmented "
+          },
+          {
+            "seq": 452,
+            "type": "text",
+            "choice": 1,
+            "delta": "x125"
+          },
+          {
+            "seq": 84,
+            "type": "text",
+            "choice": 0,
+            "delta": "DUP"
+          },
+          {
+            "seq": 228,
+            "type": "text",
+            "choice": 0,
+            "delta": "answers "
+          },
+          {
+            "seq": 210,
+            "type": "text",
+            "choice": 0,
+            "delta": "generation "
+          },
+          {
+            "seq": 89,
+            "type": "text",
+            "choice": 0,
+            "delta": "augmented "
+          },
+          {
+            "seq": 199,
+            "type": "text",
+            "choice": 0,
+            "delta": "DUP"
+          },
+          {
+            "seq": 155,
+            "type": "text",
+            "choice": 0,
+            "delta": "grounds "
+          },
+          {
+            "seq": 34,
+            "type": "text",
+            "choice": 0,
+            "delta": "generation "
+          },
+          {
+            "seq": 291,
+            "type": "text",
+            "choice": 0,
+            "delta": "grounds "
+          },
+          {
+            "seq": 445,
+            "type": "text",
+            "choice": 1,
+            "delta": "x118"
+          },
+          {
+            "seq": 443,
+            "type": "text",
+            "choice": 1,
+            "delta": "x116"
+          },
+          {
+            "seq": 195,
+            "type": "text",
+            "choice": 0,
+            "delta": "grounds "
+          },
+          {
+            "seq": 80,
+            "type": "text",
+            "choice": 0,
+            "delta": "Retrieval "
+          },
+          {
+            "seq": 325,
+            "type": "tool_args",
+            "choice": 0,
+            "call": 0,
+            "delta": "\"top_k\": "
+          },
+          {
+            "seq": 239,
+            "type": "text",
+            "choice": 0,
+            "delta": ". "
+          },
+          {
+            "seq": 81,
+            "type": "text",
+            "choice": 0,
+            "delta": "DUP"
+          },
+          {
+            "seq": 275,
+            "type": "text",
+            "choice": 0,
+            "delta": "grounds "
+          },
+          {
+            "seq": 208,
+            "type": "text",
+            "choice": 0,
+            "delta": "DUP"
+          },
+          {
+            "seq": 412,
+            "type": "text",
+            "choice": 1,
+            "delta": "x85"
+          },
+          {
+            "seq": 469,
+            "type": "text",
+            "choice": 1,
+            "delta": "DUP"
+          },
+          {
+            "seq": 390,
+            "type": "text",
+            "choice": 1,
+            "delta": "x63"
+          },
+          {
+            "seq": 375,
+            "type": "text",
+            "choice": 1,
+            "delta": "x48"
+          },
+          {
+            "seq": 459,
+            "type": "text",
+            "choice": 1,
+            "delta": "x132"
+          },
+          {
+            "seq": 465,
+            "type": "text",
+            "choice": 1,
+            "delta": "x138"
+          },
+          {
+            "seq": 48,
+            "type": "text",
+            "choice": 0,
+            "delta": "Retrieval "
+          },
+          {
+            "seq": 311,
+            "type": "text",
+            "choice": 0,
+            "delta": ". "
+          },
+          {
+            "seq": 416,
+            "type": "text",
+            "choice": 1,
+            "delta": "x89"
+          },
+          {
+            "seq": 289,
+            "type": "text",
+            "choice": 0,
+            "delta": "augmented "
+          },
+          {
+            "seq": 93,
+            "type": "text",
+            "choice": 0,
+            "delta": "DUP"
+          },
+          {
+            "seq": 350,
+            "type": "text",
+            "choice": 1,
+            "delta": "x23"
+          },
+          {
+            "seq": 142,
+            "type": "text",
+            "choice": 0,
+            "delta": "documents "
+          },
+          {
+            "seq": 431,
+            "type": "text",
+            "choice": 1,
+            "delta": "x104"
+          },
+          {
+            "seq": 285,
+            "type": "text",
+            "choice": 0,
+            "delta": "in "
+          },
+          {
+            "seq": 0,
+            "type": "text",
+            "choice": 0,
+            "delta": "Retrieval "
+          },
+          {
+            "seq": 191,
+            "type": "text",
+            "choice": 0,
+            "delta": ". "
+          },
+          {
+            "seq": 429,
+            "type": "text",
+            "choice": 1,
+            "delta": "x102"
+          },
+          {
+            "seq": 104,
+            "type": "text",
+            "choice": 0,
+            "delta": "Retrieval "
+          },
+          {
+            "seq": 36,
+            "type": "text",
+            "choice": 0,
+            "delta": "answers "
+          },
+          {
+            "seq": 194,
+            "type": "text",
+            "choice": 0,
+            "delta": "generation "
+          },
+          {
+            "seq": 338,
+            "type": "text",
+            "choice": 1,
+            "delta": "x11"
+          },
+          {
+            "seq": 238,
+            "type": "text",
+            "choice": 0,
+            "delta": "documents "
+          },
+          {
+            "seq": 212,
+            "type": "text",
+            "choice": 0,
+            "delta": "answers "
+          },
+          {
+            "seq": 464,
+            "type": "text",
+            "choice": 1,
+            "delta": "x137"
+          },
+          {
+            "seq": 345,
+            "type": "text",
+            "choice": 1,
+            "delta": "x18"
+          },
+          {
+            "seq": 99,
+            "type": "text",
+            "choice": 0,
+            "delta": "grounds "
+          },
+          {
+            "seq": 438,
+            "type": "text",
+            "choice": 1,
+            "delta": "x111"
+          },
+          {
+            "seq": 471,
+            "type": "text",
+            "choice": 1,
+            "delta": "x144"
+          },
+          {
+            "seq": 388,
+            "type": "text",
+            "choice": 1,
+            "delta": "x61"
+          },
+          {
+            "seq": 56,
+            "type": "text",
+            "choice": 0,
+            "delta": "Retrieval "
+          },
+          {
+            "seq": 68,
+            "type": "text",
+            "choice": 0,
+            "delta": "answers "
+          },
+          {
+            "seq": 27,
+            "type": "text",
+            "choice": 0,
+            "delta": "grounds "
+          },
+          {
+            "seq": 84,
+            "type": "text",
+            "choice": 0,
+            "delta": "answers "
+          },
+          {
+            "seq": 115,
+            "type": "text",
+            "choice": 0,
+            "delta": "grounds "
+          },
+          {
+            "seq": 241,
+            "type": "text",
+            "choice": 0,
+            "delta": "augmented "
+          },
+          {
+            "seq": 21,
+            "type": "text",
+            "choice": 0,
+            "delta": "in "
+          },
+          {
+            "seq": 303,
+            "type": "text",
+            "choice": 0,
+            "delta": ". "
+          },
+          {
+            "seq": 112,
+            "type": "text",
+            "choice": 0,
+            "delta": "Retrieval "
+          },
+          {
+            "seq": 411,
+            "type": "text",
+            "choice": 1,
+            "delta": "x84"
+          },
+          {
+            "seq": 225,
+            "type": "text",
+            "choice": 0,
+            "delta": "augmented "
+          },
+          {
+            "seq": 71,
+            "type": "text",
+            "choice": 0,
+            "delta": "DUP"
+          },
+          {
+            "seq": 81,
+            "type": "text",
+            "choice": 0,
+            "delta": "augmented "
+          },
+          {
+            "seq": 333,
+            "type": "text",
+            "choice": 1,
+            "delta": "DUP"
+          },
+          {
+            "seq": 14,
+            "type": "text",
+            "choice": 0,
+            "delta": "documents "
+          },
+          {
+            "seq": 138,
+            "type": "text",
+            "choice": 0,
+            "delta": "generation "
+          },
+          {
+            "seq": 283,
+            "type": "text",
+            "choice": 0,
+            "delta": "grounds "
+          },
+          {
+            "seq": 154,
+            "type": "text",
+            "choice": 0,
+            "delta": "generation "
+          },
+          {
+            "seq": 469,
+            "type": "text",
+            "choice": 1,
+            "delta": "x142"
+          },
+          {
+            "seq": 264,
+            "type": "text",
+            "choice": 0,
+            "delta": "Retrieval "
+          },
+          {
+            "seq": 348,
+            "type": "text",
+            "choice": 1,
+            "delta": "x21"
+          },
+          {
+            "seq": 315,
+            "type": "text",
+            "choice": 0,
+            "delta": "grounds "
+          },
+          {
+            "seq": 87,
+            "type": "text",
+            "choice": 0,
+            "delta": ". "
+          },
+          {
+            "seq": 213,
+            "type": "text",
+            "choice": 0,
+            "delta": "in "
+          },
+          {
+            "seq": 444,
+            "type": "text",
+            "choice": 1,
+            "delta": "x117"
+          },
+          {
+            "seq": 144,
+            "type": "text",
+            "choice": 0,
+            "delta": "Retrieval "
+          },
+          {
+            "seq": 244,
+            "type": "text",
+            "choice": 0,
+            "delta": "answers "
+          },
+          {
+            "seq": 477,
+            "type": "finish",
+            "choice": 0,
+            "reason": "tool_calls"
+          },
+          {
+            "seq": 101,
+            "type": "text",
+            "choice": 0,
+            "delta": "in "
+          },
+          {
+            "seq": 85,
+            "type": "text",
+            "choice": 0,
+            "delta": "in "
+          },
+          {
+            "seq": 271,
+            "type": "text",
+            "choice": 0,
+            "delta": ". "
+          },
+          {
+            "seq": 474,
+            "type": "text",
+            "choice": 1,
+            "delta": "x147"
+          },
+          {
+            "seq": 265,
+            "type": "text",
+            "choice": 0,
+            "delta": "augmented "
+          },
+          {
+            "seq": 414,
+            "type": "text",
+            "choice": 1,
+            "delta": "x87"
+          },
+          {
+            "seq": 453,
+            "type": "text",
+            "choice": 1,
+            "delta": "x126"
+          },
+          {
+            "seq": 230,
+            "type": "text",
+            "choice": 0,
+            "delta": "documents "
+          },
+          {
+            "seq": 88,
+            "type": "text",
+            "choice": 0,
+            "delta": "Retrieval "
+          },
+          {
+            "seq": 179,
+            "type": "text",
+            "choice": 0,
+            "delta": "grounds "
+          },
+          {
+            "seq": 320,
+            "type": "text",
+            "choice": 0,
+            "delta": "DUP"
+          },
+          {
+            "seq": 426,
+            "type": "text",
+            "choice": 1,
+            "delta": "x99"
+          },
+          {
+            "seq": 329,
+            "type": "text",
+            "choice": 1,
+            "delta": "x2"
+          },
+          {
+            "seq": 357,
+            "type": "text",
+            "choice": 1,
+            "delta": "x30"
+          },
+          {
+            "seq": 178,
+            "type": "text",
+            "choice": 0,
+            "delta": "generation "
+          },
+          {
+            "seq": 365,
+            "type": "text",
+            "choice": 1,
+            "delta": "x38"
+          },
+          {
+            "seq": 331,
+            "type": "text",
+            "choice": 1,
+            "delta": "x4"
+          },
+          {
+            "seq": 256,
+            "type": "text",
+            "choice": 0,
+            "delta": "Retrieval "
+          },
+          {
+            "seq": 147,
+            "type": "text",
+            "choice": 0,
+            "delta": "grounds "
+          },
+          {
+            "seq": 237,
+            "type": "text",
+            "choice": 0,
+            "delta": "in "
+          },
+          {
+            "seq": 430,
+            "type": "text",
+            "choice": 1,
+            "delta": "DUP"
+          },
+          {
+            "seq": 166,
+            "type": "text",
+            "choice": 0,
+            "delta": "documents "
+          },
+          {
+            "seq": 85,
+            "type": "text",
+            "choice": 0,
+            "delta": "DUP"
+          },
+          {
+            "seq": 441,
+            "type": "text",
+            "choice": 1,
+            "delta": "x114"
+          },
+          {
+            "seq": 242,
+            "type": "text",
+            "choice": 0,
+            "delta": "generation "
+          },
+          {
+            "seq": 5,
+            "type": "text",
+            "choice": 0,
+            "delta": "in "
+          },
+          {
+            "seq": 297,
+            "type": "text",
+            "choice": 0,
+            "delta": "augmented "
+          },
+          {
+            "seq": 378,
+            "type": "text",
+            "choice": 1,
+            "delta": "x51"
+          },
+          {
+            "seq": 332,
+            "type": "text",
+            "choice": 1,
+            "delta": "x5"
+          },
+          {
+            "seq": 455,
+            "type": "text",
+            "choice": 1,
+            "delta": "x128"
+          },
+          {
+            "seq": 398,
+            "type": "text",
+            "choice": 1,
+            "delta": "x71"
+          },
+          {
+            "seq": 353,
+            "type": "text",
+            "choice": 1,
+            "delta": "x26"
+          },
+          {
+            "seq": 135,
+            "type": "text",
+            "choice": 0,
+            "delta": ". "
+          },
+          {
+            "seq": 248,
+            "type": "text",
+            "choice": 0,
+            "delta": "Retrieval "
+          },
+          {
+            "seq": 143,
+            "type": "text",
+            "choice": 0,
+            "delta": ". "
+          },
+          {
+            "seq": 342,
+            "type": "text",
+            "choice": 1,
+            "delta": "x15"
+          },
+          {
+            "seq": 286,
+            "type": "text",
+            "choice": 0,
+            "delta": "documents "
+          },
+          {
+            "seq": 347,
+            "type": "text",
+            "choice": 1,
+            "delta": "DUP"
+          },
+          {
+            "seq": 447,
+            "type": "text",
+            "choice": 1,
+            "delta": "x120"
+          },
+          {
+            "seq": 17,
+            "type": "text",
+            "choice": 0,
+            "delta": "augmented "
+          },
+          {
+            "seq": 446,
+            "type": "text",
+            "choice": 1,
+            "delta": "DUP"
+          },
+          {
+            "seq": 300,
+            "type": "text",
+            "choice": 0,
+            "delta": "answers "
+          },
+          {
+            "seq": 355,
+            "type": "text",
+            "choice": 1,
+            "delta": "x28"
+          },
+          {
+            "seq": 182,
+            "type": "text",
+            "choice": 0,
+            "delta": "documents "
+          },
+          {
+            "seq": 32,
+            "type": "text",
+            "choice": 0,
+            "delta": "Retrieval "
+          },
+          {
+            "seq": 184,
+            "type": "text",
+            "choice": 0,
+            "delta": "Retrieval "
+          },
+          {
+            "seq": 257,
+            "type": "text",
+            "choice": 0,
+            "delta": "augmented "
+          },
+          {
+            "seq": 280,
+            "type": "text",
+            "choice": 0,
+            "delta": "Retrieval "
+          },
+          {
+            "seq": 263,
+            "type": "text",
+            "choice": 0,
+            "delta": ". "
+          },
+          {
+            "seq": 139,
+            "type": "text",
+            "choice": 0,
+            "delta": "grounds "
+          },
+          {
+            "seq": 251,
+            "type": "text",
+            "choice": 0,
+            "delta": "grounds "
+          },
+          {
+            "seq": 45,
+            "type": "text",
+            "choice": 0,
+            "delta": "in "
+          },
+          {
+            "seq": 14,
+            "type": "text",
+            "choice": 0,
+            "delta": "DUP"
+          },
+          {
+            "seq": 173,
+            "type": "text",
+            "choice": 0,
+            "delta": "in "
+          },
+          {
+            "seq": 255,
+            "type": "text",
+            "choice": 0,
+            "delta": ". "
+          },
+          {
+            "seq": 321,
+            "type": "tool_start",
+            "choice": 0,
+            "call": 0,
+            "id": "call_big",
+            "name": "search"
+          },
+          {
+            "seq": 91,
+            "type": "text",
+            "choice": 0,
+            "delta": "grounds "
+          },
+          {
+            "seq": 272,
+            "type": "text",
+            "choice": 0,
+            "delta": "Retrieval "
+          },
+          {
+            "seq": 193,
+            "type": "text",
+            "choice": 0,
+            "delta": "augmented "
+          },
+          {
+            "seq": 57,
+            "type": "text",
+            "choice": 0,
+            "delta": "augmented "
+          },
+          {
+            "seq": 456,
+            "type": "text",
+            "choice": 1,
+            "delta": "x129"
+          },
+          {
+            "seq": 194,
+            "type": "text",
+            "choice": 0,
+            "delta": "DUP"
+          },
+          {
+            "seq": 240,
+            "type": "text",
+            "choice": 0,
+            "delta": "Retrieval "
+          },
+          {
+            "seq": 396,
+            "type": "text",
+            "choice": 1,
+            "delta": "DUP"
+          },
+          {
+            "seq": 140,
+            "type": "text",
+            "choice": 0,
+            "delta": "answers "
+          },
+          {
+            "seq": 245,
+            "type": "text",
+            "choice": 0,
+            "delta": "in "
+          },
+          {
+            "seq": 448,
+            "type": "text",
+            "choice": 1,
+            "delta": "x121"
+          },
+          {
+            "seq": 373,
+            "type": "text",
+            "choice": 1,
+            "delta": "x46"
+          },
+          {
+            "seq": 466,
+            "type": "text",
+            "choice": 1,
+            "delta": "x139"
+          },
+          {
+            "seq": 249,
+            "type": "text",
+            "choice": 0,
+            "delta": "augmented "
+          },
+          {
+            "seq": 396,
+            "type": "text",
+            "choice": 1,
+            "delta": "x69"
+          },
+          {
+            "seq": 267,
+            "type": "text",
+            "choice": 0,
+            "delta": "grounds "
+          },
+          {
+            "seq": 404,
+            "type": "text",
+            "choice": 1,
+            "delta": "x77"
+          },
+          {
+            "seq": 316,
+            "type": "text",
+            "choice": 0,
+            "delta": "DUP"
+          },
+          {
+            "seq": 232,
+            "type": "text",
+            "choice": 0,
+            "delta": "Retrieval "
+          },
+          {
+            "seq": 72,
+            "type": "text",
+            "choice": 0,
+            "delta": "Retrieval "
+          },
+          {
+            "seq": 150,
+            "type": "text",
+            "choice": 0,
+            "delta": "documents "
+          },
+          {
+            "seq": 421,
+            "type": "text",
+            "choice": 1,
+            "delta": "x94"
+          },
+          {
+            "seq": 30,
+            "type": "text",
+            "choice": 0,
+            "delta": "documents "
+          },
+          {
+            "seq": 442,
+            "type": "text",
+            "choice": 1,
+            "delta": "x115"
+          },
+          {
+            "seq": 190,
+            "type": "text",
+            "choice": 0,
+            "delta": "documents "
+          },
+          {
+            "seq": 222,
+            "type": "text",
+            "choice": 0,
+            "delta": "documents "
+          },
+          {
+            "seq": 86,
+            "type": "text",
+            "choice": 0,
+            "delta": "documents "
+          },
+          {
+            "seq": 54,
+            "type": "text",
+            "choice": 0,
+            "delta": "documents "
+          },
+          {
+            "seq": 211,
+            "type": "text",
+            "choice": 0,
+            "delta": "grounds "
+          },
+          {
+            "seq": 240,
+            "type": "text",
+            "choice": 0,
+            "delta": "DUP"
+          },
+          {
+            "seq": 322,
+            "type": "tool_args",
+            "choice": 0,
+            "call": 0,
+            "delta": "{\"query\": "
+          },
+          {
+            "seq": 227,
+            "type": "text",
+            "choice": 0,
+            "delta": "DUP"
+          },
+          {
+            "seq": 288,
+            "type": "text",
+            "choice": 0,
+            "delta": "Retrieval "
+          },
+          {
+            "seq": 374,
+            "type": "text",
+            "choice": 1,
+            "delta": "x47"
+          },
+          {
+            "seq": 2,
+            "type": "text",
+            "choice": 0,
+            "delta": "DUP"
+          },
+          {
+            "seq": 461,
+            "type": "text",
+            "choice": 1,
+            "delta": "x134"
+          },
+          {
+            "seq": 171,
+            "type": "text",
+            "choice": 0,
+            "delta": "grounds "
+          },
+          {
+            "seq": 252,
+            "type": "text",
+            "choice": 0,
+            "delta": "answers "
+          },
+          {
+            "seq": 410,
+            "type": "text",
+            "choice": 1,
+            "delta": "x83"
+          },
+          {
+            "seq": 26,
+            "type": "text",
+            "choice": 0,
+            "delta": "DUP"
+          },
+          {
+            "seq": 326,
+            "type": "tool_args",
+            "choice": 0,
+            "call": 0,
+            "delta": "5}"
+          },
+          {
+            "seq": 28,
+            "type": "text",
+            "choice": 0,
+            "delta": "answers "
+          },
+          {
+            "seq": 74,
+            "type": "text",
+            "choice": 0,
+            "delta": "generation "
+          },
+          {
+            "seq": 215,
+            "type": "text",
+            "choice": 0,
+            "delta": ". "
+          },
+          {
+            "seq": 333,
+            "type": "text",
+            "choice": 1,
+            "delta": "x6"
+          },
+          {
+            "seq": 233,
+            "type": "text",
+            "choice": 0,
+            "delta": "augmented "
+          },
+          {
+            "seq": 392,
+            "type": "text",
+            "choice": 1,
+            "delta": "DUP"
+          },
+          {
+            "seq": 423,
+            "type": "text",
+            "choice": 1,
+            "delta": "x96"
+          },
+          {
+            "seq": 110,
+            "type": "text",
+            "choice": 0,
+            "delta": "DUP"
+          },
+          {
+            "seq": 304,
+            "type": "text",
+            "choice": 0,
+            "delta": "Retrieval "
+          },
+          {
+            "seq": 379,
+            "type": "text",
+            "choice": 1,
+            "delta": "x52"
+          },
+          {
+            "seq": 121,
+            "type": "text",
+            "choice": 0,
+            "delta": "augmented "
+          },
+          {
+            "seq": 16,
+            "type": "text",
+            "choice": 0,
+            "delta": "Retrieval "
+          },
+          {
+            "seq": 207,
+            "type": "text",
+            "choice": 0,
+            "delta": ". "
+          },
+          {
+            "seq": 273,
+            "type": "text",
+            "choice": 0,
+            "delta": "augmented "
+          },
+          {
+            "seq": 307,
+            "type": "text",
+            "choice": 0,
+            "delta": "grounds "
+          },
+          {
+            "seq": 41,
+            "type": "text",
+            "choice": 0,
+            "delta": "augmented "
+          },
+          {
+            "seq": 24,
+            "type": "text",
+            "choice": 0,
+            "delta": "Retrieval "
+          },
+          {
+            "seq": 368,
+            "type": "text",
+            "choice": 1,
+            "delta": "x41"
+          },
+          {
+            "seq": 82,
+            "type": "text",
+            "choice": 0,
+            "delta": "generation "
+          },
+          {
+            "seq": 247,
+            "type": "text",
+            "choice": 0,
+            "delta": ". "
+          },
+          {
+            "seq": 158,
+            "type": "text",
+            "choice": 0,
+            "delta": "documents "
+          },
+          {
+            "seq": 352,
+            "type": "text",
+            "choice": 1,
+            "delta": "x25"
+          },
+          {
+            "seq": 148,
+            "type": "text",
+            "choice": 0,
+            "delta": "DUP"
+          },
+          {
+            "seq": 76,
+            "type": "text",
+            "choice": 0,
+            "delta": "answers "
+          },
+          {
+            "seq": 320,
+            "type": "text",
+            "choice": 0,
+            "delta": " "
+          },
+          {
+            "seq": 40,
+            "type": "text",
+            "choice": 0,
+            "delta": "Retrieval "
+          },
+          {
+            "seq": 468,
+            "type": "text",
+            "choice": 1,
+            "delta": "x141"
+          },
+          {
+            "seq": 90,
+            "type": "text",
+            "choice": 0,
+            "delta": "generation "
+          },
+          {
+            "seq": 156,
+            "type": "text",
+            "choice": 0,
+            "delta": "answers "
+          },
+          {
+            "seq": 162,
+            "type": "text",
+            "choice": 0,
+            "delta": "generation "
+          },
+          {
+            "seq": 351,
+            "type": "text",
+            "choice": 1,
+            "delta": "x24"
+          },
+          {
+            "seq": 159,
+            "type": "text",
+            "choice": 0,
+            "delta": ". "
+          },
+          {
+            "seq": 47,
+            "type": "text",
+            "choice": 0,
+            "delta": ". "
+          },
+          {
+            "seq": 279,
+            "type": "text",
+            "choice": 0,
+            "delta": ". "
+          },
+          {
+            "seq": 359,
+            "type": "text",
+            "choice": 1,
+            "delta": "x32"
+          },
+          {
+            "seq": 141,
+            "type": "text",
+            "choice": 0,
+            "delta": "in "
+          },
+          {
+            "seq": 460,
+            "type": "text",
+            "choice": 1,
+            "delta": "x133"
+          },
+          {
+            "seq": 75,
+            "type": "text",
+            "choice": 0,
+            "delta": "grounds "
+          },
+          {
+            "seq": 185,
+            "type": "text",
+            "choice": 0,
+            "delta": "augmented "
+          },
+          {
+            "seq": 312,
+            "type": "text",
+            "choice": 0,
+            "delta": "Retrieval "
+          },
+          {
+            "seq": 318,
+            "type": "text",
+            "choice": 0,
+            "delta": "DUP"
+          },
+          {
+            "seq": 174,
+            "type": "text",
+            "choice": 0,
+            "delta": "documents "
+          },
+          {
+            "seq": 106,
+            "type": "text",
+            "choice": 0,
+            "delta": "generation "
+          },
+          {
+            "seq": 46,
+            "type": "text",
+            "choice": 0,
+            "delta": "documents "
+          },
+          {
+            "seq": 221,
+            "type": "text",
+            "choice": 0,
+            "delta": "in "
+          },
+          {
+            "seq": 18,
+            "type": "text",
+            "choice": 0,
+            "delta": "generation "
+          },
+          {
+            "seq": 151,
+            "type": "text",
+            "choice": 0,
+            "delta": ". "
+          },
+          {
+            "seq": 440,
+            "type": "text",
+            "choice": 1,
+            "delta": "x113"
+          },
+          {
+            "seq": 188,
+            "type": "text",
+            "choice": 0,
+            "delta": "answers "
+          },
+          {
+            "seq": 408,
+            "type": "text",
+            "choice": 1,
+            "delta": "x81"
+          },
+          {
+            "seq": 399,
+            "type": "text",
+            "choice": 1,
+            "delta": "x72"
+          },
+          {
+            "seq": 293,
+            "type": "text",
+            "choice": 0,
+            "delta": "DUP"
+          },
+          {
+            "seq": 301,
+            "type": "text",
+            "choice": 0,
+            "delta": "in "
+          },
+          {
+            "seq": 55,
+            "type": "text",
+            "choice": 0,
+            "delta": ". "
+          },
+          {
+            "seq": 379,
+            "type": "text",
+            "choice": 1,
+            "delta": "DUP"
+          },
+          {
+            "seq": 397,
+            "type": "text",
+            "choice": 1,
+            "delta": "x70"
+          },
+          {
+            "seq": 128,
+            "type": "text",
+            "choice": 0,
+            "delta": "Retrieval "
+          },
+          {
+            "seq": 268,
+            "type": "text",
+            "choice": 0,
+            "delta": "answers "
+          },
+          {
+            "seq": 457,
+            "type": "text",
+            "choice": 1,
+            "delta": "x130"
+          },
+          {
+            "seq": 181,
+            "type": "text",
+            "choice": 0,
+            "delta": "in "
+          },
+          {
+            "seq": 143,
+            "type": "text",
+            "choice": 0,
+            "delta": "DUP"
+          },
+          {
+            "seq": 176,
+            "type": "text",
+            "choice": 0,
+            "delta": "Retrieval "
+          },
+          {
+            "seq": 236,
+            "type": "text",
+            "choice": 0,
+            "delta": "answers "
+          },
+          {
+            "seq": 419,
+            "type": "text",
+            "choice": 1,
+            "delta": "x92"
+          },
+          {
+            "seq": 475,
+            "type": "text",
+            "choice": 1,
+            "delta": "x148"
+          },
+          {
+            "seq": 125,
+            "type": "text",
+            "choice": 0,
+            "delta": "in "
+          },
+          {
+            "seq": 386,
+            "type": "text",
+            "choice": 1,
+            "delta": "x59"
+          },
+          {
+            "seq": 60,
+            "type": "text",
+            "choice": 0,
+            "delta": "answers "
+          },
+          {
+            "seq": 100,
+            "type": "text",
+            "choice": 0,
+            "delta": "answers "
+          },
+          {
+            "seq": 472,
+            "type": "text",
+            "choice": 1,
+            "delta": "DUP"
+          },
+          {
+            "seq": 319,
+            "type": "text",
+            "choice": 0,
+            "delta": ". "
+          },
+          {
+            "seq": 92,
+            "type": "text",
+            "choice": 0,
+            "delta": "answers "
+          },
+          {
+            "seq": 362,
+            "type": "text",
+            "choice": 1,
+            "delta": "x35"
+          },
+          {
+            "seq": 23,
+            "type": "text",
+            "choice": 0,
+            "delta": ". "
+          },
+          {
+            "seq": 231,
+            "type": "text",
+            "choice": 0,
+            "delta": ". "
+          },
+          {
+            "seq": 4,
+            "type": "text",
+            "choice": 0,
+            "delta": "answers "
+          },
+          {
+            "seq": 430,
+            "type": "text",
+            "choice": 1,
+            "delta": "x103"
+          },
+          {
+            "seq": 296,
+            "type": "text",
+            "choice": 0,
+            "delta": "Retrieval "
+          },
+          {
+            "seq": 192,
+            "type": "text",
+            "choice": 0,
+            "delta": "Retrieval "
+          },
+          {
+            "seq": 187,
+            "type": "text",
+            "choice": 0,
+            "delta": "grounds "
+          },
+          {
+            "seq": 214,
+            "type": "text",
+            "choice": 0,
+            "delta": "documents "
+          },
+          {
+            "seq": 403,
+            "type": "text",
+            "choice": 1,
+            "delta": "x76"
+          },
+          {
+            "seq": 281,
+            "type": "text",
+            "choice": 0,
+            "delta": "augmented "
+          },
+          {
+            "seq": 9,
+            "type": "text",
+            "choice": 0,
+            "delta": "augmented "
+          },
+          {
+            "seq": 206,
+            "type": "text",
+            "choice": 0,
+            "delta": "documents "
+          },
+          {
+            "seq": 432,
+            "type": "text",
+            "choice": 1,
+            "delta": "x105"
+          },
+          {
+            "seq": 183,
+            "type": "text",
+            "choice": 0,
+            "delta": ". "
+          },
+          {
+            "seq": 383,
+            "type": "text",
+            "choice": 1,
+            "delta": "x56"
+          },
+          {
+            "seq": 378,
+            "type": "text",
+            "choice": 1,
+            "delta": "DUP"
+          },
+          {
+            "seq": 11,
+            "type": "text",
+            "choice": 0,
+            "delta": "grounds "
+          },
+          {
+            "seq": 130,
+            "type": "text",
+            "choice": 0,
+            "delta": "DUP"
+          },
+          {
+            "seq": 190,
+            "type": "text",
+            "choice": 0,
+            "delta": "DUP"
+          },
+          {
+            "seq": 262,
+            "type": "text",
+            "choice": 0,
+            "delta": "documents "
+          },
+          {
+            "seq": 58,
+            "type": "text",
+            "choice": 0,
+            "delta": "generation "
+          },
+          {
+            "seq": 180,
+            "type": "text",
+            "choice": 0,
+            "delta": "answers "
+          },
+          {
+            "seq": 407,
+            "type": "text",
+            "choice": 1,
+            "delta": "DUP"
+          },
+          {
+            "seq": 408,
+            "type": "text",
+            "choice": 1,
+            "delta": "DUP"
+          },
+          {
+            "seq": 189,
+            "type": "text",
+            "choice": 0,
+            "delta": "in "
+          },
+          {
+            "seq": 323,
+            "type": "tool_args",
+            "choice": 0,
+            "call": 0,
+            "delta": "\"vector "
+          },
+          {
+            "seq": 397,
+            "type": "text",
+            "choice": 1,
+            "delta": "DUP"
+          },
+          {
+            "seq": 313,
+            "type": "text",
+            "choice": 0,
+            "delta": "augmented "
+          },
+          {
+            "seq": 363,
+            "type": "text",
+            "choice": 1,
+            "delta": "x36"
+          },
+          {
+            "seq": 317,
+            "type": "text",
+            "choice": 0,
+            "delta": "in "
+          },
+          {
+            "seq": 67,
+            "type": "text",
+            "choice": 0,
+            "delta": "grounds "
+          },
+          {
+            "seq": 346,
+            "type": "text",
+            "choice": 1,
+            "delta": "x19"
+          },
+          {
+            "seq": 3,
+            "type": "text",
+            "choice": 0,
+            "delta": "grounds "
+          },
+          {
+            "seq": 308,
+            "type": "text",
+            "choice": 0,
+            "delta": "answers "
+          },
+          {
+            "seq": 339,
+            "type": "text",
+            "choice": 1,
+            "delta": "x12"
+          },
+          {
+            "seq": 66,
+            "type": "text",
+            "choice": 0,
+            "delta": "generation "
+          },
+          {
+            "seq": 270,
+            "type": "text",
+            "choice": 0,
+            "delta": "documents "
+          },
+          {
+            "seq": 149,
+            "type": "text",
+            "choice": 0,
+            "delta": "in "
+          },
+          {
+            "seq": 169,
+            "type": "text",
+            "choice": 0,
+            "delta": "augmented "
+          },
+          {
+            "seq": 424,
+            "type": "text",
+            "choice": 1,
+            "delta": "x97"
+          },
+          {
+            "seq": 369,
+            "type": "text",
+            "choice": 1,
+            "delta": "x42"
+          },
+          {
+            "seq": 22,
+            "type": "text",
+            "choice": 0,
+            "delta": "documents "
+          },
+          {
+            "seq": 305,
+            "type": "text",
+            "choice": 0,
+            "delta": "augmented "
+          },
+          {
+            "seq": 392,
+            "type": "text",
+            "choice": 1,
+            "delta": "x65"
+          },
+          {
+            "seq": 201,
+            "type": "text",
+            "choice": 0,
+            "delta": "augmented "
+          },
+          {
+            "seq": 186,
+            "type": "text",
+            "choice": 0,
+            "delta": "generation "
+          },
+          {
+            "seq": 209,
+            "type": "text",
+            "choice": 0,
+            "delta": "augmented "
+          }
+        ]
+      ],
+      "expected": [
+        {
+          "choice": 0,
+          "text": "DUPaugmented generation grounds answers in DUP. Retrieval augmented generation grounds answers in documents . Retrieval augmented generation grounds answers in documents . Retrieval augmented generation grounds answers in documents . Retrieval augmented generation grounds DUPin documents . Retrieval augmented generation grounds answers in documents . Retrieval augmented generation grounds answers in documents . Retrieval DUPgeneration grounds answers in documents . Retrieval augmented generation DUPanswers in documents . Retrieval augmented generation grounds answers in documents . DUPDUPgeneration grounds DUPin documents . Retrieval augmented generation grounds answers in documents . Retrieval augmented generation grounds answers DUPdocuments . Retrieval augmented generation grounds answers in documents . Retrieval augmented generation grounds answers in documents . Retrieval augmented generation grounds answers in DUPDUPRetrieval augmented generation grounds answers in documents . Retrieval augmented generation grounds answers in documents . Retrieval augmented generation grounds answers in documents . Retrieval augmented generation grounds answers in documents . DUPaugmented generation grounds answers in documents . Retrieval augmented generation grounds answers in documents . Retrieval augmented generation grounds answers in documents DUPRetrieval augmented generation grounds answers in documents . Retrieval augmented generation grounds answers in documents . Retrieval augmented generation grounds answers in documents . Retrieval augmented generation grounds answers in documents . Retrieval augmented generation grounds answers in documents . Retrieval augmented generation grounds answers in documents . Retrieval augmented generation grounds answers in DUP. Retrieval augmented generation grounds answers in documents . Retrieval augmented generation grounds answers in documents . Retrieval augmented generation grounds answers in documents . Retrieval augmented generation grounds answers in documents DUPRetrieval augmented generation grounds DUPin DUP. Retrieval augmented generation grounds answers in documents . Retrieval augmented generation grounds answers in documents . Retrieval augmented generation grounds answers in documents . Retrieval augmented generation grounds answers in documents . Retrieval augmented generation grounds answers in documents . DUP",
+          "tool_calls": [
+            {
+              "id": "call_big",
+              "name": "search",
+              "arguments": {
+                "query": "vector databases",
+                "top_k": 5
+              }
+            }
+          ],
+          "finish_reason": "tool_calls"
+        },
+        {
+          "choice": 1,
+          "text": "x0x1x2x3x4DUPDUPx7x8x9x10x11x12x13x14x15x16x17x18x19x20x21x22x23x24x25DUPx27x28x29x30x31x32x33x34x35x36x37x38x39x40x41x42x43x44x45x46DUPx48x49x50x51x52x53x54x55x56x57x58x59x60x61x62DUPx64DUPx66x67x68DUPx70x71x72x73x74x75x76x77x78x79x80x81x82x83x84x85x86x87x88x89x90x91x92x93x94x95x96x97x98x99x100x101x102DUPx104x105x106x107x108x109x110x111x112x113x114x115x116DUPx118x119x120DUPx122x123x124x125x126x127x128x129x130x131x132x133DUPx135x136x137x138x139x140x141DUPx143x144x145x146x147x148x149",
+          "tool_calls": [],
+          "finish_reason": "length"
+        }
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(n log n + total delta length)",
+  "reference_space_complexity": "O(n + total delta length)",
+  "optimal_approach": "Deduplicate with a set of seen sequence numbers while keeping input order, then sort the survivors by seq (a stable sort is fine since seq values are now unique). Keep a map choice -> state holding a list of text pieces, a map call -> [id, name, argument pieces] and the finish reason. Apply events one by one, honouring the finished and error rules, and join the pieces at the end (joining once avoids quadratic string building). Finally parse each call's argument text with a strict JSON parser and fall back to the raw text.",
+  "common_mistakes": [
+    "Keeping the last duplicate instead of the first, or deduplicating by content instead of seq.",
+    "Processing events in arrival order instead of seq order.",
+    "Appending text that arrives after a choice's finish event.",
+    "Creating a tool call from a tool_args fragment that precedes its tool_start.",
+    "Marking choices that only appear after the error event.",
+    "Returning a parsed JSON array or string as the arguments instead of the raw fallback."
+  ],
+  "hints": [
+    "Build strings from lists of fragments and join once at the end."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "ai_stream_assembly"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "LLMs"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

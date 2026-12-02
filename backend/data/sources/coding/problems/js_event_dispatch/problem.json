@@ -1,0 +1,358 @@
+{
+  "id": "js_event_dispatch",
+  "title": "Event Capturing, Bubbling and stopPropagation",
+  "kind": "function",
+  "statement": "Re-implement the DOM event dispatch algorithm (a simplified subset of the DOM standard) for a tree of plain objects. Implement two classes:\n\n**`DomEvent`**: `new DomEvent(type, { bubbles = false, cancelable = false } = {})` with properties `type`, `bubbles`, `cancelable`, `target` (null until dispatched), `currentTarget` (null when not dispatching), `eventPhase` (0 none, 1 capturing, 2 at target, 3 bubbling), `defaultPrevented`, and methods `stopPropagation()`, `stopImmediatePropagation()`, `preventDefault()` (only has an effect when `cancelable` is true and the current listener is not passive).\n\n**`DomNode`**: `new DomNode(name)` with `name`, `parent` (null) and `appendChild(child)` (sets `child.parent`, returns the child); `addEventListener(type, listener, options)`, `removeEventListener(type, listener, options)` and `dispatchEvent(event)`.\n- `options` may be a boolean (meaning `capture`) or `{ capture = false, once = false, passive = false }`. A listener is a function (called with `this` = the current node and the event) or an object with a `handleEvent(event)` method.\n- Adding the same `(type, listener, capture)` again is ignored. Removal matches on `(type, listener, capture)` only.\n\n**Dispatch** (`dispatchEvent(event)`): if the event is already being dispatched throw `Error(\"InvalidStateError\")`. Set `target`; the path is the target and its ancestors.\n1. Capturing: for each ancestor from the root down to the target's parent, invoke its **capture** listeners (phase 1).\n2. At target (phase 2): invoke the target's capture listeners, then its non-capture listeners.\n3. Bubbling (only if `bubbles`): for each ancestor from the parent up to the root, invoke its **non-capture** listeners (phase 3).\nFor each node, take a snapshot of the matching listeners when the node is reached; listeners added during dispatch are not called for that node, listeners removed before their turn are skipped, `once` listeners are removed right before being invoked. `stopPropagation()` lets the remaining listeners of the current node run but no further nodes; `stopImmediatePropagation()` stops at once. An exception thrown by a listener is caught (recorded by the caller's environment) and dispatch continues. Afterwards `currentTarget` is null and `eventPhase` 0. Return `!event.defaultPrevented`.\n\nThe hidden driver builds a small tree (`root > list > item > button`), registers named listeners from a script and logs `<node>:<listener>:<phase>` calls, return values and final event state.",
+  "description": null,
+  "input_format": "setup: listener registrations `\"<node> <type> <listenerName> [capture] [once] [passive]\"` (listener names encode behaviour: names containing `stop` call stopPropagation, `stopi` stopImmediatePropagation, `prevent` preventDefault, `throw` throw, `remove:<name>` remove another listener of the current node, `add` add a listener to the current node); event: `\"<type> <targetNode> [bubbles] [cancelable]\"`",
+  "output_format": "list of logged calls, then the return value and the event state after dispatch",
+  "constraints": "at most 200 listener registrations",
+  "difficulty": "hard",
+  "interview_level": "advanced",
+  "estimated_minutes": 50,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "dom",
+  "topics": [
+    "dom",
+    "trees",
+    "javascript"
+  ],
+  "signature": {
+    "function": "drive_dispatch",
+    "params": [
+      {
+        "name": "setup",
+        "type": "string[]"
+      },
+      {
+        "name": "event",
+        "type": "string"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "javascript",
+    "typescript"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "root click R capture",
+          "list click L",
+          "item click I capture",
+          "button click B",
+          "root click R2"
+        ],
+        "click button bubbles"
+      ],
+      "expected": [
+        "root:R:1",
+        "item:I:1",
+        "button:B:2",
+        "list:L:3",
+        "root:R2:3",
+        "returned true",
+        "before: target=null phase=0; after: target=button currentTarget=null phase=0 defaultPrevented=false",
+        "root:R:1",
+        "item:I:1",
+        "button:B:2",
+        "list:L:3",
+        "root:R2:3",
+        "second dispatch returned true"
+      ],
+      "explanation": "Capture listeners run from the root down, then the target's listeners, then bubbling listeners from the parent up."
+    },
+    {
+      "args": [
+        [
+          "root click R capture",
+          "item click stop",
+          "item click I2",
+          "list click L"
+        ],
+        "click button bubbles"
+      ],
+      "expected": [
+        "root:R:1",
+        "item:stop:3",
+        "item:I2:3",
+        "returned true",
+        "before: target=null phase=0; after: target=button currentTarget=null phase=0 defaultPrevented=false",
+        "root:R:1",
+        "item:stop:3",
+        "item:I2:3",
+        "second dispatch returned true"
+      ],
+      "explanation": "`stop` on item lets `I2` (same node) run but nothing above item."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          "root click R capture",
+          "list click L",
+          "button click B"
+        ],
+        "click button"
+      ],
+      "expected": [
+        "root:R:1",
+        "button:B:2",
+        "returned true",
+        "before: target=null phase=0; after: target=button currentTarget=null phase=0 defaultPrevented=false",
+        "root:R:1",
+        "button:B:2",
+        "second dispatch returned true"
+      ]
+    },
+    {
+      "args": [
+        [
+          "button click B1",
+          "button click stopi",
+          "button click B3",
+          "button click B4 capture"
+        ],
+        "click button bubbles"
+      ],
+      "expected": [
+        "button:B4:2",
+        "button:B1:2",
+        "button:stopi:2",
+        "returned true",
+        "before: target=null phase=0; after: target=button currentTarget=null phase=0 defaultPrevented=false",
+        "button:B4:2",
+        "button:B1:2",
+        "button:stopi:2",
+        "second dispatch returned true"
+      ]
+    },
+    {
+      "args": [
+        [
+          "button click O once",
+          "button click B"
+        ],
+        "click button bubbles"
+      ],
+      "expected": [
+        "button:O:2",
+        "button:B:2",
+        "returned true",
+        "before: target=null phase=0; after: target=button currentTarget=null phase=0 defaultPrevented=false",
+        "button:B:2",
+        "second dispatch returned true"
+      ]
+    },
+    {
+      "args": [
+        [
+          "root click prevent passive",
+          "list click L passive"
+        ],
+        "click button bubbles cancelable"
+      ],
+      "expected": [
+        "list:L:3",
+        "root:prevent:3",
+        "  defaultPrevented=false",
+        "returned true",
+        "before: target=null phase=0; after: target=button currentTarget=null phase=0 defaultPrevented=false",
+        "list:L:3",
+        "root:prevent:3",
+        "  defaultPrevented=false",
+        "second dispatch returned true"
+      ]
+    },
+    {
+      "args": [
+        [
+          "list click prevent",
+          "root click prevent2 passive"
+        ],
+        "click button bubbles cancelable"
+      ],
+      "expected": [
+        "list:prevent:3",
+        "  defaultPrevented=true",
+        "root:prevent2:3",
+        "  defaultPrevented=true",
+        "returned false",
+        "before: target=null phase=0; after: target=button currentTarget=null phase=0 defaultPrevented=true",
+        "list:prevent:3",
+        "  defaultPrevented=false",
+        "root:prevent2:3",
+        "  defaultPrevented=false",
+        "second dispatch returned true"
+      ]
+    },
+    {
+      "args": [
+        [
+          "list click prevent"
+        ],
+        "click button bubbles"
+      ],
+      "expected": [
+        "list:prevent:3",
+        "  defaultPrevented=false",
+        "returned true",
+        "before: target=null phase=0; after: target=button currentTarget=null phase=0 defaultPrevented=false",
+        "list:prevent:3",
+        "  defaultPrevented=false",
+        "second dispatch returned true"
+      ]
+    },
+    {
+      "args": [
+        [
+          "list submit throw",
+          "root submit R"
+        ],
+        "submit item bubbles"
+      ],
+      "expected": [
+        "list:throw:3",
+        "root:R:3",
+        "returned true",
+        "before: target=null phase=0; after: target=item currentTarget=null phase=0 defaultPrevented=false",
+        "list:throw:3",
+        "root:R:3",
+        "second dispatch returned true"
+      ]
+    },
+    {
+      "args": [
+        [
+          "button click remove:B2",
+          "button click B2",
+          "button click add"
+        ],
+        "click button bubbles"
+      ],
+      "expected": [
+        "button:remove:B2:2",
+        "button:add:2",
+        "returned true",
+        "before: target=null phase=0; after: target=button currentTarget=null phase=0 defaultPrevented=false",
+        "button:remove:B2:2",
+        "button:add:2",
+        "button:late:2",
+        "second dispatch returned true"
+      ]
+    },
+    {
+      "args": [
+        [
+          "root click R",
+          "root click R",
+          "root click R capture",
+          "root click obj"
+        ],
+        "click root bubbles"
+      ],
+      "expected": [
+        "root:R:2",
+        "root:R:2",
+        "root:obj:2",
+        "returned true",
+        "before: target=null phase=0; after: target=root currentTarget=null phase=0 defaultPrevented=false",
+        "root:R:2",
+        "root:R:2",
+        "root:obj:2",
+        "second dispatch returned true"
+      ]
+    },
+    {
+      "args": [
+        [
+          "list click L true",
+          "list click L"
+        ],
+        "click item bubbles"
+      ],
+      "expected": [
+        "list:L:1",
+        "list:L:3",
+        "returned true",
+        "before: target=null phase=0; after: target=item currentTarget=null phase=0 defaultPrevented=false",
+        "list:L:1",
+        "list:L:3",
+        "second dispatch returned true"
+      ]
+    },
+    {
+      "args": [
+        [
+          "item focus F"
+        ],
+        "click item bubbles"
+      ],
+      "expected": [
+        "returned true",
+        "before: target=null phase=0; after: target=item currentTarget=null phase=0 defaultPrevented=false",
+        "second dispatch returned true"
+      ]
+    },
+    {
+      "args": [
+        [
+          "button click redispatch"
+        ],
+        "click button bubbles"
+      ],
+      "expected": [
+        "button:redispatch:2",
+        "  redispatch InvalidStateError",
+        "returned true",
+        "before: target=null phase=0; after: target=button currentTarget=null phase=0 defaultPrevented=false",
+        "button:redispatch:2",
+        "  redispatch InvalidStateError",
+        "second dispatch returned true"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(d + l) for path length d and l listeners on the path",
+  "reference_space_complexity": "O(d + l)",
+  "optimal_approach": "Store per node a list of listener records {type, callback, capture, once, passive, removed}. dispatchEvent builds the path, then visits it in capture order and bubble order with one invoke(node, phase) helper that snapshots the node's matching records, skips removed ones, removes once-listeners before calling, sets currentTarget/eventPhase, tracks whether we are inside a passive listener, catches listener errors, and stops after the node (stopPropagation) or immediately (stopImmediatePropagation). Reset currentTarget and eventPhase in a finally block.",
+  "common_mistakes": [
+    "Running capture listeners during the bubble phase or vice versa.",
+    "Stopping immediately on stopPropagation instead of finishing the current node's listeners.",
+    "Iterating the live listener array, so removals during dispatch skip or repeat listeners.",
+    "Letting preventDefault work inside a passive listener or for a non-cancelable event.",
+    "Treating options `true` and `{capture: true}` differently when removing.",
+    "Bubbling non-bubbling events."
+  ],
+  "hints": [
+    "Write invoke(node, phase, captureFlag) once and call it for each node of the path in the right order."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "js_event_dispatch"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "DOM",
+    "JavaScript"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "drivers": {
+    "javascript": "function driveDispatch(setup, eventSpec) {\n  const log = [];\n  const root = new DomNode(\"root\");\n  const list = root.appendChild(new DomNode(\"list\"));\n  const item = list.appendChild(new DomNode(\"item\"));\n  const button = item.appendChild(new DomNode(\"button\"));\n  const nodes = { root, list, item, button };\n  const registry = new Map();\n  let currentEvent = null;\n  const makeListener = (name) => {\n    if (registry.has(name)) return registry.get(name);\n    let fn;\n    if (name === \"obj\") {\n      fn = { handleEvent(e) { log.push(e.currentTarget.name + \":obj:\" + e.eventPhase); } };\n    } else {\n      fn = function (e) {\n        log.push(this.name + \":\" + name + \":\" + e.eventPhase + (e.currentTarget === this ? \"\" : \"(bad currentTarget)\"));\n        if (name.startsWith(\"stopi\")) e.stopImmediatePropagation();\n        else if (name.startsWith(\"stop\")) e.stopPropagation();\n        if (name.startsWith(\"prevent\")) { e.preventDefault(); log.push(\"  defaultPrevented=\" + e.defaultPrevented); }\n        if (name.startsWith(\"throw\")) throw new Error(\"listener failed\");\n        if (name.startsWith(\"remove:\")) this.removeEventListener(e.type, makeListener(name.slice(7)));\n        if (name === \"add\") this.addEventListener(e.type, makeListener(\"late\"));\n        if (name === \"redispatch\") {\n          try { this.dispatchEvent(e); log.push(\"  redispatch allowed\"); } catch (err) { log.push(\"  redispatch \" + err.message); }\n        }\n      };\n    }\n    registry.set(name, fn);\n    return fn;\n  };\n  for (const line of setup) {\n    const [node, type, name, ...flags] = line.split(\" \");\n    const listener = makeListener(name);\n    let options;\n    if (flags.includes(\"true\")) options = true;\n    else if (flags.length) options = { capture: flags.includes(\"capture\"), once: flags.includes(\"once\"), passive: flags.includes(\"passive\") };\n    if (options === undefined) nodes[node].addEventListener(type, listener);\n    else nodes[node].addEventListener(type, listener, options);\n  }\n  const [type, targetName, ...flags] = eventSpec.split(\" \");\n  const ev = new DomEvent(type, { bubbles: flags.includes(\"bubbles\"), cancelable: flags.includes(\"cancelable\") });\n  currentEvent = ev;\n  const before = \"before: target=\" + (ev.target === null ? \"null\" : ev.target) + \" phase=\" + ev.eventPhase;\n  const r = nodes[targetName].dispatchEvent(ev);\n  log.push(\"returned \" + r);\n  log.push(before + \"; after: target=\" + (ev.target && ev.target.name) + \" currentTarget=\" + (ev.currentTarget === null ? \"null\" : \"set\") + \" phase=\" + ev.eventPhase + \" defaultPrevented=\" + ev.defaultPrevented);\n  const again = nodes[targetName].dispatchEvent(new DomEvent(type, { bubbles: flags.includes(\"bubbles\") }));\n  log.push(\"second dispatch returned \" + again);\n  return log;\n}\n",
+    "typescript": "function driveDispatch(setup, eventSpec) {\n  const log = [];\n  const root = new DomNode(\"root\");\n  const list = root.appendChild(new DomNode(\"list\"));\n  const item = list.appendChild(new DomNode(\"item\"));\n  const button = item.appendChild(new DomNode(\"button\"));\n  const nodes = { root, list, item, button };\n  const registry = new Map();\n  let currentEvent = null;\n  const makeListener = (name) => {\n    if (registry.has(name)) return registry.get(name);\n    let fn;\n    if (name === \"obj\") {\n      fn = { handleEvent(e) { log.push(e.currentTarget.name + \":obj:\" + e.eventPhase); } };\n    } else {\n      fn = function (e) {\n        log.push(this.name + \":\" + name + \":\" + e.eventPhase + (e.currentTarget === this ? \"\" : \"(bad currentTarget)\"));\n        if (name.startsWith(\"stopi\")) e.stopImmediatePropagation();\n        else if (name.startsWith(\"stop\")) e.stopPropagation();\n        if (name.startsWith(\"prevent\")) { e.preventDefault(); log.push(\"  defaultPrevented=\" + e.defaultPrevented); }\n        if (name.startsWith(\"throw\")) throw new Error(\"listener failed\");\n        if (name.startsWith(\"remove:\")) this.removeEventListener(e.type, makeListener(name.slice(7)));\n        if (name === \"add\") this.addEventListener(e.type, makeListener(\"late\"));\n        if (name === \"redispatch\") {\n          try { this.dispatchEvent(e); log.push(\"  redispatch allowed\"); } catch (err) { log.push(\"  redispatch \" + err.message); }\n        }\n      };\n    }\n    registry.set(name, fn);\n    return fn;\n  };\n  for (const line of setup) {\n    const [node, type, name, ...flags] = line.split(\" \");\n    const listener = makeListener(name);\n    let options;\n    if (flags.includes(\"true\")) options = true;\n    else if (flags.length) options = { capture: flags.includes(\"capture\"), once: flags.includes(\"once\"), passive: flags.includes(\"passive\") };\n    if (options === undefined) nodes[node].addEventListener(type, listener);\n    else nodes[node].addEventListener(type, listener, options);\n  }\n  const [type, targetName, ...flags] = eventSpec.split(\" \");\n  const ev = new DomEvent(type, { bubbles: flags.includes(\"bubbles\"), cancelable: flags.includes(\"cancelable\") });\n  currentEvent = ev;\n  const before = \"before: target=\" + (ev.target === null ? \"null\" : ev.target) + \" phase=\" + ev.eventPhase;\n  const r = nodes[targetName].dispatchEvent(ev);\n  log.push(\"returned \" + r);\n  log.push(before + \"; after: target=\" + (ev.target && ev.target.name) + \" currentTarget=\" + (ev.currentTarget === null ? \"null\" : \"set\") + \" phase=\" + ev.eventPhase + \" defaultPrevented=\" + ev.defaultPrevented);\n  const again = nodes[targetName].dispatchEvent(new DomEvent(type, { bubbles: flags.includes(\"bubbles\") }));\n  log.push(\"second dispatch returned \" + again);\n  return log;\n}\n"
+  },
+  "starter_overrides": {
+    "javascript": "class DomEvent {\n  constructor(type, { bubbles = false, cancelable = false } = {}) {\n    this.type = type;\n    this.bubbles = bubbles;\n    this.cancelable = cancelable;\n    this.target = null;\n    this.currentTarget = null;\n    this.eventPhase = 0;\n    this.defaultPrevented = false;\n  }\n\n  stopPropagation() {\n    // TODO\n  }\n\n  stopImmediatePropagation() {\n    // TODO\n  }\n\n  preventDefault() {\n    // TODO\n  }\n}\n\nclass DomNode {\n  constructor(name) {\n    this.name = name;\n    this.parent = null;\n  }\n\n  appendChild(child) {\n    child.parent = this;\n    return child;\n  }\n\n  addEventListener(type, listener, options) {\n    // TODO\n  }\n\n  removeEventListener(type, listener, options) {\n    // TODO\n  }\n\n  dispatchEvent(event) {\n    // TODO\n    return true;\n  }\n}\n",
+    "typescript": "type ListenerFn = (this: DomNode, event: DomEvent) => void;\ntype Listener = ListenerFn | { handleEvent(event: DomEvent): void };\ntype ListenerOptions = boolean | { capture?: boolean; once?: boolean; passive?: boolean };\n\nclass DomEvent {\n  type: string;\n  bubbles: boolean;\n  cancelable: boolean;\n  target: DomNode | null = null;\n  currentTarget: DomNode | null = null;\n  eventPhase = 0;\n  defaultPrevented = false;\n\n  constructor(type: string, { bubbles = false, cancelable = false }: { bubbles?: boolean; cancelable?: boolean } = {}) {\n    this.type = type;\n    this.bubbles = bubbles;\n    this.cancelable = cancelable;\n  }\n\n  stopPropagation(): void {}\n  stopImmediatePropagation(): void {}\n  preventDefault(): void {}\n}\n\nclass DomNode {\n  name: string;\n  parent: DomNode | null = null;\n\n  constructor(name: string) {\n    this.name = name;\n  }\n\n  appendChild(child: DomNode): DomNode {\n    child.parent = this;\n    return child;\n  }\n\n  addEventListener(type: string, listener: Listener, options?: ListenerOptions): void {}\n\n  removeEventListener(type: string, listener: Listener, options?: ListenerOptions): void {}\n\n  dispatchEvent(event: DomEvent): boolean {\n    // TODO\n    return true;\n  }\n}\n"
+  }
+}

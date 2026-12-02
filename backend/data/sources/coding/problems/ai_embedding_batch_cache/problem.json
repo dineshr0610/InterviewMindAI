@@ -1,0 +1,1329 @@
+{
+  "id": "ai_embedding_batch_cache",
+  "title": "Batched Embedding Client With an LRU Cache",
+  "kind": "function",
+  "statement": "Embedding APIs are billed per request and limit the batch size, so an indexing service wraps its embedding client in a cache. Implement the Python class `EmbeddingCache`:\n\n```python\nclass EmbeddingCache:\n    def __init__(self, client, batch_size, max_entries): ...\n    def embed(self, texts): ...          # list[str] -> list[list[float]]\n    def cached_texts(self): ...          # list[str], least recently used first\n    def __len__(self): ...               # number of cached texts\n```\n\n`client.embed_batch(batch)` takes a list of strings and returns one vector (list of floats) per string, in the same order. It may raise an exception.\n\n`embed(texts)` must behave exactly as follows:\n1. Let `D` be the distinct texts of `texts` in order of first appearance (texts are compared as exact strings).\n2. The texts of `D` already in the cache are **hits**; mark them as used in the order of `D` (each becomes the most recently used). The others are **misses**.\n3. Send the misses, in `D` order, to `client.embed_batch` in consecutive batches of at most `batch_size` texts. Never send a text twice and never send a hit. After each successful batch, insert its texts into the cache in batch order (each becomes the most recently used); whenever the cache holds more than `max_entries` texts, evict the least recently used one.\n4. If a batch raises, stop immediately and let the exception propagate: texts of earlier successful batches stay cached, the failing batch and later ones are not cached, and no further batch is sent.\n5. Return one vector per element of `texts` (duplicates included), in input order. Vectors fetched in this call must be returned even if they were evicted during the call.\n\nA hidden driver creates the cache with a fake client, calls `embed` several times and checks the batches sent, the returned vectors, `len()` and `cached_texts()`.",
+  "description": null,
+  "input_format": "Hidden driver input: batch_size (int), max_entries (int), the list of embed() calls, and the 1-based client request number that fails (0 = never).",
+  "output_format": "Observations collected by the driver (JSON).",
+  "constraints": "1 <= batch_size <= 64; 1 <= max_entries <= 1000; up to 50 embed() calls with up to 200 texts each.",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "python",
+  "topics": [
+    "python",
+    "oop",
+    "hashing"
+  ],
+  "signature": {
+    "function": "run_embedding_cache",
+    "params": [
+      {
+        "name": "batch_size",
+        "type": "int"
+      },
+      {
+        "name": "max_entries",
+        "type": "int"
+      },
+      {
+        "name": "calls",
+        "type": "string[][]"
+      },
+      {
+        "name": "fail_on",
+        "type": "int"
+      }
+    ],
+    "returns": "json"
+  },
+  "languages": [
+    "python"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        2,
+        10,
+        [
+          [
+            "cat",
+            "dog",
+            "cat",
+            "eel"
+          ],
+          [
+            "dog",
+            "fox"
+          ]
+        ],
+        0
+      ],
+      "expected": [
+        {
+          "vectors_ok": true,
+          "batches": [
+            [
+              "cat",
+              "dog"
+            ],
+            [
+              "eel"
+            ]
+          ],
+          "size": 3,
+          "lru": [
+            "cat",
+            "dog",
+            "eel"
+          ]
+        },
+        {
+          "vectors_ok": true,
+          "batches": [
+            [
+              "fox"
+            ]
+          ],
+          "size": 4,
+          "lru": [
+            "cat",
+            "eel",
+            "dog",
+            "fox"
+          ]
+        }
+      ],
+      "explanation": "Call 1 sends the 3 distinct texts as batches ['cat','dog'] and ['eel']. Call 2 hits 'dog' (now most recent) and sends only ['fox']."
+    },
+    {
+      "args": [
+        3,
+        2,
+        [
+          [
+            "a",
+            "b",
+            "c"
+          ],
+          [
+            "a"
+          ]
+        ],
+        2
+      ],
+      "expected": [
+        {
+          "vectors_ok": true,
+          "batches": [
+            [
+              "a",
+              "b",
+              "c"
+            ]
+          ],
+          "size": 2,
+          "lru": [
+            "b",
+            "c"
+          ]
+        },
+        {
+          "error": "embedding service unavailable",
+          "batches": [
+            [
+              "a"
+            ]
+          ],
+          "size": 2,
+          "lru": [
+            "b",
+            "c"
+          ]
+        }
+      ],
+      "explanation": "Call 1 sends ['a','b','c'] in one batch; with max_entries 2, 'a' is evicted, but all three vectors are still returned. Call 2 must re-fetch 'a'; that is the client's 2nd request, which fails, so nothing changes in the cache."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        4,
+        5,
+        [
+          []
+        ],
+        0
+      ],
+      "expected": [
+        {
+          "vectors_ok": true,
+          "batches": [],
+          "size": 0,
+          "lru": []
+        }
+      ]
+    },
+    {
+      "args": [
+        1,
+        3,
+        [
+          [
+            "x",
+            "x",
+            "x"
+          ]
+        ],
+        0
+      ],
+      "expected": [
+        {
+          "vectors_ok": true,
+          "batches": [
+            [
+              "x"
+            ]
+          ],
+          "size": 1,
+          "lru": [
+            "x"
+          ]
+        }
+      ]
+    },
+    {
+      "args": [
+        2,
+        3,
+        [
+          [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e"
+          ],
+          [
+            "a",
+            "e"
+          ]
+        ],
+        2
+      ],
+      "expected": [
+        {
+          "error": "embedding service unavailable",
+          "batches": [
+            [
+              "a",
+              "b"
+            ],
+            [
+              "c",
+              "d"
+            ]
+          ],
+          "size": 2,
+          "lru": [
+            "a",
+            "b"
+          ]
+        },
+        {
+          "vectors_ok": true,
+          "batches": [
+            [
+              "e"
+            ]
+          ],
+          "size": 3,
+          "lru": [
+            "b",
+            "a",
+            "e"
+          ]
+        }
+      ]
+    },
+    {
+      "args": [
+        2,
+        3,
+        [
+          [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e"
+          ],
+          [
+            "a",
+            "e"
+          ]
+        ],
+        3
+      ],
+      "expected": [
+        {
+          "error": "embedding service unavailable",
+          "batches": [
+            [
+              "a",
+              "b"
+            ],
+            [
+              "c",
+              "d"
+            ],
+            [
+              "e"
+            ]
+          ],
+          "size": 3,
+          "lru": [
+            "b",
+            "c",
+            "d"
+          ]
+        },
+        {
+          "vectors_ok": true,
+          "batches": [
+            [
+              "a",
+              "e"
+            ]
+          ],
+          "size": 3,
+          "lru": [
+            "d",
+            "a",
+            "e"
+          ]
+        }
+      ]
+    },
+    {
+      "args": [
+        2,
+        2,
+        [
+          [
+            "p",
+            "q"
+          ],
+          [
+            "p"
+          ],
+          [
+            "r"
+          ],
+          [
+            "q",
+            "p"
+          ]
+        ],
+        0
+      ],
+      "expected": [
+        {
+          "vectors_ok": true,
+          "batches": [
+            [
+              "p",
+              "q"
+            ]
+          ],
+          "size": 2,
+          "lru": [
+            "p",
+            "q"
+          ]
+        },
+        {
+          "vectors_ok": true,
+          "batches": [],
+          "size": 2,
+          "lru": [
+            "q",
+            "p"
+          ]
+        },
+        {
+          "vectors_ok": true,
+          "batches": [
+            [
+              "r"
+            ]
+          ],
+          "size": 2,
+          "lru": [
+            "p",
+            "r"
+          ]
+        },
+        {
+          "vectors_ok": true,
+          "batches": [
+            [
+              "q"
+            ]
+          ],
+          "size": 2,
+          "lru": [
+            "p",
+            "q"
+          ]
+        }
+      ]
+    },
+    {
+      "args": [
+        5,
+        100,
+        [
+          [
+            "ä",
+            "ß",
+            "東京",
+            ""
+          ],
+          [
+            "",
+            "ß"
+          ]
+        ],
+        0
+      ],
+      "expected": [
+        {
+          "vectors_ok": true,
+          "batches": [
+            [
+              "ä",
+              "ß",
+              "東京",
+              ""
+            ]
+          ],
+          "size": 4,
+          "lru": [
+            "ä",
+            "ß",
+            "東京",
+            ""
+          ]
+        },
+        {
+          "vectors_ok": true,
+          "batches": [],
+          "size": 4,
+          "lru": [
+            "ä",
+            "東京",
+            "",
+            "ß"
+          ]
+        }
+      ]
+    },
+    {
+      "args": [
+        3,
+        4,
+        [
+          [
+            "a",
+            "b"
+          ],
+          [
+            "c",
+            "d"
+          ],
+          [
+            "a",
+            "e",
+            "f"
+          ],
+          [
+            "b",
+            "c",
+            "d",
+            "a"
+          ]
+        ],
+        0
+      ],
+      "expected": [
+        {
+          "vectors_ok": true,
+          "batches": [
+            [
+              "a",
+              "b"
+            ]
+          ],
+          "size": 2,
+          "lru": [
+            "a",
+            "b"
+          ]
+        },
+        {
+          "vectors_ok": true,
+          "batches": [
+            [
+              "c",
+              "d"
+            ]
+          ],
+          "size": 4,
+          "lru": [
+            "a",
+            "b",
+            "c",
+            "d"
+          ]
+        },
+        {
+          "vectors_ok": true,
+          "batches": [
+            [
+              "e",
+              "f"
+            ]
+          ],
+          "size": 4,
+          "lru": [
+            "d",
+            "a",
+            "e",
+            "f"
+          ]
+        },
+        {
+          "vectors_ok": true,
+          "batches": [
+            [
+              "b",
+              "c"
+            ]
+          ],
+          "size": 4,
+          "lru": [
+            "d",
+            "a",
+            "b",
+            "c"
+          ]
+        }
+      ]
+    },
+    {
+      "args": [
+        2,
+        1,
+        [
+          [
+            "m",
+            "n",
+            "o"
+          ]
+        ],
+        1
+      ],
+      "expected": [
+        {
+          "error": "embedding service unavailable",
+          "batches": [
+            [
+              "m",
+              "n"
+            ]
+          ],
+          "size": 0,
+          "lru": []
+        }
+      ]
+    },
+    {
+      "args": [
+        64,
+        1000,
+        [
+          [
+            "t0",
+            "t1",
+            "t2",
+            "t3",
+            "t4",
+            "t5",
+            "t6",
+            "t7",
+            "t8",
+            "t9",
+            "t10",
+            "t11",
+            "t12",
+            "t13",
+            "t14",
+            "t15",
+            "t16",
+            "t17",
+            "t18",
+            "t19",
+            "t20",
+            "t21",
+            "t22",
+            "t23",
+            "t24",
+            "t25",
+            "t26",
+            "t27",
+            "t28",
+            "t29",
+            "t30",
+            "t31",
+            "t32",
+            "t33",
+            "t34",
+            "t35",
+            "t36",
+            "t0",
+            "t1",
+            "t2",
+            "t3",
+            "t4",
+            "t5",
+            "t6",
+            "t7",
+            "t8",
+            "t9",
+            "t10",
+            "t11",
+            "t12",
+            "t13",
+            "t14",
+            "t15",
+            "t16",
+            "t17",
+            "t18",
+            "t19",
+            "t20",
+            "t21",
+            "t22",
+            "t23",
+            "t24",
+            "t25",
+            "t26",
+            "t27",
+            "t28",
+            "t29",
+            "t30",
+            "t31",
+            "t32",
+            "t33",
+            "t34",
+            "t35",
+            "t36",
+            "t0",
+            "t1",
+            "t2",
+            "t3",
+            "t4",
+            "t5",
+            "t6",
+            "t7",
+            "t8",
+            "t9",
+            "t10",
+            "t11",
+            "t12",
+            "t13",
+            "t14",
+            "t15",
+            "t16",
+            "t17",
+            "t18",
+            "t19",
+            "t20",
+            "t21",
+            "t22",
+            "t23",
+            "t24",
+            "t25",
+            "t26",
+            "t27",
+            "t28",
+            "t29",
+            "t30",
+            "t31",
+            "t32",
+            "t33",
+            "t34",
+            "t35",
+            "t36",
+            "t0",
+            "t1",
+            "t2",
+            "t3",
+            "t4",
+            "t5",
+            "t6",
+            "t7",
+            "t8",
+            "t9",
+            "t10",
+            "t11",
+            "t12",
+            "t13",
+            "t14",
+            "t15",
+            "t16",
+            "t17",
+            "t18",
+            "t19",
+            "t20",
+            "t21",
+            "t22",
+            "t23",
+            "t24",
+            "t25",
+            "t26",
+            "t27",
+            "t28",
+            "t29",
+            "t30",
+            "t31",
+            "t32",
+            "t33",
+            "t34",
+            "t35",
+            "t36",
+            "t0",
+            "t1"
+          ],
+          [
+            "t30",
+            "t31",
+            "t32",
+            "t33",
+            "t34",
+            "t35",
+            "t36",
+            "t37",
+            "t38",
+            "t39",
+            "t40",
+            "t41",
+            "t42",
+            "t43",
+            "t44",
+            "t45",
+            "t46",
+            "t47",
+            "t48",
+            "t49",
+            "t50",
+            "t51",
+            "t52",
+            "t53",
+            "t54",
+            "t55",
+            "t56",
+            "t57",
+            "t58",
+            "t59",
+            "t60",
+            "t61",
+            "t62",
+            "t63",
+            "t64",
+            "t65",
+            "t66",
+            "t67",
+            "t68",
+            "t69",
+            "t70",
+            "t71",
+            "t72",
+            "t73",
+            "t74",
+            "t75",
+            "t76",
+            "t77",
+            "t78",
+            "t79"
+          ]
+        ],
+        0
+      ],
+      "expected": [
+        {
+          "vectors_ok": true,
+          "batches": [
+            [
+              "t0",
+              "t1",
+              "t2",
+              "t3",
+              "t4",
+              "t5",
+              "t6",
+              "t7",
+              "t8",
+              "t9",
+              "t10",
+              "t11",
+              "t12",
+              "t13",
+              "t14",
+              "t15",
+              "t16",
+              "t17",
+              "t18",
+              "t19",
+              "t20",
+              "t21",
+              "t22",
+              "t23",
+              "t24",
+              "t25",
+              "t26",
+              "t27",
+              "t28",
+              "t29",
+              "t30",
+              "t31",
+              "t32",
+              "t33",
+              "t34",
+              "t35",
+              "t36"
+            ]
+          ],
+          "size": 37,
+          "lru": [
+            "t0",
+            "t1",
+            "t2",
+            "t3",
+            "t4",
+            "t5",
+            "t6",
+            "t7",
+            "t8",
+            "t9",
+            "t10",
+            "t11",
+            "t12",
+            "t13",
+            "t14",
+            "t15",
+            "t16",
+            "t17",
+            "t18",
+            "t19",
+            "t20",
+            "t21",
+            "t22",
+            "t23",
+            "t24",
+            "t25",
+            "t26",
+            "t27",
+            "t28",
+            "t29",
+            "t30",
+            "t31",
+            "t32",
+            "t33",
+            "t34",
+            "t35",
+            "t36"
+          ]
+        },
+        {
+          "vectors_ok": true,
+          "batches": [
+            [
+              "t37",
+              "t38",
+              "t39",
+              "t40",
+              "t41",
+              "t42",
+              "t43",
+              "t44",
+              "t45",
+              "t46",
+              "t47",
+              "t48",
+              "t49",
+              "t50",
+              "t51",
+              "t52",
+              "t53",
+              "t54",
+              "t55",
+              "t56",
+              "t57",
+              "t58",
+              "t59",
+              "t60",
+              "t61",
+              "t62",
+              "t63",
+              "t64",
+              "t65",
+              "t66",
+              "t67",
+              "t68",
+              "t69",
+              "t70",
+              "t71",
+              "t72",
+              "t73",
+              "t74",
+              "t75",
+              "t76",
+              "t77",
+              "t78",
+              "t79"
+            ]
+          ],
+          "size": 80,
+          "lru": [
+            "t0",
+            "t1",
+            "t2",
+            "t3",
+            "t4",
+            "t5",
+            "t6",
+            "t7",
+            "t8",
+            "t9",
+            "t10",
+            "t11",
+            "t12",
+            "t13",
+            "t14",
+            "t15",
+            "t16",
+            "t17",
+            "t18",
+            "t19",
+            "t20",
+            "t21",
+            "t22",
+            "t23",
+            "t24",
+            "t25",
+            "t26",
+            "t27",
+            "t28",
+            "t29",
+            "t30",
+            "t31",
+            "t32",
+            "t33",
+            "t34",
+            "t35",
+            "t36",
+            "t37",
+            "t38",
+            "t39",
+            "t40",
+            "t41",
+            "t42",
+            "t43",
+            "t44",
+            "t45",
+            "t46",
+            "t47",
+            "t48",
+            "t49",
+            "t50",
+            "t51",
+            "t52",
+            "t53",
+            "t54",
+            "t55",
+            "t56",
+            "t57",
+            "t58",
+            "t59",
+            "t60",
+            "t61",
+            "t62",
+            "t63",
+            "t64",
+            "t65",
+            "t66",
+            "t67",
+            "t68",
+            "t69",
+            "t70",
+            "t71",
+            "t72",
+            "t73",
+            "t74",
+            "t75",
+            "t76",
+            "t77",
+            "t78",
+            "t79"
+          ]
+        }
+      ]
+    },
+    {
+      "args": [
+        7,
+        20,
+        [
+          [
+            "w0",
+            "w7",
+            "w14",
+            "w21",
+            "w28",
+            "w35",
+            "w42",
+            "w4",
+            "w11",
+            "w18",
+            "w25",
+            "w32",
+            "w39",
+            "w1",
+            "w8",
+            "w15",
+            "w22",
+            "w29",
+            "w36",
+            "w43",
+            "w5",
+            "w12",
+            "w19",
+            "w26",
+            "w33",
+            "w40",
+            "w2",
+            "w9",
+            "w16",
+            "w23",
+            "w30",
+            "w37",
+            "w44",
+            "w6",
+            "w13",
+            "w20",
+            "w27",
+            "w34",
+            "w41",
+            "w3",
+            "w10",
+            "w17",
+            "w24",
+            "w31",
+            "w38",
+            "w0",
+            "w7",
+            "w14",
+            "w21",
+            "w28",
+            "w35",
+            "w42",
+            "w4",
+            "w11",
+            "w18",
+            "w25",
+            "w32",
+            "w39",
+            "w1",
+            "w8"
+          ],
+          [
+            "w0",
+            "w1",
+            "w2",
+            "w3",
+            "w4",
+            "w5",
+            "w6",
+            "w7",
+            "w8",
+            "w9",
+            "w10",
+            "w11",
+            "w12",
+            "w13",
+            "w14",
+            "w15",
+            "w16",
+            "w17",
+            "w18",
+            "w19",
+            "w20",
+            "w21",
+            "w22",
+            "w23",
+            "w24",
+            "w25",
+            "w26",
+            "w27",
+            "w28",
+            "w29",
+            "w30",
+            "w31",
+            "w32",
+            "w33",
+            "w34",
+            "w35",
+            "w36",
+            "w37",
+            "w38",
+            "w39",
+            "w40",
+            "w41",
+            "w42",
+            "w43",
+            "w44"
+          ],
+          [
+            "w1",
+            "w2",
+            "w44"
+          ]
+        ],
+        0
+      ],
+      "expected": [
+        {
+          "vectors_ok": true,
+          "batches": [
+            [
+              "w0",
+              "w7",
+              "w14",
+              "w21",
+              "w28",
+              "w35",
+              "w42"
+            ],
+            [
+              "w4",
+              "w11",
+              "w18",
+              "w25",
+              "w32",
+              "w39",
+              "w1"
+            ],
+            [
+              "w8",
+              "w15",
+              "w22",
+              "w29",
+              "w36",
+              "w43",
+              "w5"
+            ],
+            [
+              "w12",
+              "w19",
+              "w26",
+              "w33",
+              "w40",
+              "w2",
+              "w9"
+            ],
+            [
+              "w16",
+              "w23",
+              "w30",
+              "w37",
+              "w44",
+              "w6",
+              "w13"
+            ],
+            [
+              "w20",
+              "w27",
+              "w34",
+              "w41",
+              "w3",
+              "w10",
+              "w17"
+            ],
+            [
+              "w24",
+              "w31",
+              "w38"
+            ]
+          ],
+          "size": 20,
+          "lru": [
+            "w40",
+            "w2",
+            "w9",
+            "w16",
+            "w23",
+            "w30",
+            "w37",
+            "w44",
+            "w6",
+            "w13",
+            "w20",
+            "w27",
+            "w34",
+            "w41",
+            "w3",
+            "w10",
+            "w17",
+            "w24",
+            "w31",
+            "w38"
+          ]
+        },
+        {
+          "vectors_ok": true,
+          "batches": [
+            [
+              "w0",
+              "w1",
+              "w4",
+              "w5",
+              "w7",
+              "w8",
+              "w11"
+            ],
+            [
+              "w12",
+              "w14",
+              "w15",
+              "w18",
+              "w19",
+              "w21",
+              "w22"
+            ],
+            [
+              "w25",
+              "w26",
+              "w28",
+              "w29",
+              "w32",
+              "w33",
+              "w35"
+            ],
+            [
+              "w36",
+              "w39",
+              "w42",
+              "w43"
+            ]
+          ],
+          "size": 20,
+          "lru": [
+            "w8",
+            "w11",
+            "w12",
+            "w14",
+            "w15",
+            "w18",
+            "w19",
+            "w21",
+            "w22",
+            "w25",
+            "w26",
+            "w28",
+            "w29",
+            "w32",
+            "w33",
+            "w35",
+            "w36",
+            "w39",
+            "w42",
+            "w43"
+          ]
+        },
+        {
+          "vectors_ok": true,
+          "batches": [
+            [
+              "w1",
+              "w2",
+              "w44"
+            ]
+          ],
+          "size": 20,
+          "lru": [
+            "w14",
+            "w15",
+            "w18",
+            "w19",
+            "w21",
+            "w22",
+            "w25",
+            "w26",
+            "w28",
+            "w29",
+            "w32",
+            "w33",
+            "w35",
+            "w36",
+            "w39",
+            "w42",
+            "w43",
+            "w1",
+            "w2",
+            "w44"
+          ]
+        }
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(n) per embed call plus the client requests",
+  "reference_space_complexity": "O(max_entries)",
+  "optimal_approach": "Keep the cache in a collections.OrderedDict so both 'mark as used' (move_to_end) and LRU eviction (popitem(last=False)) are O(1). In embed, deduplicate with dict.fromkeys, touch the hits, then slice the misses into batches; for each batch call the client, store the results in a local dict for this call and insert them into the cache, evicting while it is over capacity. Build the answer from the local results and the hits, so evictions during the call cannot lose vectors.",
+  "common_mistakes": [
+    "Sending duplicate texts of one call to the client.",
+    "Looking vectors up in the cache after inserting, so a text evicted during the same call raises KeyError.",
+    "Caching texts of a batch that failed, or swallowing the client's exception.",
+    "Not refreshing the recency of cache hits, which evicts the wrong entry.",
+    "Using a plain dict and re-sorting on every access (works but O(n) per operation)."
+  ],
+  "hints": [
+    "collections.OrderedDict has move_to_end() and popitem(last=False)."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "ai_embedding_batch_cache"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Python",
+    "Caching"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "drivers": {
+    "python": "\ndef run_embedding_cache(batch_size, max_entries, calls, fail_on):\n    class FakeEmbeddingClient:\n        def __init__(self):\n            self.requests = []\n\n        def embed_batch(self, batch):\n            batch = list(batch)\n            self.requests.append(batch)\n            if len(self.requests) == fail_on:\n                raise RuntimeError(\"embedding service unavailable\")\n            return [[float(len(t)), float(sum(ord(c) for c in t) % 101)] for t in batch]\n\n    client = FakeEmbeddingClient()\n    cache = EmbeddingCache(client, batch_size, max_entries)\n    log = []\n    for texts in calls:\n        before = len(client.requests)\n        entry = {}\n        try:\n            vecs = cache.embed(list(texts))\n            want = [[float(len(t)), float(sum(ord(c) for c in t) % 101)] for t in texts]\n            entry[\"vectors_ok\"] = isinstance(vecs, list) and [list(map(float, v)) for v in vecs] == want\n        except RuntimeError as exc:\n            entry[\"error\"] = str(exc)\n        entry[\"batches\"] = client.requests[before:]\n        entry[\"size\"] = len(cache)\n        entry[\"lru\"] = list(cache.cached_texts())\n        log.append(entry)\n    return log\n"
+  },
+  "starter_overrides": {
+    "python": "from collections import OrderedDict\n\n\nclass EmbeddingCache:\n    def __init__(self, client, batch_size, max_entries):\n        pass\n\n    def embed(self, texts):\n        \"\"\"Return one vector per text, using the cache and batched client calls.\"\"\"\n        pass\n\n    def cached_texts(self):\n        \"\"\"Cached texts, least recently used first.\"\"\"\n        pass\n\n    def __len__(self):\n        pass\n"
+  }
+}

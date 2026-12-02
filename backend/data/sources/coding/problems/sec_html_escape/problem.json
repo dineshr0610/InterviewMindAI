@@ -1,0 +1,169 @@
+{
+  "id": "sec_html_escape",
+  "title": "Context-Aware HTML Escaping",
+  "kind": "function",
+  "statement": "Escape untrusted text for safe insertion into an HTML page. `context` is one of:\n- `\"text\"` (element content): replace `&` with `&amp;`, `<` with `&lt;`, `>` with `&gt;`.\n- `\"attr\"` (a quoted attribute value): as `text`, and also `\"` with `&quot;` and `'` with `&#x27;`.\n- `\"url_attr\"` (an `href` or `src` value): first decide whether the URL uses a dangerous scheme: remove every character with code point <= 0x20 (spaces, tabs, newlines and other control characters, anywhere in the string), lower-case the result, and if it starts with `javascript:`, `vbscript:` or `data:` return `#`. Otherwise escape the original text as in `attr`.\n\nAny other context returns `\"\"`. Each character is escaped exactly once (an existing `&amp;` becomes `&amp;amp;`).",
+  "description": null,
+  "input_format": "text: string; context: string",
+  "output_format": "string",
+  "constraints": "len(text) <= 10^5",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 15,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "secure_coding",
+  "topics": [
+    "secure_coding",
+    "html_css",
+    "strings"
+  ],
+  "signature": {
+    "function": "escape_html",
+    "params": [
+      {
+        "name": "text",
+        "type": "string"
+      },
+      {
+        "name": "context",
+        "type": "string"
+      }
+    ],
+    "returns": "string"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "<script>alert('x')</script> & more",
+        "text"
+      ],
+      "expected": "&lt;script&gt;alert('x')&lt;/script&gt; &amp; more",
+      "explanation": "Angle brackets and the ampersand are escaped; quotes are safe in element content."
+    },
+    {
+      "args": [
+        "  JaVa\tScript:alert(1)",
+        "url_attr"
+      ],
+      "expected": "#",
+      "explanation": "After removing whitespace/control characters and lower-casing, the value starts with `javascript:`."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "",
+        "text"
+      ],
+      "expected": ""
+    },
+    {
+      "args": [
+        "plain",
+        "attr"
+      ],
+      "expected": "plain"
+    },
+    {
+      "args": [
+        "\" onmouseover=\"alert(1)",
+        "attr"
+      ],
+      "expected": "&quot; onmouseover=&quot;alert(1)"
+    },
+    {
+      "args": [
+        "a & b &amp; c",
+        "text"
+      ],
+      "expected": "a &amp; b &amp;amp; c"
+    },
+    {
+      "args": [
+        "it's \"quoted\" <b>",
+        "attr"
+      ],
+      "expected": "it&#x27;s &quot;quoted&quot; &lt;b&gt;"
+    },
+    {
+      "args": [
+        "https://example.com/?a=1&b=<2>",
+        "url_attr"
+      ],
+      "expected": "https://example.com/?a=1&amp;b=&lt;2&gt;"
+    },
+    {
+      "args": [
+        "data:text/html;base64,PHNjcmlwdD4=",
+        "url_attr"
+      ],
+      "expected": "#"
+    },
+    {
+      "args": [
+        "\u0001\u0002vbscript:msgbox",
+        "url_attr"
+      ],
+      "expected": "#"
+    },
+    {
+      "args": [
+        "/relative/javascript:path",
+        "url_attr"
+      ],
+      "expected": "/relative/javascript:path"
+    },
+    {
+      "args": [
+        "java\nscript:alert(1)",
+        "url_attr"
+      ],
+      "expected": "#"
+    },
+    {
+      "args": [
+        "<x>",
+        "css"
+      ],
+      "expected": ""
+    },
+    {
+      "args": [
+        "café ☃ <ok>",
+        "text"
+      ],
+      "expected": "café ☃ &lt;ok&gt;"
+    }
+  ],
+  "reference_time_complexity": "O(n)",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Escape in a single pass with a character-to-entity table chosen by context, which guarantees every character is replaced at most once (or replace `&` first when chaining replacements). For URL attributes, normalise a copy the way browsers do before scheme detection - they ignore embedded tabs, newlines and leading control characters - and block dangerous schemes with a safe placeholder.",
+  "common_mistakes": [
+    "Replacing `&` after the other entities, which double-escapes them.",
+    "Not escaping quotes in attribute context.",
+    "Checking for `javascript:` case-sensitively or without removing embedded whitespace.",
+    "Treating escaping as enough for URLs (escaping does not neutralise `javascript:`).",
+    "Unescaping existing entities instead of escaping them again."
+  ],
+  "hints": [
+    "Build the output with a single loop over the characters."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "sec_html_escape"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "HTML"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

@@ -1,0 +1,272 @@
+{
+  "id": "ex_js_factory_sensors",
+  "title": "JavaScript Errors: Factory Sensors",
+  "kind": "function",
+  "statement": "Monitor a factory with custom JavaScript error classes.\n\n1. `checkHumidityLevel(humidityPercentage)` - throw an `Error` (any message) if the humidity exceeds 70; otherwise\n   return nothing.\n2. `reportOverheating(temperature)` - if the sensor is broken (`temperature` is `null`), throw an `ArgumentError`; if\n   the temperature exceeds 500, throw an `OverheatingError` constructed with the temperature (it must expose a\n   `temperature` property); otherwise return nothing.\n3. `monitorTheMachine(actions)` - `actions` has four functions: `check`, `alertDeadSensor`, `alertOverheating` and\n   `shutdown`. Call `check()` once. If it throws an `ArgumentError`, call `alertDeadSensor()`. If it throws an\n   `OverheatingError`, call `shutdown()` when the error's temperature exceeds 600, otherwise `alertOverheating()`. Any\n   other error must be re-thrown. Call nothing else.\n\nThe starter defines `ArgumentError` and `OverheatingError` (both extend `Error`); keep them and use `instanceof` to tell\nerrors apart.",
+  "input_format": "Implement the functions/classes described above in JavaScript (plain script, no import/export). A hidden test driver calls them; values that are undefined are reported as null.",
+  "output_format": "Return values as described; the driver checks values, object identity, thrown error classes and side effects.",
+  "constraints": "Temperatures and humidity values are integers in [-1000, 1000] or null.",
+  "difficulty": "easy",
+  "interview_level": "intermediate",
+  "estimated_minutes": 20,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "javascript",
+  "topics": [
+    "javascript",
+    "oop"
+  ],
+  "signature": {
+    "function": "run_case",
+    "params": [
+      {
+        "name": "task",
+        "type": "string"
+      },
+      {
+        "name": "args",
+        "type": "json"
+      }
+    ],
+    "returns": "json"
+  },
+  "languages": [
+    "javascript"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "checkHumidityLevel",
+        [
+          71
+        ]
+      ],
+      "expected": {
+        "threw": true
+      },
+      "explanation": "71% exceeds the 70% limit, so an error is thrown."
+    },
+    {
+      "args": [
+        "monitorTheMachine",
+        [
+          651
+        ]
+      ],
+      "expected": {
+        "outcome": {
+          "threw": false,
+          "returned": null
+        },
+        "calls": {
+          "check": 1,
+          "alertDeadSensor": 0,
+          "alertOverheating": 0,
+          "shutdown": 1
+        }
+      },
+      "explanation": "check() throws OverheatingError(651); above 600 the machine is shut down."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "checkHumidityLevel",
+        [
+          100
+        ]
+      ],
+      "expected": {
+        "threw": true
+      }
+    },
+    {
+      "args": [
+        "checkHumidityLevel",
+        [
+          70
+        ]
+      ],
+      "expected": {
+        "threw": false,
+        "returned": null
+      }
+    },
+    {
+      "args": [
+        "checkHumidityLevel",
+        [
+          53
+        ]
+      ],
+      "expected": {
+        "threw": false,
+        "returned": null
+      }
+    },
+    {
+      "args": [
+        "reportOverheating",
+        [
+          200
+        ]
+      ],
+      "expected": {
+        "threw": false,
+        "returned": null
+      }
+    },
+    {
+      "args": [
+        "reportOverheating",
+        [
+          null
+        ]
+      ],
+      "expected": {
+        "threw": true,
+        "kind": "ArgumentError"
+      }
+    },
+    {
+      "args": [
+        "reportOverheating",
+        [
+          0
+        ]
+      ],
+      "expected": {
+        "threw": false,
+        "returned": null
+      }
+    },
+    {
+      "args": [
+        "reportOverheating",
+        [
+          501
+        ]
+      ],
+      "expected": {
+        "threw": true,
+        "kind": "OverheatingError",
+        "temperature": 501
+      }
+    },
+    {
+      "args": [
+        "monitorTheMachine",
+        [
+          "none"
+        ]
+      ],
+      "expected": {
+        "outcome": {
+          "threw": false,
+          "returned": null
+        },
+        "calls": {
+          "check": 1,
+          "alertDeadSensor": 0,
+          "alertOverheating": 0,
+          "shutdown": 0
+        }
+      }
+    },
+    {
+      "args": [
+        "monitorTheMachine",
+        [
+          "argument"
+        ]
+      ],
+      "expected": {
+        "outcome": {
+          "threw": false,
+          "returned": null
+        },
+        "calls": {
+          "check": 1,
+          "alertDeadSensor": 1,
+          "alertOverheating": 0,
+          "shutdown": 0
+        }
+      }
+    },
+    {
+      "args": [
+        "monitorTheMachine",
+        [
+          530
+        ]
+      ],
+      "expected": {
+        "outcome": {
+          "threw": false,
+          "returned": null
+        },
+        "calls": {
+          "check": 1,
+          "alertDeadSensor": 0,
+          "alertOverheating": 1,
+          "shutdown": 0
+        }
+      }
+    },
+    {
+      "args": [
+        "monitorTheMachine",
+        [
+          "unknown"
+        ]
+      ],
+      "expected": {
+        "outcome": {
+          "threw": true,
+          "kind": "UnknownError"
+        },
+        "calls": {
+          "check": 1,
+          "alertDeadSensor": 0,
+          "alertOverheating": 0,
+          "shutdown": 0
+        }
+      }
+    }
+  ],
+  "reference_time_complexity": "O(1)",
+  "reference_space_complexity": "O(1)",
+  "optimal_approach": "Throw new Error(...) for humidity > 70. In reportOverheating test for null first (throw new ArgumentError()), then > 500 (throw new OverheatingError(temperature)). monitorTheMachine wraps actions.check() in try/catch and dispatches on instanceof, re-throwing anything else so callers see unknown errors.",
+  "common_mistakes": [
+    "Comparing error messages instead of classes",
+    "Swallowing unknown errors instead of re-throwing them",
+    "Checking temperature > 500 before null (null > 500 is false, so the broken sensor is missed silently)",
+    "Calling both alertOverheating and shutdown"
+  ],
+  "hints": [
+    "error instanceof OverheatingError && error.temperature > 600"
+  ],
+  "source": {
+    "id": "exercism_javascript",
+    "url": "https://github.com/exercism/javascript/tree/e9f371a689e9393d0903b944da8a2d3deb4a7841/exercises/concept/factory-sensors",
+    "attribution": "Adapted from exercism/javascript (factory-sensors), Copyright (c) Exercism, MIT License.",
+    "original_id": "javascript/factory-sensors@e9f371a689e9393d0903b944da8a2d3deb4a7841",
+    "license_url": "https://github.com/exercism/javascript/blob/e9f371a689e9393d0903b944da8a2d3deb4a7841/LICENSE"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "JavaScript"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "external",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "javascript": "class ArgumentError extends Error {}\n\nclass OverheatingError extends Error {\n  constructor(temperature) {\n    super(`The temperature is ${temperature} ! Overheating !`);\n    this.temperature = temperature;\n  }\n}\n\nfunction checkHumidityLevel(humidityPercentage) {\n  throw new Error(\"Implement the checkHumidityLevel function\");\n}\n\nfunction reportOverheating(temperature) {\n  throw new Error(\"Implement the reportOverheating function\");\n}\n\nfunction monitorTheMachine(actions) {\n  throw new Error(\"Implement the monitorTheMachine function\");\n}\n"
+  },
+  "drivers": {
+    "javascript": "function outcome(fn) {\n  try {\n    const r = fn();\n    return { threw: false, returned: r === undefined ? null : r };\n  } catch (e) {\n    let kind = \"Error\";\n    if (e instanceof OverheatingError) kind = \"OverheatingError\";\n    else if (e instanceof ArgumentError) kind = \"ArgumentError\";\n    else if (e && e.name === \"UnknownError\") kind = \"UnknownError\";\n    const res = { threw: true, kind };\n    if (kind === \"OverheatingError\") res.temperature = e.temperature;\n    return res;\n  }\n}\n\nfunction runCase(task, args) {\n  if (task === \"checkHumidityLevel\") { const r = outcome(() => checkHumidityLevel(args[0])); delete r.kind; return r; }\n  if (task === \"reportOverheating\") return outcome(() => reportOverheating(args[0]));\n  if (task === \"monitorTheMachine\") {\n    const calls = { check: 0, alertDeadSensor: 0, alertOverheating: 0, shutdown: 0 };\n    class UnknownError extends Error { constructor() { super(\"unknown\"); this.name = \"UnknownError\"; } }\n    const failure = args[0];\n    const actions = {\n      check: () => {\n        calls.check++;\n        if (failure === \"argument\") throw new ArgumentError();\n        if (failure === \"unknown\") throw new UnknownError();\n        if (typeof failure === \"number\") throw new OverheatingError(failure);\n      },\n      alertDeadSensor: () => { calls.alertDeadSensor++; },\n      alertOverheating: () => { calls.alertOverheating++; },\n      shutdown: () => { calls.shutdown++; },\n    };\n    const r = outcome(() => monitorTheMachine(actions));\n    return { outcome: r, calls };\n  }\n  throw new Error(\"unknown task \" + task);\n}\n"
+  }
+}

@@ -1,0 +1,435 @@
+{
+  "id": "py_testing_deep_assert",
+  "title": "Deep-Equality Assertion Helper With Readable Diffs",
+  "kind": "function",
+  "statement": "The test suite of a JSON API compares large response bodies, and `assert a == b` only says \"False\". Write a minimal\nassertion helper `assert_deep_equal(actual, expected, rel_tol=1e-9)` that returns `None` when the values match and\notherwise raises `AssertionError` whose message describes the **first** difference found, in this traversal order:\n\n- **Path** syntax: the root is `$`; dict keys append `.key`; list/tuple indices append `[i]`.\n- **Numbers**: `int` and `float` are interchangeable (but `bool` is not a number here). Two numbers match when\n  `math.isclose(actual, expected, rel_tol=rel_tol, abs_tol=0)`; otherwise the message is\n  `\"<path>: <repr(actual)> != <repr(expected)>\"`.\n- **Type mismatch** (after the number rule; `list` and `tuple` count as the same kind \"sequence\"):\n  `\"<path>: expected <type name of expected>, got <type name of actual>\"`.\n- **Dicts**: first report missing keys — `\"<path>: missing key <repr(key)>\"` for the smallest missing key (keys sorted by\n  `repr`) — then extra keys — `\"<path>: unexpected key <repr(key)>\"` — then compare values for the keys in sorted\n  (`repr`) order.\n- **Sequences**: if lengths differ, `\"<path>: length <len(actual)> != <len(expected)>\"`; otherwise compare items in order.\n- Anything else (str, None, bool, ...) is compared with `==`, reporting `\"<path>: <repr(actual)> != <repr(expected)>\"`.\n\nThe hidden checker calls your helper on pairs of values and records `\"ok\"` or the assertion message.\n",
+  "description": null,
+  "input_format": "pairs: list of [actual, expected] JSON values; rel_tol: number",
+  "output_format": "list of strings: \"ok\" or the AssertionError message",
+  "constraints": "values have at most 2000 nodes, depth <= 20; 0 <= rel_tol <= 0.1",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "testing",
+  "topics": [
+    "testing",
+    "python",
+    "recursion"
+  ],
+  "signature": {
+    "function": "run_asserts",
+    "params": [
+      {
+        "name": "pairs",
+        "type": "json"
+      },
+      {
+        "name": "rel_tol",
+        "type": "float"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "python"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          [
+            {
+              "id": 1,
+              "tags": [
+                "a",
+                "b"
+              ],
+              "price": 9.99
+            },
+            {
+              "id": 1,
+              "tags": [
+                "a",
+                "c"
+              ],
+              "price": 9.99
+            }
+          ],
+          [
+            {
+              "total": 0.30000000000000004
+            },
+            {
+              "total": 0.3
+            }
+          ],
+          [
+            {
+              "a": 1
+            },
+            {
+              "a": 1,
+              "b": 2
+            }
+          ]
+        ],
+        1e-09
+      ],
+      "expected": [
+        "$.tags[1]: 'b' != 'c'",
+        "ok",
+        "$: missing key 'b'"
+      ],
+      "explanation": "The first difference is the second tag. 0.1 + 0.2 is close enough to 0.3. A missing key is reported before values are compared."
+    },
+    {
+      "args": [
+        [
+          [
+            [
+              1,
+              2,
+              3
+            ],
+            [
+              1,
+              2
+            ]
+          ],
+          [
+            {
+              "__tuple__": [
+                1,
+                2
+              ]
+            },
+            [
+              1,
+              2
+            ]
+          ],
+          [
+            true,
+            1
+          ],
+          [
+            "1",
+            1
+          ]
+        ],
+        1e-09
+      ],
+      "expected": [
+        "$: length 3 != 2",
+        "ok",
+        "$: expected int, got bool",
+        "$: expected int, got str"
+      ],
+      "explanation": "Lengths differ; a tuple and a list with equal items match; True is a bool, not a number; a string is not an int."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [],
+        1e-09
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        [
+          [
+            null,
+            null
+          ],
+          [
+            null,
+            0
+          ],
+          [
+            {
+              "x": {
+                "y": [
+                  1,
+                  {
+                    "z": 2.5
+                  }
+                ]
+              }
+            },
+            {
+              "x": {
+                "y": [
+                  1,
+                  {
+                    "z": 2.6
+                  }
+                ]
+              }
+            }
+          ]
+        ],
+        1e-09
+      ],
+      "expected": [
+        "ok",
+        "$: expected int, got NoneType",
+        "$.x.y[1].z: 2.5 != 2.6"
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            100.0,
+            101
+          ],
+          [
+            100.0,
+            100.5
+          ],
+          [
+            0.0,
+            1e-12
+          ],
+          [
+            1,
+            1.0
+          ]
+        ],
+        0.01
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "$: 0.0 != 1e-12",
+        "ok"
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            {
+              "b": 1,
+              "a": 2,
+              "c": 3
+            },
+            {
+              "a": 1,
+              "b": 2,
+              "d": 4
+            }
+          ],
+          [
+            {
+              "z": 1,
+              "y": 2
+            },
+            {
+              "x": 1,
+              "y": 2
+            }
+          ],
+          [
+            {
+              "b": 1,
+              "a": 1
+            },
+            {
+              "b": 2,
+              "a": 2
+            }
+          ]
+        ],
+        1e-09
+      ],
+      "expected": [
+        "$: missing key 'd'",
+        "$: missing key 'x'",
+        "$.a: 1 != 2"
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            {
+              "a": [
+                1,
+                {
+                  "b": "x"
+                }
+              ]
+            },
+            {
+              "a": [
+                1,
+                {
+                  "b": "x"
+                }
+              ]
+            }
+          ],
+          [
+            [
+              [
+                1
+              ],
+              [
+                2
+              ]
+            ],
+            [
+              [
+                1
+              ],
+              [
+                3
+              ]
+            ]
+          ],
+          [
+            "café",
+            "cafe"
+          ]
+        ],
+        1e-09
+      ],
+      "expected": [
+        "ok",
+        "$[1][0]: 2 != 3",
+        "$: 'café' != 'cafe'"
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            {
+              "k": [
+                1,
+                2
+              ]
+            },
+            {
+              "k": {
+                "0": 1
+              }
+            }
+          ],
+          [
+            [],
+            {}
+          ],
+          [
+            {
+              "n": false
+            },
+            {
+              "n": 0
+            }
+          ],
+          [
+            {
+              "m": 3
+            },
+            {
+              "m": false
+            }
+          ]
+        ],
+        1e-09
+      ],
+      "expected": [
+        "$.k: expected dict, got list",
+        "$: expected dict, got list",
+        "$.n: expected int, got bool",
+        "$.m: expected bool, got int"
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            {
+              "10": 1,
+              "9": 2
+            },
+            {
+              "10": 1,
+              "9": 3
+            }
+          ],
+          [
+            {
+              "__tuple__": []
+            },
+            []
+          ],
+          [
+            -0.0,
+            0.0
+          ],
+          [
+            [
+              1,
+              2,
+              3
+            ],
+            [
+              1,
+              3
+            ]
+          ]
+        ],
+        1e-09
+      ],
+      "expected": [
+        "$.9: 2 != 3",
+        "ok",
+        "ok",
+        "$: length 3 != 2"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(size of the values) plus sorting dict keys",
+  "reference_space_complexity": "O(depth)",
+  "optimal_approach": "Write a recursive compare(actual, expected, path) that raises on the first difference. Check the number case first (isinstance int/float and not bool on both sides), then the kind (dict, sequence, other) to report type mismatches, then dicts (missing keys, extra keys, then values in sorted repr order), sequences (length, then items) and finally plain equality. The public function calls compare with path '$'.",
+  "common_mistakes": [
+    "Treating True as equal to 1 because bool is a subclass of int.",
+    "Comparing floats with == instead of math.isclose.",
+    "Iterating dict keys in insertion order, which makes the reported 'first' difference unstable.",
+    "Reporting a length mismatch only after comparing items (or never).",
+    "Treating a list and a tuple as different types."
+  ],
+  "hints": [
+    "Raise as soon as you find a difference; the recursion unwinds automatically."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "py_testing_deep_assert"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Python",
+    "Testing"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "python": "import math\n\n\ndef assert_deep_equal(actual, expected, rel_tol=1e-9):\n    \"\"\"Raise AssertionError describing the first difference, or return None.\"\"\"\n    pass\n"
+  },
+  "drivers": {
+    "python": "def _tuples(v):\n    # JSON has no tuples: lists tagged {\"__tuple__\": [...]} become tuples\n    if isinstance(v, dict):\n        if set(v) == {\"__tuple__\"}:\n            return tuple(_tuples(x) for x in v[\"__tuple__\"])\n        return {k: _tuples(x) for k, x in v.items()}\n    if isinstance(v, list):\n        return [_tuples(x) for x in v]\n    return v\n\n\ndef run_asserts(pairs, rel_tol):\n    out = []\n    for actual, expected in pairs:\n        try:\n            result = assert_deep_equal(_tuples(actual), _tuples(expected), rel_tol=rel_tol)\n            out.append(\"ok\" if result is None else \"returned a value\")\n        except AssertionError as exc:\n            out.append(str(exc))\n    return out\n"
+  }
+}

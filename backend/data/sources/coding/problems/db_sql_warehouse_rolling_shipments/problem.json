@@ -1,0 +1,532 @@
+{
+  "id": "db_sql_warehouse_rolling_shipments",
+  "title": "Rolling Shipment Volume per Warehouse",
+  "kind": "sql",
+  "statement": "Warehouse planners track a short rolling volume next to every shipment. Write one query (SQLite dialect).\n\nOrder each warehouse's shipments by `shipped_on`, ties by `shipment_id`. For every shipment return:\n\n- `warehouse`, `shipment_id`\n- `rolling_3_units`: sum of `units` of this shipment and the (up to) **2 previous** shipments of the same warehouse\n- `prev_3_avg`: average `units` of the (up to) **3 previous** shipments, **excluding** the current one, `ROUND(..., 2)`; `NULL` for a warehouse's first shipment\n\nThe windows count shipments (rows), not days. Row order does not matter.",
+  "description": null,
+  "input_format": "Table `shipments(shipment_id, warehouse, shipped_on, units)`.",
+  "output_format": "Columns: warehouse, shipment_id, rolling_3_units, prev_3_avg. Any row order.",
+  "constraints": "At most 1000000 shipments; units are non-negative.",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 15,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "sql_window_functions",
+  "topics": [
+    "sql_window_functions"
+  ],
+  "sql": {
+    "schema": "CREATE TABLE shipments (\n  shipment_id INTEGER PRIMARY KEY,\n  warehouse TEXT NOT NULL,\n  shipped_on TEXT NOT NULL,     -- 'YYYY-MM-DD'; a warehouse can ship several times a day\n  units INTEGER NOT NULL\n);"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "sql_rows",
+    "order_matters": false
+  },
+  "examples": [
+    {
+      "data": "INSERT INTO shipments (shipment_id, warehouse, shipped_on, units) VALUES\n  (1, 'BLR', '2026-01-02', 100),\n  (2, 'BLR', '2026-01-03', 40),\n  (3, 'BLR', '2026-01-03', 60),\n  (4, 'BLR', '2026-01-07', 10),\n  (5, 'HYD', '2026-01-02', 25);",
+      "expected": {
+        "columns": [
+          "warehouse",
+          "shipment_id",
+          "rolling_3_units",
+          "prev_3_avg"
+        ],
+        "rows": [
+          [
+            "BLR",
+            1,
+            100,
+            null
+          ],
+          [
+            "BLR",
+            2,
+            140,
+            100.0
+          ],
+          [
+            "BLR",
+            3,
+            200,
+            70.0
+          ],
+          [
+            "BLR",
+            4,
+            110,
+            66.67
+          ],
+          [
+            "HYD",
+            5,
+            25,
+            null
+          ]
+        ]
+      },
+      "explanation": "BLR in order 1, 2, 3, 4: rolling sums 100, 140, 200, 110 (shipments 2, 3, 4). prev_3_avg of shipment 1 is NULL (no earlier rows), of 2 is 100, of 3 is (100 + 40) / 2 = 70, of 4 is (100 + 40 + 60) / 3 = 66.67. HYD has one shipment."
+    },
+    {
+      "data": "INSERT INTO shipments (shipment_id, warehouse, shipped_on, units) VALUES\n  (9, 'PNQ', '2026-02-01', 5),\n  (3, 'PNQ', '2026-02-01', 7),\n  (4, 'PNQ', '2026-01-31', 1);",
+      "expected": {
+        "columns": [
+          "warehouse",
+          "shipment_id",
+          "rolling_3_units",
+          "prev_3_avg"
+        ],
+        "rows": [
+          [
+            "PNQ",
+            4,
+            1,
+            null
+          ],
+          [
+            "PNQ",
+            3,
+            8,
+            1.0
+          ],
+          [
+            "PNQ",
+            9,
+            13,
+            4.0
+          ]
+        ]
+      },
+      "explanation": "Order by date then shipment_id: 4 (Jan 31), 3, 9. Rolling sums 1, 8, 13; prev_3_avg NULL, 1.0, 4.0."
+    }
+  ],
+  "tests": [
+    {
+      "data": "",
+      "expected": {
+        "columns": [
+          "warehouse",
+          "shipment_id",
+          "rolling_3_units",
+          "prev_3_avg"
+        ],
+        "rows": []
+      }
+    },
+    {
+      "data": "INSERT INTO shipments (shipment_id, warehouse, shipped_on, units) VALUES\n  (1, 'DEL', '2026-03-01', 10),\n  (2, 'DEL', '2026-03-02', 20),\n  (3, 'DEL', '2026-03-03', 30),\n  (4, 'DEL', '2026-03-04', 40),\n  (5, 'DEL', '2026-03-05', 50),\n  (6, 'DEL', '2026-03-06', 60),\n  (7, 'DEL', '2026-03-07', 70),\n  (8, 'DEL', '2026-03-08', 80);",
+      "expected": {
+        "columns": [
+          "warehouse",
+          "shipment_id",
+          "rolling_3_units",
+          "prev_3_avg"
+        ],
+        "rows": [
+          [
+            "DEL",
+            1,
+            10,
+            null
+          ],
+          [
+            "DEL",
+            2,
+            30,
+            10.0
+          ],
+          [
+            "DEL",
+            3,
+            60,
+            15.0
+          ],
+          [
+            "DEL",
+            4,
+            90,
+            20.0
+          ],
+          [
+            "DEL",
+            5,
+            120,
+            30.0
+          ],
+          [
+            "DEL",
+            6,
+            150,
+            40.0
+          ],
+          [
+            "DEL",
+            7,
+            180,
+            50.0
+          ],
+          [
+            "DEL",
+            8,
+            210,
+            60.0
+          ]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO shipments (shipment_id, warehouse, shipped_on, units) VALUES\n  (1, 'B', '2026-04-08', 38),\n  (2, 'C', '2026-04-15', 75),\n  (3, 'A', '2026-04-22', 22),\n  (4, 'B', '2026-04-01', 59),\n  (5, 'C', '2026-04-08', 6),\n  (6, 'A', '2026-04-15', 43),\n  (7, 'B', '2026-04-22', 80),\n  (8, 'C', '2026-04-01', 27),\n  (9, 'A', '2026-04-08', 64),\n  (10, 'B', '2026-04-15', 11),\n  (11, 'C', '2026-04-22', 48),\n  (12, 'A', '2026-04-01', 85),\n  (13, 'B', '2026-04-08', 32),\n  (14, 'C', '2026-04-15', 69),\n  (15, 'A', '2026-04-22', 16),\n  (16, 'B', '2026-04-01', 53),\n  (17, 'C', '2026-04-08', 90),\n  (18, 'A', '2026-04-15', 37),\n  (19, 'B', '2026-04-22', 74),\n  (20, 'C', '2026-04-01', 21),\n  (21, 'A', '2026-04-08', 58),\n  (22, 'B', '2026-04-15', 5),\n  (23, 'C', '2026-04-22', 42),\n  (24, 'A', '2026-04-01', 79),\n  (25, 'B', '2026-04-08', 26),\n  (26, 'C', '2026-04-15', 63),\n  (27, 'A', '2026-04-22', 10),\n  (28, 'B', '2026-04-01', 47),\n  (29, 'C', '2026-04-08', 84),\n  (30, 'A', '2026-04-15', 31),\n  (31, 'B', '2026-04-22', 68),\n  (32, 'C', '2026-04-01', 15),\n  (33, 'A', '2026-04-08', 52),\n  (34, 'B', '2026-04-15', 89),\n  (35, 'C', '2026-04-22', 36),\n  (36, 'A', '2026-04-01', 73),\n  (37, 'B', '2026-04-08', 20),\n  (38, 'C', '2026-04-15', 57),\n  (39, 'A', '2026-04-22', 4);",
+      "expected": {
+        "columns": [
+          "warehouse",
+          "shipment_id",
+          "rolling_3_units",
+          "prev_3_avg"
+        ],
+        "rows": [
+          [
+            "A",
+            12,
+            85,
+            null
+          ],
+          [
+            "A",
+            24,
+            164,
+            85.0
+          ],
+          [
+            "A",
+            36,
+            237,
+            82.0
+          ],
+          [
+            "A",
+            9,
+            216,
+            79.0
+          ],
+          [
+            "A",
+            21,
+            195,
+            72.0
+          ],
+          [
+            "A",
+            33,
+            174,
+            65.0
+          ],
+          [
+            "A",
+            6,
+            153,
+            58.0
+          ],
+          [
+            "A",
+            18,
+            132,
+            51.0
+          ],
+          [
+            "A",
+            30,
+            111,
+            44.0
+          ],
+          [
+            "A",
+            3,
+            90,
+            37.0
+          ],
+          [
+            "A",
+            15,
+            69,
+            30.0
+          ],
+          [
+            "A",
+            27,
+            48,
+            23.0
+          ],
+          [
+            "A",
+            39,
+            30,
+            16.0
+          ],
+          [
+            "B",
+            4,
+            59,
+            null
+          ],
+          [
+            "B",
+            16,
+            112,
+            59.0
+          ],
+          [
+            "B",
+            28,
+            159,
+            56.0
+          ],
+          [
+            "B",
+            1,
+            138,
+            53.0
+          ],
+          [
+            "B",
+            13,
+            117,
+            46.0
+          ],
+          [
+            "B",
+            25,
+            96,
+            39.0
+          ],
+          [
+            "B",
+            37,
+            78,
+            32.0
+          ],
+          [
+            "B",
+            10,
+            57,
+            26.0
+          ],
+          [
+            "B",
+            22,
+            36,
+            19.0
+          ],
+          [
+            "B",
+            34,
+            105,
+            12.0
+          ],
+          [
+            "B",
+            7,
+            174,
+            35.0
+          ],
+          [
+            "B",
+            19,
+            243,
+            58.0
+          ],
+          [
+            "B",
+            31,
+            222,
+            81.0
+          ],
+          [
+            "C",
+            8,
+            27,
+            null
+          ],
+          [
+            "C",
+            20,
+            48,
+            27.0
+          ],
+          [
+            "C",
+            32,
+            63,
+            24.0
+          ],
+          [
+            "C",
+            5,
+            42,
+            21.0
+          ],
+          [
+            "C",
+            17,
+            111,
+            14.0
+          ],
+          [
+            "C",
+            29,
+            180,
+            37.0
+          ],
+          [
+            "C",
+            2,
+            249,
+            60.0
+          ],
+          [
+            "C",
+            14,
+            228,
+            83.0
+          ],
+          [
+            "C",
+            26,
+            207,
+            76.0
+          ],
+          [
+            "C",
+            38,
+            189,
+            69.0
+          ],
+          [
+            "C",
+            11,
+            168,
+            63.0
+          ],
+          [
+            "C",
+            23,
+            147,
+            56.0
+          ],
+          [
+            "C",
+            35,
+            126,
+            49.0
+          ]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO shipments (shipment_id, warehouse, shipped_on, units) VALUES\n  (1, 'Z', '2026-05-01', 0),\n  (2, 'Z', '2026-05-01', 0),\n  (3, 'Z', '2026-05-01', 1),\n  (4, 'Z', '2026-05-01', 0),\n  (5, 'Z', '2026-05-01', 2);",
+      "expected": {
+        "columns": [
+          "warehouse",
+          "shipment_id",
+          "rolling_3_units",
+          "prev_3_avg"
+        ],
+        "rows": [
+          [
+            "Z",
+            1,
+            0,
+            null
+          ],
+          [
+            "Z",
+            2,
+            0,
+            0.0
+          ],
+          [
+            "Z",
+            3,
+            1,
+            0.0
+          ],
+          [
+            "Z",
+            4,
+            1,
+            0.33
+          ],
+          [
+            "Z",
+            5,
+            3,
+            0.33
+          ]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO shipments (shipment_id, warehouse, shipped_on, units) VALUES\n  (1, 'Q', '2026-06-01', 1000000),\n  (2, 'Q', '2026-06-02', 1000000),\n  (3, 'Q', '2026-06-03', 1),\n  (4, 'Q', '2026-06-04', 1);",
+      "expected": {
+        "columns": [
+          "warehouse",
+          "shipment_id",
+          "rolling_3_units",
+          "prev_3_avg"
+        ],
+        "rows": [
+          [
+            "Q",
+            1,
+            1000000,
+            null
+          ],
+          [
+            "Q",
+            2,
+            2000000,
+            1000000.0
+          ],
+          [
+            "Q",
+            3,
+            2000001,
+            1000000.0
+          ],
+          [
+            "Q",
+            4,
+            1000002,
+            666667.0
+          ]
+        ]
+      }
+    }
+  ],
+  "reference_time_complexity": "O(n log n)",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Both measures are window aggregates over the same PARTITION BY warehouse ORDER BY shipped_on, shipment_id with explicit ROWS frames: `ROWS BETWEEN 2 PRECEDING AND CURRENT ROW` for the rolling sum and `ROWS BETWEEN 3 PRECEDING AND 1 PRECEDING` for the average of earlier rows, which is empty (AVG = NULL) for the first row.",
+  "common_mistakes": [
+    "Relying on the default frame (RANGE ... CURRENT ROW), which is a running total, not a 3-row window.",
+    "Using RANGE instead of ROWS, which groups same-day shipments as peers.",
+    "Including the current row in prev_3_avg.",
+    "Replacing the NULL of the first row with 0."
+  ],
+  "hints": [
+    "A frame can end before the current row."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "db_sql_warehouse_rolling_shipments"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "SQL"
+  ],
+  "exercise_type": "sql",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

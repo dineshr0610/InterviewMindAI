@@ -1,0 +1,268 @@
+{
+  "id": "db_sql_daily_revenue_with_gaps",
+  "title": "Daily Revenue With Empty Days",
+  "kind": "sql",
+  "statement": "The finance dashboard plots daily revenue and must show days without sales as zero instead of skipping them. Write one query (SQLite dialect).\n\n`report_window` contains exactly one row with an inclusive `start_day` and `end_day`. Return **one row for every calendar day** in that window, in ascending order:\n\n- `day`: `'YYYY-MM-DD'`\n- `orders`: number of orders placed that day whose status is not `'cancelled'`\n- `revenue`: total `amount` of those orders, `ROUND(..., 2)`; `0` when there are none\n\nThe day of an order is the date part of `ordered_at`.",
+  "description": null,
+  "input_format": "Tables `orders(order_id, ordered_at, amount, status)` and `report_window(start_day, end_day)` (one row).",
+  "output_format": "Columns: day, orders, revenue, sorted by day ascending.",
+  "constraints": "The window spans 1 to 366 days. At most 100000 orders.",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 20,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "sql_subqueries",
+  "topics": [
+    "sql_subqueries",
+    "sql_joins",
+    "sql_aggregation"
+  ],
+  "sql": {
+    "schema": "CREATE TABLE orders (\n  order_id INTEGER PRIMARY KEY,\n  ordered_at TEXT NOT NULL,     -- 'YYYY-MM-DD HH:MM:SS'\n  amount REAL NOT NULL,\n  status TEXT NOT NULL          -- 'paid', 'shipped' or 'cancelled'\n);\nCREATE TABLE report_window (\n  start_day TEXT NOT NULL,      -- 'YYYY-MM-DD', inclusive\n  end_day TEXT NOT NULL         -- 'YYYY-MM-DD', inclusive, >= start_day\n);"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "sql_rows",
+    "order_matters": true
+  },
+  "examples": [
+    {
+      "data": "INSERT INTO orders (order_id, ordered_at, amount, status) VALUES\n  (1, '2026-02-27 10:15:00', 40.0, 'paid'),\n  (2, '2026-02-27 18:02:11', 15.5, 'shipped'),\n  (3, '2026-03-01 08:00:00', 99.99, 'paid'),\n  (4, '2026-02-28 12:00:00', 20.0, 'cancelled'),\n  (5, '2026-02-26 23:59:59', 70.0, 'paid');\nINSERT INTO report_window (start_day, end_day) VALUES\n  ('2026-02-27', '2026-03-02');",
+      "expected": {
+        "columns": [
+          "day",
+          "orders",
+          "revenue"
+        ],
+        "rows": [
+          [
+            "2026-02-27",
+            2,
+            55.5
+          ],
+          [
+            "2026-02-28",
+            0,
+            0.0
+          ],
+          [
+            "2026-03-01",
+            1,
+            99.99
+          ],
+          [
+            "2026-03-02",
+            0,
+            0.0
+          ]
+        ]
+      },
+      "explanation": "The window covers 27 Feb - 2 Mar 2026 (2026 is not a leap year). 28 Feb only has a cancelled order and 2 Mar has none, so both show 0 orders and 0 revenue. The 26 Feb order is outside the window."
+    },
+    {
+      "data": "INSERT INTO orders (order_id, ordered_at, amount, status) VALUES\n  (1, '2026-07-04 00:00:00', 12.345, 'paid'),\n  (2, '2026-07-04 23:59:59', 0.005, 'paid');\nINSERT INTO report_window (start_day, end_day) VALUES\n  ('2026-07-04', '2026-07-04');",
+      "expected": {
+        "columns": [
+          "day",
+          "orders",
+          "revenue"
+        ],
+        "rows": [
+          [
+            "2026-07-04",
+            2,
+            12.35
+          ]
+        ]
+      },
+      "explanation": "A one-day window: both orders fall on 4 July; revenue 12.35 after rounding."
+    }
+  ],
+  "tests": [
+    {
+      "data": "INSERT INTO report_window (start_day, end_day) VALUES\n  ('2028-02-27', '2028-03-01');",
+      "expected": {
+        "columns": [
+          "day",
+          "orders",
+          "revenue"
+        ],
+        "rows": [
+          [
+            "2028-02-27",
+            0,
+            0.0
+          ],
+          [
+            "2028-02-28",
+            0,
+            0.0
+          ],
+          [
+            "2028-02-29",
+            0,
+            0.0
+          ],
+          [
+            "2028-03-01",
+            0,
+            0.0
+          ]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO orders (order_id, ordered_at, amount, status) VALUES\n  (1, '2025-12-31 22:00:00', 10.0, 'paid'),\n  (2, '2026-01-01 01:00:00', 5.0, 'paid'),\n  (3, '2026-01-02 09:30:00', 7.25, 'cancelled'),\n  (4, '2026-01-02 10:30:00', 7.25, 'shipped');\nINSERT INTO report_window (start_day, end_day) VALUES\n  ('2025-12-30', '2026-01-03');",
+      "expected": {
+        "columns": [
+          "day",
+          "orders",
+          "revenue"
+        ],
+        "rows": [
+          [
+            "2025-12-30",
+            0,
+            0.0
+          ],
+          [
+            "2025-12-31",
+            1,
+            10.0
+          ],
+          [
+            "2026-01-01",
+            1,
+            5.0
+          ],
+          [
+            "2026-01-02",
+            1,
+            7.25
+          ],
+          [
+            "2026-01-03",
+            0,
+            0.0
+          ]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO orders (order_id, ordered_at, amount, status) VALUES\n  (1, '2026-05-02 01:10:00', 3.1, 'paid'),\n  (2, '2026-05-03 02:10:00', 6.2, 'paid'),\n  (3, '2026-05-04 03:10:00', 9.3, 'paid'),\n  (4, '2026-05-05 04:10:00', 12.4, 'paid'),\n  (5, '2026-05-06 05:10:00', 15.5, 'paid'),\n  (6, '2026-05-07 06:10:00', 18.6, 'paid'),\n  (7, '2026-05-08 07:10:00', 21.7, 'cancelled'),\n  (8, '2026-05-09 08:10:00', 24.8, 'paid'),\n  (9, '2026-05-01 09:10:00', 27.9, 'paid'),\n  (10, '2026-05-02 10:10:00', 31.0, 'paid'),\n  (11, '2026-05-03 11:10:00', 34.1, 'paid'),\n  (12, '2026-05-04 12:10:00', 37.2, 'paid'),\n  (13, '2026-05-05 13:10:00', 40.3, 'paid'),\n  (14, '2026-05-06 14:10:00', 43.4, 'cancelled'),\n  (15, '2026-05-07 15:10:00', 46.5, 'paid'),\n  (16, '2026-05-08 16:10:00', 49.6, 'paid'),\n  (17, '2026-05-09 17:10:00', 52.7, 'paid'),\n  (18, '2026-05-01 18:10:00', 55.8, 'paid'),\n  (19, '2026-05-02 19:10:00', 58.9, 'paid'),\n  (20, '2026-05-03 20:10:00', 62.0, 'paid'),\n  (21, '2026-05-04 21:10:00', 65.1, 'cancelled'),\n  (22, '2026-05-05 22:10:00', 68.2, 'paid'),\n  (23, '2026-05-06 23:10:00', 71.3, 'paid'),\n  (24, '2026-05-07 00:10:00', 74.4, 'paid'),\n  (25, '2026-05-08 01:10:00', 77.5, 'paid'),\n  (26, '2026-05-09 02:10:00', 80.6, 'paid'),\n  (27, '2026-05-01 03:10:00', 83.7, 'paid'),\n  (28, '2026-05-02 04:10:00', 86.8, 'cancelled'),\n  (29, '2026-05-03 05:10:00', 89.9, 'paid'),\n  (30, '2026-05-04 06:10:00', 93.0, 'paid'),\n  (31, '2026-05-05 07:10:00', 96.1, 'paid'),\n  (32, '2026-05-06 08:10:00', 99.2, 'paid'),\n  (33, '2026-05-07 09:10:00', 102.3, 'paid'),\n  (34, '2026-05-08 10:10:00', 105.4, 'paid'),\n  (35, '2026-05-09 11:10:00', 108.5, 'cancelled'),\n  (36, '2026-05-01 12:10:00', 111.6, 'paid'),\n  (37, '2026-05-02 13:10:00', 114.7, 'paid'),\n  (38, '2026-05-03 14:10:00', 117.8, 'paid'),\n  (39, '2026-05-04 15:10:00', 120.9, 'paid');\nINSERT INTO report_window (start_day, end_day) VALUES\n  ('2026-05-03', '2026-05-12');",
+      "expected": {
+        "columns": [
+          "day",
+          "orders",
+          "revenue"
+        ],
+        "rows": [
+          [
+            "2026-05-03",
+            5,
+            310.0
+          ],
+          [
+            "2026-05-04",
+            4,
+            260.4
+          ],
+          [
+            "2026-05-05",
+            4,
+            217.0
+          ],
+          [
+            "2026-05-06",
+            3,
+            186.0
+          ],
+          [
+            "2026-05-07",
+            4,
+            241.8
+          ],
+          [
+            "2026-05-08",
+            3,
+            232.5
+          ],
+          [
+            "2026-05-09",
+            3,
+            158.1
+          ],
+          [
+            "2026-05-10",
+            0,
+            0.0
+          ],
+          [
+            "2026-05-11",
+            0,
+            0.0
+          ],
+          [
+            "2026-05-12",
+            0,
+            0.0
+          ]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO orders (order_id, ordered_at, amount, status) VALUES\n  (1, '2026-09-10 10:00:00', 50.0, 'cancelled');\nINSERT INTO report_window (start_day, end_day) VALUES\n  ('2026-09-09', '2026-09-11');",
+      "expected": {
+        "columns": [
+          "day",
+          "orders",
+          "revenue"
+        ],
+        "rows": [
+          [
+            "2026-09-09",
+            0,
+            0.0
+          ],
+          [
+            "2026-09-10",
+            0,
+            0.0
+          ],
+          [
+            "2026-09-11",
+            0,
+            0.0
+          ]
+        ]
+      }
+    }
+  ],
+  "reference_time_complexity": "O(d + n)",
+  "reference_space_complexity": "O(d)",
+  "optimal_approach": "Generate the date spine with a recursive CTE that starts at start_day and adds one day with date(day, '+1 day') until end_day. LEFT JOIN the orders onto the spine with both the date match and the status filter in the ON clause, then GROUP BY day, COUNT a column from the orders side and COALESCE the sum to 0.",
+  "common_mistakes": [
+    "Grouping the orders table directly, which silently drops days without sales.",
+    "Putting the status filter in WHERE, which turns the LEFT JOIN into an inner join.",
+    "Using COUNT(*), which reports 1 instead of 0 for empty days.",
+    "Comparing the full timestamp to the day instead of date(ordered_at)."
+  ],
+  "hints": [
+    "A recursive CTE can generate a sequence of dates.",
+    "Which side of the join must keep every row?"
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "db_sql_daily_revenue_with_gaps"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "SQL"
+  ],
+  "exercise_type": "sql",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

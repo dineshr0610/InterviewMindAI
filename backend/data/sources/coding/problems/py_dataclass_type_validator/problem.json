@@ -1,0 +1,335 @@
+{
+  "id": "py_dataclass_type_validator",
+  "title": "Runtime Validation of Dataclass Type Hints",
+  "kind": "function",
+  "statement": "An API layer receives JSON payloads and wants to check them against the type hints of plain `@dataclass` models\n(without third-party validators). Write `validate(model, data)` returning a list of error strings (empty when valid).\n\nUse the resolved type hints of the model (`typing.get_type_hints(model)`, which includes inherited fields) and\n`dataclasses.fields(model)` for defaults. Supported annotations:\n\n| annotation | accepted values |\n|---|---|\n| `int` | `int` but **not** `bool` |\n| `float` | `int` or `float` (not `bool`) |\n| `str`, `bool` | exactly that type |\n| `None` / `type(None)` | `None` |\n| `Optional[X]`, `Union[A, B]`, `A \\| B` | a value accepted by at least one member |\n| `Literal[v1, v2, ...]` | equal to one option **and** of the same type (`True` does not match `1`) |\n| `list[X]` | a list whose items are all accepted by `X` |\n| `dict[str, X]` | a dict with string keys and values accepted by `X` |\n| another dataclass | a dict validated recursively |\n\nErrors have the form `\"<path>: <kind>\"` with kind `missing` (a field without default is absent), `unexpected` (a key that\nis not a field) or `type` (wrong value). Paths: top-level field names (`\"age\"`), nested fields `\"address.zip\"`, list items\n`\"tags[2]\"`, dict values `\"prefs.theme\"`; if `data` itself is not a dict the only error is `\"$: type\"`.\nA list, dict or nested dataclass of the right container type reports errors of its **elements**; for a `Union`/`Optional`\nthat matches no member report a single `type` error at that path (no inner errors). Order does not matter (the checker\nsorts the list).\n\nThe hidden checker defines models `Address`, `User` and `Admin(User)` and validates JSON payloads against them:\n\n```\nAddress: street: str; zip: str; country: Literal[\"US\", \"DE\", \"IN\"] = \"US\"\nUser:    id: int; name: str; email: Optional[str]; age: int | None = None; score: float = 0.0; active: bool = True;\n         tags: list[str] = []; address: Optional[Address] = None; prefs: dict[str, Union[int, str]] = {}\nAdmin(User): level: Literal[1, 2, 3] = 1; history: list[list[int]] = []; office: Address = Address(\"HQ\", \"00000\")\n```\n",
+  "description": null,
+  "input_format": "model: \"Address\", \"User\" or \"Admin\"; data: any JSON value",
+  "output_format": "sorted list of error strings",
+  "constraints": "payloads have at most 500 values and nesting depth <= 10",
+  "difficulty": "hard",
+  "interview_level": "advanced",
+  "estimated_minutes": 50,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "python",
+  "topics": [
+    "python",
+    "input_validation",
+    "recursion"
+  ],
+  "signature": {
+    "function": "check",
+    "params": [
+      {
+        "name": "model",
+        "type": "string"
+      },
+      {
+        "name": "data",
+        "type": "json"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "python"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "User",
+        {
+          "id": 7,
+          "name": "Ada",
+          "email": null,
+          "age": true,
+          "tags": [
+            "x",
+            3
+          ],
+          "nick": "a"
+        }
+      ],
+      "expected": [
+        "age: type",
+        "nick: unexpected",
+        "tags[1]: type"
+      ],
+      "explanation": "age is `int | None` and booleans are not ints; tags[1] is not a string; nick is not a field. email may be None; the other fields have defaults."
+    },
+    {
+      "args": [
+        "Admin",
+        {
+          "id": 1,
+          "name": "Root",
+          "email": "r@x.io",
+          "level": 4,
+          "history": [
+            [
+              1,
+              2
+            ],
+            [
+              3,
+              "4"
+            ]
+          ],
+          "address": {
+            "street": "Main",
+            "zip": "1"
+          },
+          "office": {
+            "street": "Main",
+            "country": "FR"
+          }
+        }
+      ],
+      "expected": [
+        "history[1][1]: type",
+        "level: type",
+        "office.country: type",
+        "office.zip: missing"
+      ],
+      "explanation": "Admin inherits User's fields. level 4 is not one of the literals and history[1][1] is a string. office is a plain nested model, so its own errors are reported (zip missing, country not allowed); address is fine."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "User",
+        []
+      ],
+      "expected": [
+        "$: type"
+      ]
+    },
+    {
+      "args": [
+        "User",
+        {}
+      ],
+      "expected": [
+        "email: missing",
+        "id: missing",
+        "name: missing"
+      ]
+    },
+    {
+      "args": [
+        "Address",
+        {
+          "street": "A",
+          "zip": "1",
+          "country": "DE"
+        }
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        "User",
+        {
+          "id": 1.0,
+          "name": "n",
+          "email": 5,
+          "score": 3,
+          "active": 1
+        }
+      ],
+      "expected": [
+        "active: type",
+        "email: type",
+        "id: type"
+      ]
+    },
+    {
+      "args": [
+        "User",
+        {
+          "id": 1,
+          "name": "n",
+          "email": "e",
+          "score": true,
+          "prefs": {
+            "theme": "dark",
+            "size": 12,
+            "x": 1.5,
+            "y": null
+          }
+        }
+      ],
+      "expected": [
+        "prefs.x: type",
+        "prefs.y: type",
+        "score: type"
+      ]
+    },
+    {
+      "args": [
+        "User",
+        {
+          "id": 1,
+          "name": "n",
+          "email": "e",
+          "address": "Main St",
+          "tags": "abc",
+          "prefs": [
+            1
+          ]
+        }
+      ],
+      "expected": [
+        "address: type",
+        "prefs: type",
+        "tags: type"
+      ]
+    },
+    {
+      "args": [
+        "Admin",
+        {
+          "id": 2,
+          "name": "m",
+          "email": null,
+          "level": true,
+          "history": [
+            [],
+            [
+              0
+            ],
+            5
+          ],
+          "address": null
+        }
+      ],
+      "expected": [
+        "history[2]: type",
+        "level: type"
+      ]
+    },
+    {
+      "args": [
+        "Admin",
+        {
+          "id": 2,
+          "name": "m",
+          "email": null,
+          "level": 3,
+          "address": {
+            "street": 1,
+            "zip": null,
+            "extra": {}
+          }
+        }
+      ],
+      "expected": [
+        "address: type"
+      ]
+    },
+    {
+      "args": [
+        "Admin",
+        {
+          "id": 2,
+          "name": "m",
+          "email": null,
+          "office": {
+            "street": 1,
+            "zip": null,
+            "extra": {}
+          }
+        }
+      ],
+      "expected": [
+        "office.extra: unexpected",
+        "office.street: type",
+        "office.zip: type"
+      ]
+    },
+    {
+      "args": [
+        "Admin",
+        {
+          "id": 2,
+          "name": "m",
+          "email": null,
+          "office": null
+        }
+      ],
+      "expected": [
+        "office: type"
+      ]
+    },
+    {
+      "args": [
+        "Address",
+        {
+          "street": "Überweg",
+          "zip": "",
+          "country": "IN",
+          "Street": "dup"
+        }
+      ],
+      "expected": [
+        "Street: unexpected"
+      ]
+    },
+    {
+      "args": [
+        "User",
+        {
+          "id": -5,
+          "name": "",
+          "email": "",
+          "age": null,
+          "score": -0.5,
+          "active": false,
+          "tags": [],
+          "prefs": {},
+          "address": null
+        }
+      ],
+      "expected": []
+    }
+  ],
+  "reference_time_complexity": "O(total number of values in the payload)",
+  "reference_space_complexity": "O(depth) recursion",
+  "optimal_approach": "Write a recursive check(tp, value, path, errors). Use typing.get_origin/get_args to dispatch: Union (typing.Union or types.UnionType) tries each member with a scratch error list and records one 'type' error if none succeeds; Literal compares value and type; list/dict check the container then recurse into elements with extended paths; dataclasses.is_dataclass(tp) recurses into fields; plain classes use isinstance with the bool special cases. The top-level function compares data keys with the fields to report missing (no default and no default_factory) and unexpected keys.",
+  "common_mistakes": [
+    "Accepting True/False for int fields (bool is a subclass of int).",
+    "Treating `int | None` (types.UnionType) differently from Optional[int].",
+    "Reading __annotations__ of the class only, losing inherited fields of Admin.",
+    "Reporting inner errors of every Union member instead of one 'type' error.",
+    "Treating fields with default_factory as required.",
+    "Matching Literal[1] with True because 1 == True."
+  ],
+  "hints": [
+    "typing.get_origin(int | None) is types.UnionType; typing.get_origin(Optional[int]) is typing.Union.",
+    "A field is optional when f.default is not MISSING or f.default_factory is not MISSING."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "py_dataclass_type_validator"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Python",
+    "Typing"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "python": "import dataclasses\nimport types\nimport typing\n\n\ndef validate(model, data):\n    \"\"\"Return a list of \"<path>: <kind>\" errors for data against the dataclass model.\"\"\"\n    return []\n"
+  },
+  "drivers": {
+    "python": "import dataclasses as _dc\nfrom typing import Literal as _Literal, Optional as _Optional, Union as _Union\n\n\n@_dc.dataclass\nclass Address:\n    \"\"\"Postal address.\"\"\"\n    street: str\n    zip: str\n    country: _Literal[\"US\", \"DE\", \"IN\"] = \"US\"\n\n\n@_dc.dataclass\nclass User:\n    \"\"\"API user.\"\"\"\n    id: int\n    name: str\n    email: _Optional[str]\n    age: int | None = None\n    score: float = 0.0\n    active: bool = True\n    tags: list[str] = _dc.field(default_factory=list)\n    address: _Optional[Address] = None\n    prefs: dict[str, _Union[int, str]] = _dc.field(default_factory=dict)\n\n\n@_dc.dataclass\nclass Admin(User):\n    \"\"\"Administrator.\"\"\"\n    level: _Literal[1, 2, 3] = 1\n    history: list[list[int]] = _dc.field(default_factory=list)\n    office: Address = _dc.field(default_factory=lambda: Address(\"HQ\", \"00000\"))\n\n\ndef check(model, data):\n    return sorted(validate({\"Address\": Address, \"User\": User, \"Admin\": Admin}[model], data))\n"
+  }
+}

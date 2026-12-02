@@ -1,0 +1,98 @@
+{
+  "id": "data_linear_regression_fit",
+  "title": "Least-Squares Line Fit",
+  "kind": "function",
+  "statement": "Fit the ordinary least-squares line `y = slope * x + intercept` to the points `(xs[i], ys[i])` and return `[slope, intercept]` without rounding. If all `xs` are equal the slope is undefined: return `[0.0, mean(ys)]` in that case. Decide this by comparing the `xs` exactly (e.g. min == max), not by testing a computed `sum((x - mean_x)^2)` against zero: for `xs = [0.1, 0.1, 0.1]` the floating-point mean is not exactly `0.1`, so that sum is a tiny positive number. Solve it in plain code: no numpy, pandas or scikit-learn are available.",
+  "description": null,
+  "input_format": "xs: float[], ys: float[] of equal length n >= 1.",
+  "output_format": "float[] of length 2: [slope, intercept]; absolute tolerance 1e-6.",
+  "constraints": "1 <= n <= 10^5; |xs[i]|, |ys[i]| <= 10^4.",
+  "difficulty": "easy",
+  "interview_level": "intermediate",
+  "estimated_minutes": 12,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "ml_algorithms",
+  "topics": ["ml_algorithms", "statistics", "linear_algebra"],
+  "signature": {
+    "function": "linear_regression_fit",
+    "params": [
+      {
+        "name": "xs",
+        "type": "float[]"
+      },
+      {
+        "name": "ys",
+        "type": "float[]"
+      }
+    ],
+    "returns": "float[]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "float",
+    "abs_tol": 1e-06
+  },
+  "examples": [
+    {
+      "args": [[1.0, 2.0, 3.0, 4.0], [3.0, 5.0, 7.0, 9.0]],
+      "expected": [2.0, 1.0],
+      "explanation": "The points lie exactly on y = 2x + 1."
+    },
+    {
+      "args": [[0.0, 1.0, 2.0], [1.0, 3.0, 2.0]],
+      "expected": [0.5, 1.5],
+      "explanation": "mean x = 1, mean y = 2; sum of (x-1)(y-2) = 1 and sum of (x-1)^2 = 2, so slope 0.5 and intercept 2 - 0.5 = 1.5."
+    }
+  ],
+  "tests": [
+    {
+      "args": [[5.0], [7.0]],
+      "expected": [0.0, 7.0]
+    },
+    {
+      "args": [[2.0, 2.0, 2.0], [1.0, 2.0, 6.0]],
+      "expected": [0.0, 3.0]
+    },
+    {
+      "args": [[-3.0, -1.0, 0.0, 4.0, 10.0], [9.0, 4.0, 2.0, -5.0, -20.0]],
+      "expected": [-2.1792452830188678, 2.3584905660377355]
+    },
+    {
+      "args": [[1000.0, 1001.0, 1002.0, 1003.0], [0.5, 0.5, 0.5, 0.5]],
+      "expected": [0.0, 0.5]
+    },
+    {
+      "args": [[0.0, 10.0], [-10000.0, 10000.0]],
+      "expected": [2000.0, -10000.0]
+    },
+    {
+      "args": [[0.1, 0.1, 0.1], [1.0, 2.0, 4.0]],
+      "expected": [0.0, 2.3333333333333335]
+    },
+    {
+      "args": [[0.3, 0.3, 0.3, 0.3], [-1.5, 2.5, 0.0, 10.0]],
+      "expected": [0.0, 2.75]
+    },
+    {
+      "args": [[0.1, 0.1, 0.2], [1.0, 1.0, 2.0]],
+      "expected": [10.0, 0.0]
+    }
+  ],
+  "reference_time_complexity": "O(n)",
+  "reference_space_complexity": "O(1)",
+  "optimal_approach": "Compute the means of x and y, then slope = sum((x - mx)(y - my)) / sum((x - mx)^2) and intercept = my - slope * mx. Centering first is numerically more stable than the textbook n*sum(xy) - sum(x)sum(y) form. Check the denominator for zero before dividing.",
+  "common_mistakes": ["Dividing by zero when every x is identical.", "Swapping x and y in the slope formula (regressing x on y).", "Using the raw-sum formula, which loses precision for large values.", "Computing the intercept as mean(y) - mean(x) instead of mean(y) - slope * mean(x)."],
+  "hints": ["Center the data on its means first."],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "data_linear_regression_fit"
+  },
+  "version": "1.0.1",
+  "skills": ["Regression", "Machine Learning"],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

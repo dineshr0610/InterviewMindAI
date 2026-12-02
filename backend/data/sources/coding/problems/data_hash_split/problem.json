@@ -1,0 +1,173 @@
+{
+  "id": "data_hash_split",
+  "title": "Deterministic Hash-Based Validation Split",
+  "kind": "function",
+  "statement": "To keep train/validation splits stable across runs and machines, assign each record by hashing its id instead of using a random generator. For every id compute the 32-bit **FNV-1a** hash of its bytes:\n\n```\nh = 2166136261\nfor each byte b of the id:\n    h = h XOR b\n    h = (h * 16777619) mod 2^32\n```\n\nThe record goes to validation when `h mod 100 < validation_percent`. Return a boolean list (`true` = validation) in input order. Ids are ASCII strings.",
+  "description": null,
+  "input_format": "ids: string[]; validation_percent: int in [0, 100].",
+  "output_format": "bool[] of the same length as ids.",
+  "constraints": "0 <= len(ids) <= 10^5; each id has 0 to 64 ASCII characters.",
+  "difficulty": "easy",
+  "interview_level": "intermediate",
+  "estimated_minutes": 15,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "data_pipelines",
+  "topics": [
+    "data_pipelines",
+    "hashing",
+    "bit_manipulation"
+  ],
+  "signature": {
+    "function": "hash_split",
+    "params": [
+      {
+        "name": "ids",
+        "type": "string[]"
+      },
+      {
+        "name": "validation_percent",
+        "type": "int"
+      }
+    ],
+    "returns": "bool[]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "user_1",
+          "user_2",
+          "user_3",
+          "a"
+        ],
+        30
+      ],
+      "expected": [
+        true,
+        false,
+        false,
+        true
+      ],
+      "explanation": "FNV-1a('a') = 3826002220, and 3826002220 mod 100 = 20 < 30, so 'a' goes to validation. Each other id is decided the same way from its own hash."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [],
+        50
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        [
+          "",
+          "x"
+        ],
+        100
+      ],
+      "expected": [
+        true,
+        true
+      ]
+    },
+    {
+      "args": [
+        [
+          "order-0001",
+          "order-0002",
+          "order-0003",
+          "order-0004",
+          "order-0005",
+          "order-0006"
+        ],
+        0
+      ],
+      "expected": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "args": [
+        [
+          "session:42",
+          "session:43",
+          "SESSION:42",
+          "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"
+        ],
+        25
+      ],
+      "expected": [
+        false,
+        true,
+        true,
+        false
+      ]
+    },
+    {
+      "args": [
+        [
+          "a",
+          "b",
+          "c",
+          "d",
+          "e",
+          "f",
+          "g",
+          "h",
+          "i",
+          "j"
+        ],
+        25
+      ],
+      "expected": [
+        true,
+        false,
+        false,
+        false,
+        false,
+        true,
+        false,
+        false,
+        false,
+        false
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(total id length)",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Implement FNV-1a with explicit 32-bit unsigned arithmetic: XOR in each byte and multiply by the FNV prime, reducing modulo 2^32 after every step (Math.imul(...) >>> 0 in JavaScript, uint32_t in C/C++, an int with Integer.toUnsignedLong in Java). Bucket by h mod 100. Because the assignment depends only on the id, adding new records never moves old ones between splits.",
+  "common_mistakes": [
+    "Letting the product overflow into floating point in JavaScript (multiplying with * instead of Math.imul).",
+    "Taking a signed modulo in Java or C, giving negative buckets.",
+    "Using the language's built-in string hash, which differs between languages and runs.",
+    "Multiplying before XOR (that is FNV-1, not FNV-1a)."
+  ],
+  "hints": [
+    "Reduce modulo 2^32 after every multiplication."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "data_hash_split"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Data Preprocessing"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

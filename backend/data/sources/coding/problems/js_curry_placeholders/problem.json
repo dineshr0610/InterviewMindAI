@@ -1,0 +1,214 @@
+{
+  "id": "js_curry_placeholders",
+  "title": "Curry With Placeholders",
+  "kind": "function",
+  "statement": "Implement `curry(fn, arity = fn.length)` and a placeholder value `curry.placeholder` (any unique value, e.g. a `Symbol`).\n\nThe curried function collects arguments across calls:\n- Each call fills the **placeholder slots** collected so far from left to right with its arguments; remaining arguments are appended at the end. A placeholder passed in a call either fills nothing (it stays a hole) or is appended as a new hole.\n- As soon as the **first `arity` positions** are all filled with non-placeholder values, `fn` is called with all collected arguments (extra arguments beyond `arity` are passed too) and its result is returned.\n- Otherwise a new curried function is returned. Curried functions are **immutable**: calling a partial application twice with different arguments gives independent results.\n- A call with no arguments returns an equivalent curried function (or the result when `arity` is 0).\n- `fn` is called with the `this` of the final call.\n\nThe hidden driver curries functions such as `join4(a, b, c, d) = [a, b, c, d, ...rest].join(\"-\")` and evaluates call chains written as `\"(1)(_, 3)(2)(4)\"` where `_` stands for `curry.placeholder`.",
+  "description": null,
+  "input_format": "arity: integer (-1 means use the default fn.length); chain: a call chain string; every argument is an integer or `_`",
+  "output_format": "list of strings: the result of the chain (or `fn` / `error`), then results of reusing an intermediate partial application",
+  "constraints": "0 <= arity <= 8; chains have at most 20 calls and 50 arguments",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "javascript",
+  "topics": [
+    "javascript",
+    "functional",
+    "recursion"
+  ],
+  "signature": {
+    "function": "run_curry",
+    "params": [
+      {
+        "name": "arity",
+        "type": "int"
+      },
+      {
+        "name": "chain",
+        "type": "string"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "javascript",
+    "typescript"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        -1,
+        "(1)(_, 3)(2)(4)"
+      ],
+      "expected": [
+        "1-2-3-4",
+        "reuse 1-7-8-9-10 | 1-6-6-6-6",
+        "this 1-2-3-4 T",
+        "placeholder distinct true"
+      ],
+      "explanation": "After `(1)(_, 3)` the slots are `[1, _, 3]`; `(2)` fills the hole and `(4)` completes all 4 slots: `1-2-3-4`."
+    },
+    {
+      "args": [
+        3,
+        "(_, _, 3)(1)(_)(2)"
+      ],
+      "expected": [
+        "1-2-3-",
+        "reuse 7-8-3-9-10 | 6-6-3-6-6",
+        "this 1-2-3-4 T",
+        "placeholder distinct true"
+      ],
+      "explanation": "Holes are filled left to right: `[_, _, 3]` -> `[1, _, 3]` -> unchanged -> `[1, 2, 3]`, so fn runs with arity 3."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        -1,
+        "(1, 2, 3, 4)"
+      ],
+      "expected": [
+        "1-2-3-4",
+        "reuse 7-8-9-10 | 6-6-6-6",
+        "this 1-2-3-4 T",
+        "placeholder distinct true"
+      ]
+    },
+    {
+      "args": [
+        -1,
+        "(1, 2, 3, 4, 5, 6)"
+      ],
+      "expected": [
+        "1-2-3-4-5-6",
+        "reuse 7-8-9-10 | 6-6-6-6",
+        "this 1-2-3-4 T",
+        "placeholder distinct true"
+      ]
+    },
+    {
+      "args": [
+        -1,
+        "()(1)()(2, 3)(4)"
+      ],
+      "expected": [
+        "1-2-3-4",
+        "reuse 7-8-9-10 | 6-6-6-6",
+        "this 1-2-3-4 T",
+        "placeholder distinct true"
+      ]
+    },
+    {
+      "args": [
+        2,
+        "(_, 2)(_)(1)"
+      ],
+      "expected": [
+        "1-2--",
+        "reuse 7-2-8-9-10 | 6-2-6-6-6",
+        "this 1-2-3-4 T",
+        "placeholder distinct true"
+      ]
+    },
+    {
+      "args": [
+        0,
+        "()"
+      ],
+      "expected": [
+        "---",
+        "reuse 7-8-9-10 | 6-6-6-6",
+        "this 1-2-3-4 T",
+        "placeholder distinct true"
+      ]
+    },
+    {
+      "args": [
+        4,
+        "(_, _, _, _)(1, 2, 3)(4)"
+      ],
+      "expected": [
+        "1-2-3-4",
+        "reuse 7-8-9-10 | 6-6-6-6",
+        "this 1-2-3-4 T",
+        "placeholder distinct true"
+      ]
+    },
+    {
+      "args": [
+        -1,
+        "(_, 2, _, 4)(1)(3, 9)"
+      ],
+      "expected": [
+        "1-2-3-4-9",
+        "reuse 7-2-8-4-9-10 | 6-2-6-4-6-6",
+        "this 1-2-3-4 T",
+        "placeholder distinct true"
+      ]
+    },
+    {
+      "args": [
+        1,
+        "(_, 7)(5)"
+      ],
+      "expected": [
+        "5-7--",
+        "reuse 7-7-8-9-10 | 6-7-6-6-6",
+        "this 1-2-3-4 T",
+        "placeholder distinct true"
+      ]
+    },
+    {
+      "args": [
+        -1,
+        "(1)(2)"
+      ],
+      "expected": [
+        "fn",
+        "reuse 1-7-8-9-10 | 1-6-6-6-6",
+        "this 1-2-3-4 T",
+        "placeholder distinct true"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(a) per call for a collected arguments",
+  "reference_space_complexity": "O(a) per partial application",
+  "optimal_approach": "Write a helper make(collected) that returns a regular function. Inside, copy collected, replace placeholders from the left with the new arguments, append the rest, then check whether the first arity slots exist and are non-placeholders; if so call fn.apply(this, args), else return make(newArgs). Never mutate collected, so every partial application stays reusable.",
+  "common_mistakes": [
+    "Mutating a shared args array, so reusing a partial application gives wrong results.",
+    "Counting arguments instead of checking that the first arity slots are free of placeholders.",
+    "Dropping arguments beyond arity.",
+    "Appending all new arguments instead of first filling earlier holes.",
+    "Using fn.length when an explicit arity is given."
+  ],
+  "hints": [
+    "Treat the collected arguments as an immutable array: build a new one on every call."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "js_curry_placeholders"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "JavaScript"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "drivers": {
+    "javascript": "function runCurry(arity, chain) {\n  const P = curry.placeholder;\n  const callLog = [];\n  function join4(a, b, c, d, ...rest) {\n    callLog.push(this && this.tag ? this.tag : \"-\");\n    return [a, b, c, d, ...rest].join(\"-\");\n  }\n  const calls = [];\n  const re = /\\(([^)]*)\\)/g;\n  let m;\n  while ((m = re.exec(chain)) !== null) {\n    const inner = m[1].trim();\n    calls.push(inner === \"\" ? [] : inner.split(\",\").map((t) => (t.trim() === \"_\" ? P : Number(t.trim()))));\n  }\n  const show = (v) => (typeof v === \"function\" ? \"fn\" : String(v));\n  const out = [];\n  let f = arity >= 0 ? curry(join4, arity) : curry(join4);\n  const partials = [f];\n  let cur = f;\n  try {\n    for (const args of calls) {\n      if (typeof cur !== \"function\") { cur = \"error: called a result\"; break; }\n      cur = cur(...args);\n      if (typeof cur === \"function\") partials.push(cur);\n    }\n  } catch (e) {\n    cur = \"error \" + e.name;\n  }\n  out.push(show(cur));\n  const first = partials[Math.min(1, partials.length - 1)];\n  try {\n    const a = first(7, 8, 9, 10);\n    const b = first(6, 6, 6, 6);\n    out.push(\"reuse \" + show(a) + \" | \" + show(b));\n  } catch (e) {\n    out.push(\"reuse error \" + e.name);\n  }\n  try {\n    const holder = { tag: \"T\", f: arity >= 0 ? curry(join4, arity) : curry(join4) };\n    const r = holder.f(1, 2, 3, 4);\n    out.push(\"this \" + show(r) + \" \" + callLog[callLog.length - 1]);\n  } catch (e) {\n    out.push(\"this error \" + e.name);\n  }\n  out.push(\"placeholder distinct \" + (P !== undefined && P !== null && typeof P !== \"number\"));\n  return out;\n}\n",
+    "typescript": "function runCurry(arity, chain) {\n  const P = curry.placeholder;\n  const callLog = [];\n  function join4(a, b, c, d, ...rest) {\n    callLog.push(this && this.tag ? this.tag : \"-\");\n    return [a, b, c, d, ...rest].join(\"-\");\n  }\n  const calls = [];\n  const re = /\\(([^)]*)\\)/g;\n  let m;\n  while ((m = re.exec(chain)) !== null) {\n    const inner = m[1].trim();\n    calls.push(inner === \"\" ? [] : inner.split(\",\").map((t) => (t.trim() === \"_\" ? P : Number(t.trim()))));\n  }\n  const show = (v) => (typeof v === \"function\" ? \"fn\" : String(v));\n  const out = [];\n  let f = arity >= 0 ? curry(join4, arity) : curry(join4);\n  const partials = [f];\n  let cur = f;\n  try {\n    for (const args of calls) {\n      if (typeof cur !== \"function\") { cur = \"error: called a result\"; break; }\n      cur = cur(...args);\n      if (typeof cur === \"function\") partials.push(cur);\n    }\n  } catch (e) {\n    cur = \"error \" + e.name;\n  }\n  out.push(show(cur));\n  const first = partials[Math.min(1, partials.length - 1)];\n  try {\n    const a = first(7, 8, 9, 10);\n    const b = first(6, 6, 6, 6);\n    out.push(\"reuse \" + show(a) + \" | \" + show(b));\n  } catch (e) {\n    out.push(\"reuse error \" + e.name);\n  }\n  try {\n    const holder = { tag: \"T\", f: arity >= 0 ? curry(join4, arity) : curry(join4) };\n    const r = holder.f(1, 2, 3, 4);\n    out.push(\"this \" + show(r) + \" \" + callLog[callLog.length - 1]);\n  } catch (e) {\n    out.push(\"this error \" + e.name);\n  }\n  out.push(\"placeholder distinct \" + (P !== undefined && P !== null && typeof P !== \"number\"));\n  return out;\n}\n"
+  },
+  "starter_overrides": {
+    "javascript": "/**\n * @param {Function} fn\n * @param {number} [arity]\n * @returns {Function}\n */\nfunction curry(fn, arity = fn.length) {\n  // TODO\n}\ncurry.placeholder = Symbol(\"curry.placeholder\");\n",
+    "typescript": "function curry(fn: (...args: any[]) => any, arity: number = fn.length): any {\n  // TODO\n  throw new Error(\"not implemented\");\n}\ncurry.placeholder = Symbol(\"curry.placeholder\") as symbol;\n"
+  }
+}

@@ -1,0 +1,319 @@
+{
+  "id": "be_sliding_window_counter",
+  "title": "Sliding Window Counter Rate Limiter",
+  "kind": "function",
+  "statement": "Implement the per-client sliding-window-counter rate limiter used by many API gateways.\n\nTime is divided into fixed windows `[k * window, (k + 1) * window)`. For each client keep the number of allowed requests in the current window (`cur`) and in the window immediately before it (`prev`; 0 if that window had no allowed requests or the client was idle longer). For a request at time `t` in the window starting at `start`, the estimated count is\n\n`prev * (window - (t - start)) / window + cur`\n\nand the request is allowed if the estimate is strictly less than `limit`; allowed requests increment `cur`. Rejected requests are not counted.\n\n`clients[i]` made a request at `timestamps[i]` (non-decreasing). Return one boolean per request. Compare exactly (no floating-point rounding).",
+  "description": null,
+  "input_format": "limit: int; window: int (ms); clients: list of strings; timestamps: list of ints",
+  "output_format": "list of booleans",
+  "constraints": "1 <= limit <= 10^5; 1 <= window <= 10^9; 0 <= len(clients) == len(timestamps) <= 10^5; 0 <= timestamps[i] <= 10^9",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "rate_limiting",
+  "topics": [
+    "rate_limiting",
+    "hashing",
+    "backend_logic"
+  ],
+  "signature": {
+    "function": "sliding_window_counter",
+    "params": [
+      {
+        "name": "limit",
+        "type": "int"
+      },
+      {
+        "name": "window",
+        "type": "int"
+      },
+      {
+        "name": "clients",
+        "type": "string[]"
+      },
+      {
+        "name": "timestamps",
+        "type": "int[]"
+      }
+    ],
+    "returns": "bool[]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        2,
+        1000,
+        [
+          "a",
+          "a",
+          "a",
+          "a",
+          "a"
+        ],
+        [
+          100,
+          200,
+          300,
+          1500,
+          1800
+        ]
+      ],
+      "expected": [
+        true,
+        true,
+        false,
+        true,
+        true
+      ],
+      "explanation": "Two requests fill window 0. At 1500 ms the estimate is 2 * 500/1000 + 0 = 1 < 2 (allowed). At 1800 ms it is 2 * 200/1000 + 1 = 1.4 < 2 (allowed)."
+    },
+    {
+      "args": [
+        1,
+        100,
+        [
+          "a",
+          "b",
+          "a",
+          "b"
+        ],
+        [
+          0,
+          10,
+          50,
+          150
+        ]
+      ],
+      "expected": [
+        true,
+        true,
+        false,
+        true
+      ],
+      "explanation": "Clients are limited independently. At 150 ms client b's estimate is 1 * 50/100 = 0.5, which is below the limit of 1."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        3,
+        10,
+        [],
+        []
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        1,
+        10,
+        [
+          "x",
+          "x",
+          "x"
+        ],
+        [
+          0,
+          9,
+          10
+        ]
+      ],
+      "expected": [
+        true,
+        false,
+        false
+      ]
+    },
+    {
+      "args": [
+        2,
+        1000,
+        [
+          "a",
+          "a",
+          "a",
+          "a",
+          "a"
+        ],
+        [
+          0,
+          1,
+          2,
+          1500,
+          2500
+        ]
+      ],
+      "expected": [
+        true,
+        true,
+        false,
+        true,
+        true
+      ]
+    },
+    {
+      "args": [
+        5,
+        100,
+        [
+          "c",
+          "c",
+          "c",
+          "c",
+          "c",
+          "c",
+          "c",
+          "c",
+          "c",
+          "c",
+          "c",
+          "c"
+        ],
+        [
+          0,
+          10,
+          20,
+          30,
+          40,
+          50,
+          100,
+          110,
+          150,
+          160,
+          199,
+          400
+        ]
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+        false,
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "args": [
+        2,
+        1000,
+        [
+          "a",
+          "a",
+          "a"
+        ],
+        [
+          999,
+          999,
+          1000
+        ]
+      ],
+      "expected": [
+        true,
+        true,
+        false
+      ]
+    },
+    {
+      "args": [
+        3,
+        1000000000,
+        [
+          "k",
+          "k",
+          "k",
+          "k",
+          "k"
+        ],
+        [
+          0,
+          1,
+          2,
+          999999999,
+          1000000000
+        ]
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        false,
+        false
+      ]
+    },
+    {
+      "args": [
+        2,
+        60,
+        [
+          "u1",
+          "u2",
+          "u1",
+          "u2",
+          "u1",
+          "u1",
+          "u2",
+          "u1"
+        ],
+        [
+          0,
+          0,
+          30,
+          30,
+          60,
+          75,
+          95,
+          119
+        ]
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true,
+        false,
+        true,
+        true,
+        true
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(n)",
+  "reference_space_complexity": "O(number of clients)",
+  "optimal_approach": "Store per client the index of its current window and the `cur`/`prev` counters in a hash map. When a request falls into the next window, shift `cur` into `prev`; when it skips one or more windows, reset both. Multiply the inequality through by `window` to compare integers: `prev * (window - elapsed) + cur * window < limit * window`, using 64-bit arithmetic.",
+  "common_mistakes": [
+    "Keeping `prev` after the client skipped a whole window.",
+    "Counting rejected requests towards `cur`.",
+    "Using floating-point division and misjudging values that land exactly on the limit.",
+    "Sharing counters between clients.",
+    "Measuring elapsed time from the previous request instead of the window start."
+  ],
+  "hints": [
+    "The window index is `t // window`; compare it with the stored index to decide how to shift."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "be_sliding_window_counter"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "API Design"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

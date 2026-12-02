@@ -1,0 +1,82 @@
+{
+  "id": "dv_sh_config_template",
+  "title": "Render a Config Template With Shell-Style Defaults",
+  "kind": "stdio",
+  "statement": "Deployment scripts render configuration files from templates using shell parameter-expansion syntax (as `envsubst` and `${VAR:-default}` in Bash do). Write a script that performs the rendering on standard input; it must not read the real environment.\n\nThe input has two parts separated by the first line that is exactly `---` (if there is no such line, the template is empty and nothing is printed).\n\n**Variables (before `---`).** Skip lines that are empty or whose first non-blank character is `#` (after trimming spaces and tabs). A line `NAME=value` defines a variable when `NAME` (the text before the first `=`, not trimmed) matches `[A-Za-z_][A-Za-z0-9_]*`; the value is everything after the first `=` (possibly empty, may contain `=`, not trimmed). A later definition overrides an earlier one. Other lines are ignored.\n\n**Template (after `---`).** Render every line independently, scanning left to right:\n\n- `$$` produces a literal `$`;\n- `${` starts an expression that ends at the next `}`; if there is no `}` on the line, the rest of the line (from `$`) is copied unchanged;\n- inside the braces, `NAME` alone is replaced by the variable's value; if the variable is undefined it is an error;\n- `NAME:-word` gives the value if the variable is defined **and non-empty**, otherwise `word`;\n- `NAME-word` gives the value if the variable is defined (even if empty), otherwise `word`;\n- any other brace content (not starting with a valid name, or another operator such as `:=`) is copied unchanged including `${` and `}`;\n- any other `$` is copied unchanged.\n\nSubstituted text is never scanned again. If at least one undefined variable was referenced without a default, print only `ERROR: undefined variable(s): A, B` with the distinct names in ascending byte order. Otherwise print the rendered template lines.",
+  "input_format": "Variable lines, a line `---`, then template lines.",
+  "output_format": "The rendered template, or a single error line listing the undefined variables.",
+  "constraints": "At most 2000 lines of at most 1000 characters; at most 500 variables. `word` never contains `}`.",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "automation_scripting",
+  "topics": ["automation_scripting", "config_processing", "text_processing", "strings"],
+  "languages": ["python", "bash"],
+  "comparison": {
+    "mode": "text"
+  },
+  "examples": [
+    {
+      "stdin": "APP=shop\nPORT=8080\nEMPTY=\n---\nserver_name ${APP}.internal;\nlisten ${PORT};\nlog_level ${LEVEL:-info};\nprefix \"${EMPTY:-/}\" \"${EMPTY-/}\";\nprice $$5 and $HOME stay\n",
+      "expected": "server_name shop.internal;\nlisten 8080;\nlog_level info;\nprefix \"/\" \"\";\nprice $5 and $HOME stay\n",
+      "explanation": "`LEVEL` is undefined so `:-` uses `info`. `EMPTY` is defined but empty: `:-` gives `/`, `-` gives the empty string. `$$` becomes `$`; `$HOME` has no braces and is copied."
+    },
+    {
+      "stdin": "A=1\n---\nx=${A} y=${B} z=${C:-3} w=${B}\n${D}\n",
+      "expected": "ERROR: undefined variable(s): B, D\n",
+      "explanation": "`B` and `D` are referenced without a default and are undefined, so only the error line is printed."
+    }
+  ],
+  "tests": [
+    {
+      "stdin": "---\n",
+      "expected": ""
+    },
+    {
+      "stdin": "X=1\n",
+      "expected": ""
+    },
+    {
+      "stdin": "# comment\n  # indented comment\nURL=http://h/?a=b&c=d\nURL=https://h/?q=1\nbad-name=3\n 1X=4\n---\n${URL}\n${bad-name}\n${1X}\n${URL:=x}\n${}\n",
+      "expected": "https://h/?q=1\nname\n${1X}\n${URL:=x}\n${}\n"
+    },
+    {
+      "stdin": "V=${W}\nW=deep\n---\n${V} ${W}\n$${W} $$$\nunterminated ${V and more\nend$\n",
+      "expected": "${W} deep\n${W} $$\nunterminated ${V and more\nend$\n"
+    },
+    {
+      "stdin": "N=\n---\n[${N:-a}] [${N-b}] [${M-c}] [${M:-d}] [${N}]\n",
+      "expected": "[a] [] [c] [d] []\n"
+    },
+    {
+      "stdin": "Z=z\n---\n${Y} ${X} ${Y} ${A_1}\n",
+      "expected": "ERROR: undefined variable(s): A_1, X, Y\n"
+    },
+    {
+      "stdin": "K=v\n---\n\nline with spaces   \n${K}${K}${K:-}${K-}\nno vars here\n",
+      "expected": "\nline with spaces\nvvvv\nno vars here\n"
+    },
+    {
+      "stdin": "PATH=/opt/bin\nHOME=/srv\n---\nexport PATH=${PATH}:/usr/bin\ncd ${HOME}/${APP-app}\n",
+      "expected": "export PATH=/opt/bin:/usr/bin\ncd /srv/app\n"
+    }
+  ],
+  "reference_time_complexity": "O(total length)",
+  "reference_space_complexity": "O(total length)",
+  "optimal_approach": "Read the variables into an associative array, then scan each template line with `index` for the next `$`, handling `$$`, `${...}` and lone `$` explicitly; never use `eval` or the real environment. Parse the brace content as a name plus an optional `:-`/`-` operator and apply Bash semantics (`:-` also treats the empty string as unset). Buffer the rendered lines because an undefined variable anywhere replaces the whole output with the error line.",
+  "common_mistakes": ["Using `eval` or `envsubst`, which reads the real environment and executes command substitutions.", "Treating `${A-x}` like `${A:-x}`: with `A` defined but empty the result must be empty.", "Re-scanning substituted values, so a value containing `${...}` gets expanded.", "Trimming or splitting values at the second `=`.", "Printing the partially rendered template before discovering an undefined variable."],
+  "hints": ["Process `$` occurrences left to right with index/substr rather than regex replacement.", "Remember which names were missing and decide what to print only at the end."],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "dv_sh_config_template"
+  },
+  "version": "1.0.0",
+  "skills": ["Bash"],
+  "exercise_type": "scripting",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

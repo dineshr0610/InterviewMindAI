@@ -1,0 +1,274 @@
+{
+  "id": "jv_config_exception_hierarchy",
+  "title": "Checked and Unchecked Exception Hierarchy for a Config Loader",
+  "kind": "function",
+  "statement": "A configuration loader must force callers to handle bad configuration (checked exceptions) while programming errors stay unchecked. Implement the hierarchy and the loader (declare top-level types without `public`):\n\n- `class ConfigException extends Exception` — **checked**; constructor `(String key, String message)`; `String key()`.\n- `class MissingKeyException extends ConfigException` — message `\"missing key: <key>\"`.\n- `class InvalidValueException extends ConfigException` — message `\"invalid value for <key>: <value>\"`; `String value()`.\n- `class ConfigFrozenException extends IllegalStateException` — **unchecked**; message `\"config is frozen\"`.\n- `class AppConfig` with constructor `AppConfig(Map<String, String> values)` (copied) and:\n  - `String get(String key) throws MissingKeyException`\n  - `int getInt(String key) throws ConfigException` — missing -> `MissingKeyException`; not parseable by `Integer.parseInt` -> `InvalidValueException`.\n  - `int getInt(String key, int defaultValue) throws InvalidValueException` — the default only replaces a **missing** key; this method must declare only `InvalidValueException`.\n  - `Duration getDuration(String key) throws ConfigException` — values `<n>ms`, `<n>s`, `<n>m`, `<n>h` with `n` a non-negative decimal integer (digits only).\n  - `boolean getBool(String key) throws ConfigException` — `true/yes/on` or `false/no/off`, ignoring case.\n  - `void set(String key, String value)` — throws `ConfigFrozenException` after `freeze()`; `void freeze()`.\n\nA hidden driver catches the exceptions **specifically** (e.g. `catch (MissingKeyException e)` before `catch (ConfigException e)`), so the hierarchy and the `throws` clauses must be exactly as described. It returns one line per op: `\"get k\"`, `\"int k\"`, `\"intd k <default>\"`, `\"dur k\"` (printed with `Duration.toString()`), `\"bool k\"`, `\"set k v\"` -> `\"ok\"`, `\"freeze\"` -> `\"ok\"`; failures print `\"<SimpleClassName>(<key()>): <message>\"` (for `ConfigFrozenException`: `\"ConfigFrozenException: config is frozen\"`). The first line of the result is `\"checked=<b> frozenUnchecked=<b>\"` (whether `ConfigException` is a checked exception and `ConfigFrozenException` an unchecked one).",
+  "description": null,
+  "input_format": "entries: list of \"key=value\" (split at the first =); ops: list of operations",
+  "output_format": "a header line, then one line per op",
+  "constraints": "0 <= len(entries) <= 100; 1 <= len(ops) <= 200; duration numbers up to 10^6",
+  "difficulty": "easy",
+  "interview_level": "intermediate",
+  "estimated_minutes": 25,
+  "time_limit_ms": 4000,
+  "memory_limit_mb": 256,
+  "primary_topic": "java",
+  "topics": [
+    "java",
+    "oop"
+  ],
+  "signature": {
+    "function": "read_config",
+    "params": [
+      {
+        "name": "entries",
+        "type": "string[]"
+      },
+      {
+        "name": "ops",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "java"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "port=8080",
+          "timeout=250ms",
+          "debug=Yes"
+        ],
+        [
+          "int port",
+          "dur timeout",
+          "bool debug",
+          "int host",
+          "intd retries 3"
+        ]
+      ],
+      "expected": [
+        "checked=true frozenUnchecked=true",
+        "8080",
+        "PT0.25S",
+        "true",
+        "MissingKeyException(host): missing key: host",
+        "3"
+      ],
+      "explanation": "250 ms prints as PT0.25S; a missing key is reported with MissingKeyException, but the defaulting getInt returns 3."
+    },
+    {
+      "args": [
+        [
+          "port=80a",
+          "ttl=5x"
+        ],
+        [
+          "int port",
+          "intd port 1",
+          "dur ttl",
+          "set port 81",
+          "freeze",
+          "set port 82",
+          "int port"
+        ]
+      ],
+      "expected": [
+        "checked=true frozenUnchecked=true",
+        "InvalidValueException(port): invalid value for port: 80a value=80a",
+        "InvalidValueException(port): invalid value for port: 80a value=80a",
+        "InvalidValueException(ttl): invalid value for ttl: 5x value=5x",
+        "ok",
+        "ok",
+        "ConfigFrozenException: config is frozen",
+        "81"
+      ],
+      "explanation": "Invalid values raise InvalidValueException even when a default is given; after freeze, set fails with the unchecked ConfigFrozenException."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [],
+        [
+          "get a",
+          "freeze",
+          "freeze",
+          "set a b"
+        ]
+      ],
+      "expected": [
+        "checked=true frozenUnchecked=true",
+        "MissingKeyException(a): missing key: a",
+        "ok",
+        "ok",
+        "ConfigFrozenException: config is frozen"
+      ]
+    },
+    {
+      "args": [
+        [
+          "a="
+        ],
+        [
+          "get a",
+          "int a",
+          "bool a",
+          "dur a"
+        ]
+      ],
+      "expected": [
+        "checked=true frozenUnchecked=true",
+        "",
+        "InvalidValueException(a): invalid value for a:  value=",
+        "InvalidValueException(a): invalid value for a:  value=",
+        "InvalidValueException(a): invalid value for a:  value="
+      ]
+    },
+    {
+      "args": [
+        [
+          "n=2147483647",
+          "m=2147483648",
+          "k=-0",
+          "p=+12"
+        ],
+        [
+          "int n",
+          "int m",
+          "intd m 5",
+          "int k",
+          "int p"
+        ]
+      ],
+      "expected": [
+        "checked=true frozenUnchecked=true",
+        "2147483647",
+        "InvalidValueException(m): invalid value for m: 2147483648 value=2147483648",
+        "InvalidValueException(m): invalid value for m: 2147483648 value=2147483648",
+        "0",
+        "12"
+      ]
+    },
+    {
+      "args": [
+        [
+          "d1=0ms",
+          "d2=90m",
+          "d3=3601s",
+          "d4=1500ms",
+          "d5=2h",
+          "d6=1 s",
+          "d7=-5s",
+          "d8=1000000h"
+        ],
+        [
+          "dur d1",
+          "dur d2",
+          "dur d3",
+          "dur d4",
+          "dur d5",
+          "dur d6",
+          "dur d7",
+          "dur d8"
+        ]
+      ],
+      "expected": [
+        "checked=true frozenUnchecked=true",
+        "PT0S",
+        "PT1H30M",
+        "PT1H1S",
+        "PT1.5S",
+        "PT2H",
+        "InvalidValueException(d6): invalid value for d6: 1 s value=1 s",
+        "InvalidValueException(d7): invalid value for d7: -5s value=-5s",
+        "PT1000000H"
+      ]
+    },
+    {
+      "args": [
+        [
+          "b1=ON",
+          "b2=off",
+          "b3=1",
+          "b4=No"
+        ],
+        [
+          "bool b1",
+          "bool b2",
+          "bool b3",
+          "bool b4",
+          "bool b5"
+        ]
+      ],
+      "expected": [
+        "checked=true frozenUnchecked=true",
+        "true",
+        "false",
+        "InvalidValueException(b3): invalid value for b3: 1 value=1",
+        "false",
+        "MissingKeyException(b5): missing key: b5"
+      ]
+    },
+    {
+      "args": [
+        [
+          "url=http://x?a=b"
+        ],
+        [
+          "get url",
+          "set url y",
+          "get url",
+          "set new v=w",
+          "get new"
+        ]
+      ],
+      "expected": [
+        "checked=true frozenUnchecked=true",
+        "http://x?a=b",
+        "ok",
+        "y",
+        "ok",
+        "v=w"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(1) per operation",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Give ConfigException a protected constructor taking the key and message and store the key in a final field; subclasses build their messages and pass them to super. getInt(key) calls get(key) (which throws MissingKeyException) and wraps NumberFormatException into InvalidValueException. getInt(key, default) checks containsKey first so it can only throw InvalidValueException. Parse durations with a regex ([0-9]+)(ms|s|m|h) and Duration.ofMillis/ofSeconds/ofMinutes/ofHours.",
+  "common_mistakes": [
+    "Extending RuntimeException for ConfigException, which removes the compile-time obligation to handle it.",
+    "Declaring getInt(key, default) as throws ConfigException, which forces callers to handle an impossible MissingKeyException.",
+    "Catching NumberFormatException and returning a default instead of reporting the invalid value.",
+    "Matching the duration suffix 'm' before 'ms'."
+  ],
+  "hints": [
+    "A catch block for a subclass must come before the catch block for its superclass, otherwise javac reports it as unreachable."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "jv_config_exception_hierarchy"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Java",
+    "Object Oriented Programming"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "java": "import java.time.Duration;\nimport java.util.*;\n\nclass ConfigException extends Exception {\n    ConfigException(String key, String message) {\n        super(message);\n    }\n\n    String key() { return null; }\n}\n\n// TODO: MissingKeyException, InvalidValueException, ConfigFrozenException\n\nclass AppConfig {\n    AppConfig(Map<String, String> values) {\n        // TODO\n    }\n\n    // TODO: get, getInt (2 variants), getDuration, getBool, set, freeze\n}\n"
+  },
+  "drivers": {
+    "java": "class Driver {\n  static String err(ConfigException e) { return e.getClass().getSimpleName() + \"(\" + e.key() + \"): \" + e.getMessage(); }\n\n  static String intd(AppConfig cfg, String key, int def) {\n    try { return String.valueOf(cfg.getInt(key, def)); }\n    catch (InvalidValueException e) { return err(e) + \" value=\" + e.value(); }\n  }\n\n  static String[] readConfig(String[] entries, String[] ops) {\n    java.util.Map<String, String> m = new java.util.HashMap<>();\n    for (String e : entries) { int k = e.indexOf('='); m.put(e.substring(0, k), e.substring(k + 1)); }\n    AppConfig cfg = new AppConfig(m);\n    m.clear();\n    java.util.List<String> out = new java.util.ArrayList<>();\n    out.add(\"checked=\" + (!RuntimeException.class.isAssignableFrom(ConfigException.class))\n        + \" frozenUnchecked=\" + RuntimeException.class.isAssignableFrom(ConfigFrozenException.class));\n    for (String op : ops) {\n      String[] p = op.split(\" \", 3);\n      try {\n        switch (p[0]) {\n          case \"get\": out.add(cfg.get(p[1])); break;\n          case \"int\": out.add(String.valueOf(cfg.getInt(p[1]))); break;\n          case \"intd\": out.add(intd(cfg, p[1], Integer.parseInt(p[2]))); break;\n          case \"dur\": out.add(cfg.getDuration(p[1]).toString()); break;\n          case \"bool\": out.add(String.valueOf(cfg.getBool(p[1]))); break;\n          case \"set\": cfg.set(p[1], p.length > 2 ? p[2] : \"\"); out.add(\"ok\"); break;\n          default: cfg.freeze(); out.add(\"ok\");\n        }\n      } catch (MissingKeyException e) {\n        out.add(err(e));\n      } catch (InvalidValueException e) {\n        out.add(err(e) + \" value=\" + e.value());\n      } catch (ConfigException e) {\n        out.add(\"generic \" + err(e));\n      } catch (ConfigFrozenException e) {\n        out.add(\"ConfigFrozenException: \" + e.getMessage());\n      }\n    }\n    return out.toArray(new String[0]);\n  }\n}\n"
+  }
+}

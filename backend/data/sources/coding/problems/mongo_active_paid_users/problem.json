@@ -1,0 +1,393 @@
+{
+  "id": "mongo_active_paid_users",
+  "title": "Active Paying Users",
+  "statement": "Write the answer in MongoDB query syntax (find or aggregation pipeline): submit one JSON document.\n\nThe `users` collection stores one document per account: `_id`, `name`, `email`, `status` and `plan`.\n\nList every user whose `status` is exactly `\"active\"` **and** whose `plan` is `\"pro\"` or `\"enterprise\"`. Documents without a `plan` or `status` field never qualify.\n\nEach result document must contain only `name` and `email` (no `_id`). If a qualifying user has no `email` field, the result document simply has no `email` field. Return the documents sorted by `name` ascending (plain byte order: uppercase letters sort before lowercase).",
+  "input_format": "Collection `users`: documents `{_id: int, name: string, email?: string, status?: string, plan?: string}`.",
+  "output_format": "Array of `{name, email}` documents (no `_id`), sorted by `name` ascending.",
+  "constraints": "0 <= number of users <= 10000. Names are unique. Field values are compared case-sensitively.",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 8,
+  "primary_topic": "data_manipulation",
+  "topics": [
+    "data_manipulation",
+    "backend_logic"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "reference_time_complexity": "O(n log n)",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Use a find query with an equality filter on status and `$in` on plan, an inclusion projection that explicitly excludes `_id` (`{\"_id\": 0, \"name\": 1, \"email\": 1}`) and `sort: {\"name\": 1}`. In a real deployment a compound index on (status, plan, name) serves both filter and sort.",
+  "common_mistakes": [
+    "Forgetting that `_id` is included by default in a projection unless set to 0.",
+    "Using `$or` with two equality clauses on plan where `$in` is simpler (both work, but `$in` is idiomatic).",
+    "Matching `\"Active\"` or `\"PRO\"` case-insensitively although the statement asks for exact values.",
+    "Leaving the result unsorted."
+  ],
+  "hints": [
+    "`$in` matches a field against a list of allowed values."
+  ],
+  "kind": "mongo",
+  "description": "Submit one JSON document in MongoDB query syntax: either a find query `{\"collection\": ..., \"find\": {...}, \"projection\": {...}, \"sort\": {...}, \"skip\": n, \"limit\": n}` or an aggregation `{\"collection\": ..., \"aggregate\": [stages...]}`. The query runs against an in-sandbox MongoDB-compatible engine that supports a documented subset: query operators $eq $ne $gt $gte $lt $lte $in $nin $and $or $nor $not $exists $size $all $elemMatch $regex (with $options), dotted paths, inclusion or exclusion projections, sort/skip/limit, and the stages $match $project $addFields/$set $group ($sum $avg $min $max $first $last $push $addToSet $count) $sort $skip $limit $unwind $count, with field references and the expressions $add $subtract $multiply $divide $concat $toUpper $toLower $size $cond $ifNull $round and comparison expressions.",
+  "examples": [
+    {
+      "data": {
+        "users": [
+          {
+            "_id": 1,
+            "name": "Mira",
+            "email": "mira@example.org",
+            "status": "active",
+            "plan": "pro"
+          },
+          {
+            "_id": 2,
+            "name": "Abel",
+            "email": "abel@example.org",
+            "status": "active",
+            "plan": "free"
+          },
+          {
+            "_id": 3,
+            "name": "Cora",
+            "email": "cora@example.org",
+            "status": "active",
+            "plan": "enterprise"
+          },
+          {
+            "_id": 4,
+            "name": "Dov",
+            "email": "dov@example.org",
+            "status": "suspended",
+            "plan": "pro"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "name": "Cora",
+          "email": "cora@example.org"
+        },
+        {
+          "name": "Mira",
+          "email": "mira@example.org"
+        }
+      ],
+      "explanation": "Mira (pro) and Cora (enterprise) are active paying users; Abel is on the free plan and Dov is suspended. Sorted by name: Cora, Mira."
+    },
+    {
+      "data": {
+        "users": [
+          {
+            "_id": 10,
+            "name": "Zed",
+            "status": "active",
+            "plan": "pro"
+          },
+          {
+            "_id": 11,
+            "name": "Ola",
+            "email": "ola@example.org",
+            "status": "active"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "name": "Zed"
+        }
+      ],
+      "explanation": "Zed qualifies but has no email, so only `name` appears. Ola has no plan field and does not qualify."
+    }
+  ],
+  "tests": [
+    {
+      "data": {
+        "users": []
+      },
+      "expected": []
+    },
+    {
+      "data": {
+        "users": [
+          {
+            "_id": 1,
+            "name": "Bo",
+            "email": "bo@x.io",
+            "status": "Active",
+            "plan": "pro"
+          },
+          {
+            "_id": 2,
+            "name": "Cy",
+            "email": "cy@x.io",
+            "status": "active",
+            "plan": "PRO"
+          },
+          {
+            "_id": 3,
+            "name": "Di",
+            "email": "di@x.io",
+            "plan": "pro"
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "data": {
+        "users": [
+          {
+            "_id": 5,
+            "name": "Eve",
+            "email": "eve@x.io",
+            "status": "active",
+            "plan": "enterprise"
+          },
+          {
+            "_id": 4,
+            "name": "Ann",
+            "email": "ann@x.io",
+            "status": "active",
+            "plan": "pro"
+          },
+          {
+            "_id": 6,
+            "name": "Ben",
+            "email": "ben@x.io",
+            "status": "active",
+            "plan": "enterprise"
+          },
+          {
+            "_id": 7,
+            "name": "al",
+            "email": "al@x.io",
+            "status": "active",
+            "plan": "pro"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "name": "Ann",
+          "email": "ann@x.io"
+        },
+        {
+          "name": "Ben",
+          "email": "ben@x.io"
+        },
+        {
+          "name": "Eve",
+          "email": "eve@x.io"
+        },
+        {
+          "name": "al",
+          "email": "al@x.io"
+        }
+      ]
+    },
+    {
+      "data": {
+        "users": [
+          {
+            "_id": 1,
+            "name": "Kai",
+            "email": "kai@x.io",
+            "status": "active",
+            "plan": null
+          },
+          {
+            "_id": 2,
+            "name": "Lu",
+            "email": "lu@x.io",
+            "status": null,
+            "plan": "pro"
+          },
+          {
+            "_id": 3,
+            "name": "Mo",
+            "email": "mo@x.io",
+            "status": "active",
+            "plan": "pro",
+            "seats": 4
+          }
+        ]
+      },
+      "expected": [
+        {
+          "name": "Mo",
+          "email": "mo@x.io"
+        }
+      ]
+    },
+    {
+      "data": {
+        "users": [
+          {
+            "_id": 1,
+            "name": "user01",
+            "email": "u1@x.io",
+            "status": "active",
+            "plan": "pro"
+          },
+          {
+            "_id": 2,
+            "name": "user02",
+            "email": "u2@x.io",
+            "status": "active",
+            "plan": "enterprise"
+          },
+          {
+            "_id": 3,
+            "name": "user03",
+            "email": "u3@x.io",
+            "status": "closed",
+            "plan": "free"
+          },
+          {
+            "_id": 4,
+            "name": "user04",
+            "email": "u4@x.io",
+            "status": "active",
+            "plan": "pro"
+          },
+          {
+            "_id": 5,
+            "name": "user05",
+            "email": "u5@x.io",
+            "status": "active",
+            "plan": "enterprise"
+          },
+          {
+            "_id": 6,
+            "name": "user06",
+            "email": "u6@x.io",
+            "status": "closed",
+            "plan": "free"
+          },
+          {
+            "_id": 7,
+            "name": "user07",
+            "email": "u7@x.io",
+            "status": "active",
+            "plan": "pro"
+          },
+          {
+            "_id": 8,
+            "name": "user08",
+            "email": "u8@x.io",
+            "status": "active",
+            "plan": "enterprise"
+          },
+          {
+            "_id": 9,
+            "name": "user09",
+            "email": "u9@x.io",
+            "status": "closed",
+            "plan": "free"
+          },
+          {
+            "_id": 10,
+            "name": "user10",
+            "email": "u10@x.io",
+            "status": "active",
+            "plan": "pro"
+          },
+          {
+            "_id": 11,
+            "name": "user11",
+            "email": "u11@x.io",
+            "status": "active",
+            "plan": "enterprise"
+          },
+          {
+            "_id": 12,
+            "name": "user12",
+            "email": "u12@x.io",
+            "status": "closed",
+            "plan": "free"
+          },
+          {
+            "_id": 13,
+            "name": "user13",
+            "email": "u13@x.io",
+            "status": "active",
+            "plan": "pro"
+          },
+          {
+            "_id": 14,
+            "name": "user14",
+            "email": "u14@x.io",
+            "status": "active",
+            "plan": "enterprise"
+          },
+          {
+            "_id": 15,
+            "name": "user15",
+            "email": "u15@x.io",
+            "status": "closed",
+            "plan": "free"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "name": "user01",
+          "email": "u1@x.io"
+        },
+        {
+          "name": "user02",
+          "email": "u2@x.io"
+        },
+        {
+          "name": "user04",
+          "email": "u4@x.io"
+        },
+        {
+          "name": "user05",
+          "email": "u5@x.io"
+        },
+        {
+          "name": "user07",
+          "email": "u7@x.io"
+        },
+        {
+          "name": "user08",
+          "email": "u8@x.io"
+        },
+        {
+          "name": "user10",
+          "email": "u10@x.io"
+        },
+        {
+          "name": "user11",
+          "email": "u11@x.io"
+        },
+        {
+          "name": "user13",
+          "email": "u13@x.io"
+        },
+        {
+          "name": "user14",
+          "email": "u14@x.io"
+        }
+      ]
+    }
+  ],
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": null,
+    "original_id": null
+  },
+  "version": "1.0.0",
+  "skills": [
+    "MongoDB"
+  ],
+  "exercise_type": "mongodb",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

@@ -1,0 +1,1585 @@
+{
+  "id": "bk_worker_pool_scheduler",
+  "title": "Background Job Scheduler With a Worker Pool",
+  "kind": "function",
+  "statement": "A backend runs background jobs (emails, reports, imports) on a pool of `workers` worker threads numbered `0..workers-1`. Simulate the scheduler.\n\nEach job is `[id, arrival, duration, priority]` (integers except `id`). Time advances in integer steps; at each time `t` the scheduler:\n1. frees the workers whose job ends at `t`;\n2. adds the jobs (and retries, see below) that become ready at `t` to the waiting queue;\n3. while a worker is free and the queue is not empty, gives the **lowest-numbered free worker** the waiting job with the **highest priority**, then the earliest ready time, then the smallest id (byte order).\n\nA job runs for `duration` time units, but at most `timeout`: a job with `duration > timeout` is killed after `timeout` units. A killed job is retried **once**: it becomes ready again at the time it was killed, with the same priority and duration. A retry that is killed again is abandoned.\n\nReturn one line per execution, ordered by start time and then worker number: `\"<id>#<attempt> w<worker> <start>-<end> <done|timeout>\"`, followed by `\"makespan=<last end time>\"` (0 if there are no jobs) and `\"max_wait=<largest start - ready time>\"` over all executions (0 if none).",
+  "description": null,
+  "input_format": "workers, timeout: ints; jobs: list of [id, arrival, duration, priority]",
+  "output_format": "list of execution lines, then makespan and max_wait lines",
+  "constraints": "1 <= workers <= 100; 1 <= timeout <= 10^6; 0 <= len(jobs) <= 10^4; 0 <= arrival <= 10^9; 1 <= duration <= 10^6; |priority| <= 1000; ids are unique ASCII strings without spaces",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 40,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "concurrency",
+  "topics": [
+    "concurrency",
+    "heaps",
+    "queues"
+  ],
+  "signature": {
+    "function": "schedule_jobs",
+    "params": [
+      {
+        "name": "workers",
+        "type": "int"
+      },
+      {
+        "name": "timeout",
+        "type": "int"
+      },
+      {
+        "name": "jobs",
+        "type": "string[][]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        2,
+        100,
+        [
+          [
+            "mail",
+            "0",
+            "5",
+            "1"
+          ],
+          [
+            "report",
+            "0",
+            "20",
+            "5"
+          ],
+          [
+            "import",
+            "1",
+            "3",
+            "9"
+          ],
+          [
+            "thumb",
+            "2",
+            "4",
+            "1"
+          ]
+        ]
+      ],
+      "expected": [
+        "report#1 w0 0-20 done",
+        "mail#1 w1 0-5 done",
+        "import#1 w1 5-8 done",
+        "thumb#1 w1 8-12 done",
+        "makespan=20",
+        "max_wait=6"
+      ],
+      "explanation": "At 0 both workers start (report first: higher priority). import arrives at 1 but must wait until mail ends at 5; at 5 import (priority 9) goes before thumb. thumb starts at 8 after waiting 6 units."
+    },
+    {
+      "args": [
+        1,
+        10,
+        [
+          [
+            "big",
+            "0",
+            "25",
+            "0"
+          ],
+          [
+            "small",
+            "0",
+            "2",
+            "0"
+          ]
+        ]
+      ],
+      "expected": [
+        "big#1 w0 0-10 timeout",
+        "small#1 w0 10-12 done",
+        "big#2 w0 12-22 timeout",
+        "makespan=22",
+        "max_wait=10"
+      ],
+      "explanation": "big (id order beats small on the tie) is killed at 10 and becomes ready again at 10, but small has been waiting since 0, so it runs first. The retry of big is killed again at 22 and abandoned."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        3,
+        10,
+        []
+      ],
+      "expected": [
+        "makespan=0",
+        "max_wait=0"
+      ]
+    },
+    {
+      "args": [
+        1,
+        5,
+        [
+          [
+            "a",
+            "7",
+            "5",
+            "0"
+          ]
+        ]
+      ],
+      "expected": [
+        "a#1 w0 7-12 done",
+        "makespan=12",
+        "max_wait=0"
+      ]
+    },
+    {
+      "args": [
+        2,
+        1000000,
+        [
+          [
+            "x",
+            "1000000000",
+            "1000000",
+            "3"
+          ],
+          [
+            "y",
+            "1000000000",
+            "1",
+            "3"
+          ],
+          [
+            "z",
+            "1000000000",
+            "1",
+            "4"
+          ]
+        ]
+      ],
+      "expected": [
+        "z#1 w0 1000000000-1000000001 done",
+        "x#1 w1 1000000000-1001000000 done",
+        "y#1 w0 1000000001-1000000002 done",
+        "makespan=1001000000",
+        "max_wait=1"
+      ]
+    },
+    {
+      "args": [
+        3,
+        4,
+        [
+          [
+            "a",
+            "0",
+            "4",
+            "0"
+          ],
+          [
+            "b",
+            "0",
+            "5",
+            "0"
+          ],
+          [
+            "c",
+            "0",
+            "9",
+            "0"
+          ],
+          [
+            "d",
+            "4",
+            "1",
+            "0"
+          ],
+          [
+            "e",
+            "4",
+            "1",
+            "-1"
+          ]
+        ]
+      ],
+      "expected": [
+        "a#1 w0 0-4 done",
+        "b#1 w1 0-4 timeout",
+        "c#1 w2 0-4 timeout",
+        "b#2 w0 4-8 timeout",
+        "c#2 w1 4-8 timeout",
+        "d#1 w2 4-5 done",
+        "e#1 w2 5-6 done",
+        "makespan=8",
+        "max_wait=1"
+      ]
+    },
+    {
+      "args": [
+        2,
+        50,
+        [
+          [
+            "p00",
+            "0",
+            "3",
+            "0"
+          ],
+          [
+            "p01",
+            "0",
+            "4",
+            "1"
+          ],
+          [
+            "p02",
+            "0",
+            "5",
+            "2"
+          ],
+          [
+            "p03",
+            "0",
+            "6",
+            "0"
+          ],
+          [
+            "p04",
+            "1",
+            "7",
+            "1"
+          ],
+          [
+            "p05",
+            "1",
+            "3",
+            "2"
+          ],
+          [
+            "p06",
+            "1",
+            "4",
+            "0"
+          ],
+          [
+            "p07",
+            "1",
+            "5",
+            "1"
+          ],
+          [
+            "p08",
+            "2",
+            "6",
+            "2"
+          ],
+          [
+            "p09",
+            "2",
+            "7",
+            "0"
+          ],
+          [
+            "p10",
+            "2",
+            "3",
+            "1"
+          ],
+          [
+            "p11",
+            "2",
+            "4",
+            "2"
+          ],
+          [
+            "p12",
+            "3",
+            "5",
+            "0"
+          ],
+          [
+            "p13",
+            "3",
+            "6",
+            "1"
+          ],
+          [
+            "p14",
+            "3",
+            "7",
+            "2"
+          ],
+          [
+            "p15",
+            "3",
+            "3",
+            "0"
+          ],
+          [
+            "p16",
+            "4",
+            "4",
+            "1"
+          ],
+          [
+            "p17",
+            "4",
+            "5",
+            "2"
+          ],
+          [
+            "p18",
+            "4",
+            "6",
+            "0"
+          ],
+          [
+            "p19",
+            "4",
+            "7",
+            "1"
+          ],
+          [
+            "p20",
+            "5",
+            "3",
+            "2"
+          ],
+          [
+            "p21",
+            "5",
+            "4",
+            "0"
+          ],
+          [
+            "p22",
+            "5",
+            "5",
+            "1"
+          ],
+          [
+            "p23",
+            "5",
+            "6",
+            "2"
+          ]
+        ]
+      ],
+      "expected": [
+        "p02#1 w0 0-5 done",
+        "p01#1 w1 0-4 done",
+        "p05#1 w1 4-7 done",
+        "p08#1 w0 5-11 done",
+        "p11#1 w1 7-11 done",
+        "p14#1 w0 11-18 done",
+        "p17#1 w1 11-16 done",
+        "p20#1 w1 16-19 done",
+        "p23#1 w0 18-24 done",
+        "p04#1 w1 19-26 done",
+        "p07#1 w0 24-29 done",
+        "p10#1 w1 26-29 done",
+        "p13#1 w0 29-35 done",
+        "p16#1 w1 29-33 done",
+        "p19#1 w1 33-40 done",
+        "p22#1 w0 35-40 done",
+        "p00#1 w0 40-43 done",
+        "p03#1 w1 40-46 done",
+        "p06#1 w0 43-47 done",
+        "p09#1 w1 46-53 done",
+        "p12#1 w0 47-52 done",
+        "p15#1 w0 52-55 done",
+        "p18#1 w1 53-59 done",
+        "p21#1 w0 55-59 done",
+        "makespan=59",
+        "max_wait=50"
+      ]
+    },
+    {
+      "args": [
+        1,
+        3,
+        [
+          [
+            "B",
+            "0",
+            "3",
+            "0"
+          ],
+          [
+            "A",
+            "0",
+            "3",
+            "0"
+          ],
+          [
+            "a",
+            "0",
+            "4",
+            "0"
+          ],
+          [
+            "_",
+            "0",
+            "1",
+            "-5"
+          ]
+        ]
+      ],
+      "expected": [
+        "A#1 w0 0-3 done",
+        "B#1 w0 3-6 done",
+        "a#1 w0 6-9 timeout",
+        "a#2 w0 9-12 timeout",
+        "_#1 w0 12-13 done",
+        "makespan=13",
+        "max_wait=12"
+      ]
+    },
+    {
+      "args": [
+        4,
+        30,
+        [
+          [
+            "j000",
+            "0",
+            "1",
+            "-2"
+          ],
+          [
+            "j001",
+            "37",
+            "14",
+            "0"
+          ],
+          [
+            "j002",
+            "74",
+            "27",
+            "2"
+          ],
+          [
+            "j003",
+            "111",
+            "40",
+            "-1"
+          ],
+          [
+            "j004",
+            "148",
+            "8",
+            "1"
+          ],
+          [
+            "j005",
+            "185",
+            "21",
+            "-2"
+          ],
+          [
+            "j006",
+            "22",
+            "34",
+            "0"
+          ],
+          [
+            "j007",
+            "59",
+            "2",
+            "2"
+          ],
+          [
+            "j008",
+            "96",
+            "15",
+            "-1"
+          ],
+          [
+            "j009",
+            "133",
+            "28",
+            "1"
+          ],
+          [
+            "j010",
+            "170",
+            "41",
+            "-2"
+          ],
+          [
+            "j011",
+            "7",
+            "9",
+            "0"
+          ],
+          [
+            "j012",
+            "44",
+            "22",
+            "2"
+          ],
+          [
+            "j013",
+            "81",
+            "35",
+            "-1"
+          ],
+          [
+            "j014",
+            "118",
+            "3",
+            "1"
+          ],
+          [
+            "j015",
+            "155",
+            "16",
+            "-2"
+          ],
+          [
+            "j016",
+            "192",
+            "29",
+            "0"
+          ],
+          [
+            "j017",
+            "29",
+            "42",
+            "2"
+          ],
+          [
+            "j018",
+            "66",
+            "10",
+            "-1"
+          ],
+          [
+            "j019",
+            "103",
+            "23",
+            "1"
+          ],
+          [
+            "j020",
+            "140",
+            "36",
+            "-2"
+          ],
+          [
+            "j021",
+            "177",
+            "4",
+            "0"
+          ],
+          [
+            "j022",
+            "14",
+            "17",
+            "2"
+          ],
+          [
+            "j023",
+            "51",
+            "30",
+            "-1"
+          ],
+          [
+            "j024",
+            "88",
+            "43",
+            "1"
+          ],
+          [
+            "j025",
+            "125",
+            "11",
+            "-2"
+          ],
+          [
+            "j026",
+            "162",
+            "24",
+            "0"
+          ],
+          [
+            "j027",
+            "199",
+            "37",
+            "2"
+          ],
+          [
+            "j028",
+            "36",
+            "5",
+            "-1"
+          ],
+          [
+            "j029",
+            "73",
+            "18",
+            "1"
+          ],
+          [
+            "j030",
+            "110",
+            "31",
+            "-2"
+          ],
+          [
+            "j031",
+            "147",
+            "44",
+            "0"
+          ],
+          [
+            "j032",
+            "184",
+            "12",
+            "2"
+          ],
+          [
+            "j033",
+            "21",
+            "25",
+            "-1"
+          ],
+          [
+            "j034",
+            "58",
+            "38",
+            "1"
+          ],
+          [
+            "j035",
+            "95",
+            "6",
+            "-2"
+          ],
+          [
+            "j036",
+            "132",
+            "19",
+            "0"
+          ],
+          [
+            "j037",
+            "169",
+            "32",
+            "2"
+          ],
+          [
+            "j038",
+            "6",
+            "45",
+            "-1"
+          ],
+          [
+            "j039",
+            "43",
+            "13",
+            "1"
+          ],
+          [
+            "j040",
+            "80",
+            "26",
+            "-2"
+          ],
+          [
+            "j041",
+            "117",
+            "39",
+            "0"
+          ],
+          [
+            "j042",
+            "154",
+            "7",
+            "2"
+          ],
+          [
+            "j043",
+            "191",
+            "20",
+            "-1"
+          ],
+          [
+            "j044",
+            "28",
+            "33",
+            "1"
+          ],
+          [
+            "j045",
+            "65",
+            "1",
+            "-2"
+          ],
+          [
+            "j046",
+            "102",
+            "14",
+            "0"
+          ],
+          [
+            "j047",
+            "139",
+            "27",
+            "2"
+          ],
+          [
+            "j048",
+            "176",
+            "40",
+            "-1"
+          ],
+          [
+            "j049",
+            "13",
+            "8",
+            "1"
+          ],
+          [
+            "j050",
+            "50",
+            "21",
+            "-2"
+          ],
+          [
+            "j051",
+            "87",
+            "34",
+            "0"
+          ],
+          [
+            "j052",
+            "124",
+            "2",
+            "2"
+          ],
+          [
+            "j053",
+            "161",
+            "15",
+            "-1"
+          ],
+          [
+            "j054",
+            "198",
+            "28",
+            "1"
+          ],
+          [
+            "j055",
+            "35",
+            "41",
+            "-2"
+          ],
+          [
+            "j056",
+            "72",
+            "9",
+            "0"
+          ],
+          [
+            "j057",
+            "109",
+            "22",
+            "2"
+          ],
+          [
+            "j058",
+            "146",
+            "35",
+            "-1"
+          ],
+          [
+            "j059",
+            "183",
+            "3",
+            "1"
+          ],
+          [
+            "j060",
+            "20",
+            "16",
+            "-2"
+          ],
+          [
+            "j061",
+            "57",
+            "29",
+            "0"
+          ],
+          [
+            "j062",
+            "94",
+            "42",
+            "2"
+          ],
+          [
+            "j063",
+            "131",
+            "10",
+            "-1"
+          ],
+          [
+            "j064",
+            "168",
+            "23",
+            "1"
+          ],
+          [
+            "j065",
+            "5",
+            "36",
+            "-2"
+          ],
+          [
+            "j066",
+            "42",
+            "4",
+            "0"
+          ],
+          [
+            "j067",
+            "79",
+            "17",
+            "2"
+          ],
+          [
+            "j068",
+            "116",
+            "30",
+            "-1"
+          ],
+          [
+            "j069",
+            "153",
+            "43",
+            "1"
+          ],
+          [
+            "j070",
+            "190",
+            "11",
+            "-2"
+          ],
+          [
+            "j071",
+            "27",
+            "24",
+            "0"
+          ],
+          [
+            "j072",
+            "64",
+            "37",
+            "2"
+          ],
+          [
+            "j073",
+            "101",
+            "5",
+            "-1"
+          ],
+          [
+            "j074",
+            "138",
+            "18",
+            "1"
+          ],
+          [
+            "j075",
+            "175",
+            "31",
+            "-2"
+          ],
+          [
+            "j076",
+            "12",
+            "44",
+            "0"
+          ],
+          [
+            "j077",
+            "49",
+            "12",
+            "2"
+          ],
+          [
+            "j078",
+            "86",
+            "25",
+            "-1"
+          ],
+          [
+            "j079",
+            "123",
+            "38",
+            "1"
+          ],
+          [
+            "j080",
+            "160",
+            "6",
+            "-2"
+          ],
+          [
+            "j081",
+            "197",
+            "19",
+            "0"
+          ],
+          [
+            "j082",
+            "34",
+            "32",
+            "2"
+          ],
+          [
+            "j083",
+            "71",
+            "45",
+            "-1"
+          ],
+          [
+            "j084",
+            "108",
+            "13",
+            "1"
+          ],
+          [
+            "j085",
+            "145",
+            "26",
+            "-2"
+          ],
+          [
+            "j086",
+            "182",
+            "39",
+            "0"
+          ],
+          [
+            "j087",
+            "19",
+            "7",
+            "2"
+          ],
+          [
+            "j088",
+            "56",
+            "20",
+            "-1"
+          ],
+          [
+            "j089",
+            "93",
+            "33",
+            "1"
+          ],
+          [
+            "j090",
+            "130",
+            "1",
+            "-2"
+          ],
+          [
+            "j091",
+            "167",
+            "14",
+            "0"
+          ],
+          [
+            "j092",
+            "4",
+            "27",
+            "2"
+          ],
+          [
+            "j093",
+            "41",
+            "40",
+            "-1"
+          ],
+          [
+            "j094",
+            "78",
+            "8",
+            "1"
+          ],
+          [
+            "j095",
+            "115",
+            "21",
+            "-2"
+          ],
+          [
+            "j096",
+            "152",
+            "34",
+            "0"
+          ],
+          [
+            "j097",
+            "189",
+            "2",
+            "2"
+          ],
+          [
+            "j098",
+            "26",
+            "15",
+            "-1"
+          ],
+          [
+            "j099",
+            "63",
+            "28",
+            "1"
+          ],
+          [
+            "j100",
+            "100",
+            "41",
+            "-2"
+          ],
+          [
+            "j101",
+            "137",
+            "9",
+            "0"
+          ],
+          [
+            "j102",
+            "174",
+            "22",
+            "2"
+          ],
+          [
+            "j103",
+            "11",
+            "35",
+            "-1"
+          ],
+          [
+            "j104",
+            "48",
+            "3",
+            "1"
+          ],
+          [
+            "j105",
+            "85",
+            "16",
+            "-2"
+          ],
+          [
+            "j106",
+            "122",
+            "29",
+            "0"
+          ],
+          [
+            "j107",
+            "159",
+            "42",
+            "2"
+          ],
+          [
+            "j108",
+            "196",
+            "10",
+            "-1"
+          ],
+          [
+            "j109",
+            "33",
+            "23",
+            "1"
+          ],
+          [
+            "j110",
+            "70",
+            "36",
+            "-2"
+          ],
+          [
+            "j111",
+            "107",
+            "4",
+            "0"
+          ],
+          [
+            "j112",
+            "144",
+            "17",
+            "2"
+          ],
+          [
+            "j113",
+            "181",
+            "30",
+            "-1"
+          ],
+          [
+            "j114",
+            "18",
+            "43",
+            "1"
+          ],
+          [
+            "j115",
+            "55",
+            "11",
+            "-2"
+          ],
+          [
+            "j116",
+            "92",
+            "24",
+            "0"
+          ],
+          [
+            "j117",
+            "129",
+            "37",
+            "2"
+          ],
+          [
+            "j118",
+            "166",
+            "5",
+            "-1"
+          ],
+          [
+            "j119",
+            "3",
+            "18",
+            "1"
+          ],
+          [
+            "j120",
+            "40",
+            "31",
+            "-2"
+          ],
+          [
+            "j121",
+            "77",
+            "44",
+            "0"
+          ],
+          [
+            "j122",
+            "114",
+            "12",
+            "2"
+          ],
+          [
+            "j123",
+            "151",
+            "25",
+            "-1"
+          ],
+          [
+            "j124",
+            "188",
+            "38",
+            "1"
+          ],
+          [
+            "j125",
+            "25",
+            "6",
+            "-2"
+          ],
+          [
+            "j126",
+            "62",
+            "19",
+            "0"
+          ],
+          [
+            "j127",
+            "99",
+            "32",
+            "2"
+          ],
+          [
+            "j128",
+            "136",
+            "45",
+            "-1"
+          ],
+          [
+            "j129",
+            "173",
+            "13",
+            "1"
+          ],
+          [
+            "j130",
+            "10",
+            "26",
+            "-2"
+          ],
+          [
+            "j131",
+            "47",
+            "39",
+            "0"
+          ],
+          [
+            "j132",
+            "84",
+            "7",
+            "2"
+          ],
+          [
+            "j133",
+            "121",
+            "20",
+            "-1"
+          ],
+          [
+            "j134",
+            "158",
+            "33",
+            "1"
+          ],
+          [
+            "j135",
+            "195",
+            "1",
+            "-2"
+          ],
+          [
+            "j136",
+            "32",
+            "14",
+            "0"
+          ],
+          [
+            "j137",
+            "69",
+            "27",
+            "2"
+          ],
+          [
+            "j138",
+            "106",
+            "40",
+            "-1"
+          ],
+          [
+            "j139",
+            "143",
+            "8",
+            "1"
+          ],
+          [
+            "j140",
+            "180",
+            "21",
+            "-2"
+          ],
+          [
+            "j141",
+            "17",
+            "34",
+            "0"
+          ],
+          [
+            "j142",
+            "54",
+            "2",
+            "2"
+          ],
+          [
+            "j143",
+            "91",
+            "15",
+            "-1"
+          ],
+          [
+            "j144",
+            "128",
+            "28",
+            "1"
+          ],
+          [
+            "j145",
+            "165",
+            "41",
+            "-2"
+          ],
+          [
+            "j146",
+            "2",
+            "9",
+            "0"
+          ],
+          [
+            "j147",
+            "39",
+            "22",
+            "2"
+          ],
+          [
+            "j148",
+            "76",
+            "35",
+            "-1"
+          ],
+          [
+            "j149",
+            "113",
+            "3",
+            "1"
+          ]
+        ]
+      ],
+      "expected": [
+        "j000#1 w0 0-1 done",
+        "j146#1 w0 2-11 done",
+        "j119#1 w1 3-21 done",
+        "j092#1 w2 4-31 done",
+        "j065#1 w3 5-35 timeout",
+        "j011#1 w0 11-20 done",
+        "j022#1 w0 20-37 done",
+        "j087#1 w1 21-28 done",
+        "j049#1 w1 28-36 done",
+        "j017#1 w2 31-61 timeout",
+        "j082#1 w3 35-65 timeout",
+        "j114#1 w1 36-66 timeout",
+        "j044#1 w0 37-67 timeout",
+        "j147#1 w2 61-83 done",
+        "j012#1 w3 65-87 done",
+        "j077#1 w1 66-78 done",
+        "j142#1 w0 67-69 done",
+        "j007#1 w0 69-71 done",
+        "j017#2 w0 71-101 timeout",
+        "j072#1 w1 78-108 timeout",
+        "j082#2 w2 83-113 timeout",
+        "j137#1 w3 87-114 done",
+        "j002#1 w0 101-128 done",
+        "j067#1 w1 108-125 done",
+        "j132#1 w2 113-120 done",
+        "j062#1 w3 114-144 timeout",
+        "j127#1 w2 120-150 timeout",
+        "j072#2 w1 125-155 timeout",
+        "j057#1 w0 128-150 done",
+        "j122#1 w3 144-156 done",
+        "j052#1 w0 150-152 done",
+        "j117#1 w2 150-180 timeout",
+        "j047#1 w0 152-179 done",
+        "j062#2 w1 155-185 timeout",
+        "j112#1 w3 156-173 done",
+        "j127#2 w3 173-203 timeout",
+        "j042#1 w0 179-186 done",
+        "j107#1 w2 180-210 timeout",
+        "j037#1 w1 185-215 timeout",
+        "j102#1 w0 186-208 done",
+        "j117#2 w3 203-233 timeout",
+        "j032#1 w0 208-220 done",
+        "j097#1 w2 210-212 done",
+        "j027#1 w2 212-242 timeout",
+        "j107#2 w1 215-245 timeout",
+        "j037#2 w0 220-250 timeout",
+        "j109#1 w3 233-256 done",
+        "j027#2 w2 242-272 timeout",
+        "j039#1 w1 245-258 done",
+        "j104#1 w0 250-253 done",
+        "j034#1 w0 253-283 timeout",
+        "j099#1 w3 256-284 done",
+        "j114#2 w1 258-288 timeout",
+        "j044#2 w2 272-302 timeout",
+        "j029#1 w0 283-301 done",
+        "j094#1 w3 284-292 done",
+        "j024#1 w1 288-318 timeout",
+        "j089#1 w3 292-322 timeout",
+        "j019#1 w0 301-324 done",
+        "j084#1 w2 302-315 done",
+        "j149#1 w2 315-318 done",
+        "j014#1 w1 318-321 done",
+        "j079#1 w2 318-348 timeout",
+        "j144#1 w1 321-349 done",
+        "j009#1 w3 322-350 done",
+        "j074#1 w0 324-342 done",
+        "j139#1 w0 342-350 done",
+        "j004#1 w2 348-356 done",
+        "j069#1 w1 349-379 timeout",
+        "j134#1 w0 350-380 timeout",
+        "j064#1 w3 350-373 done",
+        "j129#1 w2 356-369 done",
+        "j059#1 w2 369-372 done",
+        "j124#1 w2 372-402 timeout",
+        "j054#1 w3 373-401 done",
+        "j034#2 w1 379-409 timeout",
+        "j024#2 w0 380-410 timeout",
+        "j089#2 w3 401-431 timeout",
+        "j079#2 w2 402-432 timeout",
+        "j069#2 w1 409-439 timeout",
+        "j134#2 w0 410-440 timeout",
+        "j124#2 w3 431-461 timeout",
+        "j076#1 w2 432-462 timeout",
+        "j141#1 w1 439-469 timeout",
+        "j006#1 w0 440-470 timeout",
+        "j071#1 w3 461-485 done",
+        "j136#1 w2 462-476 done",
+        "j001#1 w1 469-483 done",
+        "j066#1 w0 470-474 done",
+        "j131#1 w0 474-504 timeout",
+        "j061#1 w2 476-505 done",
+        "j126#1 w1 483-502 done",
+        "j056#1 w3 485-494 done",
+        "j121#1 w3 494-524 timeout",
+        "j051#1 w1 502-532 timeout",
+        "j116#1 w0 504-528 done",
+        "j046#1 w2 505-519 done",
+        "j111#1 w2 519-523 done",
+        "j041#1 w2 523-553 timeout",
+        "j106#1 w3 524-553 done",
+        "j036#1 w0 528-547 done",
+        "j101#1 w1 532-541 done",
+        "j031#1 w1 541-571 timeout",
+        "j096#1 w0 547-577 timeout",
+        "j026#1 w2 553-577 done",
+        "j091#1 w3 553-567 done",
+        "j021#1 w3 567-571 done",
+        "j086#1 w1 571-601 timeout",
+        "j016#1 w3 571-600 done",
+        "j081#1 w0 577-596 done",
+        "j076#2 w2 577-607 timeout",
+        "j141#2 w0 596-626 timeout",
+        "j006#2 w3 600-630 timeout",
+        "j131#2 w1 601-631 timeout",
+        "j121#2 w2 607-637 timeout",
+        "j051#2 w0 626-656 timeout",
+        "j041#2 w3 630-660 timeout",
+        "j031#2 w1 631-661 timeout",
+        "j096#2 w2 637-667 timeout",
+        "j086#2 w0 656-686 timeout",
+        "j038#1 w3 660-690 timeout",
+        "j103#1 w1 661-691 timeout",
+        "j033#1 w2 667-692 done",
+        "j098#1 w0 686-701 done",
+        "j028#1 w3 690-695 done",
+        "j093#1 w1 691-721 timeout",
+        "j023#1 w2 692-722 done",
+        "j088#1 w3 695-715 done",
+        "j018#1 w0 701-711 done",
+        "j083#1 w0 711-741 timeout",
+        "j148#1 w3 715-745 timeout",
+        "j013#1 w1 721-751 timeout",
+        "j078#1 w2 722-747 done",
+        "j143#1 w0 741-756 done",
+        "j008#1 w3 745-760 done",
+        "j073#1 w2 747-752 done",
+        "j138#1 w1 751-781 timeout",
+        "j003#1 w2 752-782 timeout",
+        "j068#1 w0 756-786 done",
+        "j133#1 w3 760-780 done",
+        "j063#1 w3 780-790 done",
+        "j128#1 w1 781-811 timeout",
+        "j058#1 w2 782-812 timeout",
+        "j123#1 w0 786-811 done",
+        "j053#1 w3 790-805 done",
+        "j118#1 w3 805-810 done",
+        "j048#1 w3 810-840 timeout",
+        "j113#1 w0 811-841 done",
+        "j043#1 w1 811-831 done",
+        "j108#1 w2 812-822 done",
+        "j038#2 w2 822-852 timeout",
+        "j103#2 w1 831-861 timeout",
+        "j093#2 w3 840-870 timeout",
+        "j083#2 w0 841-871 timeout",
+        "j148#2 w2 852-882 timeout",
+        "j013#2 w1 861-891 timeout",
+        "j138#2 w3 870-900 timeout",
+        "j003#2 w0 871-901 timeout",
+        "j128#2 w2 882-912 timeout",
+        "j058#2 w1 891-921 timeout",
+        "j048#2 w3 900-930 timeout",
+        "j130#1 w0 901-927 done",
+        "j060#1 w2 912-928 done",
+        "j125#1 w1 921-927 done",
+        "j055#1 w0 927-957 timeout",
+        "j065#2 w1 927-957 timeout",
+        "j120#1 w2 928-958 timeout",
+        "j050#1 w3 930-951 done",
+        "j115#1 w3 951-962 done",
+        "j045#1 w0 957-958 done",
+        "j110#1 w1 957-987 timeout",
+        "j040#1 w0 958-984 done",
+        "j105#1 w2 958-974 done",
+        "j035#1 w3 962-968 done",
+        "j100#1 w3 968-998 timeout",
+        "j030#1 w2 974-1004 timeout",
+        "j095#1 w0 984-1005 done",
+        "j025#1 w1 987-998 done",
+        "j090#1 w1 998-999 done",
+        "j020#1 w3 998-1028 timeout",
+        "j085#1 w1 999-1025 done",
+        "j015#1 w2 1004-1020 done",
+        "j080#1 w0 1005-1011 done",
+        "j145#1 w0 1011-1041 timeout",
+        "j010#1 w2 1020-1050 timeout",
+        "j075#1 w1 1025-1055 timeout",
+        "j140#1 w3 1028-1049 done",
+        "j005#1 w0 1041-1062 done",
+        "j070#1 w3 1049-1060 done",
+        "j135#1 w2 1050-1051 done",
+        "j055#2 w2 1051-1081 timeout",
+        "j120#2 w1 1055-1085 timeout",
+        "j110#2 w3 1060-1090 timeout",
+        "j100#2 w0 1062-1092 timeout",
+        "j030#2 w2 1081-1111 timeout",
+        "j020#2 w1 1085-1115 timeout",
+        "j145#2 w3 1090-1120 timeout",
+        "j010#2 w0 1092-1122 timeout",
+        "j075#2 w2 1111-1141 timeout",
+        "makespan=1141",
+        "max_wait=896"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O((n + w) log n)",
+  "reference_space_complexity": "O(n + w)",
+  "optimal_approach": "Run a discrete-event simulation over the distinct event times: a heap of running jobs keyed by end time, a heap of free worker ids, a heap of pending arrivals/retries keyed by ready time and a ready queue ordered by (-priority, ready time, id). At each event time free workers, admit ready jobs, then dispatch while both a worker and a job are available. Jump directly to the next end or ready time instead of stepping one unit at a time.",
+  "common_mistakes": [
+    "Dispatching before freeing the workers that finish at the same time.",
+    "Stepping time one unit at a time (too slow for arrivals up to 10^9).",
+    "Retrying a job more than once, or retrying at its arrival time instead of its kill time.",
+    "Using the original arrival instead of the retry ready time for the tie-break and the wait.",
+    "Giving the job to an arbitrary free worker instead of the lowest-numbered one."
+  ],
+  "hints": [],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "bk_worker_pool_scheduler"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Algorithms",
+    "Data Structures"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

@@ -1,0 +1,140 @@
+{
+  "id": "he_humaneval_124_valid_date",
+  "title": "Validate a Date String",
+  "kind": "function",
+  "supersedes": ["he_humaneval_124_valid_date"],
+  "statement": "Return true if the string `date` is a valid date, otherwise false. A date is valid when all of these hold:\n\n1. It has the exact format `mm-dd-yyyy`: two digits, a hyphen, two digits, a hyphen, four digits (no spaces or other characters).\n2. The month is between 1 and 12.\n3. The day is at least 1 and at most 31 for months 1, 3, 5, 7, 8, 10, 12; at most 30 for months 4, 6, 9, 11; and at most 29 for month 2 (leap years are not checked).\n\nAn empty string is invalid.",
+  "input_format": "date: string",
+  "output_format": "bool",
+  "constraints": "0 <= len(date) <= 100; printable ASCII",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 10,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "input_validation",
+  "topics": ["input_validation", "strings"],
+  "signature": {
+    "function": "valid_date",
+    "params": [
+      {
+        "name": "date",
+        "type": "string"
+      }
+    ],
+    "returns": "bool"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": ["03-11-2000"],
+      "expected": true,
+      "explanation": "Month 3 has 31 days and 11 is within range; the format is mm-dd-yyyy."
+    },
+    {
+      "args": ["15-01-2012"],
+      "expected": false,
+      "explanation": "There is no month 15."
+    }
+  ],
+  "tests": [
+    {
+      "args": ["04-0-2040"],
+      "expected": false
+    },
+    {
+      "args": ["06-04-2020"],
+      "expected": true
+    },
+    {
+      "args": ["01-01-2007"],
+      "expected": true
+    },
+    {
+      "args": ["03-32-2011"],
+      "expected": false
+    },
+    {
+      "args": [""],
+      "expected": false
+    },
+    {
+      "args": ["04-31-3000"],
+      "expected": false
+    },
+    {
+      "args": ["06-06-2005"],
+      "expected": true
+    },
+    {
+      "args": ["21-31-2000"],
+      "expected": false
+    },
+    {
+      "args": ["04-12-2003"],
+      "expected": true
+    },
+    {
+      "args": ["04122003"],
+      "expected": false
+    },
+    {
+      "args": ["06/04/2020"],
+      "expected": false
+    },
+    {
+      "args": ["01-31-2020"],
+      "expected": true
+    },
+    {
+      "args": ["12-30-1999"],
+      "expected": true
+    },
+    {
+      "args": ["02-29-2021"],
+      "expected": true
+    },
+    {
+      "args": ["02-30-2020"],
+      "expected": false
+    },
+    {
+      "args": ["00-10-2020"],
+      "expected": false
+    },
+    {
+      "args": ["11-31-2020"],
+      "expected": false
+    },
+    {
+      "args": ["4-12-2003"],
+      "expected": false
+    },
+    {
+      "args": ["ab-cd-efgh"],
+      "expected": false
+    },
+    {
+      "args": ["01-00-2020"],
+      "expected": false
+    }
+  ],
+  "reference_time_complexity": "O(1)",
+  "reference_space_complexity": "O(1)",
+  "optimal_approach": "First check the shape: length 10, hyphens at positions 2 and 5, and digits everywhere else. Then parse month and day, reject months outside 1-12, and compare the day against a per-month maximum (31, 30 or 29). Every step is constant time.",
+  "common_mistakes": ["Writing `month in A and day < 1 or day > 31` without parentheses, which applies the wrong limit to other months", "Rejecting day 30 or 31 for every month because of operator-precedence bugs in chained conditions", "Accepting single-digit fields such as '4-12-2003' or other separators such as '/'", "Letting a non-numeric field throw an exception instead of returning false", "Allowing day 0 or month 0"],
+  "source": {
+    "id": "openai_humaneval",
+    "url": "https://huggingface.co/datasets/openai/openai_humaneval",
+    "attribution": "Adapted from OpenAI HumanEval (MIT License, https://github.com/openai/human-eval).",
+    "original_id": "he_humaneval_124_valid_date",
+    "license_url": "https://github.com/openai/human-eval/blob/master/LICENSE"
+  },
+  "version": "2.1.1",
+  "skills": ["Algorithms"],
+  "exercise_type": "practical",
+  "content_type": "external",
+  "collected_on": "2026-12-01"
+}

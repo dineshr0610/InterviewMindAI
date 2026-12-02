@@ -1,0 +1,95 @@
+{
+  "id": "dv_sh_probe_health",
+  "title": "Service Health Report From Probe Results",
+  "kind": "stdio",
+  "statement": "A health-checker appends one line per probe to a log, but lines from different checker threads arrive out of order. Write a script that turns the log into a per-service health summary (text processing only; nothing is probed).\n\nThe first input line is `<slow_ms>`, an integer latency threshold. Every following line should be `<epoch> <service> <instance> <result> <latency_ms>`. A line is valid only if it has exactly five whitespace-separated fields, `<epoch>` and `<latency_ms>` consist only of ASCII digits, and `<result>` is `ok`, `fail` or `timeout`. Invalid lines are ignored.\n\nFor every `(service, instance)` only its **latest** probe counts: the one with the largest epoch; if several share the largest epoch, the one appearing last in the input wins. The instance state is then `fail` or `timeout` (copied from the result), `slow` if the result is `ok` and `latency_ms > slow_ms`, otherwise `healthy`.\n\nPer service, the *up* count is the number of instances that are `healthy` or `slow`. The status is `DOWN` if up is 0, `UP` if every instance is `healthy`, otherwise `DEGRADED`.\n\nPrint one line per service: `<service> <STATUS> <up>/<total> <problems>` where `<problems>` lists every instance that is not `healthy` as `<instance>(<state>)`, ordered by instance name, joined by commas, or `-` if there are none. Order services `DOWN` first, then `DEGRADED`, then `UP`, and by service name within a status. Names are compared as byte strings. Print nothing if there is no valid probe.",
+  "input_format": "Line 1: `<slow_ms>`. Then probe lines `<epoch> <service> <instance> <result> <latency_ms>` in any order.",
+  "output_format": "One summary line per service in the required order.",
+  "constraints": "At most 10^5 probe lines; epochs and latencies fit in 32-bit signed integers; names contain no whitespace or parentheses.",
+  "difficulty": "easy",
+  "interview_level": "intermediate",
+  "estimated_minutes": 20,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "log_processing",
+  "topics": [
+    "log_processing",
+    "automation_scripting",
+    "hashing",
+    "sorting"
+  ],
+  "languages": [
+    "bash"
+  ],
+  "comparison": {
+    "mode": "text"
+  },
+  "examples": [
+    {
+      "stdin": "250\n100 api api-1 ok 40\n100 api api-2 ok 30\n130 api api-2 timeout 5000\n90 api api-2 ok 20\n120 db db-1 fail 0\n110 db db-1 ok 15\n125 web web-1 ok 300\n125 web web-2 ok 100\n",
+      "expected": "db DOWN 0/1 db-1(fail)\napi DEGRADED 1/2 api-2(timeout)\nweb DEGRADED 2/2 web-1(slow)\n",
+      "explanation": "api-2's latest probe (130) timed out, so api is DEGRADED. db-1 last failed: DOWN. web-1 is ok but slower than 250 ms, so web is DEGRADED with 2/2 up."
+    },
+    {
+      "stdin": "100\n5 cache c1 ok 10\n5 cache c2 ok 99\n",
+      "expected": "cache UP 2/2 -\n",
+      "explanation": "Both cache instances are healthy, so the service is UP with no problems."
+    }
+  ],
+  "tests": [
+    {
+      "stdin": "100\n",
+      "expected": ""
+    },
+    {
+      "stdin": "100\n1 a x ok 1 extra\n2 a x okay 1\n3 a x ok -1\nx a x ok 1\n4 a x fail\n",
+      "expected": ""
+    },
+    {
+      "stdin": "100\n10 s i1 fail 0\n10 s i1 ok 5\n10 s i2 ok 5\n10 s i2 timeout 0\n",
+      "expected": "s DEGRADED 1/2 i2(timeout)\n"
+    },
+    {
+      "stdin": "50\n1 b b2 ok 51\n1 b b10 ok 50\n1 b b1 ok 49\n1 a a1 timeout 9\n1 c c1 ok 0\n",
+      "expected": "a DOWN 0/1 a1(timeout)\nb DEGRADED 3/3 b2(slow)\nc UP 1/1 -\n"
+    },
+    {
+      "stdin": "10\n7 z z1 fail 1\n7 y y1 timeout 1\n7 x x1 ok 100\n7 w w1 ok 10\n",
+      "expected": "y DOWN 0/1 y1(timeout)\nz DOWN 0/1 z1(fail)\nx DEGRADED 1/1 x1(slow)\nw UP 1/1 -\n"
+    },
+    {
+      "stdin": "0\n2147483647 svc i1 ok 0\n2147483646 svc i1 fail 0\n1 svc i2 ok 1\n",
+      "expected": "svc DEGRADED 2/2 i2(slow)\n"
+    },
+    {
+      "stdin": "1000\n3 api api-3 ok 10\n1 api api-3 fail 10\n2 api api-1 fail 10\n4 api api-1 ok 1000\n4 api api-2 ok 1001\n",
+      "expected": "api DEGRADED 3/3 api-2(slow)\n"
+    }
+  ],
+  "reference_time_complexity": "O(n + k log k)",
+  "reference_space_complexity": "O(k)",
+  "optimal_approach": "In awk keep, per service/instance key, the epoch, result and latency of the latest probe (`>=` so later lines win ties). Emit one `service instance state` line per key, sort by service then instance, and aggregate each service's group in a second awk pass that counts up instances and builds the comma-separated problem list. A final numeric sort on a status rank orders DOWN, DEGRADED, UP.",
+  "common_mistakes": [
+    "Using the last line per instance instead of the latest epoch (the log is out of order).",
+    "Using `>` for the epoch comparison so ties keep the earlier line.",
+    "Counting slow instances as down, or reporting a service with only slow instances as UP.",
+    "Accepting lines with a non-numeric latency or an unknown result.",
+    "Ordering services alphabetically instead of by severity first."
+  ],
+  "hints": [
+    "Two passes: reduce to one state per instance, then aggregate per service."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "dv_sh_probe_health"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Bash"
+  ],
+  "exercise_type": "scripting",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

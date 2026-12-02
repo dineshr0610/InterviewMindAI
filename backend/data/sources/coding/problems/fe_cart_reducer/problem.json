@@ -1,0 +1,414 @@
+{
+  "id": "fe_cart_reducer",
+  "title": "Shopping Cart Reducer",
+  "kind": "function",
+  "statement": "Implement the reducer behind a shopping-cart `useReducer` hook and apply a list of actions to the initial state (empty cart, no coupon). Return the final state together with its derived totals.\n\nActions (prices are integer cents):\n- `{\"type\": \"add\", \"id\", \"price\", \"qty\"}`: if the item is in the cart, add `qty` to its quantity and replace its price with `price`; otherwise append `{id, price, qty}` to the end.\n- `{\"type\": \"remove\", \"id\"}`: remove the item if present.\n- `{\"type\": \"set_qty\", \"id\", \"qty\"}`: if the item is present, set its quantity, or remove it when `qty <= 0`. Ignored if the item is absent.\n- `{\"type\": \"apply_coupon\", \"code\"}`: set the coupon if `code` is one of `SAVE10` (10% off), `HALF` (50% off) or `FLAT500` (500 cents off); any other code leaves the state unchanged.\n- `{\"type\": \"remove_coupon\"}` removes the coupon; `{\"type\": \"clear\"}` empties the cart and removes the coupon.\n- Any other action type leaves the state unchanged.\n\nReturn `{\"items\": [{\"id\", \"price\", \"qty\"}, ...], \"coupon\": code or null, \"subtotal\", \"discount\", \"total\"}` where `subtotal = sum(price * qty)`, a percentage discount is `floor(subtotal * percent / 100)`, the flat discount is `min(500, subtotal)`, and `total = subtotal - discount`. Items keep their insertion order.",
+  "description": null,
+  "input_format": "actions: list of action objects",
+  "output_format": "object {items, coupon, subtotal, discount, total}",
+  "constraints": "0 <= len(actions) <= 10^4; 1 <= price <= 10^6; -100 <= qty <= 1000 (qty >= 1 for add); ids are non-empty strings",
+  "difficulty": "easy",
+  "interview_level": "intermediate",
+  "estimated_minutes": 20,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "state_management",
+  "topics": [
+    "state_management",
+    "react",
+    "functional"
+  ],
+  "signature": {
+    "function": "cart_reducer",
+    "params": [
+      {
+        "name": "actions",
+        "type": "json"
+      }
+    ],
+    "returns": "json"
+  },
+  "languages": [
+    "python",
+    "javascript",
+    "typescript"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          {
+            "type": "add",
+            "id": "pen",
+            "price": 150,
+            "qty": 2
+          },
+          {
+            "type": "add",
+            "id": "pad",
+            "price": 400,
+            "qty": 1
+          },
+          {
+            "type": "add",
+            "id": "pen",
+            "price": 120,
+            "qty": 1
+          },
+          {
+            "type": "apply_coupon",
+            "code": "SAVE10"
+          }
+        ]
+      ],
+      "expected": {
+        "items": [
+          {
+            "id": "pen",
+            "price": 120,
+            "qty": 3
+          },
+          {
+            "id": "pad",
+            "price": 400,
+            "qty": 1
+          }
+        ],
+        "coupon": "SAVE10",
+        "subtotal": 760,
+        "discount": 76,
+        "total": 684
+      },
+      "explanation": "pen ends with qty 3 at the latest price 120: subtotal 3*120 + 400 = 760, discount floor(76.0) = 76."
+    },
+    {
+      "args": [
+        [
+          {
+            "type": "add",
+            "id": "mug",
+            "price": 300,
+            "qty": 1
+          },
+          {
+            "type": "apply_coupon",
+            "code": "BOGUS"
+          },
+          {
+            "type": "apply_coupon",
+            "code": "FLAT500"
+          },
+          {
+            "type": "set_qty",
+            "id": "mug",
+            "qty": 0
+          }
+        ]
+      ],
+      "expected": {
+        "items": [],
+        "coupon": "FLAT500",
+        "subtotal": 0,
+        "discount": 0,
+        "total": 0
+      },
+      "explanation": "The unknown coupon is ignored; setting qty 0 removes the mug, so the flat discount is capped at the empty subtotal of 0."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        []
+      ],
+      "expected": {
+        "items": [],
+        "coupon": null,
+        "subtotal": 0,
+        "discount": 0,
+        "total": 0
+      }
+    },
+    {
+      "args": [
+        [
+          {
+            "type": "add",
+            "id": "a",
+            "price": 999,
+            "qty": 1
+          },
+          {
+            "type": "apply_coupon",
+            "code": "HALF"
+          }
+        ]
+      ],
+      "expected": {
+        "items": [
+          {
+            "id": "a",
+            "price": 999,
+            "qty": 1
+          }
+        ],
+        "coupon": "HALF",
+        "subtotal": 999,
+        "discount": 499,
+        "total": 500
+      }
+    },
+    {
+      "args": [
+        [
+          {
+            "type": "add",
+            "id": "a",
+            "price": 100,
+            "qty": 2
+          },
+          {
+            "type": "remove",
+            "id": "zzz"
+          },
+          {
+            "type": "set_qty",
+            "id": "zzz",
+            "qty": 4
+          },
+          {
+            "type": "noop"
+          }
+        ]
+      ],
+      "expected": {
+        "items": [
+          {
+            "id": "a",
+            "price": 100,
+            "qty": 2
+          }
+        ],
+        "coupon": null,
+        "subtotal": 200,
+        "discount": 0,
+        "total": 200
+      }
+    },
+    {
+      "args": [
+        [
+          {
+            "type": "add",
+            "id": "a",
+            "price": 100,
+            "qty": 1
+          },
+          {
+            "type": "apply_coupon",
+            "code": "SAVE10"
+          },
+          {
+            "type": "clear"
+          },
+          {
+            "type": "add",
+            "id": "b",
+            "price": 250,
+            "qty": 4
+          }
+        ]
+      ],
+      "expected": {
+        "items": [
+          {
+            "id": "b",
+            "price": 250,
+            "qty": 4
+          }
+        ],
+        "coupon": null,
+        "subtotal": 1000,
+        "discount": 0,
+        "total": 1000
+      }
+    },
+    {
+      "args": [
+        [
+          {
+            "type": "add",
+            "id": "x",
+            "price": 120,
+            "qty": 1
+          },
+          {
+            "type": "add",
+            "id": "y",
+            "price": 80,
+            "qty": 1
+          },
+          {
+            "type": "add",
+            "id": "z",
+            "price": 5,
+            "qty": 3
+          },
+          {
+            "type": "remove",
+            "id": "y"
+          },
+          {
+            "type": "set_qty",
+            "id": "x",
+            "qty": 7
+          },
+          {
+            "type": "apply_coupon",
+            "code": "FLAT500"
+          }
+        ]
+      ],
+      "expected": {
+        "items": [
+          {
+            "id": "x",
+            "price": 120,
+            "qty": 7
+          },
+          {
+            "id": "z",
+            "price": 5,
+            "qty": 3
+          }
+        ],
+        "coupon": "FLAT500",
+        "subtotal": 855,
+        "discount": 500,
+        "total": 355
+      }
+    },
+    {
+      "args": [
+        [
+          {
+            "type": "add",
+            "id": "k",
+            "price": 1000,
+            "qty": 1
+          },
+          {
+            "type": "apply_coupon",
+            "code": "HALF"
+          },
+          {
+            "type": "remove_coupon"
+          },
+          {
+            "type": "set_qty",
+            "id": "k",
+            "qty": -3
+          }
+        ]
+      ],
+      "expected": {
+        "items": [],
+        "coupon": null,
+        "subtotal": 0,
+        "discount": 0,
+        "total": 0
+      }
+    },
+    {
+      "args": [
+        [
+          {
+            "type": "add",
+            "id": "p",
+            "price": 333,
+            "qty": 3
+          },
+          {
+            "type": "apply_coupon",
+            "code": "SAVE10"
+          },
+          {
+            "type": "apply_coupon",
+            "code": "save10"
+          }
+        ]
+      ],
+      "expected": {
+        "items": [
+          {
+            "id": "p",
+            "price": 333,
+            "qty": 3
+          }
+        ],
+        "coupon": "SAVE10",
+        "subtotal": 999,
+        "discount": 99,
+        "total": 900
+      }
+    },
+    {
+      "args": [
+        [
+          {
+            "type": "add",
+            "id": "big",
+            "price": 1000000,
+            "qty": 1000
+          },
+          {
+            "type": "apply_coupon",
+            "code": "SAVE10"
+          }
+        ]
+      ],
+      "expected": {
+        "items": [
+          {
+            "id": "big",
+            "price": 1000000,
+            "qty": 1000
+          }
+        ],
+        "coupon": "SAVE10",
+        "subtotal": 1000000000,
+        "discount": 100000000,
+        "total": 900000000
+      }
+    }
+  ],
+  "reference_time_complexity": "O(a * m) for a actions and m cart lines (O(a) with an index map)",
+  "reference_space_complexity": "O(m)",
+  "optimal_approach": "Write a pure `reduce(state, action)` that switches on `action.type` and returns a new state for known actions and the same state otherwise, then fold it over the action list. Keep items in an ordered list (optionally with an id-to-index map) so insertion order survives updates. Compute subtotal, discount and total once from the final state rather than storing derived values in the reducer.",
+  "common_mistakes": [
+    "Appending a duplicate line when the same id is added twice.",
+    "Keeping the old price when an item is re-added.",
+    "Accepting unknown coupon codes or matching codes case-insensitively.",
+    "Letting a flat discount make the total negative.",
+    "Rounding the percentage discount instead of flooring it.",
+    "Leaving the coupon applied after `clear`."
+  ],
+  "hints": [
+    "Unknown actions must return the previous state unchanged, exactly like a React reducer."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "fe_cart_reducer"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "State Management"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

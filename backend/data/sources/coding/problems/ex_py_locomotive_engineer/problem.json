@@ -1,0 +1,872 @@
+{
+  "id": "ex_py_locomotive_engineer",
+  "title": "Python Unpacking: Locomotive Logistics",
+  "kind": "function",
+  "statement": "Help a locomotive engineer tidy train data using Python **packing, unpacking and multiple assignment** (`*args`,\n`**kwargs`, starred assignment, dict unpacking). Implement:\n\n1. `get_list_of_wagons(*args)` - accept any number of wagon IDs as positional arguments and return them as a list.\n2. `fix_list_of_wagons(each_wagons_id, missing_wagons)` - the first two IDs of `each_wagons_id` belong at the end;\n   the locomotive (ID 1) comes next, and the `missing_wagons` must be placed directly after it. Return\n   `[1, *missing_wagons, *rest, first, second]`.\n3. `add_missing_stops(route, **kwargs)` - keyword arguments `stop_1=..., stop_2=...` (passed in that order) are the\n   stops; return the route dict with an added key `\"stops\"` holding the list of stop names in order (empty list if none).\n4. `extend_route_information(route, more_route_information)` - return one dict with all keys of both.\n5. `fix_wagon_depot(wagons_rows)` - given three rows, each a list of three `(id, colour)` tuples where every row has one\n   colour, return the transposed grid: three rows each containing one wagon of every colour (row i of the result is the\n   i-th wagon of each input row).\n\nThe driver calls `get_list_of_wagons(*ids)` and `add_missing_stops(route, **stops)` and passes depot wagons as tuples.",
+  "input_format": "Implement the functions described above in Python. A hidden test driver calls them with JSON-compatible arguments (tuples are passed as tuples where the statement says so).",
+  "output_format": "Return values as described for each function; the driver checks values, types and side effects (for example whether a list was mutated or copied).",
+  "constraints": "At most 100 wagons; exactly 3x3 wagons in the depot.",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 20,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "python",
+  "topics": [
+    "python",
+    "arrays"
+  ],
+  "signature": {
+    "function": "run_case",
+    "params": [
+      {
+        "name": "task",
+        "type": "string"
+      },
+      {
+        "name": "args",
+        "type": "json"
+      }
+    ],
+    "returns": "json"
+  },
+  "languages": [
+    "python"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "get_list_of_wagons",
+        [
+          1,
+          5,
+          2,
+          7,
+          4
+        ]
+      ],
+      "expected": [
+        1,
+        5,
+        2,
+        7,
+        4
+      ],
+      "explanation": "Any number of positional IDs is packed into one list."
+    },
+    {
+      "args": [
+        "fix_list_of_wagons",
+        [
+          [
+            2,
+            5,
+            1,
+            7,
+            4,
+            12,
+            6,
+            3,
+            13
+          ],
+          [
+            3,
+            17,
+            6,
+            15
+          ]
+        ]
+      ],
+      "expected": [
+        1,
+        3,
+        17,
+        6,
+        15,
+        7,
+        4,
+        12,
+        6,
+        3,
+        13,
+        2,
+        5
+      ],
+      "explanation": "The first two wagons (2, 5) move to the end and the missing IDs follow the locomotive 1."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "get_list_of_wagons",
+        [
+          1
+        ]
+      ],
+      "expected": [
+        1
+      ]
+    },
+    {
+      "args": [
+        "get_list_of_wagons",
+        [
+          1,
+          9,
+          3
+        ]
+      ],
+      "expected": [
+        1,
+        9,
+        3
+      ]
+    },
+    {
+      "args": [
+        "get_list_of_wagons",
+        [
+          1,
+          10,
+          6,
+          3,
+          9,
+          8,
+          4,
+          14,
+          24,
+          7
+        ]
+      ],
+      "expected": [
+        1,
+        10,
+        6,
+        3,
+        9,
+        8,
+        4,
+        14,
+        24,
+        7
+      ]
+    },
+    {
+      "args": [
+        "get_list_of_wagons",
+        [
+          1,
+          5
+        ]
+      ],
+      "expected": [
+        1,
+        5
+      ]
+    },
+    {
+      "args": [
+        "fix_list_of_wagons",
+        [
+          [
+            3,
+            27,
+            1,
+            14,
+            10,
+            4,
+            12,
+            6,
+            23,
+            17,
+            13,
+            22,
+            28,
+            19
+          ],
+          [
+            8,
+            10,
+            5,
+            9,
+            36,
+            7,
+            20
+          ]
+        ]
+      ],
+      "expected": [
+        1,
+        8,
+        10,
+        5,
+        9,
+        36,
+        7,
+        20,
+        14,
+        10,
+        4,
+        12,
+        6,
+        23,
+        17,
+        13,
+        22,
+        28,
+        19,
+        3,
+        27
+      ]
+    },
+    {
+      "args": [
+        "fix_list_of_wagons",
+        [
+          [
+            4,
+            2,
+            1
+          ],
+          [
+            8,
+            6,
+            15
+          ]
+        ]
+      ],
+      "expected": [
+        1,
+        8,
+        6,
+        15,
+        4,
+        2
+      ]
+    },
+    {
+      "args": [
+        "fix_list_of_wagons",
+        [
+          [
+            3,
+            14,
+            1,
+            25,
+            7,
+            19,
+            10
+          ],
+          [
+            8,
+            6,
+            4,
+            5,
+            9,
+            21,
+            2,
+            13
+          ]
+        ]
+      ],
+      "expected": [
+        1,
+        8,
+        6,
+        4,
+        5,
+        9,
+        21,
+        2,
+        13,
+        25,
+        7,
+        19,
+        10,
+        3,
+        14
+      ]
+    },
+    {
+      "args": [
+        "add_missing_stops",
+        [
+          {
+            "from": "Berlin",
+            "to": "Hamburg"
+          },
+          {
+            "stop_1": "Lepzig",
+            "stop_2": "Hannover",
+            "stop_3": "Frankfurt"
+          }
+        ]
+      ],
+      "expected": {
+        "from": "Berlin",
+        "to": "Hamburg",
+        "stops": [
+          "Lepzig",
+          "Hannover",
+          "Frankfurt"
+        ]
+      }
+    },
+    {
+      "args": [
+        "add_missing_stops",
+        [
+          {
+            "from": "Paris",
+            "to": "London"
+          },
+          {
+            "stop_1": "Lille"
+          }
+        ]
+      ],
+      "expected": {
+        "from": "Paris",
+        "to": "London",
+        "stops": [
+          "Lille"
+        ]
+      }
+    },
+    {
+      "args": [
+        "add_missing_stops",
+        [
+          {
+            "from": "New York",
+            "to": "Philadelphia"
+          },
+          {}
+        ]
+      ],
+      "expected": {
+        "from": "New York",
+        "to": "Philadelphia",
+        "stops": []
+      }
+    },
+    {
+      "args": [
+        "add_missing_stops",
+        [
+          {
+            "from": "Gothenburg",
+            "to": "Copenhagen"
+          },
+          {
+            "stop_1": "Kungsbacka",
+            "stop_2": "Varberg",
+            "stop_3": "Halmstad",
+            "stop_4": "Angelholm",
+            "stop_5": "Lund",
+            "stop_6": "Malmo"
+          }
+        ]
+      ],
+      "expected": {
+        "from": "Gothenburg",
+        "to": "Copenhagen",
+        "stops": [
+          "Kungsbacka",
+          "Varberg",
+          "Halmstad",
+          "Angelholm",
+          "Lund",
+          "Malmo"
+        ]
+      }
+    },
+    {
+      "args": [
+        "extend_route_information",
+        [
+          {
+            "from": "Berlin",
+            "to": "Hamburg"
+          },
+          {
+            "timeOfArrival": "12:00",
+            "precipitation": "10",
+            "temperature": "5",
+            "caboose": "yes"
+          }
+        ]
+      ],
+      "expected": {
+        "from": "Berlin",
+        "to": "Hamburg",
+        "timeOfArrival": "12:00",
+        "precipitation": "10",
+        "temperature": "5",
+        "caboose": "yes"
+      }
+    },
+    {
+      "args": [
+        "extend_route_information",
+        [
+          {
+            "from": "Paris",
+            "to": "London"
+          },
+          {
+            "timeOfArrival": "10:30",
+            "temperature": "20",
+            "length": "15"
+          }
+        ]
+      ],
+      "expected": {
+        "from": "Paris",
+        "to": "London",
+        "timeOfArrival": "10:30",
+        "temperature": "20",
+        "length": "15"
+      }
+    },
+    {
+      "args": [
+        "extend_route_information",
+        [
+          {
+            "from": "Gothenburg",
+            "to": "Copenhagen"
+          },
+          {
+            "precipitation": "1",
+            "timeOfArrival": "21:20",
+            "temperature": "-6"
+          }
+        ]
+      ],
+      "expected": {
+        "from": "Gothenburg",
+        "to": "Copenhagen",
+        "precipitation": "1",
+        "timeOfArrival": "21:20",
+        "temperature": "-6"
+      }
+    },
+    {
+      "args": [
+        "fix_wagon_depot",
+        [
+          [
+            [
+              [
+                2,
+                "red"
+              ],
+              [
+                4,
+                "red"
+              ],
+              [
+                8,
+                "red"
+              ]
+            ],
+            [
+              [
+                5,
+                "blue"
+              ],
+              [
+                9,
+                "blue"
+              ],
+              [
+                13,
+                "blue"
+              ]
+            ],
+            [
+              [
+                3,
+                "orange"
+              ],
+              [
+                7,
+                "orange"
+              ],
+              [
+                11,
+                "orange"
+              ]
+            ]
+          ]
+        ]
+      ],
+      "expected": [
+        [
+          [
+            2,
+            "red"
+          ],
+          [
+            5,
+            "blue"
+          ],
+          [
+            3,
+            "orange"
+          ]
+        ],
+        [
+          [
+            4,
+            "red"
+          ],
+          [
+            9,
+            "blue"
+          ],
+          [
+            7,
+            "orange"
+          ]
+        ],
+        [
+          [
+            8,
+            "red"
+          ],
+          [
+            13,
+            "blue"
+          ],
+          [
+            11,
+            "orange"
+          ]
+        ]
+      ]
+    },
+    {
+      "args": [
+        "fix_wagon_depot",
+        [
+          [
+            [
+              [
+                6,
+                "blue"
+              ],
+              [
+                10,
+                "blue"
+              ],
+              [
+                14,
+                "blue"
+              ]
+            ],
+            [
+              [
+                7,
+                "red"
+              ],
+              [
+                4,
+                "red"
+              ],
+              [
+                2,
+                "red"
+              ]
+            ],
+            [
+              [
+                3,
+                "orange"
+              ],
+              [
+                11,
+                "orange"
+              ],
+              [
+                15,
+                "orange"
+              ]
+            ]
+          ]
+        ]
+      ],
+      "expected": [
+        [
+          [
+            6,
+            "blue"
+          ],
+          [
+            7,
+            "red"
+          ],
+          [
+            3,
+            "orange"
+          ]
+        ],
+        [
+          [
+            10,
+            "blue"
+          ],
+          [
+            4,
+            "red"
+          ],
+          [
+            11,
+            "orange"
+          ]
+        ],
+        [
+          [
+            14,
+            "blue"
+          ],
+          [
+            2,
+            "red"
+          ],
+          [
+            15,
+            "orange"
+          ]
+        ]
+      ]
+    },
+    {
+      "args": [
+        "fix_wagon_depot",
+        [
+          [
+            [
+              [
+                7,
+                "pink"
+              ],
+              [
+                4,
+                "pink"
+              ],
+              [
+                2,
+                "pink"
+              ]
+            ],
+            [
+              [
+                10,
+                "green"
+              ],
+              [
+                6,
+                "green"
+              ],
+              [
+                14,
+                "green"
+              ]
+            ],
+            [
+              [
+                9,
+                "yellow"
+              ],
+              [
+                5,
+                "yellow"
+              ],
+              [
+                13,
+                "yellow"
+              ]
+            ]
+          ]
+        ]
+      ],
+      "expected": [
+        [
+          [
+            7,
+            "pink"
+          ],
+          [
+            10,
+            "green"
+          ],
+          [
+            9,
+            "yellow"
+          ]
+        ],
+        [
+          [
+            4,
+            "pink"
+          ],
+          [
+            6,
+            "green"
+          ],
+          [
+            5,
+            "yellow"
+          ]
+        ],
+        [
+          [
+            2,
+            "pink"
+          ],
+          [
+            14,
+            "green"
+          ],
+          [
+            13,
+            "yellow"
+          ]
+        ]
+      ]
+    },
+    {
+      "args": [
+        "fix_wagon_depot",
+        [
+          [
+            [
+              [
+                3,
+                "purple"
+              ],
+              [
+                11,
+                "purple"
+              ],
+              [
+                15,
+                "purple"
+              ]
+            ],
+            [
+              [
+                20,
+                "black"
+              ],
+              [
+                16,
+                "black"
+              ],
+              [
+                12,
+                "black"
+              ]
+            ],
+            [
+              [
+                19,
+                "white"
+              ],
+              [
+                17,
+                "white"
+              ],
+              [
+                18,
+                "white"
+              ]
+            ]
+          ]
+        ]
+      ],
+      "expected": [
+        [
+          [
+            3,
+            "purple"
+          ],
+          [
+            20,
+            "black"
+          ],
+          [
+            19,
+            "white"
+          ]
+        ],
+        [
+          [
+            11,
+            "purple"
+          ],
+          [
+            16,
+            "black"
+          ],
+          [
+            17,
+            "white"
+          ]
+        ],
+        [
+          [
+            15,
+            "purple"
+          ],
+          [
+            12,
+            "black"
+          ],
+          [
+            18,
+            "white"
+          ]
+        ]
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(n) per call",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Pack positional arguments with *args and return list(args); unpack with 'first, second, locomotive, *rest = each_wagons_id' and rebuild with [locomotive, *missing_wagons, *rest, first, second]; collect kwargs values in order for the stops; merge dicts with {**route, **more}; transpose the depot with [list(row) for row in zip(*wagons_rows)].",
+  "common_mistakes": [
+    "Returning the args tuple instead of a list",
+    "Assuming the locomotive is always at index 2 without using unpacking (fails if the format changes)",
+    "Sorting stop names instead of keeping keyword order",
+    "Returning tuples of rows from zip instead of lists"
+  ],
+  "hints": [
+    "first, second, *rest = seq",
+    "zip(*rows) transposes a grid."
+  ],
+  "source": {
+    "id": "exercism_python",
+    "url": "https://github.com/exercism/python/tree/479f11b44b02337b0413e805b948491c2179615a/exercises/concept/locomotive-engineer",
+    "attribution": "Adapted from exercism/python (locomotive-engineer), Copyright (c) Exercism, MIT License.",
+    "original_id": "python/locomotive-engineer@479f11b44b02337b0413e805b948491c2179615a",
+    "license_url": "https://github.com/exercism/python/blob/479f11b44b02337b0413e805b948491c2179615a/LICENSE"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Python"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "external",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "python": "def get_list_of_wagons(*args):\n    pass\n\n\ndef fix_list_of_wagons(each_wagons_id, missing_wagons):\n    pass\n\n\ndef add_missing_stops(route, **kwargs):\n    pass\n\n\ndef extend_route_information(route, more_route_information):\n    pass\n\n\ndef fix_wagon_depot(wagons_rows):\n    pass\n"
+  },
+  "drivers": {
+    "python": "def run_case(task, args):\n    if task == \"get_list_of_wagons\":\n        r = get_list_of_wagons(*args)\n        return r if isinstance(r, list) else [\"not a list\", list(r)]\n    if task == \"fix_list_of_wagons\":\n        return fix_list_of_wagons(args[0], args[1])\n    if task == \"add_missing_stops\":\n        return add_missing_stops(args[0], **args[1])\n    if task == \"extend_route_information\":\n        return extend_route_information(args[0], args[1])\n    if task == \"fix_wagon_depot\":\n        rows = [[tuple(w) for w in row] for row in args[0]]\n        r = fix_wagon_depot(rows)\n        if not isinstance(r, list) or not all(isinstance(row, list) for row in r):\n            return [\"rows must be lists\", r]\n        return r\n    raise ValueError(task)\n"
+  }
+}

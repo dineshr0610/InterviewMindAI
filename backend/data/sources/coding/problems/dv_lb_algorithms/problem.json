@@ -1,0 +1,225 @@
+{
+  "id": "dv_lb_algorithms",
+  "title": "Load Balancer: Smooth Weighted Round Robin vs Weighted Least Connections",
+  "kind": "function",
+  "statement": "Simulate two classic load-balancing algorithms over a stream of requests and health-check changes, to compare how they spread traffic across backends of different sizes (no network traffic is generated).\n\n`backends` is an ordered list of `{name, weight}` (weights >= 1); all start healthy. `events` are strings in non-decreasing time order:\n\n- `req <t> <duration>`: a request arriving at time `t`; it keeps one connection open on the chosen backend during `[t, t + duration)`;\n- `down <t> <name>` / `up <t> <name>`: a health check marks the backend unhealthy / healthy.\n\nBefore handling an event at time `t`, close every connection whose end time is `<= t`. Only healthy backends receive requests; if none is healthy the answer is `503`. Connections already open on a backend that goes down stay open until they end.\n\n**`swrr`** (smooth weighted round robin, as in nginx): every backend has a *current weight*, initially 0. For each request: add each healthy backend's weight to its current weight, pick the healthy backend with the largest current weight (earliest in the list on ties), then subtract the sum of the healthy backends' weights from the picked one. When a backend goes down its current weight is reset to 0.\n\n**`least_conn`** (weighted least connections): pick the healthy backend with the smallest `open_connections / weight` (compare exactly), earliest in the list on ties.\n\nReturn the chosen backend name (or `503`) for every `req` event, in order.",
+  "input_format": "backends: list of objects; events: list of strings; algorithm: `swrr` or `least_conn`.",
+  "output_format": "list of strings, one per request.",
+  "constraints": "At most 50 backends with weights in [1, 1000]; at most 10^4 events; times and durations are integers in [0, 10^9]; durations >= 1.",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "simulation",
+  "topics": ["simulation", "heaps", "greedy"],
+  "signature": {
+    "function": "balance",
+    "params": [
+      {
+        "name": "backends",
+        "type": "json"
+      },
+      {
+        "name": "events",
+        "type": "string[]"
+      },
+      {
+        "name": "algorithm",
+        "type": "string"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": ["python", "javascript", "typescript"],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          {
+            "name": "a",
+            "weight": 5
+          },
+          {
+            "name": "b",
+            "weight": 1
+          },
+          {
+            "name": "c",
+            "weight": 1
+          }
+        ],
+        ["req 0 100", "req 1 100", "req 2 100", "req 3 100", "req 4 100", "req 5 100", "req 6 100"],
+        "swrr"
+      ],
+      "expected": ["a", "a", "b", "a", "c", "a", "a"],
+      "explanation": "Weights 5:1:1 give the smooth sequence a, a, b, a, c, a, a (nginx's classic example) instead of five a's in a row."
+    },
+    {
+      "args": [
+        [
+          {
+            "name": "big",
+            "weight": 2
+          },
+          {
+            "name": "small",
+            "weight": 1
+          }
+        ],
+        ["req 0 10", "req 0 10", "req 0 10", "req 5 1", "req 10 5", "down 11 big", "req 11 1"],
+        "least_conn"
+      ],
+      "expected": ["big", "small", "big", "big", "big", "small"],
+      "explanation": "big takes the first request (tie, earlier), then small (0/1 < 1/2), then big (1/2 < 1/1), then big again (2/2 = 1/1 tie). At 10 the first three end. After big goes down only small remains."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          {
+            "name": "a",
+            "weight": 5
+          },
+          {
+            "name": "b",
+            "weight": 1
+          },
+          {
+            "name": "c",
+            "weight": 1
+          }
+        ],
+        [],
+        "swrr"
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        [
+          {
+            "name": "x",
+            "weight": 1
+          }
+        ],
+        ["down 0 x", "req 1 1", "up 2 x", "req 2 1"],
+        "least_conn"
+      ],
+      "expected": ["503", "x"]
+    },
+    {
+      "args": [
+        [
+          {
+            "name": "p",
+            "weight": 3
+          },
+          {
+            "name": "q",
+            "weight": 2
+          }
+        ],
+        ["req 0 1", "req 1 1", "req 2 1", "req 3 1", "req 4 1", "req 5 1", "req 6 1", "req 7 1", "req 8 1", "req 9 1"],
+        "swrr"
+      ],
+      "expected": ["p", "q", "p", "q", "p", "p", "q", "p", "q", "p"]
+    },
+    {
+      "args": [
+        [
+          {
+            "name": "a",
+            "weight": 5
+          },
+          {
+            "name": "b",
+            "weight": 1
+          },
+          {
+            "name": "c",
+            "weight": 1
+          }
+        ],
+        ["req 0 1", "req 0 1", "down 0 a", "req 0 1", "req 0 1", "up 1 a", "req 1 1", "req 1 1", "req 1 1", "req 1 1"],
+        "swrr"
+      ],
+      "expected": ["a", "a", "b", "c", "a", "b", "a", "a"]
+    },
+    {
+      "args": [
+        [
+          {
+            "name": "s1",
+            "weight": 1
+          },
+          {
+            "name": "s2",
+            "weight": 1
+          },
+          {
+            "name": "s3",
+            "weight": 1
+          }
+        ],
+        ["req 0 100", "req 1 1", "req 2 100", "req 3 100", "req 4 100", "req 100 1", "req 101 1"],
+        "least_conn"
+      ],
+      "expected": ["s1", "s2", "s2", "s3", "s1", "s1", "s1"]
+    },
+    {
+      "args": [
+        [
+          {
+            "name": "w3",
+            "weight": 3
+          },
+          {
+            "name": "w1",
+            "weight": 1
+          }
+        ],
+        ["req 0 1000000000", "req 0 1000000000", "req 0 1000000000", "req 0 1000000000", "req 0 1000000000", "req 0 1000000000", "req 0 1000000000", "req 0 1000000000", "down 5 w3", "req 6 1", "down 6 w1", "req 7 1"],
+        "least_conn"
+      ],
+      "expected": ["w3", "w1", "w3", "w3", "w3", "w1", "w3", "w3", "w1", "503"]
+    },
+    {
+      "args": [
+        [
+          {
+            "name": "a",
+            "weight": 1
+          },
+          {
+            "name": "b",
+            "weight": 1
+          }
+        ],
+        ["req 0 5", "req 0 5", "req 5 5", "req 5 5", "req 9 1"],
+        "least_conn"
+      ],
+      "expected": ["a", "b", "a", "b", "a"]
+    }
+  ],
+  "reference_time_complexity": "O(E * (B + log E))",
+  "reference_space_complexity": "O(B + E)",
+  "optimal_approach": "Keep per-backend health, current weight and open-connection count, plus a min-heap of connection end times. For each event first pop finished connections, then apply health changes or pick a backend: smooth WRR increments current weights and subtracts the total from the winner (producing an interleaved a,a,b,a pattern instead of bursts); least_conn compares `active_a * w_b < active_b * w_a` to avoid floating point.",
+  "common_mistakes": ["Plain weighted round robin that sends `weight` requests in a burst to the same backend instead of the smooth interleaving.", "Subtracting the total of all weights (including unhealthy backends).", "Comparing open_connections/weight with floating point or integer division.", "Closing a connection at its end time too late (a connection ending at t no longer counts at t).", "Sending traffic to unhealthy backends or failing to answer 503."],
+  "hints": ["Weighted load comparison: a/wa < b/wb  <=>  a*wb < b*wa."],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "dv_lb_algorithms"
+  },
+  "version": "1.0.0",
+  "skills": ["Load Balancing"],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

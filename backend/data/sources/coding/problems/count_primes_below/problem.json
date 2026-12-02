@@ -1,0 +1,122 @@
+{
+  "id": "count_primes_below",
+  "title": "Count Primes Below n",
+  "kind": "function",
+  "statement": "Return how many prime numbers are strictly smaller than `n`. (A prime is an integer greater than 1 whose only positive divisors are 1 and itself.)",
+  "description": null,
+  "input_format": "n: integer",
+  "output_format": "integer",
+  "constraints": "0 <= n <= 5 * 10^6",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 20,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "math",
+  "topics": [
+    "math",
+    "arrays"
+  ],
+  "signature": {
+    "function": "count_primes_below",
+    "params": [
+      {
+        "name": "n",
+        "type": "int"
+      }
+    ],
+    "returns": "int"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        20
+      ],
+      "expected": 8,
+      "explanation": "The primes below 20 are 2, 3, 5, 7, 11, 13, 17 and 19."
+    },
+    {
+      "args": [
+        2
+      ],
+      "expected": 0,
+      "explanation": "2 itself is not below 2, so the answer is 0."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        0
+      ],
+      "expected": 0
+    },
+    {
+      "args": [
+        1
+      ],
+      "expected": 0
+    },
+    {
+      "args": [
+        3
+      ],
+      "expected": 1
+    },
+    {
+      "args": [
+        100
+      ],
+      "expected": 25
+    },
+    {
+      "args": [
+        7919
+      ],
+      "expected": 999
+    },
+    {
+      "args": [
+        7920
+      ],
+      "expected": 1000
+    },
+    {
+      "args": [
+        1000000
+      ],
+      "expected": 78498
+    },
+    {
+      "args": [
+        5000000
+      ],
+      "expected": 348513
+    }
+  ],
+  "reference_time_complexity": "O(n log log n)",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Sieve of Eratosthenes: mark every number as prime, then for each i from 2 while i * i < n that is still marked, cross out its multiples starting from i * i (smaller multiples were already crossed out by smaller primes). Count the survivors from 2 to n - 1. O(n log log n) time and O(n) memory, far faster than trial-dividing every number.",
+  "common_mistakes": [
+    "Testing each number by trial division (about O(n sqrt n)), too slow for n = 5 * 10^6.",
+    "Counting primes <= n instead of < n.",
+    "Starting to cross out at 2 * i (correct but slower) or at i (which removes i itself).",
+    "Overflowing i * i in 32-bit arithmetic when looping i up to n."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": null,
+    "original_id": "count_primes_below"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Algorithms"
+  ],
+  "exercise_type": "dsa",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

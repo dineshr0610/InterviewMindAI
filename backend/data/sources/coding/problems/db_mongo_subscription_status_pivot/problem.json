@@ -1,0 +1,716 @@
+{
+  "id": "db_mongo_subscription_status_pivot",
+  "title": "Subscription Status Pivot per Country",
+  "kind": "mongo",
+  "statement": "Write the answer in MongoDB query syntax (supported subset; see the description): submit one JSON document (a find query or an aggregation pipeline).\n\nFinance wants one row per country summarising the `subscriptions` collection. For every country that has at least one subscription (any status) return exactly:\n\n- `country`\n- `active`, `trialing`, `canceled`: number of subscriptions whose `status` is exactly that value (other statuses such as `\"paused\"` are counted in none of these columns)\n- `active_mrr`: total `mrr` of the active subscriptions (0 if none)\n\nSort by `active` descending, then `country` ascending.",
+  "description": "Submit one JSON document in MongoDB query syntax (supported subset): either a find query `{\"collection\": ..., \"find\": {...}, \"projection\": {...}, \"sort\": {...}, \"skip\": n, \"limit\": n}` or an aggregation `{\"collection\": ..., \"aggregate\": [stages...]}`. The query runs against an in-sandbox MongoDB-compatible engine that supports a documented subset: query operators $eq $ne $gt $gte $lt $lte $in $nin $and $or $nor $not $exists $size $all $elemMatch $regex (with $options), dotted paths, inclusion or exclusion projections, sort/skip/limit, and the stages $match $project $addFields/$set $group ($sum $avg $min $max $first $last $push $addToSet $count) $sort $skip $limit $unwind $count, with field references and the expressions $add $subtract $multiply $divide $concat $toUpper $toLower $size $cond $ifNull $round and comparison expressions. $lookup, $expr and $facet are not available.",
+  "input_format": "Collection `subscriptions`: `{_id: int, country: string, status: string, plan: string, mrr: int}`.",
+  "output_format": "Array of `{country, active, trialing, canceled, active_mrr}` documents.",
+  "constraints": "0 <= number of subscriptions <= 50000; every document has all fields; mrr >= 0.",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 15,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "data_manipulation",
+  "topics": [
+    "data_manipulation"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "data": {
+        "subscriptions": [
+          {
+            "_id": 1,
+            "country": "IN",
+            "status": "active",
+            "plan": "pro",
+            "mrr": 29
+          },
+          {
+            "_id": 2,
+            "country": "IN",
+            "status": "active",
+            "plan": "basic",
+            "mrr": 99
+          },
+          {
+            "_id": 3,
+            "country": "IN",
+            "status": "trialing",
+            "plan": "pro",
+            "mrr": 0
+          },
+          {
+            "_id": 4,
+            "country": "US",
+            "status": "canceled",
+            "plan": "basic",
+            "mrr": 29
+          },
+          {
+            "_id": 5,
+            "country": "US",
+            "status": "active",
+            "plan": "pro",
+            "mrr": 299
+          },
+          {
+            "_id": 6,
+            "country": "DE",
+            "status": "trialing",
+            "plan": "basic",
+            "mrr": 0
+          },
+          {
+            "_id": 7,
+            "country": "DE",
+            "status": "paused",
+            "plan": "pro",
+            "mrr": 29
+          }
+        ]
+      },
+      "expected": [
+        {
+          "country": "IN",
+          "active": 2,
+          "trialing": 1,
+          "canceled": 0,
+          "active_mrr": 128
+        },
+        {
+          "country": "US",
+          "active": 1,
+          "trialing": 0,
+          "canceled": 1,
+          "active_mrr": 299
+        },
+        {
+          "country": "DE",
+          "active": 0,
+          "trialing": 1,
+          "canceled": 0,
+          "active_mrr": 0
+        }
+      ],
+      "explanation": "IN: 2 active (128 MRR), 1 trialing. US: 1 active (299), 1 canceled. DE: no active subscription; the paused one is counted in no column but DE still appears. Sorted by active count, ties by country."
+    },
+    {
+      "data": {
+        "subscriptions": [
+          {
+            "_id": 1,
+            "country": "BR",
+            "status": "canceled",
+            "plan": "pro",
+            "mrr": 50
+          },
+          {
+            "_id": 2,
+            "country": "AR",
+            "status": "canceled",
+            "plan": "basic",
+            "mrr": 50
+          },
+          {
+            "_id": 3,
+            "country": "BR",
+            "status": "active",
+            "plan": "pro",
+            "mrr": 0
+          }
+        ]
+      },
+      "expected": [
+        {
+          "country": "BR",
+          "active": 1,
+          "trialing": 0,
+          "canceled": 1,
+          "active_mrr": 0
+        },
+        {
+          "country": "AR",
+          "active": 0,
+          "trialing": 0,
+          "canceled": 1,
+          "active_mrr": 0
+        }
+      ],
+      "explanation": "BR has 1 active (with 0 MRR) and 1 canceled; AR only canceled. Canceled MRR is never added to active_mrr."
+    }
+  ],
+  "tests": [
+    {
+      "data": {
+        "subscriptions": []
+      },
+      "expected": []
+    },
+    {
+      "data": {
+        "subscriptions": [
+          {
+            "_id": 1,
+            "country": "ES",
+            "status": "trialing",
+            "plan": "pro",
+            "mrr": 13
+          },
+          {
+            "_id": 2,
+            "country": "IT",
+            "status": "canceled",
+            "plan": "basic",
+            "mrr": 26
+          },
+          {
+            "_id": 3,
+            "country": "PT",
+            "status": "active",
+            "plan": "pro",
+            "mrr": 39
+          },
+          {
+            "_id": 4,
+            "country": "FR",
+            "status": "past_due",
+            "plan": "basic",
+            "mrr": 52
+          },
+          {
+            "_id": 5,
+            "country": "ES",
+            "status": "active",
+            "plan": "pro",
+            "mrr": 65
+          },
+          {
+            "_id": 6,
+            "country": "IT",
+            "status": "trialing",
+            "plan": "basic",
+            "mrr": 78
+          },
+          {
+            "_id": 7,
+            "country": "PT",
+            "status": "canceled",
+            "plan": "pro",
+            "mrr": 91
+          },
+          {
+            "_id": 8,
+            "country": "FR",
+            "status": "active",
+            "plan": "basic",
+            "mrr": 104
+          },
+          {
+            "_id": 9,
+            "country": "ES",
+            "status": "past_due",
+            "plan": "pro",
+            "mrr": 117
+          },
+          {
+            "_id": 10,
+            "country": "IT",
+            "status": "active",
+            "plan": "basic",
+            "mrr": 130
+          },
+          {
+            "_id": 11,
+            "country": "PT",
+            "status": "trialing",
+            "plan": "pro",
+            "mrr": 143
+          },
+          {
+            "_id": 12,
+            "country": "FR",
+            "status": "canceled",
+            "plan": "basic",
+            "mrr": 156
+          },
+          {
+            "_id": 13,
+            "country": "ES",
+            "status": "active",
+            "plan": "pro",
+            "mrr": 169
+          },
+          {
+            "_id": 14,
+            "country": "IT",
+            "status": "past_due",
+            "plan": "basic",
+            "mrr": 182
+          },
+          {
+            "_id": 15,
+            "country": "PT",
+            "status": "active",
+            "plan": "pro",
+            "mrr": 195
+          },
+          {
+            "_id": 16,
+            "country": "FR",
+            "status": "trialing",
+            "plan": "basic",
+            "mrr": 8
+          },
+          {
+            "_id": 17,
+            "country": "ES",
+            "status": "canceled",
+            "plan": "pro",
+            "mrr": 21
+          },
+          {
+            "_id": 18,
+            "country": "IT",
+            "status": "active",
+            "plan": "basic",
+            "mrr": 34
+          },
+          {
+            "_id": 19,
+            "country": "PT",
+            "status": "past_due",
+            "plan": "pro",
+            "mrr": 47
+          },
+          {
+            "_id": 20,
+            "country": "FR",
+            "status": "active",
+            "plan": "basic",
+            "mrr": 60
+          },
+          {
+            "_id": 21,
+            "country": "ES",
+            "status": "trialing",
+            "plan": "pro",
+            "mrr": 73
+          },
+          {
+            "_id": 22,
+            "country": "IT",
+            "status": "canceled",
+            "plan": "basic",
+            "mrr": 86
+          },
+          {
+            "_id": 23,
+            "country": "PT",
+            "status": "active",
+            "plan": "pro",
+            "mrr": 99
+          },
+          {
+            "_id": 24,
+            "country": "FR",
+            "status": "past_due",
+            "plan": "basic",
+            "mrr": 112
+          },
+          {
+            "_id": 25,
+            "country": "ES",
+            "status": "active",
+            "plan": "pro",
+            "mrr": 125
+          },
+          {
+            "_id": 26,
+            "country": "IT",
+            "status": "trialing",
+            "plan": "basic",
+            "mrr": 138
+          },
+          {
+            "_id": 27,
+            "country": "PT",
+            "status": "canceled",
+            "plan": "pro",
+            "mrr": 151
+          },
+          {
+            "_id": 28,
+            "country": "FR",
+            "status": "active",
+            "plan": "basic",
+            "mrr": 164
+          },
+          {
+            "_id": 29,
+            "country": "ES",
+            "status": "past_due",
+            "plan": "pro",
+            "mrr": 177
+          },
+          {
+            "_id": 30,
+            "country": "IT",
+            "status": "active",
+            "plan": "basic",
+            "mrr": 190
+          },
+          {
+            "_id": 31,
+            "country": "PT",
+            "status": "trialing",
+            "plan": "pro",
+            "mrr": 3
+          },
+          {
+            "_id": 32,
+            "country": "FR",
+            "status": "canceled",
+            "plan": "basic",
+            "mrr": 16
+          },
+          {
+            "_id": 33,
+            "country": "ES",
+            "status": "active",
+            "plan": "pro",
+            "mrr": 29
+          },
+          {
+            "_id": 34,
+            "country": "IT",
+            "status": "past_due",
+            "plan": "basic",
+            "mrr": 42
+          },
+          {
+            "_id": 35,
+            "country": "PT",
+            "status": "active",
+            "plan": "pro",
+            "mrr": 55
+          },
+          {
+            "_id": 36,
+            "country": "FR",
+            "status": "trialing",
+            "plan": "basic",
+            "mrr": 68
+          },
+          {
+            "_id": 37,
+            "country": "ES",
+            "status": "canceled",
+            "plan": "pro",
+            "mrr": 81
+          },
+          {
+            "_id": 38,
+            "country": "IT",
+            "status": "active",
+            "plan": "basic",
+            "mrr": 94
+          },
+          {
+            "_id": 39,
+            "country": "PT",
+            "status": "past_due",
+            "plan": "pro",
+            "mrr": 107
+          },
+          {
+            "_id": 40,
+            "country": "FR",
+            "status": "active",
+            "plan": "basic",
+            "mrr": 120
+          },
+          {
+            "_id": 41,
+            "country": "ES",
+            "status": "trialing",
+            "plan": "pro",
+            "mrr": 133
+          },
+          {
+            "_id": 42,
+            "country": "IT",
+            "status": "canceled",
+            "plan": "basic",
+            "mrr": 146
+          },
+          {
+            "_id": 43,
+            "country": "PT",
+            "status": "active",
+            "plan": "pro",
+            "mrr": 159
+          },
+          {
+            "_id": 44,
+            "country": "FR",
+            "status": "past_due",
+            "plan": "basic",
+            "mrr": 172
+          },
+          {
+            "_id": 45,
+            "country": "ES",
+            "status": "active",
+            "plan": "pro",
+            "mrr": 185
+          },
+          {
+            "_id": 46,
+            "country": "IT",
+            "status": "trialing",
+            "plan": "basic",
+            "mrr": 198
+          },
+          {
+            "_id": 47,
+            "country": "PT",
+            "status": "canceled",
+            "plan": "pro",
+            "mrr": 11
+          },
+          {
+            "_id": 48,
+            "country": "FR",
+            "status": "active",
+            "plan": "basic",
+            "mrr": 24
+          },
+          {
+            "_id": 49,
+            "country": "ES",
+            "status": "past_due",
+            "plan": "pro",
+            "mrr": 37
+          }
+        ]
+      },
+      "expected": [
+        {
+          "country": "ES",
+          "active": 5,
+          "trialing": 3,
+          "canceled": 2,
+          "active_mrr": 573
+        },
+        {
+          "country": "FR",
+          "active": 5,
+          "trialing": 2,
+          "canceled": 2,
+          "active_mrr": 472
+        },
+        {
+          "country": "PT",
+          "active": 5,
+          "trialing": 2,
+          "canceled": 3,
+          "active_mrr": 547
+        },
+        {
+          "country": "IT",
+          "active": 4,
+          "trialing": 3,
+          "canceled": 3,
+          "active_mrr": 448
+        }
+      ]
+    },
+    {
+      "data": {
+        "subscriptions": [
+          {
+            "_id": 1,
+            "country": "JP",
+            "status": "Active",
+            "plan": "pro",
+            "mrr": 10
+          },
+          {
+            "_id": 2,
+            "country": "JP",
+            "status": "active ",
+            "plan": "basic",
+            "mrr": 10
+          },
+          {
+            "_id": 3,
+            "country": "KR",
+            "status": "active",
+            "plan": "pro",
+            "mrr": 10
+          }
+        ]
+      },
+      "expected": [
+        {
+          "country": "KR",
+          "active": 1,
+          "trialing": 0,
+          "canceled": 0,
+          "active_mrr": 10
+        },
+        {
+          "country": "JP",
+          "active": 0,
+          "trialing": 0,
+          "canceled": 0,
+          "active_mrr": 0
+        }
+      ]
+    },
+    {
+      "data": {
+        "subscriptions": [
+          {
+            "_id": 1,
+            "country": "NZ",
+            "status": "active",
+            "plan": "pro",
+            "mrr": 1000000
+          },
+          {
+            "_id": 2,
+            "country": "NZ",
+            "status": "active",
+            "plan": "basic",
+            "mrr": 1000000
+          },
+          {
+            "_id": 3,
+            "country": "NZ",
+            "status": "active",
+            "plan": "pro",
+            "mrr": 1000000
+          },
+          {
+            "_id": 4,
+            "country": "NZ",
+            "status": "active",
+            "plan": "basic",
+            "mrr": 1000000
+          },
+          {
+            "_id": 5,
+            "country": "NZ",
+            "status": "active",
+            "plan": "pro",
+            "mrr": 1000000
+          },
+          {
+            "_id": 9,
+            "country": "AU",
+            "status": "trialing",
+            "plan": "pro",
+            "mrr": 0
+          }
+        ]
+      },
+      "expected": [
+        {
+          "country": "NZ",
+          "active": 5,
+          "trialing": 0,
+          "canceled": 0,
+          "active_mrr": 5000000
+        },
+        {
+          "country": "AU",
+          "active": 0,
+          "trialing": 1,
+          "canceled": 0,
+          "active_mrr": 0
+        }
+      ]
+    },
+    {
+      "data": {
+        "subscriptions": [
+          {
+            "_id": 1,
+            "country": "ZA",
+            "status": "trialing",
+            "plan": "pro",
+            "mrr": 0
+          },
+          {
+            "_id": 2,
+            "country": "EG",
+            "status": "trialing",
+            "plan": "basic",
+            "mrr": 0
+          },
+          {
+            "_id": 3,
+            "country": "MA",
+            "status": "trialing",
+            "plan": "pro",
+            "mrr": 0
+          }
+        ]
+      },
+      "expected": [
+        {
+          "country": "EG",
+          "active": 0,
+          "trialing": 1,
+          "canceled": 0,
+          "active_mrr": 0
+        },
+        {
+          "country": "MA",
+          "active": 0,
+          "trialing": 1,
+          "canceled": 0,
+          "active_mrr": 0
+        },
+        {
+          "country": "ZA",
+          "active": 0,
+          "trialing": 1,
+          "canceled": 0,
+          "active_mrr": 0
+        }
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(n + c log c)",
+  "reference_space_complexity": "O(c)",
+  "optimal_approach": "A single `$group` by country pivots the statuses into columns with conditional sums: `{$sum: {$cond: [{$eq: [\"$status\", \"active\"]}, 1, 0]}}` for each status and `$cond` returning `$mrr` or 0 for the revenue. `$project` renames `_id` and `$sort` orders the rows.",
+  "common_mistakes": [
+    "Filtering to active subscriptions with `$match` first, which loses countries that have only trials or cancellations.",
+    "Grouping by (country, status), which produces one row per status instead of a pivot.",
+    "Adding canceled MRR to active_mrr.",
+    "Matching status case-insensitively."
+  ],
+  "hints": [
+    "Conditional sums pivot rows into columns."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "db_mongo_subscription_status_pivot"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "MongoDB"
+  ],
+  "exercise_type": "mongodb",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

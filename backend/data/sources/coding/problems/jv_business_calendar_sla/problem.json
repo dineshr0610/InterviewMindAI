@@ -1,0 +1,239 @@
+{
+  "id": "jv_business_calendar_sla",
+  "title": "Business-Day Calendar and SLA Deadlines With java.time",
+  "kind": "function",
+  "statement": "A support desk promises answers within N business hours and invoices within N business days. Implement the calendar with `java.time` (`LocalDate`, `LocalDateTime`, `DayOfWeek`, `Duration`); declare top-level types without `public`.\n\n`class BusinessCalendar` with constructor `BusinessCalendar(Set<LocalDate> holidays)`:\n- `boolean isBusinessDay(LocalDate d)` — Monday to Friday and not a holiday.\n- `LocalDate addBusinessDays(LocalDate start, int n)` — moves one calendar day at a time in the direction of `n` (backwards for negative `n`) and returns the day on which the `|n|`-th business day is reached; `start` itself is never counted; `n == 0` returns `start` unchanged.\n- `int businessDaysBetween(LocalDate from, LocalDate to)` — the number of business days `d` with `from < d <= to`; if `to` is before `from` the result is `-businessDaysBetween(to, from)`.\n- `LocalDateTime slaDeadline(LocalDateTime opened, Duration sla)` — business hours are `[09:00, 17:00)` on business days. The clock starts at the first business moment at or after `opened` (if `opened` is outside business hours, the next business day's 09:00 or today's 09:00 if it is a business day before 09:00) and only runs during business hours. A deadline that falls exactly at the end of a business day is that day's `17:00`. A zero SLA returns the start moment; a negative SLA throws `IllegalArgumentException`.\n\nA hidden driver answers queries, one line each: `\"isbd <date>\"`, `\"add <date> <n>\"`, `\"between <from> <to>\"`, `\"sla <dateTime> <ISO-8601 duration>\"` (values are printed with `toString()`, so a `LocalDateTime` prints like `2026-12-28T10:30`), or `\"invalid\"` for an `IllegalArgumentException`.",
+  "description": null,
+  "input_format": "holidays: list of yyyy-MM-dd; queries: list of query strings as described",
+  "output_format": "list of strings, one per query",
+  "constraints": "0 <= len(holidays) <= 200; 1 <= len(queries) <= 200; |n| <= 5000; SLA durations are whole minutes up to 2000 hours; dates between 2000 and 2100",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 35,
+  "time_limit_ms": 4000,
+  "memory_limit_mb": 256,
+  "primary_topic": "java",
+  "topics": [
+    "java",
+    "simulation",
+    "math"
+  ],
+  "signature": {
+    "function": "calendar_queries",
+    "params": [
+      {
+        "name": "holidays",
+        "type": "string[]"
+      },
+      {
+        "name": "queries",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "java"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "2026-12-25",
+          "2026-12-28"
+        ],
+        [
+          "add 2026-12-24 1",
+          "between 2026-12-24 2026-12-31",
+          "isbd 2026-12-26"
+        ]
+      ],
+      "expected": [
+        "2026-12-29",
+        "3",
+        "false"
+      ],
+      "explanation": "From Thu 24 Dec the next business day skips Christmas, the weekend and the holiday on Mon 28 Dec: Tue 29 Dec. Business days after the 24th up to the 31st: 29, 30, 31."
+    },
+    {
+      "args": [
+        [
+          "2026-12-25"
+        ],
+        [
+          "sla 2026-12-24T16:30 PT3H",
+          "sla 2026-12-26T08:00 PT8H",
+          "sla 2026-12-23T07:15 PT8H"
+        ]
+      ],
+      "expected": [
+        "2026-12-28T11:30",
+        "2026-12-28T17:00",
+        "2026-12-23T17:00"
+      ],
+      "explanation": "30 minutes on the 24th, then 2.5 hours from Mon 28 Dec 09:00; a Saturday ticket starts Monday 09:00 and 8 hours end exactly at 17:00; an early ticket starts at 09:00."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [],
+        [
+          "add 2026-12-05 0",
+          "add 2026-12-05 1",
+          "add 2026-12-07 -1",
+          "add 2026-12-07 5",
+          "isbd 2026-12-05"
+        ]
+      ],
+      "expected": [
+        "2026-12-05",
+        "2026-12-07",
+        "2026-12-04",
+        "2026-12-14",
+        "false"
+      ]
+    },
+    {
+      "args": [
+        [],
+        [
+          "between 2026-12-01 2026-12-01",
+          "between 2026-12-31 2026-12-01",
+          "between 2026-12-04 2026-12-07",
+          "between 2026-12-05 2026-12-06"
+        ]
+      ],
+      "expected": [
+        "0",
+        "-22",
+        "1",
+        "0"
+      ]
+    },
+    {
+      "args": [
+        [
+          "2026-12-26"
+        ],
+        [
+          "isbd 2026-12-26",
+          "between 2026-12-24 2026-12-28",
+          "add 2026-12-25 -1"
+        ]
+      ],
+      "expected": [
+        "false",
+        "2",
+        "2026-12-24"
+      ]
+    },
+    {
+      "args": [
+        [],
+        [
+          "sla 2026-12-01T17:00 PT1M",
+          "sla 2026-12-01T16:59 PT1M",
+          "sla 2026-12-01T16:59 PT2M",
+          "sla 2026-12-04T12:00 PT0S",
+          "sla 2026-12-05T12:00 PT0S",
+          "sla 2026-12-01T10:00 -PT1H"
+        ]
+      ],
+      "expected": [
+        "2026-12-02T09:01",
+        "2026-12-01T17:00",
+        "2026-12-02T09:01",
+        "2026-12-04T12:00",
+        "2026-12-07T09:00",
+        "invalid"
+      ]
+    },
+    {
+      "args": [
+        [
+          "2027-01-01"
+        ],
+        [
+          "sla 2026-12-31T16:00 PT2H",
+          "add 2026-12-31 1",
+          "between 2026-12-30 2027-01-04"
+        ]
+      ],
+      "expected": [
+        "2027-01-04T10:00",
+        "2027-01-04",
+        "2"
+      ]
+    },
+    {
+      "args": [
+        [],
+        [
+          "add 2026-01-01 260",
+          "between 2026-01-01 2026-12-31",
+          "add 2026-12-31 -261",
+          "sla 2026-01-05T09:00 PT2000H"
+        ]
+      ],
+      "expected": [
+        "2026-12-31",
+        "260",
+        "2025-12-31",
+        "2026-12-18T17:00"
+      ]
+    },
+    {
+      "args": [
+        [
+          "2028-02-29"
+        ],
+        [
+          "isbd 2028-02-29",
+          "add 2028-02-28 1",
+          "sla 2028-02-28T16:45 PT30M"
+        ]
+      ],
+      "expected": [
+        "false",
+        "2028-03-01",
+        "2028-03-01T09:15"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(|n|) per addBusinessDays, O(days spanned) for the others",
+  "reference_space_complexity": "O(h) for h holidays",
+  "optimal_approach": "Store the holidays in a HashSet<LocalDate>. addBusinessDays loops date = date.plusDays(step) and decrements the remaining count whenever isBusinessDay(date). businessDaysBetween walks from from.plusDays(1) to to (or swaps and negates). slaDeadline first normalises the start: if the day is a business day and the time is before 09:00 use 09:00; if it is not a business day or the time is at or after 17:00 move to the next business day at 09:00. Then repeatedly compare the remaining Duration with Duration.between(t, t.with(17:00)): if it fits return t.plus(remaining), otherwise subtract and jump to the next business day's 09:00.",
+  "common_mistakes": [
+    "Counting the start day in addBusinessDays.",
+    "Returning the next morning instead of 17:00 when the SLA ends exactly at closing time.",
+    "Starting the SLA clock at the opening time even though the ticket arrived on a weekend or after hours.",
+    "Ignoring holidays that fall on weekends incorrectly (they are simply non-business days anyway).",
+    "Using Date/Calendar arithmetic and time-zone conversions instead of LocalDate/LocalDateTime."
+  ],
+  "hints": [
+    "DayOfWeek.SATURDAY / SUNDAY via date.getDayOfWeek(); Duration.between and LocalDateTime.plus for the SLA."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "jv_business_calendar_sla"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Java"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "java": "import java.time.*;\nimport java.util.*;\n\nclass BusinessCalendar {\n    BusinessCalendar(Set<LocalDate> holidays) {\n        // TODO\n    }\n\n    boolean isBusinessDay(LocalDate d) { return false; }\n\n    LocalDate addBusinessDays(LocalDate start, int n) { return start; }\n\n    int businessDaysBetween(LocalDate from, LocalDate to) { return 0; }\n\n    LocalDateTime slaDeadline(LocalDateTime opened, Duration sla) { return opened; }\n}\n"
+  },
+  "drivers": {
+    "java": "class Driver {\n  static String[] calendarQueries(String[] holidays, String[] queries) {\n    java.util.Set<java.time.LocalDate> hs = new java.util.HashSet<>();\n    for (String h : holidays) hs.add(java.time.LocalDate.parse(h));\n    BusinessCalendar cal = new BusinessCalendar(hs);\n    String[] out = new String[queries.length];\n    for (int i = 0; i < queries.length; i++) {\n      String[] p = queries[i].split(\" \");\n      try {\n        switch (p[0]) {\n          case \"isbd\": out[i] = String.valueOf(cal.isBusinessDay(java.time.LocalDate.parse(p[1]))); break;\n          case \"add\": out[i] = cal.addBusinessDays(java.time.LocalDate.parse(p[1]), Integer.parseInt(p[2])).toString(); break;\n          case \"between\": out[i] = String.valueOf(cal.businessDaysBetween(java.time.LocalDate.parse(p[1]), java.time.LocalDate.parse(p[2]))); break;\n          default: out[i] = cal.slaDeadline(java.time.LocalDateTime.parse(p[1]), java.time.Duration.parse(p[2])).toString();\n        }\n      } catch (IllegalArgumentException e) {\n        out[i] = \"invalid\";\n      }\n    }\n    return out;\n  }\n}\n"
+  }
+}

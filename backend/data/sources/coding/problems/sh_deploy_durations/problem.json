@@ -1,0 +1,74 @@
+{
+  "id": "sh_deploy_durations",
+  "title": "Deployment Durations from Event Logs",
+  "statement": "A CI system writes deployment events, one per line:\n\n```\n<timestamp> deploy=<id> event=<name> [more key=value fields]\n```\n\n`<timestamp>` is UTC in the form `YYYY-MM-DDTHH:MM:SSZ`. A line is relevant only if it has at least three fields, the first matches that timestamp form, the second starts with `deploy=` followed by a non-empty id and the third starts with `event=`. Relevant events are `start`, `finish` and `fail`; other events (for example `progress`) and irrelevant lines are ignored. Lines are not necessarily in chronological order.\n\nFor every deployment that has a `start` event print one line, sorted by id in ascending byte order:\n\n- `<id> success <seconds>s` if it has a `finish` event;\n- `<id> failed <seconds>s` if it has a `fail` event;\n- `<id> running` if it has neither.\n\n`<seconds>` is the number of seconds from the start to the finish/fail timestamp (deployments can span midnight, month ends and leap days). Terminal events of deployments without a `start` are ignored.",
+  "input_format": "Zero or more event lines on standard input.",
+  "output_format": "One line per started deployment, sorted by id. A trailing newline is not significant.",
+  "constraints": "At most 10^5 lines; years 2000-2099 with valid calendar dates; each deployment has at most one start and at most one finish-or-fail event, never earlier than its start; ids contain only letters, digits, `.`, `_` and `-`.",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "primary_topic": "log_processing",
+  "topics": ["log_processing", "automation_scripting", "sorting"],
+  "reference_time_complexity": "O(n + k log k)",
+  "reference_space_complexity": "O(k)",
+  "optimal_approach": "Validate and parse each line, convert the timestamp to seconds since a fixed epoch and record start and terminal events per id in two maps (order of lines does not matter). For portable shell without `date -d`, compute days from the civil date with the standard days-from-civil formula (shift the year so March is the first month, then 365*y + y/4 - y/100 + y/400 + day-of-year). Finally sort ids and print the outcome and the difference.",
+  "common_mistakes": ["Subtracting only the time of day, which breaks deployments that cross midnight or month ends.", "Ignoring leap days (2028-02-29).", "Assuming events arrive in chronological order.", "Treating `event=finished` or `deploy=` with an empty id as valid.", "Calling `date` once per line, which is slow and not portable across GNU/BSD."],
+  "hints": ["Convert every timestamp into seconds since a fixed day, then subtract."],
+  "kind": "stdio",
+  "languages": ["python", "bash"],
+  "comparison": {
+    "mode": "text"
+  },
+  "examples": [
+    {
+      "stdin": "2026-11-30T10:00:00Z deploy=api-42 event=start\n2026-11-30T10:00:30Z deploy=web-7 event=start\n2026-11-30T10:02:05Z deploy=api-42 event=finish commit=9f1c\n2026-11-30T10:03:00Z deploy=web-7 event=progress pct=50\n",
+      "expected": "api-42 success 125s\nweb-7 running\n",
+      "explanation": "api-42 finished 125 seconds after it started. web-7 only has a start and a progress event, so it is still running."
+    },
+    {
+      "stdin": "2026-12-31T23:59:50Z deploy=b event=start\n2027-01-01T00:00:20Z deploy=b event=fail reason=timeout\n2027-01-01T00:00:00Z deploy=a event=finish\nnot-a-time deploy=c event=start\n",
+      "expected": "b failed 30s\n",
+      "explanation": "Deployment b crosses the new year and failed after 30 seconds. a has no start and is ignored, and the line for c has an invalid timestamp."
+    }
+  ],
+  "tests": [
+    {
+      "stdin": "",
+      "expected": ""
+    },
+    {
+      "stdin": "2028-02-28T23:00:00Z deploy=leap event=start\n2028-03-01T01:00:00Z deploy=leap event=finish\n",
+      "expected": "leap success 93600s\n"
+    },
+    {
+      "stdin": "2026-05-01T12:00:10Z deploy=z event=finish\n2026-05-01T12:00:00Z deploy=z event=start\n2026-05-01T12:00:00Z deploy=y event=start\n2026-05-01T12:00:00Z deploy=y event=fail\n",
+      "expected": "y failed 0s\nz success 10s\n"
+    },
+    {
+      "stdin": "2026-01-01T00:00:00Z deploy= event=start\n2026-01-01T00:00:00Z deploy=q event=finished\n2026-01-01T00:00:00Z deploy=q event=start\n2026-01-01T00:00:00Z event=start deploy=r\n2026-01-01T00:00:00Z deploy=s\n",
+      "expected": "q running\n"
+    },
+    {
+      "stdin": "2099-12-31T00:00:00Z deploy=long event=start\n2000-01-01T00:00:00Z deploy=old event=start\n2000-03-01T00:00:00Z deploy=old event=finish\n2026-07-15T08:30:00Z deploy=v1.2.3 event=start\n2026-08-15T09:31:01Z deploy=v1.2.3 event=finish\n",
+      "expected": "long running\nold success 5184000s\nv1.2.3 success 2682061s\n"
+    },
+    {
+      "stdin": "2026-11-02T01:01:00Z deploy=svc-01 event=start\n2026-11-03T05:07:01Z deploy=svc-01 event=finish\n2026-11-03T02:02:00Z deploy=svc-02 event=start\n2026-11-04T10:14:02Z deploy=svc-02 event=finish\n2026-11-04T03:03:00Z deploy=svc-03 event=start\n2026-11-05T15:21:03Z deploy=svc-03 event=fail\n2026-11-05T04:04:00Z deploy=svc-04 event=start\n2026-11-06T20:28:04Z deploy=svc-04 event=finish\n2026-11-06T05:05:00Z deploy=svc-05 event=start\n2026-11-07T01:35:05Z deploy=svc-05 event=finish\n2026-11-07T06:06:00Z deploy=svc-06 event=start\n2026-11-08T06:42:06Z deploy=svc-06 event=fail\n2026-11-08T07:07:00Z deploy=svc-07 event=start\n2026-11-09T11:49:07Z deploy=svc-07 event=finish\n2026-11-09T08:08:00Z deploy=svc-08 event=start\n2026-11-10T16:56:08Z deploy=svc-08 event=finish\n2026-11-10T09:09:00Z deploy=svc-09 event=start\n2026-11-11T21:03:09Z deploy=svc-09 event=fail\n2026-11-11T10:10:00Z deploy=svc-10 event=start\n2026-11-12T02:10:10Z deploy=svc-10 event=finish\n2026-11-12T11:11:00Z deploy=svc-11 event=start\n2026-11-13T07:17:11Z deploy=svc-11 event=finish\n2026-11-13T12:12:00Z deploy=svc-12 event=start\n2026-11-14T12:24:12Z deploy=svc-12 event=fail\n2026-11-14T13:13:00Z deploy=svc-13 event=start\n2026-11-15T17:31:13Z deploy=svc-13 event=finish\n2026-11-15T14:14:00Z deploy=svc-14 event=start\n2026-11-16T22:38:14Z deploy=svc-14 event=finish\n2026-11-16T15:15:00Z deploy=svc-15 event=start\n2026-11-17T03:45:15Z deploy=svc-15 event=fail\n2026-11-17T16:16:00Z deploy=svc-16 event=start\n2026-11-18T08:52:16Z deploy=svc-16 event=finish\n2026-11-18T17:17:00Z deploy=svc-17 event=start\n2026-11-19T13:59:17Z deploy=svc-17 event=finish\n2026-11-19T18:18:00Z deploy=svc-18 event=start\n2026-11-20T18:06:18Z deploy=svc-18 event=fail\n2026-11-20T19:19:00Z deploy=svc-19 event=start\n2026-11-21T23:13:19Z deploy=svc-19 event=finish\n2026-11-21T20:20:00Z deploy=svc-20 event=start\n2026-11-22T04:20:20Z deploy=svc-20 event=finish\n2026-11-22T21:21:00Z deploy=svc-21 event=start\n2026-11-23T09:27:21Z deploy=svc-21 event=fail\n2026-11-23T22:22:00Z deploy=svc-22 event=start\n2026-11-24T14:34:22Z deploy=svc-22 event=finish\n2026-11-24T23:23:00Z deploy=svc-23 event=start\n2026-11-25T19:41:23Z deploy=svc-23 event=finish\n2026-11-25T00:24:00Z deploy=svc-24 event=start\n2026-11-26T00:48:24Z deploy=svc-24 event=fail\n",
+      "expected": "svc-01 success 101161s\nsvc-02 success 115922s\nsvc-03 failed 130683s\nsvc-04 success 145444s\nsvc-05 success 73805s\nsvc-06 failed 88566s\nsvc-07 success 103327s\nsvc-08 success 118088s\nsvc-09 failed 129249s\nsvc-10 success 57610s\nsvc-11 success 72371s\nsvc-12 failed 87132s\nsvc-13 success 101893s\nsvc-14 success 116654s\nsvc-15 failed 45015s\nsvc-16 success 59776s\nsvc-17 success 74537s\nsvc-18 failed 85698s\nsvc-19 success 100459s\nsvc-20 success 28820s\nsvc-21 failed 43581s\nsvc-22 success 58342s\nsvc-23 success 73103s\nsvc-24 failed 87864s\n"
+    }
+  ],
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": null,
+    "original_id": null
+  },
+  "version": "1.0.1",
+  "skills": ["Bash"],
+  "exercise_type": "scripting",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

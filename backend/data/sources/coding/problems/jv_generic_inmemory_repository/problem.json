@@ -1,0 +1,256 @@
+{
+  "id": "jv_generic_inmemory_repository",
+  "title": "Generic In-Memory Repository With Bounded Type Parameters",
+  "kind": "function",
+  "statement": "Unit tests of a service layer need a fake repository that works for **any** entity type. Implement it with bounded generics (declare top-level types without `public`):\n\n```java\ninterface Identifiable<ID extends Comparable<ID>> { ID id(); }   // given in the starter, keep it\n```\n\n`class InMemoryRepository<T extends Identifiable<ID>, ID extends Comparable<ID>>` with:\n- `T save(T entity)` — inserts or replaces the entity with the same id and returns it; `null` entity or `null` id throws `IllegalArgumentException`.\n- `Optional<T> findById(ID id)`\n- `List<T> findAll()` — ordered by id ascending (natural order of `ID`).\n- `List<T> findAll(Predicate<? super T> filter)` — matching entities, ordered by id.\n- `boolean deleteById(ID id)`; `int count()`\n- `Optional<T> firstAfter(ID id)` — the entity with the smallest id strictly greater than `id`.\n- `<R> List<R> mapAll(Function<? super T, ? extends R> mapper)` — mapped entities in id order.\n\nThe hidden driver declares two entity classes — `Book implements Identifiable<String>` (`toString()` is `\"<isbn>:<title>\"`) and `Ticket implements Identifiable<Integer>` (`toString()` is `\"#<no>(p<priority>)\"`) — and one repository for each. It passes a `Predicate<Object>` to `findAll`, and calls `List<CharSequence> r = repo.mapAll(fn)` with a `Function<Object, String>`.\n\nOps start with `b` (books) or `t` (tickets); one output line per op:\n`\"b save <isbn> <title>\"` / `\"t save <no> <priority>\"` -> `\"saved\"` (`<isbn>` `-` means a `null` id -> `\"invalid\"`); `\"<x> find <id>\"` -> the entity or `\"empty\"`; `\"<x> del <id>\"` -> `\"true\"`/`\"false\"`; `\"<x> all\"` -> entities joined by `,` (`\"-\"` if none); `\"<x> count\"`; `\"<x> after <id>\"` -> the entity or `\"empty\"`; `\"b filter <text>\"` -> books whose `toString()` contains `text`; `\"<x> map\"` -> `mapAll(String::valueOf)` joined by `|`.",
+  "description": null,
+  "input_format": "ops: list of operation strings (titles contain no spaces)",
+  "output_format": "list of strings, one per op",
+  "constraints": "1 <= len(ops) <= 2000; ticket numbers fit in an int",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 4000,
+  "memory_limit_mb": 256,
+  "primary_topic": "java",
+  "topics": [
+    "java",
+    "collections",
+    "oop"
+  ],
+  "signature": {
+    "function": "run_repositories",
+    "params": [
+      {
+        "name": "ops",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "java"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "t save 10 1",
+          "t save 9 3",
+          "t save 100 2",
+          "t all",
+          "t after 9",
+          "t find 42"
+        ]
+      ],
+      "expected": [
+        "saved",
+        "saved",
+        "saved",
+        "#9(p3),#10(p1),#100(p2)",
+        "#10(p1)",
+        "empty"
+      ],
+      "explanation": "Ticket ids are Integers, so 9 < 10 < 100 numerically; firstAfter(9) is #10."
+    },
+    {
+      "args": [
+        [
+          "b save 978-1 Dune",
+          "b save 978-0 Emma",
+          "b save 978-1 Dune2",
+          "b all",
+          "b filter Dun",
+          "b map",
+          "b save - Ghost"
+        ]
+      ],
+      "expected": [
+        "saved",
+        "saved",
+        "saved",
+        "978-0:Emma,978-1:Dune2",
+        "978-1:Dune2",
+        "978-0:Emma|978-1:Dune2",
+        "invalid"
+      ],
+      "explanation": "Saving an existing isbn replaces the book; a null id is rejected."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          "b all",
+          "t all",
+          "b count",
+          "b map",
+          "t map",
+          "b after a",
+          "t after 0",
+          "b filter x"
+        ]
+      ],
+      "expected": [
+        "-",
+        "-",
+        "0",
+        "-",
+        "-",
+        "empty",
+        "empty",
+        "-"
+      ]
+    },
+    {
+      "args": [
+        [
+          "t save -5 1",
+          "t save 2147483647 9",
+          "t save 0 0",
+          "t all",
+          "t after -6",
+          "t after 2147483647",
+          "t del 0",
+          "t del 0",
+          "t count"
+        ]
+      ],
+      "expected": [
+        "saved",
+        "saved",
+        "saved",
+        "#-5(p1),#0(p0),#2147483647(p9)",
+        "#-5(p1)",
+        "empty",
+        "true",
+        "false",
+        "2"
+      ]
+    },
+    {
+      "args": [
+        [
+          "b save b Beta",
+          "b save a Alpha",
+          "b save B Upper",
+          "b all",
+          "b after B",
+          "b after b",
+          "b find a",
+          "b find A"
+        ]
+      ],
+      "expected": [
+        "saved",
+        "saved",
+        "saved",
+        "B:Upper,a:Alpha,b:Beta",
+        "a:Alpha",
+        "empty",
+        "a:Alpha",
+        "empty"
+      ]
+    },
+    {
+      "args": [
+        [
+          "b save x1 Tale",
+          "t save 3 1",
+          "b del x1",
+          "b find x1",
+          "t find 3",
+          "b count",
+          "t count",
+          "t map"
+        ]
+      ],
+      "expected": [
+        "saved",
+        "saved",
+        "true",
+        "empty",
+        "#3(p1)",
+        "0",
+        "1",
+        "#3(p1)"
+      ]
+    },
+    {
+      "args": [
+        [
+          "b save k1 alpha",
+          "b save k2 beta",
+          "b save k3 alphabet",
+          "b filter alpha",
+          "b filter k",
+          "b filter :beta",
+          "b filter zzz"
+        ]
+      ],
+      "expected": [
+        "saved",
+        "saved",
+        "saved",
+        "k1:alpha,k3:alphabet",
+        "k1:alpha,k2:beta,k3:alphabet",
+        "k2:beta",
+        "-"
+      ]
+    },
+    {
+      "args": [
+        [
+          "t save 7 1",
+          "t save 7 2",
+          "t save 7 3",
+          "t all",
+          "t count",
+          "t map"
+        ]
+      ],
+      "expected": [
+        "saved",
+        "saved",
+        "saved",
+        "#7(p3)",
+        "1",
+        "#7(p3)"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(log n) for save/find/delete/firstAfter; O(n) for findAll/mapAll",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Back the repository with a TreeMap<ID, T>: ID extends Comparable<ID> gives the natural ordering, values() is already sorted by id, higherEntry implements firstAfter. findAll(filter) and mapAll stream or loop over values(). The wildcards (? super T for consumers such as Predicate and Function inputs, ? extends R for the mapper's output) let callers pass Predicate<Object> and Function<Object, String>.",
+  "common_mistakes": [
+    "Sorting ids as strings, so ticket #10 comes before #9.",
+    "Declaring findAll(Predicate<T>) or mapAll(Function<T, R>), which rejects Predicate<Object> / Function<Object, String>.",
+    "Using a HashMap and forgetting to sort in findAll.",
+    "Accepting entities with a null id (TreeMap would throw NullPointerException later)."
+  ],
+  "hints": [
+    "TreeMap.higherEntry(key) returns the entry with the least key strictly greater than key."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "jv_generic_inmemory_repository"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Java"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "java": "import java.util.*;\nimport java.util.function.*;\n\ninterface Identifiable<ID extends Comparable<ID>> {\n    ID id();\n}\n\nclass InMemoryRepository<T extends Identifiable<ID>, ID extends Comparable<ID>> {\n    // TODO: save, findById, findAll(), findAll(filter), deleteById, count, firstAfter, mapAll\n}\n"
+  },
+  "drivers": {
+    "java": "class Book implements Identifiable<String> {\n  final String isbn, title;\n  Book(String isbn, String title) { this.isbn = isbn; this.title = title; }\n  public String id() { return isbn; }\n  public String toString() { return isbn + \":\" + title; }\n}\n\nclass Ticket implements Identifiable<Integer> {\n  final Integer no; final int priority;\n  Ticket(Integer no, int priority) { this.no = no; this.priority = priority; }\n  public Integer id() { return no; }\n  public String toString() { return \"#\" + no + \"(p\" + priority + \")\"; }\n}\n\nclass Driver {\n  static String join(java.util.List<?> xs, String sep) {\n    if (xs.isEmpty()) return \"-\";\n    java.util.StringJoiner j = new java.util.StringJoiner(sep);\n    for (Object x : xs) j.add(String.valueOf(x));\n    return j.toString();\n  }\n\n  static String[] runRepositories(String[] ops) {\n    InMemoryRepository<Book, String> books = new InMemoryRepository<>();\n    InMemoryRepository<Ticket, Integer> tickets = new InMemoryRepository<>();\n    java.util.function.Function<Object, String> fn = String::valueOf;\n    String[] out = new String[ops.length];\n    for (int i = 0; i < ops.length; i++) {\n      String[] p = ops[i].split(\" \");\n      boolean b = p[0].equals(\"b\");\n      try {\n        switch (p[1]) {\n          case \"save\":\n            if (b) books.save(new Book(p[2].equals(\"-\") ? null : p[2], p[3]));\n            else tickets.save(new Ticket(Integer.valueOf(p[2]), Integer.parseInt(p[3])));\n            out[i] = \"saved\"; break;\n          case \"find\": out[i] = String.valueOf((b ? books.findById(p[2]).map(Object::toString) : tickets.findById(Integer.valueOf(p[2])).map(Object::toString)).orElse(\"empty\")); break;\n          case \"del\": out[i] = String.valueOf(b ? books.deleteById(p[2]) : tickets.deleteById(Integer.valueOf(p[2]))); break;\n          case \"all\": out[i] = join(b ? books.findAll() : tickets.findAll(), \",\"); break;\n          case \"count\": out[i] = String.valueOf(b ? books.count() : tickets.count()); break;\n          case \"after\": out[i] = (b ? books.firstAfter(p[2]).map(Object::toString) : tickets.firstAfter(Integer.valueOf(p[2])).map(Object::toString)).orElse(\"empty\"); break;\n          case \"filter\": {\n            String text = p[2];\n            java.util.function.Predicate<Object> pred = o -> o.toString().contains(text);\n            out[i] = join(books.findAll(pred), \",\");\n            break;\n          }\n          default: {\n            java.util.List<CharSequence> r = b ? books.mapAll(fn) : tickets.mapAll(fn);\n            out[i] = join(r, \"|\");\n          }\n        }\n      } catch (IllegalArgumentException e) {\n        out[i] = \"invalid\";\n      }\n    }\n    return out;\n  }\n}\n"
+  }
+}

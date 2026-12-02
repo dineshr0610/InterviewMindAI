@@ -1,0 +1,201 @@
+{
+  "id": "py_testing_mutant_killer",
+  "title": "Write a Test Suite That Kills the Mutants",
+  "kind": "function",
+  "statement": "Your team uses **mutation testing**: a test suite is good when it passes on the real implementation and fails on each\ndeliberately broken copy (\"mutant\"). Write the test cases for this function:\n\n`parse_duration(text)` converts a duration such as `\"1h30m\"` into seconds.\n\n- `text` consists of one or more parts `<digits><unit>` with units `h` (3600 s), `m` (60 s) and `s` (1 s).\n- Units appear **in the order h, m, s**, each **at most once**, lower-case only. Digits are plain ASCII `0-9`\n  (leading zeros allowed, no sign). No spaces or other characters.\n- Anything else — including the empty string and a bare number like `\"90\"` — raises `ValueError`.\n- Examples: `\"1h30m\"` → 5400, `\"45s\"` → 45, `\"2h5s\"` → 7205, `\"0m\"` → 0.\n\nImplement `test_cases()` returning a list of `(text, expected)` pairs, where `expected` is the number of seconds or the\nstring `\"ValueError\"` when the call must raise. You do not implement `parse_duration` — the hidden checker runs your cases\nagainst the correct implementation (every case must pass there) and against hidden mutants, for example: a mutant that\nmultiplies minutes by 100, accepts units in any order, accepts repeated units, returns 0 for empty input, accepts\nupper-case units, accepts a minus sign, ignores spaces, or treats a bare number as seconds.\n\nEach hidden test names the mutants to evaluate and reports whether your suite is valid (1 to 40 cases, all passing on\nthe real implementation) and which of those mutants your suite kills.\n",
+  "description": null,
+  "input_format": "mutants: list of mutant names to evaluate",
+  "output_format": "object {\"valid\": bool, \"failing_on_real\": int, \"killed\": sorted names, \"survived\": sorted names}",
+  "constraints": "test_cases() must return between 1 and 40 cases; texts have at most 30 characters",
+  "difficulty": "easy",
+  "interview_level": "intermediate",
+  "estimated_minutes": 25,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "testing",
+  "topics": [
+    "testing",
+    "python",
+    "strings"
+  ],
+  "signature": {
+    "function": "evaluate_suite",
+    "params": [
+      {
+        "name": "mutants",
+        "type": "string[]"
+      }
+    ],
+    "returns": "json"
+  },
+  "languages": [
+    "python"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "minutes_x100",
+          "any_order"
+        ]
+      ],
+      "expected": {
+        "valid": true,
+        "failing_on_real": 0,
+        "killed": [
+          "any_order",
+          "minutes_x100"
+        ],
+        "survived": []
+      },
+      "explanation": "A good suite passes on the real implementation and kills both named mutants (a combined h+m case catches the wrong minute factor, a reversed-order case catches the second)."
+    },
+    {
+      "args": [
+        [
+          "empty_is_zero",
+          "bare_seconds"
+        ]
+      ],
+      "expected": {
+        "valid": true,
+        "failing_on_real": 0,
+        "killed": [
+          "bare_seconds",
+          "empty_is_zero"
+        ],
+        "survived": []
+      },
+      "explanation": "Both mutants only differ on invalid input: an empty string and a bare number must be expected to raise ValueError."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          "repeated_units"
+        ]
+      ],
+      "expected": {
+        "valid": true,
+        "failing_on_real": 0,
+        "killed": [
+          "repeated_units"
+        ],
+        "survived": []
+      }
+    },
+    {
+      "args": [
+        [
+          "uppercase",
+          "signed"
+        ]
+      ],
+      "expected": {
+        "valid": true,
+        "failing_on_real": 0,
+        "killed": [
+          "signed",
+          "uppercase"
+        ],
+        "survived": []
+      }
+    },
+    {
+      "args": [
+        [
+          "spaces"
+        ]
+      ],
+      "expected": {
+        "valid": true,
+        "failing_on_real": 0,
+        "killed": [
+          "spaces"
+        ],
+        "survived": []
+      }
+    },
+    {
+      "args": [
+        [
+          "hours_x60"
+        ]
+      ],
+      "expected": {
+        "valid": true,
+        "failing_on_real": 0,
+        "killed": [
+          "hours_x60"
+        ],
+        "survived": []
+      }
+    },
+    {
+      "args": [
+        [
+          "minutes_x100",
+          "any_order",
+          "repeated_units",
+          "empty_is_zero",
+          "uppercase",
+          "signed",
+          "spaces",
+          "bare_seconds",
+          "hours_x60"
+        ]
+      ],
+      "expected": {
+        "valid": true,
+        "failing_on_real": 0,
+        "killed": [
+          "any_order",
+          "bare_seconds",
+          "empty_is_zero",
+          "hours_x60",
+          "minutes_x100",
+          "repeated_units",
+          "signed",
+          "spaces",
+          "uppercase"
+        ],
+        "survived": []
+      }
+    }
+  ],
+  "reference_time_complexity": "O(cases * mutants)",
+  "reference_space_complexity": "O(cases)",
+  "optimal_approach": "Derive cases from each rule of the specification and from its boundaries: one valid case per unit and per combination, zero values and leading zeros, then one invalid case per rule (wrong order, repeated unit, empty string, upper-case, sign, whitespace, bare number, unknown unit). Each invalid case targets exactly the kind of bug a mutant represents, so every mutant changes at least one outcome.",
+  "common_mistakes": [
+    "Only testing happy paths, so mutants that accept invalid input survive.",
+    "Writing expected values that are wrong for the real implementation (the suite becomes invalid).",
+    "Testing only single-unit inputs, so a wrong multiplier in combinations is not noticed.",
+    "Returning more than 40 cases instead of choosing targeted ones."
+  ],
+  "hints": [
+    "For every 'must raise' rule in the specification, add one case that violates only that rule."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "py_testing_mutant_killer"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Testing"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "python": "def test_cases():\n    \"\"\"Return a list of (text, expected) pairs; expected is an int or \"ValueError\".\"\"\"\n    return [\n        (\"1h30m\", 5400),\n    ]\n"
+  },
+  "drivers": {
+    "python": "import re as _re\n\n_UNITS = {\"h\": 3600, \"m\": 60, \"s\": 1}\n\n\ndef _real(text):\n    m = _re.fullmatch(r\"(?:([0-9]+)h)?(?:([0-9]+)m)?(?:([0-9]+)s)?\", text)\n    if not text or not m:\n        raise ValueError(text)\n    h, mi, s = (int(g) if g else 0 for g in m.groups())\n    return h * 3600 + mi * 60 + s\n\n\ndef _any_order(text, dup=False, upper=False, signed=False, spaces=False, bare=False, mult=None, empty_zero=False):\n    if spaces:\n        text = text.replace(\" \", \"\")\n    if upper:\n        text = text.lower()\n    if text == \"\" and empty_zero:\n        return 0\n    if bare and _re.fullmatch(r\"[0-9]+\", text):\n        return int(text)\n    pattern = r\"(-?[0-9]+)([hms])\" if signed else r\"([0-9]+)([hms])\"\n    parts = _re.findall(pattern, text)\n    if not text or \"\".join(n + u for n, u in parts) != text:\n        raise ValueError(text)\n    units = [u for _, u in parts]\n    if not dup and len(set(units)) != len(units):\n        raise ValueError(text)\n    table = dict(_UNITS, **(mult or {}))\n    return sum(int(n) * table[u] for n, u in parts)\n\n\ndef _ordered(fn):\n    def check(text):\n        cleaned = text.replace(\" \", \"\").lower()\n        units = [c for c in cleaned if c in \"hms\"]\n        if units != sorted(units, key=\"hms\".index):\n            raise ValueError(text)\n        return fn(text)\n    return check\n\n\n_MUTANTS = {\n    \"minutes_x100\": _ordered(lambda t: _any_order(t, mult={\"m\": 100})),\n    \"any_order\": lambda t: _any_order(t),\n    \"repeated_units\": _ordered(lambda t: _any_order(t, dup=True)),\n    \"empty_is_zero\": _ordered(lambda t: _any_order(t, empty_zero=True)),\n    \"uppercase\": _ordered(lambda t: _any_order(t, upper=True)),\n    \"signed\": _ordered(lambda t: _any_order(t, signed=True)),\n    \"spaces\": _ordered(lambda t: _any_order(t, spaces=True)),\n    \"bare_seconds\": _ordered(lambda t: _any_order(t, bare=True)),\n    \"hours_x60\": _ordered(lambda t: _any_order(t, mult={\"h\": 60})),\n}\n\n\ndef _outcome(fn, text):\n    try:\n        return fn(text)\n    except ValueError:\n        return \"ValueError\"\n\n\ndef evaluate_suite(mutants):\n    cases = [tuple(c) for c in test_cases()]\n    well_formed = all(len(c) == 2 and isinstance(c[0], str) for c in cases)\n    failing = sum(1 for text, expected in cases if _outcome(_real, text) != expected) if well_formed else len(cases)\n    valid = well_formed and failing == 0 and 1 <= len(cases) <= 40\n    killed, survived = [], []\n    for name in mutants:\n        fn = _MUTANTS[name]\n        if valid and any(_outcome(fn, text) != expected for text, expected in cases):\n            killed.append(name)\n        else:\n            survived.append(name)\n    return {\"valid\": valid, \"failing_on_real\": failing, \"killed\": sorted(killed), \"survived\": sorted(survived)}\n"
+  }
+}

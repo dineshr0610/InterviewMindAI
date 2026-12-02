@@ -1,0 +1,101 @@
+{
+  "id": "bk_thread_safe_stats",
+  "title": "Thread-Safe Request Statistics",
+  "kind": "function",
+  "statement": "Every request handler thread of a web server reports its latency to a shared statistics object, and a monitoring thread periodically takes snapshots. Implement the thread-safe `RequestStats` class:\n\n- `record(endpoint, latency_ms)`: count one request for `endpoint` and add its latency.\n- `snapshot()`: return a consistent **copy** of the statistics as a map `endpoint -> [count, total_latency, max_latency]` (Python: a `dict` of lists; Java: a `Map<String, long[]>`). Changing the returned map must not affect the object, and taking a snapshot while other threads are recording must neither fail nor return torn values (e.g. a count that does not match its total).\n- `reset()`: clear everything and return the snapshot taken just before clearing, atomically (no request may be lost between the snapshot and the clear).\n\nThe hidden harness starts several threads (Python `threading`, Java `ExecutorService`) that record a deterministic workload concurrently while another thread keeps taking snapshots and resetting, then checks that the totals add up exactly. Use the synchronization primitives of your language (`threading.Lock`; `synchronized`, `ReentrantLock` or concurrent collections with atomic updates).",
+  "description": null,
+  "input_format": "The hidden harness calls record/snapshot/reset from several threads; each test describes a workload.",
+  "output_format": "snapshot/reset return copies of the statistics map.",
+  "constraints": "up to 8 recording threads and 200000 record calls per test; latencies are 0..10^6 ms",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 8000,
+  "memory_limit_mb": 256,
+  "primary_topic": "concurrency",
+  "topics": ["concurrency", "oop", "hashing"],
+  "signature": {
+    "function": "run_workload",
+    "params": [
+      {
+        "name": "threads",
+        "type": "int"
+      },
+      {
+        "name": "per_thread",
+        "type": "int"
+      },
+      {
+        "name": "endpoints",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": ["java", "python"],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [2, 3, ["/a", "/b"]],
+      "expected": ["/a 3 1106 648", "/b 3 2025 919", "errors=0"],
+      "explanation": "Thread 0 records /a, /b, /a and thread 1 records /b, /a, /b with deterministic latencies; the harness merges every reset and the final contents, so each endpoint must account for exactly 3 requests."
+    },
+    {
+      "args": [1, 5, ["/only"]],
+      "expected": ["/only 5 2290 916", "errors=0"],
+      "explanation": "A single thread: 5 requests, the sum and maximum of their latencies."
+    }
+  ],
+  "tests": [
+    {
+      "args": [1, 0, ["/x"]],
+      "expected": ["errors=0"]
+    },
+    {
+      "args": [4, 1000, ["/a"]],
+      "expected": ["/a 4000 1998000 999", "errors=0"]
+    },
+    {
+      "args": [8, 20000, ["/a", "/b", "/c"]],
+      "expected": ["/a 53333 26641216 999", "/b 53334 26642568 999", "/c 53333 26636216 999", "errors=0"]
+    },
+    {
+      "args": [8, 25000, ["/users", "/orders", "/health", "/login", "/search"]],
+      "expected": ["/health 40000 20020000 998", "/login 40000 19980000 997", "/orders 40000 20060000 999", "/search 40000 19940000 996", "/users 40000 19900000 995", "errors=0"]
+    },
+    {
+      "args": [3, 7, ["/p", "/q", "/r", "/s", "/t", "/u", "/v", "/w", "/x", "/y"]],
+      "expected": ["/p 1 0 0", "/q 2 1648 919", "/r 3 1944 838", "/s 3 1131 567", "/t 3 1318 916", "/u 3 1505 835", "/v 3 1692 754", "/w 2 776 483", "/x 1 212 212", "errors=0"]
+    },
+    {
+      "args": [6, 15000, ["/hot"]],
+      "expected": ["/hot 90000 44955000 999", "errors=0"]
+    }
+  ],
+  "reference_time_complexity": "O(1) per record, O(e) per snapshot",
+  "reference_space_complexity": "O(e) for e endpoints",
+  "optimal_approach": "Guard the per-endpoint statistics with one lock (or a lock-free structure with atomic per-entry updates). record updates count, total and max together under the lock; snapshot copies every entry into a new map under the same lock so readers never see half-applied updates; reset swaps in an empty map inside the critical section and returns the old contents.",
+  "common_mistakes": ["Using a plain HashMap/dict without synchronization (lost updates, ConcurrentModificationException or \"dictionary changed size during iteration\").", "Returning the internal map or internal arrays, so callers can modify the state.", "Implementing reset as snapshot() followed by clear() in two critical sections, losing records in between.", "Updating count and total under different locks so a snapshot sees them out of sync."],
+  "hints": ["One coarse lock is perfectly fine here; correctness first."],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "bk_thread_safe_stats"
+  },
+  "version": "1.0.0",
+  "skills": ["Concurrency", "Multithreading"],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "python": "import threading\n\n\nclass RequestStats:\n    def __init__(self):\n        pass\n\n    def record(self, endpoint, latency_ms):\n        raise NotImplementedError\n\n    def snapshot(self):\n        \"\"\"Return a copy: {endpoint: [count, total_latency, max_latency]}.\"\"\"\n        raise NotImplementedError\n\n    def reset(self):\n        \"\"\"Atomically return the current statistics and clear them.\"\"\"\n        raise NotImplementedError\n",
+    "java": "import java.util.*;\n\nclass RequestStats {\n    public void record(String endpoint, long latencyMs) {\n        throw new UnsupportedOperationException();\n    }\n\n    /** A copy: endpoint -> {count, totalLatency, maxLatency}. */\n    public Map<String, long[]> snapshot() {\n        throw new UnsupportedOperationException();\n    }\n\n    /** Atomically return the current statistics and clear them. */\n    public Map<String, long[]> reset() {\n        throw new UnsupportedOperationException();\n    }\n}\n"
+  },
+  "drivers": {
+    "python": "\nimport sys as _sys\nimport threading as _threading\n\n_sys.setswitchinterval(0.000001)  # switch threads very often to expose races\n\n\ndef _latency(t, i):\n    return (t * 7919 + i * 104729) % 1000\n\n\ndef run_workload(threads, per_thread, endpoints):\n    stats = RequestStats()\n    merged = {}\n    problems = []\n    stop = _threading.Event()\n\n    def merge(snap):\n        for ep, (c, tot, mx) in snap.items():\n            m = merged.setdefault(ep, [0, 0, 0])\n            m[0] += c\n            m[1] += tot\n            m[2] = max(m[2], mx)\n\n    def worker(t):\n        try:\n            for i in range(per_thread):\n                stats.record(endpoints[(t + i) % len(endpoints)], _latency(t, i))\n        except Exception as exc:\n            problems.append(type(exc).__name__)\n\n    def monitor():\n        n = 0\n        try:\n            while not stop.is_set():\n                snap = stats.snapshot()\n                for ep, v in snap.items():\n                    v[0] = -1  # tampering with a copy must not matter\n                n += 1\n                if n % 50 == 0:\n                    merge(stats.reset())\n        except Exception as exc:\n            problems.append(type(exc).__name__)\n\n    mon = _threading.Thread(target=monitor)\n    mon.start()\n    ws = [_threading.Thread(target=worker, args=(t,)) for t in range(threads)]\n    for w in ws:\n        w.start()\n    for w in ws:\n        w.join()\n    stop.set()\n    mon.join()\n    merge(stats.reset())\n    out = [\"%s %d %d %d\" % (ep, v[0], v[1], v[2]) for ep, v in sorted(merged.items())]\n    out.append(\"errors=%d\" % len(problems))\n    return out\n",
+    "java": "\nclass Driver {\n  static long latency(int t, int i) { return ((long) t * 7919 + (long) i * 104729) % 1000; }\n\n  static String[] runWorkload(int threads, int perThread, String[] endpoints) throws Exception {\n    RequestStats stats = new RequestStats();\n    java.util.TreeMap<String, long[]> merged = new java.util.TreeMap<>();\n    java.util.concurrent.atomic.AtomicInteger errors = new java.util.concurrent.atomic.AtomicInteger();\n    java.util.concurrent.atomic.AtomicBoolean stop = new java.util.concurrent.atomic.AtomicBoolean();\n    java.util.function.Consumer<java.util.Map<String, long[]>> merge = snap -> {\n      for (java.util.Map.Entry<String, long[]> e : snap.entrySet()) {\n        long[] m = merged.computeIfAbsent(e.getKey(), k -> new long[3]);\n        m[0] += e.getValue()[0]; m[1] += e.getValue()[1]; m[2] = Math.max(m[2], e.getValue()[2]);\n      }\n    };\n    Thread monitor = new Thread(() -> {\n      int n = 0;\n      try {\n        while (!stop.get()) {\n          java.util.Map<String, long[]> snap = stats.snapshot();\n          for (long[] v : snap.values()) v[0] = -1;\n          n++;\n          if (n % 50 == 0) merge.accept(stats.reset());\n        }\n      } catch (RuntimeException e) { errors.incrementAndGet(); }\n    });\n    monitor.start();\n    java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(threads, r -> { Thread th = new Thread(r); th.setDaemon(true); return th; });\n    java.util.List<java.util.concurrent.Future<?>> fs = new java.util.ArrayList<>();\n    for (int t = 0; t < threads; t++) {\n      final int tt = t;\n      fs.add(pool.submit(() -> {\n        for (int i = 0; i < perThread; i++) stats.record(endpoints[(tt + i) % endpoints.length], latency(tt, i));\n      }));\n    }\n    for (java.util.concurrent.Future<?> f : fs) {\n      try { f.get(); } catch (java.util.concurrent.ExecutionException e) { errors.incrementAndGet(); }\n    }\n    // daemon worker threads: the sandbox forbids ExecutorService.shutdown() (modifyThread permission)\n    stop.set(true);\n    monitor.join();\n    merge.accept(stats.reset());\n    java.util.List<String> out = new java.util.ArrayList<>();\n    for (java.util.Map.Entry<String, long[]> e : merged.entrySet())\n      out.add(e.getKey() + \" \" + e.getValue()[0] + \" \" + e.getValue()[1] + \" \" + e.getValue()[2]);\n    out.add(\"errors=\" + errors.get());\n    return out.toArray(new String[0]);\n  }\n}\n"
+  }
+}

@@ -1,0 +1,479 @@
+{
+  "id": "py_generator_walk_total",
+  "title": "Directory Walk Generator With yield from and Return Values",
+  "kind": "function",
+  "statement": "A storage report walks a directory tree held in memory: a directory is a mapping from entry name to either an\ninteger (a file and its size in bytes) or another mapping (a sub-directory).\n\nWrite a **generator function** `walk(tree, prefix=\"\")` that:\n\n- yields the path of every file, depth-first, visiting the entries of each directory in ascending name order\n  (plain string comparison; files and sub-directories are interleaved by name). Paths join names with `/` and start with\n  `prefix` (`prefix + name` at the top level, so the default gives `\"docs/a.txt\"`);\n- **returns** (as the generator's return value, i.e. `StopIteration.value`) the total size of all files below `tree`.\n  Delegate to sub-directories with `yield from` and use the value it evaluates to;\n- is **lazy**: a directory's entries may only be listed when the walk actually reaches that directory.\n\nThe hidden checker builds the tree from instrumented mappings that record when a directory is listed (through\niteration, `keys()`, `items()` or `values()`), drives `walk` from its own delegating generator\n(`total = yield from walk(tree)`), stops after `take` paths (`take = -1` means \"run to completion\") and reports the paths,\nthe directories listed so far (`\"/\"` is the root, others are their path) and the total (or `null` when stopped early).\nIt also reports whether `walk(...)` returned a generator object.\n",
+  "description": null,
+  "input_format": "tree: nested object (string -> integer size or object); take: maximum number of paths to consume (-1 = all)",
+  "output_format": "object {\"is_generator\": bool, \"paths\": list of strings, \"listed\": list of directories in the order first listed, \"total\": integer or null}",
+  "constraints": "up to 2000 entries in total, depth <= 30, sizes 0..10^9, names are non-empty and contain no '/'",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 25,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "python",
+  "topics": [
+    "python",
+    "recursion",
+    "trees"
+  ],
+  "signature": {
+    "function": "drive_walk",
+    "params": [
+      {
+        "name": "tree",
+        "type": "json"
+      },
+      {
+        "name": "take",
+        "type": "int"
+      }
+    ],
+    "returns": "json"
+  },
+  "languages": [
+    "python"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        {
+          "src": {
+            "main.py": 120,
+            "util": {
+              "io.py": 30,
+              "fmt.py": 10
+            }
+          },
+          "README": 5,
+          "assets": {
+            "logo.png": 900
+          }
+        },
+        -1
+      ],
+      "expected": {
+        "is_generator": true,
+        "paths": [
+          "README",
+          "assets/logo.png",
+          "src/main.py",
+          "src/util/fmt.py",
+          "src/util/io.py"
+        ],
+        "listed": [
+          "/",
+          "assets/",
+          "src/",
+          "src/util/"
+        ],
+        "total": 1065
+      },
+      "explanation": "Entries are visited in name order: README, assets/, src/ (and inside src: main.py before util/). The total 5 + 900 + 120 + 30 + 10 = 1065 is the generator's return value."
+    },
+    {
+      "args": [
+        {
+          "src": {
+            "main.py": 120,
+            "util": {
+              "io.py": 30,
+              "fmt.py": 10
+            }
+          },
+          "README": 5,
+          "assets": {
+            "logo.png": 900
+          }
+        },
+        2
+      ],
+      "expected": {
+        "is_generator": true,
+        "paths": [
+          "README",
+          "assets/logo.png"
+        ],
+        "listed": [
+          "/",
+          "assets/"
+        ],
+        "total": null
+      },
+      "explanation": "After two paths only the root and assets/ have been listed; src/ is never opened and the walk did not finish, so the total is null."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        {},
+        -1
+      ],
+      "expected": {
+        "is_generator": true,
+        "paths": [],
+        "listed": [
+          "/"
+        ],
+        "total": 0
+      }
+    },
+    {
+      "args": [
+        {
+          "a": {},
+          "b": {
+            "c": {}
+          }
+        },
+        -1
+      ],
+      "expected": {
+        "is_generator": true,
+        "paths": [],
+        "listed": [
+          "/",
+          "a/",
+          "b/",
+          "b/c/"
+        ],
+        "total": 0
+      }
+    },
+    {
+      "args": [
+        {
+          "z": 1,
+          "a": 2,
+          "M": 3,
+          "b": {
+            "x": 0
+          }
+        },
+        -1
+      ],
+      "expected": {
+        "is_generator": true,
+        "paths": [
+          "M",
+          "a",
+          "b/x",
+          "z"
+        ],
+        "listed": [
+          "/",
+          "b/"
+        ],
+        "total": 6
+      }
+    },
+    {
+      "args": [
+        {
+          "d": {
+            "e": {
+              "f": {
+                "g": 7
+              }
+            }
+          }
+        },
+        0
+      ],
+      "expected": {
+        "is_generator": true,
+        "paths": [],
+        "listed": [],
+        "total": null
+      }
+    },
+    {
+      "args": [
+        {
+          "d": {
+            "e": {
+              "f": {
+                "g": 7
+              }
+            }
+          }
+        },
+        1
+      ],
+      "expected": {
+        "is_generator": true,
+        "paths": [
+          "d/e/f/g"
+        ],
+        "listed": [
+          "/",
+          "d/",
+          "d/e/",
+          "d/e/f/"
+        ],
+        "total": null
+      }
+    },
+    {
+      "args": [
+        {
+          "x1": 1,
+          "x10": 10,
+          "x2": {
+            "y": 2
+          }
+        },
+        -1
+      ],
+      "expected": {
+        "is_generator": true,
+        "paths": [
+          "x1",
+          "x10",
+          "x2/y"
+        ],
+        "listed": [
+          "/",
+          "x2/"
+        ],
+        "total": 13
+      }
+    },
+    {
+      "args": [
+        {
+          "été": {
+            "nöte.txt": 3
+          },
+          "b": 4
+        },
+        -1
+      ],
+      "expected": {
+        "is_generator": true,
+        "paths": [
+          "b",
+          "été/nöte.txt"
+        ],
+        "listed": [
+          "/",
+          "été/"
+        ],
+        "total": 7
+      }
+    },
+    {
+      "args": [
+        {
+          "big": 1000000000,
+          "big2": 1000000000,
+          "big3": {
+            "big4": 1000000000
+          }
+        },
+        -1
+      ],
+      "expected": {
+        "is_generator": true,
+        "paths": [
+          "big",
+          "big2",
+          "big3/big4"
+        ],
+        "listed": [
+          "/",
+          "big3/"
+        ],
+        "total": 3000000000
+      }
+    },
+    {
+      "args": [
+        {
+          "a00": 0,
+          "a01": {
+            "f": 1
+          },
+          "a02": 2,
+          "a03": {
+            "f": 3
+          },
+          "a04": 4,
+          "a05": {
+            "f": 5
+          },
+          "a06": 6,
+          "a07": {
+            "f": 7
+          },
+          "a08": 8,
+          "a09": {
+            "f": 9
+          },
+          "a10": 10,
+          "a11": {
+            "f": 11
+          },
+          "a12": 12,
+          "a13": {
+            "f": 13
+          },
+          "a14": 14,
+          "a15": {
+            "f": 15
+          },
+          "a16": 16,
+          "a17": {
+            "f": 17
+          },
+          "a18": 18,
+          "a19": {
+            "f": 19
+          }
+        },
+        7
+      ],
+      "expected": {
+        "is_generator": true,
+        "paths": [
+          "a00",
+          "a01/f",
+          "a02",
+          "a03/f",
+          "a04",
+          "a05/f",
+          "a06"
+        ],
+        "listed": [
+          "/",
+          "a01/",
+          "a03/",
+          "a05/"
+        ],
+        "total": null
+      }
+    },
+    {
+      "args": [
+        {
+          "a00": 0,
+          "a01": {
+            "f": 1
+          },
+          "a02": 2,
+          "a03": {
+            "f": 3
+          },
+          "a04": 4,
+          "a05": {
+            "f": 5
+          },
+          "a06": 6,
+          "a07": {
+            "f": 7
+          },
+          "a08": 8,
+          "a09": {
+            "f": 9
+          },
+          "a10": 10,
+          "a11": {
+            "f": 11
+          },
+          "a12": 12,
+          "a13": {
+            "f": 13
+          },
+          "a14": 14,
+          "a15": {
+            "f": 15
+          },
+          "a16": 16,
+          "a17": {
+            "f": 17
+          },
+          "a18": 18,
+          "a19": {
+            "f": 19
+          }
+        },
+        -1
+      ],
+      "expected": {
+        "is_generator": true,
+        "paths": [
+          "a00",
+          "a01/f",
+          "a02",
+          "a03/f",
+          "a04",
+          "a05/f",
+          "a06",
+          "a07/f",
+          "a08",
+          "a09/f",
+          "a10",
+          "a11/f",
+          "a12",
+          "a13/f",
+          "a14",
+          "a15/f",
+          "a16",
+          "a17/f",
+          "a18",
+          "a19/f"
+        ],
+        "listed": [
+          "/",
+          "a01/",
+          "a03/",
+          "a05/",
+          "a07/",
+          "a09/",
+          "a11/",
+          "a13/",
+          "a15/",
+          "a17/",
+          "a19/"
+        ],
+        "total": 190
+      }
+    }
+  ],
+  "reference_time_complexity": "O(N log k) for N entries (sorting each directory of k entries)",
+  "reference_space_complexity": "O(depth) generator frames",
+  "optimal_approach": "Inside walk, iterate over sorted(tree.items()) (this lists the directory only when the generator body starts, i.e. when the walk reaches it). For a file, add its size and yield prefix + name; for a sub-directory, total += yield from walk(child, prefix + name + '/'). After the loop, return total; Python delivers it as StopIteration.value to the delegating generator.",
+  "common_mistakes": [
+    "Pre-computing the sizes with a separate recursive pass, which lists every directory up front (not lazy).",
+    "Using `for p in walk(child): yield p`, which drops the sub-generator's return value.",
+    "Returning the total with `yield` instead of `return`, adding an extra item to the stream.",
+    "Sorting only files or only directories instead of interleaving all entries by name.",
+    "Building a list of paths and returning iter(list), so walk is not a generator."
+  ],
+  "hints": [
+    "`value = yield from gen` evaluates to whatever gen returned."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "py_generator_walk_total"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Python"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "python": "def walk(tree, prefix=\"\"):\n    \"\"\"Yield file paths depth-first in name order; return the total size of all files.\"\"\"\n    pass\n"
+  },
+  "drivers": {
+    "python": "import inspect as _inspect\n\n\ndef drive_walk(tree, take):\n    listed = []\n\n    class _Dir(dict):\n        def _mark(self):\n            if self._path not in listed:\n                listed.append(self._path)\n\n        def __iter__(self):\n            self._mark()\n            return dict.__iter__(self)\n\n        def keys(self):\n            self._mark()\n            return dict.keys(self)\n\n        def items(self):\n            self._mark()\n            return dict.items(self)\n\n        def values(self):\n            self._mark()\n            return dict.values(self)\n\n    def build(node, path):\n        d = _Dir()\n        d._path = path\n        for k, v in node.items():\n            dict.__setitem__(d, k, build(v, (path if path != \"/\" else \"\") + k + \"/\") if isinstance(v, dict) else v)\n        return d\n\n    root = build(tree, \"/\")\n    result = {\"total\": None}\n    first = walk(root)\n    is_gen = _inspect.isgenerator(first)\n\n    def outer():\n        result[\"total\"] = yield from first\n\n    paths = []\n    gen = outer()\n    while take < 0 or len(paths) < take:\n        try:\n            paths.append(next(gen))\n        except StopIteration:\n            break\n    return {\"is_generator\": is_gen, \"paths\": paths, \"listed\": listed, \"total\": result[\"total\"]}\n"
+  }
+}

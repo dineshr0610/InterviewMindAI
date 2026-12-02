@@ -1,0 +1,95 @@
+{
+  "id": "sh_env_file_normalize",
+  "title": "Normalise an Env File",
+  "statement": "Read a `.env`-style configuration file from standard input and print it in a canonical form.\n\nProcess each line (numbered from 1) as follows:\n\n1. Remove leading and trailing spaces and tabs. Skip the line if it is now empty or starts with `#`.\n2. If it starts with `export ` (the word followed by a space), remove that prefix and any spaces/tabs after it.\n3. The line must contain `=`. The key is the text before the **first** `=` and the value is everything after it; trim spaces/tabs from both.\n4. The key must match `[A-Za-z_][A-Za-z0-9_]*`. Lines failing step 3 or 4 are **invalid**.\n5. If the value is at least two characters long and starts and ends with the same quote character (`\"` or `'`), remove that one pair of quotes.\n\nIf a key appears several times, the last valid assignment wins. Print one `KEY=VALUE` line per key, sorted by key in ascending byte order (so `A` < `A1` < `A_B` < `a`). Afterwards, if any line was invalid, print one final line `invalid lines: ` followed by the invalid line numbers in increasing order, separated by single spaces.",
+  "input_format": "The env file on standard input. It contains no carriage returns.",
+  "output_format": "Sorted `KEY=VALUE` lines, then optionally `invalid lines: n1 n2 ...`. Output may be empty. A trailing newline is not significant.",
+  "constraints": "At most 10^4 lines of at most 1000 characters each.",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 25,
+  "primary_topic": "config_processing",
+  "topics": [
+    "config_processing",
+    "input_validation",
+    "text_processing"
+  ],
+  "reference_time_complexity": "O(n log n)",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Process the lines in one pass, keeping a map key -> value (later assignments overwrite earlier ones) and a list of invalid line numbers. Split on the first `=` only (`index()` in awk, `split('=', 1)` in Python) so values may contain `=`. At the end sort the keys bytewise: in shell sort on the key field alone (`sort -t= -k1,1` under `LC_ALL=C`), because sorting whole `KEY=VALUE` lines puts `A1=` before `A=`.",
+  "common_mistakes": [
+    "Splitting on every `=`, which truncates values such as connection strings.",
+    "Sorting whole lines instead of keys, so `A1=...` sorts before `A=...`.",
+    "Stripping quotes from values like `\"abc'` whose ends do not match.",
+    "Counting line numbers only over non-comment lines.",
+    "Treating `export` without a following space as a prefix."
+  ],
+  "hints": [
+    "Collect the invalid line numbers while you scan and print them last."
+  ],
+  "kind": "stdio",
+  "languages": [
+    "python",
+    "bash"
+  ],
+  "comparison": {
+    "mode": "text"
+  },
+  "examples": [
+    {
+      "stdin": "# database settings\nDB_HOST=localhost\nexport DB_PORT = 5432\nDB_URL=\"postgres://u:p@db/app?ssl=true\"\nnot a pair\nDB_HOST=db.internal\n",
+      "expected": "DB_HOST=db.internal\nDB_PORT=5432\nDB_URL=postgres://u:p@db/app?ssl=true\ninvalid lines: 5\n",
+      "explanation": "DB_HOST is assigned twice and the second value wins. `export` is removed, spaces around `=` are trimmed and the quotes around DB_URL are dropped while the `=` inside the value is kept. Line 5 has no `=`, so it is reported as invalid."
+    },
+    {
+      "stdin": "A1=one\nA=zero\n  a=lower  \n1BAD=x\nQUOTED='it''s'\nODD=\"abc'\n",
+      "expected": "A=zero\nA1=one\nODD=\"abc'\nQUOTED=it''s\na=lower\ninvalid lines: 4\n",
+      "explanation": "Keys sort bytewise: A, A1, ODD, QUOTED, a. Only the outer pair of quotes is removed from QUOTED; ODD has mismatched quotes and keeps them. `1BAD` is not a valid key (line 4)."
+    }
+  ],
+  "tests": [
+    {
+      "stdin": "",
+      "expected": ""
+    },
+    {
+      "stdin": "# only comments\n\n   # indented comment\n",
+      "expected": ""
+    },
+    {
+      "stdin": "export\nexport X\n=novalue\nexportY=1\nexport   Z=3\n",
+      "expected": "Z=3\nexportY=1\ninvalid lines: 1 2 3\n"
+    },
+    {
+      "stdin": "K=\"\"\nL=''\nM=\"\nN= spaced value \nO=a=b=c\n",
+      "expected": "K=\nL=\nM=\"\nN=spaced value\nO=a=b=c\n"
+    },
+    {
+      "stdin": "dup=1\ndup=2\nDUP=3\n_under=4\n\tdup = 5\n",
+      "expected": "DUP=3\n_under=4\ndup=5\n"
+    },
+    {
+      "stdin": "B=2\nbad-key=1\nA_B=3\nA=1\nkey with space=1\nZ9=\"q\"\n",
+      "expected": "A=1\nA_B=3\nB=2\nZ9=q\ninvalid lines: 2 5\n"
+    },
+    {
+      "stdin": "VAR_00=0\nVAR_01=1\nVAR_02=2\nVAR_03=3\nVAR_04=4\nVAR_05=5\nVAR_06=6\nVAR_07=7\nVAR_08=8\nVAR_09=9\nVAR_10=10\nVAR_11=11\nVAR_12=12\nVAR_00=13\nVAR_01=14\nVAR_02=15\nVAR_03=16\nVAR_04=17\nVAR_05=18\nVAR_06=19\nVAR_07=20\nVAR_08=21\nVAR_09=22\nVAR_10=23\nVAR_11=24\nVAR_12=25\nVAR_00=26\nVAR_01=27\nVAR_02=28\nVAR_03=29",
+      "expected": "VAR_00=26\nVAR_01=27\nVAR_02=28\nVAR_03=29\nVAR_04=17\nVAR_05=18\nVAR_06=19\nVAR_07=20\nVAR_08=21\nVAR_09=22\nVAR_10=23\nVAR_11=24\nVAR_12=25\n"
+    }
+  ],
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": null,
+    "original_id": null
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Bash"
+  ],
+  "exercise_type": "scripting",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

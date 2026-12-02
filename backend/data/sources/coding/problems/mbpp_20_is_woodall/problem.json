@@ -1,0 +1,136 @@
+{
+  "id": "mbpp_20_is_woodall",
+  "title": "Woodall Number Check",
+  "kind": "function",
+  "supersedes": [
+    "mbpp_20_is_woodall"
+  ],
+  "statement": "A Woodall number has the form `n * 2^n - 1` for some integer `n >= 1` (1, 7, 23, 63, 159, 383, ...). Return true if the positive integer `x` is a Woodall number, otherwise false.",
+  "input_format": "x: positive integer",
+  "output_format": "bool",
+  "constraints": "1 <= x <= 2^31 - 1",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 12,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "math",
+  "topics": [
+    "math",
+    "bit_manipulation"
+  ],
+  "signature": {
+    "function": "is_woodall",
+    "params": [
+      {
+        "name": "x",
+        "type": "int"
+      }
+    ],
+    "returns": "bool"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        383
+      ],
+      "expected": true,
+      "explanation": "383 = 6 * 2^6 - 1 = 6 * 64 - 1."
+    },
+    {
+      "args": [
+        254
+      ],
+      "expected": false,
+      "explanation": "254 is even, but every Woodall number n * 2^n - 1 is odd."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        200
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        1
+      ],
+      "expected": true
+    },
+    {
+      "args": [
+        7
+      ],
+      "expected": true
+    },
+    {
+      "args": [
+        23
+      ],
+      "expected": true
+    },
+    {
+      "args": [
+        2
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        3
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        895
+      ],
+      "expected": true
+    },
+    {
+      "args": [
+        1744830463
+      ],
+      "expected": true
+    },
+    {
+      "args": [
+        2147483647
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        65
+      ],
+      "expected": false
+    }
+  ],
+  "reference_time_complexity": "O(log x)",
+  "reference_space_complexity": "O(1)",
+  "optimal_approach": "Generate Woodall numbers n * 2^n - 1 for n = 1, 2, ... using 64-bit arithmetic until they reach or exceed x, and return whether one equals x; only about 30 terms fit below 2^31. Equivalently, strip factors of two from x + 1 and check whether the count of halvings equals the remaining value at some step.",
+  "common_mistakes": [
+    "Overflowing 32-bit arithmetic when computing n * 2^n near the upper bound",
+    "Forgetting that 1 = 1 * 2^1 - 1 is a Woodall number",
+    "Using floating-point division or logarithms and comparing inexact values",
+    "Confusing Woodall numbers (n * 2^n - 1) with Cullen numbers (n * 2^n + 1)"
+  ],
+  "source": {
+    "id": "google_mbpp",
+    "url": "https://huggingface.co/datasets/google-research-datasets/mbpp",
+    "attribution": "Adapted from Google Research MBPP Sanitized (CC-BY-4.0, https://huggingface.co/datasets/google-research-datasets/mbpp).",
+    "original_id": "mbpp_20_is_woodall",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  "version": "2.1.0",
+  "skills": [
+    "Algorithms"
+  ],
+  "exercise_type": "dsa",
+  "content_type": "external",
+  "collected_on": "2026-12-01"
+}

@@ -1,0 +1,259 @@
+{
+  "id": "ex_ocr_numbers",
+  "title": "OCR Digit Reader",
+  "kind": "function",
+  "statement": "A scanner renders digits as 3 columns x 4 rows of pipes, underscores and spaces (the fourth row is always blank):\n\n```\n    _  _     _  _  _  _  _  _\n  | _| _||_||_ |_   ||_||_|| |\n  ||_  _|  | _||_|  ||_| _||_|\n\n```\n\nis `1234567890`. Convert the scanned text to a string of digits:\n\n- Each 3x4 block is one digit; a block that is not one of the ten digit patterns becomes `?`.\n- The input may contain several lines of numbers, each 4 rows high; join the numbers of different lines with commas\n  (`\"123,456,789\"`).\n- If the number of rows is not a multiple of four, return `\"error: Number of input lines is not a multiple of four\"`.\n- If the number of columns is not a multiple of three, return\n  `\"error: Number of input columns is not a multiple of three\"`.",
+  "input_format": "rows: string[] (all rows have the same length)",
+  "output_format": "string",
+  "constraints": "0 < number of rows <= 400; row length <= 300",
+  "difficulty": "easy",
+  "interview_level": "intermediate",
+  "estimated_minutes": 25,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "strings",
+  "topics": [
+    "strings",
+    "hashing",
+    "matrices"
+  ],
+  "signature": {
+    "function": "convert",
+    "params": [
+      {
+        "name": "rows",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          " _ ",
+          "| |",
+          "|_|",
+          "   "
+        ]
+      ],
+      "expected": "0",
+      "explanation": "Recognizes 0."
+    },
+    {
+      "args": [
+        [
+          "   ",
+          "  |",
+          "  |",
+          "   "
+        ]
+      ],
+      "expected": "1",
+      "explanation": "Recognizes 1."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          "   ",
+          "  _",
+          "  |",
+          "   "
+        ]
+      ],
+      "expected": "?"
+    },
+    {
+      "args": [
+        [
+          " _ ",
+          "| |",
+          "   "
+        ]
+      ],
+      "expected": "error: Number of input lines is not a multiple of four"
+    },
+    {
+      "args": [
+        [
+          "    ",
+          "   |",
+          "   |",
+          "    "
+        ]
+      ],
+      "expected": "error: Number of input columns is not a multiple of three"
+    },
+    {
+      "args": [
+        [
+          "       _     _        _  _ ",
+          "  |  || |  || |  |  || || |",
+          "  |  ||_|  ||_|  |  ||_||_|",
+          "                           "
+        ]
+      ],
+      "expected": "110101100"
+    },
+    {
+      "args": [
+        [
+          "       _     _           _ ",
+          "  |  || |  || |     || || |",
+          "  |  | _|  ||_|  |  ||_||_|",
+          "                           "
+        ]
+      ],
+      "expected": "11?10?1?0"
+    },
+    {
+      "args": [
+        [
+          " _ ",
+          " _|",
+          "|_ ",
+          "   "
+        ]
+      ],
+      "expected": "2"
+    },
+    {
+      "args": [
+        [
+          " _ ",
+          " _|",
+          " _|",
+          "   "
+        ]
+      ],
+      "expected": "3"
+    },
+    {
+      "args": [
+        [
+          "   ",
+          "|_|",
+          "  |",
+          "   "
+        ]
+      ],
+      "expected": "4"
+    },
+    {
+      "args": [
+        [
+          " _ ",
+          "|_ ",
+          " _|",
+          "   "
+        ]
+      ],
+      "expected": "5"
+    },
+    {
+      "args": [
+        [
+          " _ ",
+          "|_ ",
+          "|_|",
+          "   "
+        ]
+      ],
+      "expected": "6"
+    },
+    {
+      "args": [
+        [
+          " _ ",
+          "  |",
+          "  |",
+          "   "
+        ]
+      ],
+      "expected": "7"
+    },
+    {
+      "args": [
+        [
+          " _ ",
+          "|_|",
+          "|_|",
+          "   "
+        ]
+      ],
+      "expected": "8"
+    },
+    {
+      "args": [
+        [
+          " _ ",
+          "|_|",
+          " _|",
+          "   "
+        ]
+      ],
+      "expected": "9"
+    },
+    {
+      "args": [
+        [
+          "    _  _     _  _  _  _  _  _ ",
+          "  | _| _||_||_ |_   ||_||_|| |",
+          "  ||_  _|  | _||_|  ||_| _||_|",
+          "                              "
+        ]
+      ],
+      "expected": "1234567890"
+    },
+    {
+      "args": [
+        [
+          "    _  _ ",
+          "  | _| _|",
+          "  ||_  _|",
+          "         ",
+          "    _  _ ",
+          "|_||_ |_ ",
+          "  | _||_|",
+          "         ",
+          " _  _  _ ",
+          "  ||_||_|",
+          "  ||_| _|",
+          "         "
+        ]
+      ],
+      "expected": "123,456,789"
+    }
+  ],
+  "reference_time_complexity": "O(R * C)",
+  "reference_space_complexity": "O(1) extra (plus output)",
+  "optimal_approach": "Validate the dimensions first. Store the ten digit patterns in a map keyed by the concatenated 3x4 (or 3x3) block text. Slice the input into 4-row bands and, within a band, into 3-column blocks; look each block up, defaulting to '?'. Join digits per band and bands with commas.",
+  "common_mistakes": [
+    "Checking column width only on the first row",
+    "Ignoring the blank fourth row and mis-slicing bands",
+    "Returning an error instead of '?' for an unknown but correctly sized block",
+    "Forgetting to separate multiple lines with commas"
+  ],
+  "hints": [
+    "Build the lookup table from the sample 0-9 strip shown above."
+  ],
+  "source": {
+    "id": "exercism_problem_specifications",
+    "url": "https://github.com/exercism/problem-specifications/tree/58a752d5d7678acddf1e8b11009319eaec364520/exercises/ocr-numbers",
+    "attribution": "Adapted from exercism/problem-specifications (ocr-numbers), Copyright (c) Exercism, MIT License.",
+    "original_id": "problem-specifications/ocr-numbers@58a752d5d7678acddf1e8b11009319eaec364520",
+    "license_url": "https://github.com/exercism/problem-specifications/blob/58a752d5d7678acddf1e8b11009319eaec364520/LICENSE"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Algorithms"
+  ],
+  "exercise_type": "practical",
+  "content_type": "external",
+  "collected_on": "2026-12-01"
+}

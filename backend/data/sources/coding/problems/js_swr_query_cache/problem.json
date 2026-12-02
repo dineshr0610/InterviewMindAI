@@ -1,0 +1,370 @@
+{
+  "id": "js_swr_query_cache",
+  "title": "Request Deduplication and Stale-While-Revalidate Cache",
+  "kind": "function",
+  "statement": "Data-fetching layers in front ends (think of a tiny React Query/SWR) avoid duplicate requests and show cached data while refreshing it. Implement `createQueryCache(fetchJson, { ttlMs, swrMs, now })` returning `{ get(key), peek(key), invalidate(prefix) }`.\n\n- `fetchJson(key)` returns a promise of the data; `now()` gives the current time in ms (a fake clock in the tests).\n- An entry stores `data` and `fetchedAt` (= `now()` when its request **completed**). Its age is `now() - fetchedAt`.\n- `get(key)` always returns a promise:\n  - **fresh** (age `<= ttlMs`): resolve with the cached data, no request.\n  - **stale** (`ttlMs < age <= ttlMs + swrMs`): resolve with the cached data immediately **and** start a background refresh unless a request for that key is already in flight. A failed background refresh is ignored (the old entry stays).\n  - otherwise (no entry, or too old): if a request for the key is in flight, return a promise for **that same request** (deduplication); else start one. Resolve with its data or reject with its error.\n- A successful request stores its result, unless the key was **invalidated** after the request started; such a request still settles the callers that were waiting for it, but its result is not stored, and a later `get` starts a new request instead of joining it. A failed request stores nothing.\n- `peek(key)` returns the cached data or `undefined`, never fetching.\n- `invalidate(prefix)` removes every entry whose key starts with `prefix` and marks in-flight requests for such keys as invalidated.\n\nThe hidden driver runs timed scripts on a fake clock. Its `fetchJson` answers `\"<key>@v<n>\"` (n counts requests for that key) after `delay` ms, and rejects with `Error(\"boom\")` for keys containing `fail` (or, for keys containing `flaky`, on every second request).",
+  "description": null,
+  "input_format": "ttl_ms, swr_ms, delay: integers; script: list of timed actions `\"<t> get <key>\"`, `\"<t> peek <key>\"`, `\"<t> invalidate <prefix>\"` (non-decreasing times)",
+  "output_format": "list of strings: every settlement (`<t> get <key> -> <data or error>`), peeks, and the fetches made",
+  "constraints": "at most 500 actions; 0 <= ttl_ms, swr_ms <= 10^5; 1 <= delay <= 10^4",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 40,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "caching",
+  "topics": [
+    "caching",
+    "async_programming",
+    "rest_api"
+  ],
+  "signature": {
+    "function": "drive_cache",
+    "params": [
+      {
+        "name": "ttl_ms",
+        "type": "int"
+      },
+      {
+        "name": "swr_ms",
+        "type": "int"
+      },
+      {
+        "name": "delay",
+        "type": "int"
+      },
+      {
+        "name": "script",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "javascript",
+    "typescript"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        100,
+        200,
+        10,
+        [
+          "0 get user",
+          "2 get user",
+          "15 get user",
+          "150 get user",
+          "160 peek user",
+          "400 get user"
+        ]
+      ],
+      "expected": [
+        "0 get user -> user@v1 @10",
+        "2 get user -> user@v1 @10",
+        "15 get user -> user@v1 @15",
+        "150 get user -> user@v1 @150",
+        "160 peek user = user@v1",
+        "400 get user -> user@v2 @400",
+        "fetches user@0, user@150, user@400"
+      ],
+      "explanation": "The second call joins the first request. At 150 the entry (stored at 10) is stale: cached data is returned at once and a refresh runs. At 400 the entry stored at 160 is 240 ms old, beyond ttl+swr, so the caller waits for a new request."
+    },
+    {
+      "args": [
+        100,
+        0,
+        10,
+        [
+          "0 get posts?page=1",
+          "5 invalidate posts",
+          "6 get posts?page=1",
+          "30 peek posts?page=1"
+        ]
+      ],
+      "expected": [
+        "5 invalidate posts",
+        "0 get posts?page=1 -> posts?page=1@v1 @10",
+        "6 get posts?page=1 -> posts?page=1@v2 @16",
+        "30 peek posts?page=1 = posts?page=1@v2",
+        "fetches posts?page=1@0, posts?page=1@6"
+      ],
+      "explanation": "The first request was invalidated in flight: its caller still gets v1, but v1 is not stored and the next get starts request v2."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        100,
+        100,
+        10,
+        [
+          "0 peek a",
+          "0 get a",
+          "10 peek a",
+          "50 get a",
+          "110 get a"
+        ]
+      ],
+      "expected": [
+        "0 peek a = undefined",
+        "10 peek a = undefined",
+        "0 get a -> a@v1 @10",
+        "50 get a -> a@v1 @50",
+        "110 get a -> a@v1 @110",
+        "fetches a@0"
+      ]
+    },
+    {
+      "args": [
+        0,
+        0,
+        5,
+        [
+          "0 get a",
+          "5 get a",
+          "5 get a",
+          "20 get a"
+        ]
+      ],
+      "expected": [
+        "0 get a -> a@v1 @5",
+        "5 get a -> a@v1 @5",
+        "5 get a -> a@v1 @5",
+        "20 get a -> a@v2 @25",
+        "fetches a@0, a@20"
+      ]
+    },
+    {
+      "args": [
+        100,
+        100,
+        10,
+        [
+          "0 get fail1",
+          "1 get fail1",
+          "20 peek fail1",
+          "20 get fail1"
+        ]
+      ],
+      "expected": [
+        "0 get fail1 -> error boom @10",
+        "1 get fail1 -> error boom @10",
+        "20 peek fail1 = undefined",
+        "20 get fail1 -> error boom @30",
+        "fetches fail1@0, fail1@20"
+      ]
+    },
+    {
+      "args": [
+        50,
+        1000,
+        10,
+        [
+          "0 get flaky",
+          "100 get flaky",
+          "120 peek flaky",
+          "130 get flaky",
+          "150 peek flaky"
+        ]
+      ],
+      "expected": [
+        "0 get flaky -> flaky@v1 @10",
+        "100 get flaky -> flaky@v1 @100",
+        "120 peek flaky = flaky@v1",
+        "130 get flaky -> flaky@v1 @130",
+        "150 peek flaky = flaky@v3",
+        "fetches flaky@0, flaky@100, flaky@130"
+      ]
+    },
+    {
+      "args": [
+        100,
+        100,
+        20,
+        [
+          "0 get u:1",
+          "0 get u:2",
+          "0 get p:1",
+          "30 invalidate u:",
+          "30 peek u:1",
+          "30 peek p:1",
+          "31 get u:2"
+        ]
+      ],
+      "expected": [
+        "0 get u:1 -> u:1@v1 @20",
+        "0 get u:2 -> u:2@v1 @20",
+        "0 get p:1 -> p:1@v1 @20",
+        "30 invalidate u:",
+        "30 peek u:1 = undefined",
+        "30 peek p:1 = p:1@v1",
+        "31 get u:2 -> u:2@v2 @51",
+        "fetches u:1@0, u:2@0, p:1@0, u:2@31"
+      ]
+    },
+    {
+      "args": [
+        10,
+        10,
+        30,
+        [
+          "0 get k",
+          "35 get k",
+          "40 get k",
+          "45 get k",
+          "70 get k",
+          "200 get k"
+        ]
+      ],
+      "expected": [
+        "0 get k -> k@v1 @30",
+        "35 get k -> k@v1 @35",
+        "40 get k -> k@v1 @40",
+        "45 get k -> k@v1 @45",
+        "70 get k -> k@v2 @75",
+        "200 get k -> k@v3 @230",
+        "fetches k@0, k@45, k@200"
+      ]
+    },
+    {
+      "args": [
+        100,
+        0,
+        10,
+        [
+          "0 get a",
+          "3 invalidate a",
+          "4 get a",
+          "5 invalidate a",
+          "6 get a",
+          "40 peek a"
+        ]
+      ],
+      "expected": [
+        "3 invalidate a",
+        "5 invalidate a",
+        "0 get a -> a@v1 @10",
+        "4 get a -> a@v2 @14",
+        "6 get a -> a@v3 @16",
+        "40 peek a = a@v3",
+        "fetches a@0, a@4, a@6"
+      ]
+    },
+    {
+      "args": [
+        1000,
+        1000,
+        7,
+        [
+          "0 get key0",
+          "2 get key2",
+          "4 get key4",
+          "6 get key1",
+          "8 get key3",
+          "10 get key0",
+          "12 get key2",
+          "14 get key4",
+          "16 get key1",
+          "18 get key3",
+          "20 get key0",
+          "22 get key2",
+          "24 get key4",
+          "26 get key1",
+          "28 get key3",
+          "30 get key0",
+          "32 get key2",
+          "34 get key4",
+          "36 get key1",
+          "38 get key3",
+          "40 get key0",
+          "42 get key2",
+          "44 get key4",
+          "46 get key1",
+          "48 get key3",
+          "50 get key0",
+          "52 get key2",
+          "54 get key4",
+          "56 get key1",
+          "58 get key3",
+          "100 invalidate key",
+          "101 get key3"
+        ]
+      ],
+      "expected": [
+        "0 get key0 -> key0@v1 @7",
+        "2 get key2 -> key2@v1 @9",
+        "10 get key0 -> key0@v1 @10",
+        "4 get key4 -> key4@v1 @11",
+        "12 get key2 -> key2@v1 @12",
+        "6 get key1 -> key1@v1 @13",
+        "14 get key4 -> key4@v1 @14",
+        "8 get key3 -> key3@v1 @15",
+        "16 get key1 -> key1@v1 @16",
+        "18 get key3 -> key3@v1 @18",
+        "20 get key0 -> key0@v1 @20",
+        "22 get key2 -> key2@v1 @22",
+        "24 get key4 -> key4@v1 @24",
+        "26 get key1 -> key1@v1 @26",
+        "28 get key3 -> key3@v1 @28",
+        "30 get key0 -> key0@v1 @30",
+        "32 get key2 -> key2@v1 @32",
+        "34 get key4 -> key4@v1 @34",
+        "36 get key1 -> key1@v1 @36",
+        "38 get key3 -> key3@v1 @38",
+        "40 get key0 -> key0@v1 @40",
+        "42 get key2 -> key2@v1 @42",
+        "44 get key4 -> key4@v1 @44",
+        "46 get key1 -> key1@v1 @46",
+        "48 get key3 -> key3@v1 @48",
+        "50 get key0 -> key0@v1 @50",
+        "52 get key2 -> key2@v1 @52",
+        "54 get key4 -> key4@v1 @54",
+        "56 get key1 -> key1@v1 @56",
+        "58 get key3 -> key3@v1 @58",
+        "100 invalidate key",
+        "101 get key3 -> key3@v2 @108",
+        "fetches key0@0, key2@2, key4@4, key1@6, key3@8, key3@101"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(1) per get (O(k) for invalidate over k keys)",
+  "reference_space_complexity": "O(k) entries and in-flight requests",
+  "optimal_approach": "Keep two Maps: entries (key -> {data, fetchedAt}) and inflight (key -> {promise, invalidated}). A start(key) helper creates the in-flight record, calls fetchJson, and on success stores the entry only if the record was not invalidated, then deletes the record from inflight if it is still the current one. get() classifies the entry by age, returns cached data (triggering start() for stale entries if nothing is in flight) or returns the in-flight promise. invalidate() deletes matching entries and flags and detaches matching in-flight records.",
+  "common_mistakes": [
+    "Starting a second request for a key that is already loading.",
+    "Waiting for the background refresh before answering a stale read.",
+    "Caching errors or deleting good data when a background refresh fails.",
+    "Storing a response that was invalidated while it was in flight (shows outdated data after a mutation).",
+    "Measuring freshness from the request start instead of its completion."
+  ],
+  "hints": [
+    "Keep the in-flight promise per key; deduplication is just returning it."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "js_swr_query_cache"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Asynchronous JavaScript",
+    "Promises",
+    "Caching"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "drivers": {
+    "javascript": "async function driveCache(ttlMs, swrMs, delay, script) {\n  let now = 0, seq = 0;\n  const timers = [];\n  const setT = (fn, ms) => { timers.push({ at: now + ms, seq: seq++, fn }); };\n  const flush = async () => { for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r)); };\n  const out = [];\n  const counts = new Map();\n  const fetches = [];\n  const fetchJson = (key) => {\n    const n = (counts.get(key) || 0) + 1;\n    counts.set(key, n);\n    fetches.push(key + \"@\" + now);\n    return new Promise((resolve, reject) => setT(() => {\n      if (key.includes(\"fail\") || (key.includes(\"flaky\") && n % 2 === 0)) reject(new Error(\"boom\"));\n      else resolve(key + \"@v\" + n);\n    }, delay));\n  };\n  const cache = createQueryCache(fetchJson, { ttlMs, swrMs, now: () => now });\n  const actions = script.map((s) => s.split(\" \"));\n  let i = 0;\n  while (i < actions.length || timers.length) {\n    timers.sort((a, b) => a.at - b.at || a.seq - b.seq);\n    const nextTimer = timers.length ? timers[0].at : Infinity;\n    const nextAction = i < actions.length ? Number(actions[i][0]) : Infinity;\n    if (nextAction <= nextTimer) {\n      const [t, op, key] = actions[i++];\n      now = Number(t);\n      if (op === \"get\") {\n        const label = t + \" get \" + key;\n        cache.get(key).then((v) => out.push(label + \" -> \" + v + \" @\" + now), (e) => out.push(label + \" -> error \" + e.message + \" @\" + now));\n      } else if (op === \"peek\") {\n        const v = cache.peek(key);\n        out.push(t + \" peek \" + key + \" = \" + (v === undefined ? \"undefined\" : v));\n      } else if (op === \"invalidate\") {\n        cache.invalidate(key);\n        out.push(t + \" invalidate \" + key);\n      }\n      await flush();\n    } else {\n      const tm = timers.shift();\n      now = tm.at;\n      tm.fn();\n      await flush();\n    }\n  }\n  out.push(\"fetches \" + fetches.join(\", \"));\n  return out;\n}\n",
+    "typescript": "async function driveCache(ttlMs, swrMs, delay, script) {\n  let now = 0, seq = 0;\n  const timers = [];\n  const setT = (fn, ms) => { timers.push({ at: now + ms, seq: seq++, fn }); };\n  const flush = async () => { for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r)); };\n  const out = [];\n  const counts = new Map();\n  const fetches = [];\n  const fetchJson = (key) => {\n    const n = (counts.get(key) || 0) + 1;\n    counts.set(key, n);\n    fetches.push(key + \"@\" + now);\n    return new Promise((resolve, reject) => setT(() => {\n      if (key.includes(\"fail\") || (key.includes(\"flaky\") && n % 2 === 0)) reject(new Error(\"boom\"));\n      else resolve(key + \"@v\" + n);\n    }, delay));\n  };\n  const cache = createQueryCache(fetchJson, { ttlMs, swrMs, now: () => now });\n  const actions = script.map((s) => s.split(\" \"));\n  let i = 0;\n  while (i < actions.length || timers.length) {\n    timers.sort((a, b) => a.at - b.at || a.seq - b.seq);\n    const nextTimer = timers.length ? timers[0].at : Infinity;\n    const nextAction = i < actions.length ? Number(actions[i][0]) : Infinity;\n    if (nextAction <= nextTimer) {\n      const [t, op, key] = actions[i++];\n      now = Number(t);\n      if (op === \"get\") {\n        const label = t + \" get \" + key;\n        cache.get(key).then((v) => out.push(label + \" -> \" + v + \" @\" + now), (e) => out.push(label + \" -> error \" + e.message + \" @\" + now));\n      } else if (op === \"peek\") {\n        const v = cache.peek(key);\n        out.push(t + \" peek \" + key + \" = \" + (v === undefined ? \"undefined\" : v));\n      } else if (op === \"invalidate\") {\n        cache.invalidate(key);\n        out.push(t + \" invalidate \" + key);\n      }\n      await flush();\n    } else {\n      const tm = timers.shift();\n      now = tm.at;\n      tm.fn();\n      await flush();\n    }\n  }\n  out.push(\"fetches \" + fetches.join(\", \"));\n  return out;\n}\n"
+  },
+  "starter_overrides": {
+    "javascript": "/**\n * @param {(key: string) => Promise<any>} fetchJson\n * @param {{ttlMs: number, swrMs: number, now: () => number}} options\n */\nfunction createQueryCache(fetchJson, { ttlMs, swrMs, now }) {\n  return {\n    get(key) {\n      // TODO\n      return fetchJson(key);\n    },\n    peek(key) {\n      return undefined;\n    },\n    invalidate(prefix) {},\n  };\n}\n",
+    "typescript": "interface CacheOptions {\n  ttlMs: number;\n  swrMs: number;\n  now: () => number;\n}\n\nfunction createQueryCache<T>(fetchJson: (key: string) => Promise<T>, { ttlMs, swrMs, now }: CacheOptions) {\n  return {\n    get(key: string): Promise<T> {\n      // TODO\n      return fetchJson(key);\n    },\n    peek(key: string): T | undefined {\n      return undefined;\n    },\n    invalidate(prefix: string): void {},\n  };\n}\n"
+  }
+}

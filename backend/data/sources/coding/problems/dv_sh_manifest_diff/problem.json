@@ -1,0 +1,97 @@
+{
+  "id": "dv_sh_manifest_diff",
+  "title": "Deployment Manifest Diff With Image Reference Normalisation",
+  "kind": "stdio",
+  "statement": "Before a release, a script compares the currently deployed services with the desired manifest and prints a plan. Container image references must be compared the way Docker resolves them, so that `nginx` and `docker.io/library/nginx:latest` are the same image. Only the text is processed; no registry is contacted.\n\nInput lines are grouped by the section markers `[current]` and `[desired]` (a line containing only the marker). Inside a section, a line with exactly three whitespace-separated fields is `<service> <image> <replicas>`; other lines, and lines before the first marker, are ignored. If a service appears twice in a section the later line wins. A section may appear more than once; its entries accumulate.\n\n**Normalising an image reference** (only for comparison):\n\n1. If it contains `@`, the part after the first `@` is a digest; drop any `:tag` from the name before it (a `:` after the last `/`) and the normalised form is `name@digest`.\n2. Otherwise the tag is the text after the last `:` that comes after the last `/`; if there is none the tag is `latest`.\n3. Name: if it contains `/` and its first component contains `.` or `:` or is `localhost`, that component is a registry and the name is kept (except that `docker.io/<x>` with a single remaining component becomes `docker.io/library/<x>`). Otherwise the registry is `docker.io`: `team/app` becomes `docker.io/team/app` and a single component `nginx` becomes `docker.io/library/nginx`.\n\n**Output**, for every service in either section, ordered by service name (byte order):\n\n- only desired: `+ <service> <image> x<replicas>` (image as written in desired);\n- only current: `- <service>`;\n- in both: `~ <service> image <old> -> <new>` if the normalised images differ (print the references as written), then `~ <service> replicas <old> -> <new>` if the replica counts differ; nothing if neither differs.\n\nFinish with `Summary: <a> added, <c> changed, <r> removed`, where `c` counts services with at least one `~` line.",
+  "input_format": "Lines with section markers `[current]` / `[desired]` and entries `<service> <image> <replicas>`.",
+  "output_format": "Plan lines in service order, then the summary line.",
+  "constraints": "At most 4000 lines; at most 1000 services; replicas are integers in [0, 1000]; no field contains whitespace.",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "automation_scripting",
+  "topics": [
+    "automation_scripting",
+    "containers",
+    "config_processing",
+    "hashing"
+  ],
+  "languages": [
+    "python",
+    "bash"
+  ],
+  "comparison": {
+    "mode": "text"
+  },
+  "examples": [
+    {
+      "stdin": "[current]\nweb nginx 3\napi registry.local:5000/shop/api:2.0 2\nworker team/worker:1.4 1\n[desired]\nweb docker.io/library/nginx:latest 4\napi registry.local:5000/shop/api:2.1 2\ncache redis:7 1\n",
+      "expected": "~ api image registry.local:5000/shop/api:2.0 -> registry.local:5000/shop/api:2.1\n+ cache redis:7 x1\n~ web replicas 3 -> 4\n- worker\nSummary: 1 added, 2 changed, 1 removed\n",
+      "explanation": "`nginx` and `docker.io/library/nginx:latest` are the same image, so only web's replicas change. api changes tag. cache is new and worker is removed."
+    },
+    {
+      "stdin": "[desired]\na alpine:3.19 1\n[current]\na docker.io/alpine:3.19 1\n",
+      "expected": "Summary: 0 added, 0 changed, 0 removed\n",
+      "explanation": "`docker.io/alpine` resolves to `docker.io/library/alpine`, so nothing changes."
+    }
+  ],
+  "tests": [
+    {
+      "stdin": "",
+      "expected": "Summary: 0 added, 0 changed, 0 removed\n"
+    },
+    {
+      "stdin": "[current]\nsvc app:1 1\n",
+      "expected": "- svc\nSummary: 0 added, 0 changed, 1 removed\n"
+    },
+    {
+      "stdin": "[desired]\nb img 1\na img 0\nc img 2\n",
+      "expected": "+ a img x0\n+ b img x1\n+ c img x2\nSummary: 3 added, 0 changed, 0 removed\n"
+    },
+    {
+      "stdin": "[current]\nx localhost:5000/x 1\ny localhost/y:1 1\nz quay.io/org/z:1 1\nw myrepo/w 1\n[desired]\nx localhost:5000/x:latest 1\ny docker.io/localhost/y:1 1\nz quay.io/org/z@sha256:abc 1\nw docker.io/myrepo/w:latest 2\n",
+      "expected": "~ w replicas 1 -> 2\n~ y image localhost/y:1 -> docker.io/localhost/y:1\n~ z image quay.io/org/z:1 -> quay.io/org/z@sha256:abc\nSummary: 0 added, 3 changed, 0 removed\n"
+    },
+    {
+      "stdin": "[current]\nd app@sha256:aaa 2\ne app:1.0@sha256:bbb 2\nf app:1.0 2\n[desired]\nd docker.io/library/app@sha256:aaa 2\ne app@sha256:bbb 3\nf app:1.0@sha256:ccc 2\n",
+      "expected": "~ e replicas 2 -> 3\n~ f image app:1.0 -> app:1.0@sha256:ccc\nSummary: 0 added, 2 changed, 0 removed\n"
+    },
+    {
+      "stdin": "[current]\ns1 a:1 1\ns1 a:2 5\nnot a valid line here\n[desired]\ns1 a:2 5\n[current]\ns2 b 1\n[desired]\ns2 b 1\nS0 c 1\n",
+      "expected": "+ S0 c x1\nSummary: 1 added, 0 changed, 0 removed\n"
+    },
+    {
+      "stdin": "orphan img:1 1\n[current]\nweb nginx:1.25 3\n\n[desired]\nweb nginx:1.26 0\n",
+      "expected": "~ web image nginx:1.25 -> nginx:1.26\n~ web replicas 3 -> 0\nSummary: 0 added, 1 changed, 0 removed\n"
+    }
+  ],
+  "reference_time_complexity": "O(n log n)",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Load both sections into awk associative arrays (later lines overwrite), then iterate the union of service names. A normalisation function splits off the digest or the tag (searching for the last `:` after the last `/` so registry ports are not mistaken for tags) and expands the implicit `docker.io/library/` prefix. Emit `service<TAB>order<TAB>line` records and sort them under `LC_ALL=C` so the output is grouped per service with the image change before the replica change.",
+  "common_mistakes": [
+    "Treating the port in `registry.local:5000/app` as a tag.",
+    "Comparing raw strings, so `nginx` vs `nginx:latest` is reported as a change.",
+    "Forgetting that `docker.io/redis` means `docker.io/library/redis`.",
+    "Counting a service with both an image and a replica change twice in the summary.",
+    "Relying on awk's `for (k in a)` order instead of sorting."
+  ],
+  "hints": [
+    "A tag colon is only one that appears after the last slash."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "dv_sh_manifest_diff"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Docker",
+    "Containerization"
+  ],
+  "exercise_type": "scripting",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

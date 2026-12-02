@@ -1,0 +1,691 @@
+{
+  "id": "bk_refresh_rotation",
+  "title": "Refresh Token Rotation With Reuse Detection",
+  "kind": "function",
+  "statement": "An auth server issues long-lived **refresh tokens** and rotates them: every successful refresh returns a new refresh token and invalidates the old one. If an old (already rotated) token is presented again, it has probably been stolen, so the whole **token family** (all tokens descending from the same login) is revoked. To tolerate network retries, a token rotated at most `grace` seconds ago may be presented again **(any number of times) for the same result**: the server answers with the token that was issued for it, as long as that successor has not itself been used.\n\nTokens are named `r1, r2, ...` in issue order (a global counter). Times are non-decreasing integers.\n\nOperations:\n- `[\"login\", t, user]` -> starts a new family and returns its first token.\n- `[\"refresh\", t, token]` -> checks in this order:\n  1. unknown token, or its family is revoked -> `\"invalid\"`;\n  2. the token was already rotated (at time `r`): if `t - r <= grace` and its successor has not been used, return the successor's name again; otherwise revoke the family -> `\"reuse detected\"`;\n  3. `t >= issued + ttl` (token expired) or `t >= family_start + max_life` (family too old) -> `\"expired\"` (nothing changes);\n  4. otherwise mark the token rotated at `t`, issue a new token in the same family and return it.\n- `[\"logout\", t, token]` -> if the token is the family's current (latest, unused) token and the family is not revoked, revoke the family -> `\"ok\"`; otherwise `\"invalid\"`.\n- `[\"sessions\", t, user]` -> the number of the user's families that are not revoked, whose current token has not expired and whose `max_life` has not elapsed, as a string.",
+  "description": null,
+  "input_format": "ttl, max_life, grace: ints; ops: list of string rows",
+  "output_format": "list of answers, one per operation",
+  "constraints": "1 <= ttl, max_life <= 10^9; 0 <= grace <= 600; 0 <= len(ops) <= 10^4; 0 <= t <= 10^12; user names are ASCII without spaces",
+  "difficulty": "hard",
+  "interview_level": "advanced",
+  "estimated_minutes": 45,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "authentication",
+  "topics": [
+    "authentication",
+    "hashing",
+    "graphs"
+  ],
+  "signature": {
+    "function": "refresh_server",
+    "params": [
+      {
+        "name": "ttl",
+        "type": "int"
+      },
+      {
+        "name": "max_life",
+        "type": "int"
+      },
+      {
+        "name": "grace",
+        "type": "int"
+      },
+      {
+        "name": "ops",
+        "type": "string[][]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        100,
+        1000,
+        5,
+        [
+          [
+            "login",
+            "0",
+            "ann"
+          ],
+          [
+            "refresh",
+            "10",
+            "r1"
+          ],
+          [
+            "refresh",
+            "12",
+            "r1"
+          ],
+          [
+            "refresh",
+            "20",
+            "r2"
+          ],
+          [
+            "refresh",
+            "30",
+            "r1"
+          ],
+          [
+            "refresh",
+            "31",
+            "r3"
+          ]
+        ]
+      ],
+      "expected": [
+        "r1",
+        "r2",
+        "r2",
+        "r3",
+        "reuse detected",
+        "invalid"
+      ],
+      "explanation": "r1 is rotated to r2. Two seconds later a retry with r1 falls inside the grace period and gets r2 again. After r2 is used, presenting r1 is reuse: the whole family (including r3) is revoked."
+    },
+    {
+      "args": [
+        100,
+        150,
+        0,
+        [
+          [
+            "login",
+            "0",
+            "ann"
+          ],
+          [
+            "login",
+            "5",
+            "ann"
+          ],
+          [
+            "refresh",
+            "90",
+            "r1"
+          ],
+          [
+            "sessions",
+            "120",
+            "ann"
+          ],
+          [
+            "refresh",
+            "150",
+            "r3"
+          ],
+          [
+            "logout",
+            "151",
+            "r2"
+          ],
+          [
+            "sessions",
+            "151",
+            "ann"
+          ]
+        ]
+      ],
+      "expected": [
+        "r1",
+        "r2",
+        "r3",
+        "1",
+        "expired",
+        "ok",
+        "0"
+      ],
+      "explanation": "r1 becomes r3 at 90. At 120 only the first family counts: r2 (issued at 5) expired at 105. At 150 the first family reached max_life, so r3 is expired. Logging out with the still-current r2 revokes the second family, leaving no active session."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        10,
+        10,
+        0,
+        []
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        10,
+        100,
+        0,
+        [
+          [
+            "refresh",
+            "0",
+            "r1"
+          ],
+          [
+            "logout",
+            "0",
+            "r1"
+          ],
+          [
+            "sessions",
+            "0",
+            "x"
+          ],
+          [
+            "login",
+            "0",
+            "x"
+          ],
+          [
+            "refresh",
+            "10",
+            "r1"
+          ],
+          [
+            "refresh",
+            "10",
+            "r1"
+          ],
+          [
+            "sessions",
+            "10",
+            "x"
+          ]
+        ]
+      ],
+      "expected": [
+        "invalid",
+        "invalid",
+        "0",
+        "r1",
+        "expired",
+        "expired",
+        "0"
+      ]
+    },
+    {
+      "args": [
+        10,
+        100,
+        0,
+        [
+          [
+            "login",
+            "0",
+            "x"
+          ],
+          [
+            "refresh",
+            "9",
+            "r1"
+          ],
+          [
+            "refresh",
+            "9",
+            "r1"
+          ],
+          [
+            "refresh",
+            "9",
+            "r2"
+          ],
+          [
+            "login",
+            "9",
+            "x"
+          ],
+          [
+            "sessions",
+            "9",
+            "x"
+          ]
+        ]
+      ],
+      "expected": [
+        "r1",
+        "r2",
+        "r2",
+        "r3",
+        "r4",
+        "2"
+      ]
+    },
+    {
+      "args": [
+        50,
+        1000,
+        3,
+        [
+          [
+            "login",
+            "0",
+            "x"
+          ],
+          [
+            "refresh",
+            "1",
+            "r1"
+          ],
+          [
+            "refresh",
+            "4",
+            "r1"
+          ],
+          [
+            "refresh",
+            "4",
+            "r1"
+          ],
+          [
+            "refresh",
+            "5",
+            "r1"
+          ],
+          [
+            "refresh",
+            "6",
+            "r2"
+          ]
+        ]
+      ],
+      "expected": [
+        "r1",
+        "r2",
+        "r2",
+        "r2",
+        "reuse detected",
+        "invalid"
+      ]
+    },
+    {
+      "args": [
+        50,
+        1000,
+        3,
+        [
+          [
+            "login",
+            "0",
+            "x"
+          ],
+          [
+            "refresh",
+            "1",
+            "r1"
+          ],
+          [
+            "logout",
+            "2",
+            "r1"
+          ],
+          [
+            "refresh",
+            "2",
+            "r1"
+          ],
+          [
+            "logout",
+            "3",
+            "r2"
+          ],
+          [
+            "refresh",
+            "3",
+            "r2"
+          ],
+          [
+            "refresh",
+            "3",
+            "r1"
+          ]
+        ]
+      ],
+      "expected": [
+        "r1",
+        "r2",
+        "invalid",
+        "r2",
+        "ok",
+        "invalid",
+        "invalid"
+      ]
+    },
+    {
+      "args": [
+        100,
+        1000,
+        10,
+        [
+          [
+            "login",
+            "0",
+            "a"
+          ],
+          [
+            "login",
+            "0",
+            "b"
+          ],
+          [
+            "refresh",
+            "50",
+            "r1"
+          ],
+          [
+            "refresh",
+            "60",
+            "r2"
+          ],
+          [
+            "refresh",
+            "70",
+            "r3"
+          ],
+          [
+            "refresh",
+            "71",
+            "r3"
+          ],
+          [
+            "refresh",
+            "72",
+            "r4"
+          ],
+          [
+            "sessions",
+            "72",
+            "a"
+          ],
+          [
+            "sessions",
+            "72",
+            "b"
+          ]
+        ]
+      ],
+      "expected": [
+        "r1",
+        "r2",
+        "r3",
+        "r4",
+        "r5",
+        "r5",
+        "r6",
+        "1",
+        "1"
+      ]
+    },
+    {
+      "args": [
+        100,
+        1000,
+        0,
+        [
+          [
+            "login",
+            "0",
+            "a"
+          ],
+          [
+            "refresh",
+            "99",
+            "r1"
+          ],
+          [
+            "refresh",
+            "198",
+            "r2"
+          ],
+          [
+            "refresh",
+            "298",
+            "r3"
+          ],
+          [
+            "sessions",
+            "298",
+            "a"
+          ],
+          [
+            "refresh",
+            "299",
+            "r4"
+          ]
+        ]
+      ],
+      "expected": [
+        "r1",
+        "r2",
+        "r3",
+        "expired",
+        "0",
+        "invalid"
+      ]
+    },
+    {
+      "args": [
+        1000000000,
+        1000000000,
+        600,
+        [
+          [
+            "login",
+            "0",
+            "u0"
+          ],
+          [
+            "login",
+            "1",
+            "u1"
+          ],
+          [
+            "login",
+            "2",
+            "u2"
+          ],
+          [
+            "login",
+            "3",
+            "u0"
+          ],
+          [
+            "login",
+            "4",
+            "u1"
+          ],
+          [
+            "login",
+            "5",
+            "u2"
+          ],
+          [
+            "login",
+            "6",
+            "u0"
+          ],
+          [
+            "login",
+            "7",
+            "u1"
+          ],
+          [
+            "login",
+            "8",
+            "u2"
+          ],
+          [
+            "login",
+            "9",
+            "u0"
+          ],
+          [
+            "login",
+            "10",
+            "u1"
+          ],
+          [
+            "login",
+            "11",
+            "u2"
+          ],
+          [
+            "refresh",
+            "20",
+            "r1"
+          ],
+          [
+            "refresh",
+            "21",
+            "r2"
+          ],
+          [
+            "refresh",
+            "22",
+            "r3"
+          ],
+          [
+            "refresh",
+            "23",
+            "r4"
+          ],
+          [
+            "refresh",
+            "24",
+            "r5"
+          ],
+          [
+            "refresh",
+            "25",
+            "r6"
+          ],
+          [
+            "refresh",
+            "26",
+            "r7"
+          ],
+          [
+            "refresh",
+            "27",
+            "r8"
+          ],
+          [
+            "refresh",
+            "28",
+            "r9"
+          ],
+          [
+            "refresh",
+            "29",
+            "r10"
+          ],
+          [
+            "refresh",
+            "30",
+            "r11"
+          ],
+          [
+            "refresh",
+            "31",
+            "r12"
+          ],
+          [
+            "refresh",
+            "700",
+            "r1"
+          ],
+          [
+            "refresh",
+            "704",
+            "r5"
+          ],
+          [
+            "refresh",
+            "708",
+            "r9"
+          ],
+          [
+            "sessions",
+            "800",
+            "u0"
+          ],
+          [
+            "sessions",
+            "800",
+            "u1"
+          ],
+          [
+            "sessions",
+            "800",
+            "u2"
+          ]
+        ]
+      ],
+      "expected": [
+        "r1",
+        "r2",
+        "r3",
+        "r4",
+        "r5",
+        "r6",
+        "r7",
+        "r8",
+        "r9",
+        "r10",
+        "r11",
+        "r12",
+        "r13",
+        "r14",
+        "r15",
+        "r16",
+        "r17",
+        "r18",
+        "r19",
+        "r20",
+        "r21",
+        "r22",
+        "r23",
+        "r24",
+        "reuse detected",
+        "reuse detected",
+        "reuse detected",
+        "3",
+        "3",
+        "3"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(1) per login/refresh/logout, O(families of the user) per sessions query",
+  "reference_space_complexity": "O(number of tokens)",
+  "optimal_approach": "Store each token with its family, issue time, rotation time and successor; store each family with its user, start time, current token and revoked flag. A refresh first rejects unknown or revoked tokens, then handles reuse (grace replay only if the successor is still unused, otherwise revoke the family), then expiry, then rotates. Revocation is a single flag on the family, so every token of the family dies at once.",
+  "common_mistakes": [
+    "Revoking only the reused token instead of the whole family.",
+    "Issuing a brand new token for a grace-period retry (creates a fork in the family).",
+    "Allowing a grace replay after the successor has already been used.",
+    "Rotating an expired token, or revoking the family on plain expiry.",
+    "Counting families with an expired current token as active sessions."
+  ],
+  "hints": [
+    "Model token -> family and family -> current token; revocation is a flag on the family."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "bk_refresh_rotation"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Authentication"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

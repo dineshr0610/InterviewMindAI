@@ -1,0 +1,210 @@
+{
+  "id": "js_mini_promise",
+  "title": "Build a Promise From Scratch",
+  "kind": "function",
+  "statement": "Implement a class `MyPromise` that follows the Promises/A+ rules (do not wrap or extend the native `Promise`).\n\n- `new MyPromise(executor)`: throws `TypeError` synchronously if `executor` is not a function. Calls `executor(resolve, reject)` synchronously; if it throws, the promise rejects with that error (unless it was already resolved). Only the first call of `resolve`/`reject` counts.\n- **Resolution procedure** for `resolve(x)`: if `x` is the promise itself, reject with a `TypeError`. If `x` is an object or function, read `x.then` **once** (if reading throws, reject with that error); if it is a function, call it with `x` as `this` and two one-shot callbacks that resolve/reject this promise (only the first callback call counts; if `then` throws after a callback was called, ignore the error). Otherwise fulfil with `x`. Thenables include native promises and other `MyPromise`s.\n- `then(onFulfilled, onRejected)` returns a new `MyPromise`. Handlers run **asynchronously** (as microtasks, e.g. via `queueMicrotask`) after the promise settles, in the order they were registered, even if the promise was already settled when `then` was called. A non-function handler passes the value / reason through. The returned promise is resolved with the handler's return value (through the resolution procedure) or rejected with what it throws.\n- `catch(onRejected)` is `then(undefined, onRejected)`.\n- `finally(fn)` calls `fn()` with no arguments on either outcome; the result keeps the original value/reason, unless `fn` throws or returns a thenable that rejects (then that error wins). If `fn` returns a thenable, wait for it first.\n- `MyPromise.resolve(v)` returns `v` itself if it is a `MyPromise`, else a new promise resolved with `v`; `MyPromise.reject(r)` returns a rejected promise.\n\nThe hidden driver runs scenarios (ordering of synchronous code vs. handlers, chaining, error propagation, thenable adoption, self-resolution, `finally`, `await` on a `MyPromise`) and returns the logged events. Where a scenario runs several independent chains, their events are compared as a sorted list, so the exact number of microtask hops between unrelated chains does not matter.",
+  "description": null,
+  "input_format": "scenario: the name of a hidden driver scenario",
+  "output_format": "list of logged events",
+  "constraints": "chains are at most 10^4 links long",
+  "difficulty": "hard",
+  "interview_level": "advanced",
+  "estimated_minutes": 60,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "async_programming",
+  "topics": [
+    "async_programming",
+    "javascript",
+    "oop"
+  ],
+  "signature": {
+    "function": "drive_promise",
+    "params": [
+      {
+        "name": "scenario",
+        "type": "string"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "javascript",
+    "typescript"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "sync_vs_async"
+      ],
+      "expected": [
+        "executor",
+        "sync",
+        "then:1",
+        "sync2",
+        "late then:1"
+      ],
+      "explanation": "Handlers never run synchronously: `sync` is logged before `then:1`, also for a handler added after the promise settled."
+    },
+    {
+      "args": [
+        "chain"
+      ],
+      "expected": [
+        "finally",
+        "recovered e6"
+      ],
+      "explanation": "Values flow through the chain, the thrown error skips the next fulfilment handler, `catch` recovers and `finally` keeps the value."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "registration_order"
+      ],
+      "expected": [
+        "before resolve",
+        "after resolve",
+        "a",
+        "b",
+        "c"
+      ]
+    },
+    {
+      "args": [
+        "resolve_once"
+      ],
+      "expected": [
+        "fulfilled 1",
+        "q rejected first"
+      ]
+    },
+    {
+      "args": [
+        "thenables"
+      ],
+      "expected": [
+        "adopted delayed",
+        "from function",
+        "handler thenable nested",
+        "native native no",
+        "twice t1"
+      ]
+    },
+    {
+      "args": [
+        "self_resolution"
+      ],
+      "expected": [
+        "executor self TypeError",
+        "then self TypeError"
+      ]
+    },
+    {
+      "args": [
+        "passthrough"
+      ],
+      "expected": [
+        "reason r",
+        "resolve returns same: true",
+        "then returns new: true",
+        "value v"
+      ]
+    },
+    {
+      "args": [
+        "finally_rules"
+      ],
+      "expected": [
+        "f1 keep",
+        "f2 orig",
+        "f3 fin threw",
+        "f4 fin rejected",
+        "f5 slow after cleanup=true",
+        "f6 args 0"
+      ]
+    },
+    {
+      "args": [
+        "await_interop"
+      ],
+      "expected": [
+        "awaited 42",
+        "caught bad",
+        "native adopted",
+        "all 1,2,3"
+      ]
+    },
+    {
+      "args": [
+        "then_getter"
+      ],
+      "expected": [
+        "got 1, reads 1",
+        "plain object then=42",
+        "rejected getter boom"
+      ]
+    },
+    {
+      "args": [
+        "executor_errors"
+      ],
+      "expected": [
+        "caught exec",
+        "ctor TypeError",
+        "ctor TypeError",
+        "reason string reason"
+      ]
+    },
+    {
+      "args": [
+        "long_chain"
+      ],
+      "expected": [
+        "propagated deep",
+        "sum 10000"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(1) per then/settle (plus handler work)",
+  "reference_space_complexity": "O(h) for h registered handlers",
+  "optimal_approach": "Store state (pending/fulfilled/rejected), the value and a list of handler records {onFulfilled, onRejected, resolveNext, rejectNext}. settle() runs once and schedules every queued record with queueMicrotask; then() either queues the record or schedules it immediately when already settled. A shared resolvePromise(promise, x, resolve, reject) implements the resolution procedure with a `called` guard for thenables. finally is then(v => MyPromise.resolve(fn()).then(() => v), r => MyPromise.resolve(fn()).then(() => { throw r; })).",
+  "common_mistakes": [
+    "Running handlers synchronously when the promise is already settled.",
+    "Allowing a promise to settle twice (resolve after reject, or a thenable calling both callbacks).",
+    "Not adopting thenables, so a promise fulfils with another promise as its value.",
+    "Reading `then` twice from the thenable (getter side effects) or forgetting the try/catch around it.",
+    "finally replacing the value with fn's return value."
+  ],
+  "hints": [
+    "Keep one `resolvePromise` helper and use it both for executor resolves and for handler return values.",
+    "A `called` flag shared by both thenable callbacks and the catch block enforces the one-shot rule."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "js_mini_promise"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Promises",
+    "Event Loop",
+    "Asynchronous JavaScript",
+    "JavaScript"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "drivers": {
+    "javascript": "async function drivePromise(scenario) {\n  if (typeof MyPromise !== \"function\" || MyPromise === Promise || MyPromise.prototype instanceof Promise ||\n      new MyPromise(() => {}) instanceof Promise) {\n    throw new Error(\"MyPromise must be implemented without the native Promise\");\n  }\n  const log = [];\n  const wait = () => new Promise((r) => setTimeout(r, 0));\n  const msg = (e) => (e && e.message !== undefined ? (e instanceof TypeError ? \"TypeError\" : e.name) + \":\" + e.message : String(e));\n  const isTypeErr = (e) => (e instanceof TypeError ? \"TypeError\" : \"other \" + String(e));\n  if (scenario === \"sync_vs_async\") {\n    const p = new MyPromise((res) => { log.push(\"executor\"); res(1); });\n    p.then((v) => log.push(\"then:\" + v));\n    log.push(\"sync\");\n    await wait();\n    p.then((v) => log.push(\"late then:\" + v));\n    log.push(\"sync2\");\n  } else if (scenario === \"chain\") {\n    MyPromise.resolve(2)\n      .then((x) => x * 3)\n      .then((x) => { throw new Error(\"e\" + x); })\n      .then(() => log.push(\"skipped\"))\n      .catch((e) => \"recovered \" + e.message)\n      .finally(() => { log.push(\"finally\"); return \"ignored\"; })\n      .then((v) => log.push(v));\n  } else if (scenario === \"registration_order\") {\n    let resolveIt;\n    const p = new MyPromise((res) => { resolveIt = res; });\n    p.then(() => log.push(\"a\"));\n    p.then(() => log.push(\"b\"));\n    p.catch(() => log.push(\"never\"));\n    p.then(() => log.push(\"c\"));\n    log.push(\"before resolve\");\n    resolveIt(\"x\");\n    log.push(\"after resolve\");\n  } else if (scenario === \"resolve_once\") {\n    const p = new MyPromise((res, rej) => { res(1); rej(2); res(3); throw new Error(\"late\"); });\n    p.then((v) => log.push(\"fulfilled \" + v), (r) => log.push(\"rejected \" + r));\n    const q = new MyPromise((res, rej) => { rej(\"first\"); res(\"second\"); });\n    q.then((v) => log.push(\"q fulfilled \" + v), (r) => log.push(\"q rejected \" + r));\n  } else if (scenario === \"thenables\") {\n    const twice = { then(onF, onR) { onF(\"t1\"); onF(\"t2\"); onR(\"r\"); throw new Error(\"ignored\"); } };\n    new MyPromise((res) => res(twice)).then((v) => log.push(\"twice \" + v), (r) => log.push(\"twice rejected \" + r));\n    new MyPromise((res) => res(Promise.reject(new Error(\"native no\")))).then(null, (e) => log.push(\"native \" + e.message));\n    const later = new MyPromise((res) => setTimeout(() => res(\"delayed\"), 0));\n    new MyPromise((res) => res(later)).then((v) => log.push(\"adopted \" + v));\n    const fnThenable = function () {};\n    fnThenable.then = (onF) => onF(\"from function\");\n    MyPromise.resolve(fnThenable).then((v) => log.push(v));\n    MyPromise.resolve(1).then(() => ({ then: (onF) => setTimeout(() => onF(\"nested\"), 0) })).then((v) => log.push(\"handler thenable \" + v));\n    await wait();\n    await wait();\n  } else if (scenario === \"self_resolution\") {\n    let self;\n    self = new MyPromise((res) => setTimeout(() => res(self), 0));\n    self.then(null, (e) => log.push(\"executor self \" + isTypeErr(e)));\n    const p = MyPromise.resolve(1);\n    const p2 = p.then(() => p2);\n    p2.then(null, (e) => log.push(\"then self \" + isTypeErr(e)));\n    await wait();\n  } else if (scenario === \"passthrough\") {\n    MyPromise.resolve(\"v\").then(null).then(undefined, undefined).then(5).then((v) => log.push(\"value \" + v));\n    MyPromise.reject(new Error(\"r\")).then((v) => log.push(\"wrong \" + v)).then(null, null).catch((e) => log.push(\"reason \" + e.message));\n    const same = MyPromise.resolve(7);\n    log.push(\"resolve returns same: \" + (MyPromise.resolve(same) === same));\n    log.push(\"then returns new: \" + (same.then() !== same));\n  } else if (scenario === \"finally_rules\") {\n    MyPromise.resolve(\"keep\").finally(() => \"changed?\").then((v) => log.push(\"f1 \" + v));\n    MyPromise.reject(new Error(\"orig\")).finally(() => {}).catch((e) => log.push(\"f2 \" + e.message));\n    MyPromise.resolve(\"v\").finally(() => { throw new Error(\"fin threw\"); }).catch((e) => log.push(\"f3 \" + e.message));\n    MyPromise.resolve(\"v\").finally(() => MyPromise.reject(new Error(\"fin rejected\"))).catch((e) => log.push(\"f4 \" + e.message));\n    let cleaned = false;\n    MyPromise.resolve(\"slow\").finally(() => new MyPromise((res) => setTimeout(() => { cleaned = true; res(); }, 0))).then((v) => log.push(\"f5 \" + v + \" after cleanup=\" + cleaned));\n    MyPromise.resolve(1).finally((...args) => log.push(\"f6 args \" + args.length));\n    await wait();\n    await wait();\n  } else if (scenario === \"await_interop\") {\n    const v = await new MyPromise((res) => setTimeout(() => res(41), 0));\n    log.push(\"awaited \" + (v + 1));\n    try {\n      await MyPromise.reject(new Error(\"bad\"));\n    } catch (e) {\n      log.push(\"caught \" + e.message);\n    }\n    const nat = await Promise.resolve(MyPromise.resolve(\"native adopted\"));\n    log.push(nat);\n    const all = await Promise.all([MyPromise.resolve(1), new MyPromise((r) => setTimeout(() => r(2), 0)), 3]);\n    log.push(\"all \" + all.join(\",\"));\n  } else if (scenario === \"then_getter\") {\n    let reads = 0;\n    const tricky = {};\n    Object.defineProperty(tricky, \"then\", { get() { reads++; return (onF) => onF(\"got \" + reads); } });\n    MyPromise.resolve(1).then(() => tricky).then((v) => log.push(v + \", reads \" + reads));\n    const throwing = {};\n    Object.defineProperty(throwing, \"then\", { get() { throw new Error(\"getter boom\"); } });\n    new MyPromise((res) => res(throwing)).catch((e) => log.push(\"rejected \" + e.message));\n    MyPromise.resolve({ then: 42 }).then((v) => log.push(\"plain object then=\" + v.then));\n  } else if (scenario === \"executor_errors\") {\n    try { new MyPromise(null); log.push(\"no throw\"); } catch (e) { log.push(\"ctor \" + isTypeErr(e)); }\n    try { new MyPromise(\"x\"); log.push(\"no throw\"); } catch (e) { log.push(\"ctor \" + isTypeErr(e)); }\n    new MyPromise(() => { throw new Error(\"exec\"); }).catch((e) => log.push(\"caught \" + e.message));\n    const handlerThrows = MyPromise.resolve(1).then(() => { throw \"string reason\"; });\n    handlerThrows.then(null, (r) => log.push(\"reason \" + r));\n  } else if (scenario === \"long_chain\") {\n    let p = MyPromise.resolve(0);\n    for (let i = 0; i < 10000; i++) p = p.then((v) => v + 1);\n    p.then((v) => log.push(\"sum \" + v));\n    let q = MyPromise.reject(new Error(\"deep\"));\n    for (let i = 0; i < 5000; i++) q = q.then((v) => v);\n    q.catch((e) => log.push(\"propagated \" + e.message));\n    await wait();\n  } else {\n    return [\"unknown\"];\n  }\n  await wait();\n  await wait();\n  // independent chains may legitimately interleave differently: compare them as a sorted list\n  const ordered = [\"sync_vs_async\", \"chain\", \"registration_order\", \"await_interop\"];\n  return ordered.includes(scenario) ? log : log.slice().sort();\n}\n",
+    "typescript": "async function drivePromise(scenario) {\n  if (typeof MyPromise !== \"function\" || (MyPromise as any) === Promise || (MyPromise as any).prototype instanceof Promise ||\n      (new (MyPromise as any)(() => {}) instanceof Promise)) {\n    throw new Error(\"MyPromise must be implemented without the native Promise\");\n  }\n  const log = [];\n  const wait = () => new Promise((r) => setTimeout(r, 0));\n  const msg = (e) => (e && e.message !== undefined ? (e instanceof TypeError ? \"TypeError\" : e.name) + \":\" + e.message : String(e));\n  const isTypeErr = (e) => (e instanceof TypeError ? \"TypeError\" : \"other \" + String(e));\n  if (scenario === \"sync_vs_async\") {\n    const p = new MyPromise((res) => { log.push(\"executor\"); res(1); });\n    p.then((v) => log.push(\"then:\" + v));\n    log.push(\"sync\");\n    await wait();\n    p.then((v) => log.push(\"late then:\" + v));\n    log.push(\"sync2\");\n  } else if (scenario === \"chain\") {\n    MyPromise.resolve(2)\n      .then((x) => x * 3)\n      .then((x) => { throw new Error(\"e\" + x); })\n      .then(() => log.push(\"skipped\"))\n      .catch((e) => \"recovered \" + e.message)\n      .finally(() => { log.push(\"finally\"); return \"ignored\"; })\n      .then((v) => log.push(v));\n  } else if (scenario === \"registration_order\") {\n    let resolveIt;\n    const p = new MyPromise((res) => { resolveIt = res; });\n    p.then(() => log.push(\"a\"));\n    p.then(() => log.push(\"b\"));\n    p.catch(() => log.push(\"never\"));\n    p.then(() => log.push(\"c\"));\n    log.push(\"before resolve\");\n    resolveIt(\"x\");\n    log.push(\"after resolve\");\n  } else if (scenario === \"resolve_once\") {\n    const p = new MyPromise((res, rej) => { res(1); rej(2); res(3); throw new Error(\"late\"); });\n    p.then((v) => log.push(\"fulfilled \" + v), (r) => log.push(\"rejected \" + r));\n    const q = new MyPromise((res, rej) => { rej(\"first\"); res(\"second\"); });\n    q.then((v) => log.push(\"q fulfilled \" + v), (r) => log.push(\"q rejected \" + r));\n  } else if (scenario === \"thenables\") {\n    const twice = { then(onF, onR) { onF(\"t1\"); onF(\"t2\"); onR(\"r\"); throw new Error(\"ignored\"); } };\n    new MyPromise((res) => res(twice)).then((v) => log.push(\"twice \" + v), (r) => log.push(\"twice rejected \" + r));\n    new MyPromise((res) => res(Promise.reject(new Error(\"native no\")))).then(null, (e) => log.push(\"native \" + e.message));\n    const later = new MyPromise((res) => setTimeout(() => res(\"delayed\"), 0));\n    new MyPromise((res) => res(later)).then((v) => log.push(\"adopted \" + v));\n    const fnThenable = function () {};\n    fnThenable.then = (onF) => onF(\"from function\");\n    MyPromise.resolve(fnThenable).then((v) => log.push(v));\n    MyPromise.resolve(1).then(() => ({ then: (onF) => setTimeout(() => onF(\"nested\"), 0) })).then((v) => log.push(\"handler thenable \" + v));\n    await wait();\n    await wait();\n  } else if (scenario === \"self_resolution\") {\n    let self;\n    self = new MyPromise((res) => setTimeout(() => res(self), 0));\n    self.then(null, (e) => log.push(\"executor self \" + isTypeErr(e)));\n    const p = MyPromise.resolve(1);\n    const p2 = p.then(() => p2);\n    p2.then(null, (e) => log.push(\"then self \" + isTypeErr(e)));\n    await wait();\n  } else if (scenario === \"passthrough\") {\n    MyPromise.resolve(\"v\").then(null).then(undefined, undefined).then(5).then((v) => log.push(\"value \" + v));\n    MyPromise.reject(new Error(\"r\")).then((v) => log.push(\"wrong \" + v)).then(null, null).catch((e) => log.push(\"reason \" + e.message));\n    const same = MyPromise.resolve(7);\n    log.push(\"resolve returns same: \" + (MyPromise.resolve(same) === same));\n    log.push(\"then returns new: \" + (same.then() !== same));\n  } else if (scenario === \"finally_rules\") {\n    MyPromise.resolve(\"keep\").finally(() => \"changed?\").then((v) => log.push(\"f1 \" + v));\n    MyPromise.reject(new Error(\"orig\")).finally(() => {}).catch((e) => log.push(\"f2 \" + e.message));\n    MyPromise.resolve(\"v\").finally(() => { throw new Error(\"fin threw\"); }).catch((e) => log.push(\"f3 \" + e.message));\n    MyPromise.resolve(\"v\").finally(() => MyPromise.reject(new Error(\"fin rejected\"))).catch((e) => log.push(\"f4 \" + e.message));\n    let cleaned = false;\n    MyPromise.resolve(\"slow\").finally(() => new MyPromise((res) => setTimeout(() => { cleaned = true; res(); }, 0))).then((v) => log.push(\"f5 \" + v + \" after cleanup=\" + cleaned));\n    MyPromise.resolve(1).finally((...args) => log.push(\"f6 args \" + args.length));\n    await wait();\n    await wait();\n  } else if (scenario === \"await_interop\") {\n    const v = await new MyPromise((res) => setTimeout(() => res(41), 0));\n    log.push(\"awaited \" + (v + 1));\n    try {\n      await MyPromise.reject(new Error(\"bad\"));\n    } catch (e) {\n      log.push(\"caught \" + e.message);\n    }\n    const nat = await Promise.resolve(MyPromise.resolve(\"native adopted\"));\n    log.push(nat);\n    const all = await Promise.all([MyPromise.resolve(1), new MyPromise((r) => setTimeout(() => r(2), 0)), 3]);\n    log.push(\"all \" + all.join(\",\"));\n  } else if (scenario === \"then_getter\") {\n    let reads = 0;\n    const tricky = {};\n    Object.defineProperty(tricky, \"then\", { get() { reads++; return (onF) => onF(\"got \" + reads); } });\n    MyPromise.resolve(1).then(() => tricky).then((v) => log.push(v + \", reads \" + reads));\n    const throwing = {};\n    Object.defineProperty(throwing, \"then\", { get() { throw new Error(\"getter boom\"); } });\n    new MyPromise((res) => res(throwing)).catch((e) => log.push(\"rejected \" + e.message));\n    MyPromise.resolve({ then: 42 }).then((v) => log.push(\"plain object then=\" + v.then));\n  } else if (scenario === \"executor_errors\") {\n    try { new MyPromise(null); log.push(\"no throw\"); } catch (e) { log.push(\"ctor \" + isTypeErr(e)); }\n    try { new MyPromise(\"x\"); log.push(\"no throw\"); } catch (e) { log.push(\"ctor \" + isTypeErr(e)); }\n    new MyPromise(() => { throw new Error(\"exec\"); }).catch((e) => log.push(\"caught \" + e.message));\n    const handlerThrows = MyPromise.resolve(1).then(() => { throw \"string reason\"; });\n    handlerThrows.then(null, (r) => log.push(\"reason \" + r));\n  } else if (scenario === \"long_chain\") {\n    let p = MyPromise.resolve(0);\n    for (let i = 0; i < 10000; i++) p = p.then((v) => v + 1);\n    p.then((v) => log.push(\"sum \" + v));\n    let q = MyPromise.reject(new Error(\"deep\"));\n    for (let i = 0; i < 5000; i++) q = q.then((v) => v);\n    q.catch((e) => log.push(\"propagated \" + e.message));\n    await wait();\n  } else {\n    return [\"unknown\"];\n  }\n  await wait();\n  await wait();\n  // independent chains may legitimately interleave differently: compare them as a sorted list\n  const ordered = [\"sync_vs_async\", \"chain\", \"registration_order\", \"await_interop\"];\n  return ordered.includes(scenario) ? log : log.slice().sort();\n}\n"
+  },
+  "starter_overrides": {
+    "javascript": "class MyPromise {\n  constructor(executor) {\n    // TODO\n  }\n\n  then(onFulfilled, onRejected) {\n    // TODO\n  }\n\n  catch(onRejected) {\n    return this.then(undefined, onRejected);\n  }\n\n  finally(fn) {\n    // TODO\n  }\n\n  static resolve(value) {\n    // TODO\n  }\n\n  static reject(reason) {\n    // TODO\n  }\n}\n",
+    "typescript": "type Executor<T> = (resolve: (value: T | PromiseLike<T>) => void, reject: (reason?: unknown) => void) => void;\n\nclass MyPromise<T> {\n  constructor(executor: Executor<T>) {\n    // TODO\n  }\n\n  then<A = T, B = never>(\n    onFulfilled?: ((value: T) => A | PromiseLike<A>) | null,\n    onRejected?: ((reason: unknown) => B | PromiseLike<B>) | null,\n  ): MyPromise<A | B> {\n    // TODO\n    throw new Error(\"not implemented\");\n  }\n\n  catch<B = never>(onRejected?: ((reason: unknown) => B | PromiseLike<B>) | null): MyPromise<T | B> {\n    return this.then(undefined, onRejected) as MyPromise<T | B>;\n  }\n\n  finally(fn?: (() => unknown) | null): MyPromise<T> {\n    // TODO\n    throw new Error(\"not implemented\");\n  }\n\n  static resolve<U>(value: U | PromiseLike<U>): MyPromise<U> {\n    // TODO\n    throw new Error(\"not implemented\");\n  }\n\n  static reject<U = never>(reason?: unknown): MyPromise<U> {\n    // TODO\n    throw new Error(\"not implemented\");\n  }\n}\n"
+  }
+}

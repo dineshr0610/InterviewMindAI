@@ -1,0 +1,237 @@
+{
+  "id": "jv_debug_invoice_ledger",
+  "title": "Fix the Invoice Ledger: Hashing, Overflow and Iteration Bugs",
+  "kind": "function",
+  "statement": "The invoice ledger in the starter code compiles and looks reasonable, but customers report wrong invoices. Find and fix the bugs (there are three) so that the classes behave as specified below. Keep the class and method names; declare top-level types without `public`.\n\nIntended behaviour:\n- `LineKey(String sku, String currency)` identifies an invoice line; two keys with the same SKU and currency are the **same line**.\n- `Ledger.add(String sku, String currency, int unitPriceCents, int qty)` — adds `qty` (negative for returns) to the line's quantity; the most recent unit price wins.\n- `long totalCents(String currency)` — the sum of `unitPrice * quantity` over the lines of that currency, exact for large invoices (no overflow for totals that fit in a `long`).\n- `int removeEmpty()` — removes every line whose quantity is 0 and returns how many lines it removed.\n- `int distinctLines()` and `int quantity(String sku, String currency)` (0 for unknown lines).\n\nThe hidden driver returns one line per op: `\"add <sku> <cur> <unit> <qty>\"` -> `\"ok\"`, `\"total <cur>\"`, `\"purge\"` -> number removed (or `\"error: <SimpleClassName>\"` if an exception escapes), `\"lines\"`, `\"qty <sku> <cur>\"`.",
+  "description": null,
+  "input_format": "ops: list of operations as described",
+  "output_format": "one line per op",
+  "constraints": "1 <= len(ops) <= 2000; |unitPriceCents|, |qty| <= 10^6 per add",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 25,
+  "time_limit_ms": 4000,
+  "memory_limit_mb": 256,
+  "primary_topic": "java",
+  "topics": [
+    "java",
+    "hashing",
+    "collections"
+  ],
+  "signature": {
+    "function": "run_ledger",
+    "params": [
+      {
+        "name": "ops",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "java"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "add MUG EUR 900 2",
+          "add MUG EUR 900 1",
+          "lines",
+          "qty MUG EUR",
+          "total EUR"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "1",
+        "3",
+        "2700"
+      ],
+      "explanation": "Both adds concern the same line (MUG, EUR): one line with quantity 3, total 2700."
+    },
+    {
+      "args": [
+        [
+          "add A USD 100 1",
+          "add B USD 100 1",
+          "add C USD 100 1",
+          "add A USD 100 -1",
+          "add B USD 100 -1",
+          "purge",
+          "lines",
+          "total USD"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "ok",
+        "ok",
+        "ok",
+        "2",
+        "1",
+        "100"
+      ],
+      "explanation": "Lines A and B drop to quantity 0 and are purged; only C remains."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          "total EUR",
+          "purge",
+          "lines",
+          "qty X EUR"
+        ]
+      ],
+      "expected": [
+        "0",
+        "0",
+        "0",
+        "0"
+      ]
+    },
+    {
+      "args": [
+        [
+          "add SRV USD 1000000 3000",
+          "total USD",
+          "add SRV USD 1000000 -1000",
+          "total USD"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "3000000000",
+        "ok",
+        "2000000000"
+      ]
+    },
+    {
+      "args": [
+        [
+          "add X EUR 5 1",
+          "add X USD 7 1",
+          "add X EUR 6 2",
+          "total EUR",
+          "total USD",
+          "lines",
+          "qty X EUR"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "ok",
+        "18",
+        "7",
+        "2",
+        "3"
+      ]
+    },
+    {
+      "args": [
+        [
+          "add K1 EUR 10 1",
+          "add K2 EUR 10 1",
+          "add K3 EUR 10 1",
+          "add K4 EUR 10 1",
+          "add K1 EUR 10 -1",
+          "add K3 EUR 10 -1",
+          "purge",
+          "purge",
+          "lines",
+          "qty K1 EUR",
+          "qty K2 EUR"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "ok",
+        "ok",
+        "ok",
+        "ok",
+        "2",
+        "0",
+        "2",
+        "0",
+        "1"
+      ]
+    },
+    {
+      "args": [
+        [
+          "add R GBP 250 -4",
+          "add R GBP 300 1",
+          "total GBP",
+          "qty R GBP"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "-900",
+        "-3"
+      ]
+    },
+    {
+      "args": [
+        [
+          "add P EUR 999999 1000000",
+          "add Q EUR 999999 1000000",
+          "add Q EUR 999999 -1000000",
+          "total EUR",
+          "purge",
+          "lines"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "ok",
+        "999999000000",
+        "1",
+        "1"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(1) per add/qty, O(n) per total/purge",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "1) LineKey overrides equals but not hashCode, so equal keys land in different HashMap buckets and lines are never merged: add hashCode() = Objects.hash(sku, currency). 2) totalCents accumulates int * int in an int: use a long accumulator and multiply in long ((long) unit * qty). 3) removeEmpty removes from the map while iterating its keySet with a for-each loop, which throws ConcurrentModificationException: use an explicit Iterator with it.remove() or quantities.keySet().removeIf(...) (and remove the price entries too).",
+  "common_mistakes": [
+    "Fixing hashCode with a constant value (correct but turns the map into a list).",
+    "Casting the final int total to long (the overflow already happened).",
+    "Catching ConcurrentModificationException instead of removing through the iterator.",
+    "Removing the quantity entry but leaving the stale price entry behind."
+  ],
+  "hints": [
+    "equals and hashCode must always be overridden together."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "jv_debug_invoice_ledger"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Java",
+    "Data Structures"
+  ],
+  "exercise_type": "debugging",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "java": "import java.util.*;\n\nfinal class LineKey {\n    private final String sku;\n    private final String currency;\n\n    LineKey(String sku, String currency) {\n        this.sku = sku;\n        this.currency = currency;\n    }\n\n    String sku() { return sku; }\n\n    String currency() { return currency; }\n\n    @Override\n    public boolean equals(Object o) {\n        if (!(o instanceof LineKey)) return false;\n        LineKey k = (LineKey) o;\n        return sku.equals(k.sku) && currency.equals(k.currency);\n    }\n}\n\nclass Ledger {\n    private final Map<LineKey, Integer> quantities = new HashMap<>();\n    private final Map<LineKey, Integer> unitCents = new HashMap<>();\n\n    void add(String sku, String currency, int unitPriceCents, int qty) {\n        LineKey k = new LineKey(sku, currency);\n        quantities.merge(k, qty, Integer::sum);\n        unitCents.put(k, unitPriceCents);\n    }\n\n    long totalCents(String currency) {\n        int total = 0;\n        for (Map.Entry<LineKey, Integer> e : quantities.entrySet()) {\n            if (e.getKey().currency().equals(currency)) {\n                total += unitCents.get(e.getKey()) * e.getValue();\n            }\n        }\n        return total;\n    }\n\n    int removeEmpty() {\n        int removed = 0;\n        for (LineKey k : quantities.keySet()) {\n            if (quantities.get(k) == 0) {\n                quantities.remove(k);\n                unitCents.remove(k);\n                removed++;\n            }\n        }\n        return removed;\n    }\n\n    int distinctLines() { return quantities.size(); }\n\n    int quantity(String sku, String currency) {\n        return quantities.getOrDefault(new LineKey(sku, currency), 0);\n    }\n}\n"
+  },
+  "drivers": {
+    "java": "class Driver {\n  static String[] runLedger(String[] ops) {\n    Ledger l = new Ledger();\n    String[] out = new String[ops.length];\n    for (int i = 0; i < ops.length; i++) {\n      String[] p = ops[i].split(\" \");\n      try {\n        switch (p[0]) {\n          case \"add\": l.add(p[1], p[2], Integer.parseInt(p[3]), Integer.parseInt(p[4])); out[i] = \"ok\"; break;\n          case \"total\": out[i] = String.valueOf(l.totalCents(p[1])); break;\n          case \"purge\": out[i] = String.valueOf(l.removeEmpty()); break;\n          case \"lines\": out[i] = String.valueOf(l.distinctLines()); break;\n          default: out[i] = String.valueOf(l.quantity(p[1], p[2]));\n        }\n      } catch (RuntimeException e) {\n        out[i] = \"error: \" + e.getClass().getSimpleName();\n      }\n    }\n    return out;\n  }\n}\n"
+  }
+}

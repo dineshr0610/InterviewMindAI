@@ -1,0 +1,132 @@
+{
+  "id": "bk_cache_control",
+  "title": "Shared Cache Decisions From Cache-Control",
+  "kind": "function",
+  "statement": "A CDN (a **shared** HTTP cache) must decide what to do with each response it receives from the origin, and whether a stored copy may be served. Implement the decision.\n\nEach case is `[cache_control, age, authorized, elapsed]`: the response's `Cache-Control` header, its `Age` header in seconds (`\"\"` if absent, treated as 0), whether the original request carried an `Authorization` header (`\"yes\"`/`\"no\"`), and the seconds elapsed since the response was stored when a new request asks for it.\n\nParsing: the header is a comma-separated list of directives `name` or `name=value`; spaces around items are ignored, names are case-insensitive, a value may be wrapped in double quotes. A numeric directive (`max-age`, `s-maxage`, `stale-while-revalidate`) whose value is not a run of digits is ignored. If a directive appears more than once, the first valid occurrence counts.\n\nDecision, in this order:\n1. `no-store` or `private` present -> `\"bypass\"`.\n2. `authorized` is `yes` and none of `public`, `s-maxage`, `must-revalidate` is present -> `\"bypass\"`.\n3. The freshness lifetime is `s-maxage` if present, else `max-age` if present, else 0. If `no-cache` is present or the lifetime is 0 -> `\"revalidate\"`.\n4. `current_age = age + elapsed`. If `current_age < lifetime` -> `\"fresh <lifetime - current_age>\"`.\n5. Stale: if `must-revalidate` or `proxy-revalidate` is present -> `\"revalidate\"`. Otherwise, if `stale-while-revalidate=N` is present and `current_age < lifetime + N` -> `\"stale-while-revalidate\"`. Otherwise `\"revalidate\"`.",
+  "description": null,
+  "input_format": "cases: list of [cache_control, age, authorized, elapsed]",
+  "output_format": "list of decisions, one per case",
+  "constraints": "0 <= len(cases) <= 2000; headers are ASCII, at most 300 characters; age and elapsed are digit strings (age may be empty) up to 10^9",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 20,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "caching",
+  "topics": ["caching", "networking", "strings"],
+  "signature": {
+    "function": "cache_decisions",
+    "params": [
+      {
+        "name": "cases",
+        "type": "string[][]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          ["public, max-age=600, s-maxage=60", "10", "no", "20"],
+          ["max-age=300", "", "yes", "0"],
+          ["private, max-age=60", "", "no", "0"],
+          ["max-age=60, stale-while-revalidate=30", "50", "no", "30"]
+        ]
+      ],
+      "expected": ["fresh 30", "bypass", "bypass", "stale-while-revalidate"],
+      "explanation": "The CDN uses s-maxage=60: age 10 + 20 s in cache leaves 30 s. An authorized response without public/s-maxage/must-revalidate is not stored. private is never stored by a shared cache. Age 80 is past 60 but within 60 + 30."
+    },
+    {
+      "args": [
+        [
+          ["no-cache, max-age=600", "", "no", "0"],
+          ["max-age=60, must-revalidate, stale-while-revalidate=600", "0", "no", "61"],
+          ["", "", "no", "0"]
+        ]
+      ],
+      "expected": ["revalidate", "revalidate", "revalidate"],
+      "explanation": "no-cache forces revalidation. must-revalidate wins over stale-while-revalidate. Without a lifetime the response must be revalidated."
+    }
+  ],
+  "tests": [
+    {
+      "args": [[]],
+      "expected": []
+    },
+    {
+      "args": [
+        [
+          ["NO-STORE", "", "no", "0"],
+          [" Max-Age = 100 ", "", "no", "0"],
+          ["max-age=\"100\"", "", "no", "99"],
+          ["max-age=\"100\"", "", "no", "100"]
+        ]
+      ],
+      "expected": ["bypass", "fresh 100", "fresh 1", "revalidate"]
+    },
+    {
+      "args": [
+        [
+          ["max-age=abc, max-age=50", "", "no", "10"],
+          ["max-age=50, max-age=10", "", "no", "10"],
+          ["max-age=-5", "", "no", "0"],
+          ["s-maxage=0, max-age=100", "", "no", "0"]
+        ]
+      ],
+      "expected": ["fresh 40", "fresh 40", "revalidate", "revalidate"]
+    },
+    {
+      "args": [
+        [
+          ["s-maxage=100", "", "yes", "10"],
+          ["must-revalidate, max-age=100", "", "yes", "10"],
+          ["public", "", "yes", "10"],
+          ["public, max-age=10", "5", "yes", "4"]
+        ]
+      ],
+      "expected": ["fresh 90", "fresh 90", "revalidate", "fresh 1"]
+    },
+    {
+      "args": [
+        [
+          ["max-age=10, stale-while-revalidate=5", "0", "no", "14"],
+          ["max-age=10, stale-while-revalidate=5", "0", "no", "15"],
+          ["max-age=10, proxy-revalidate, stale-while-revalidate=5", "0", "no", "11"],
+          ["max-age=10, stale-while-revalidate=x", "0", "no", "11"]
+        ]
+      ],
+      "expected": ["stale-while-revalidate", "revalidate", "revalidate", "revalidate"]
+    },
+    {
+      "args": [
+        [
+          [",,max-age=1000000000,", "999999999", "no", "0"],
+          ["max-age=1000000000", "500000000", "no", "500000000"],
+          ["public,private", "", "no", "0"]
+        ]
+      ],
+      "expected": ["fresh 1", "revalidate", "bypass"]
+    }
+  ],
+  "reference_time_complexity": "O(total header length)",
+  "reference_space_complexity": "O(number of directives)",
+  "optimal_approach": "Parse the header into a map of lower-cased directive names to values, skipping numeric directives with invalid values and keeping the first valid occurrence. Then apply the rules in order: storage restrictions, authorization, lifetime (s-maxage over max-age), age calculation, and the stale handling with must-revalidate taking precedence over stale-while-revalidate.",
+  "common_mistakes": ["Using max-age instead of s-maxage for a shared cache.", "Storing responses to authorized requests that are not explicitly cacheable.", "Forgetting to add the Age header to the time spent in the cache.", "Letting stale-while-revalidate override must-revalidate.", "Treating \"private\" as cacheable by a CDN."],
+  "hints": [],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "bk_cache_control"
+  },
+  "version": "1.0.0",
+  "skills": ["Caching", "HTTP"],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

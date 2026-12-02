@@ -1,0 +1,2156 @@
+{
+ "id": "js_context_rerender",
+ "title": "Context Providers, memo Boundaries and Re-renders",
+ "kind": "function",
+ "statement": "Component frameworks pass shared data (theme, current user) through **context providers** and skip work with **memoized** components. Given a component tree, compute what each context consumer sees and which components re-render after one update.\n\nNode: `{ id, kind, memo?, context?, value?, children? }` (`children` may be missing for leaves) where `kind` is\n- `\"component\"`: an ordinary component;\n- `\"provider\"`: provides `value` for `context` to its whole subtree;\n- `\"consumer\"`: a component that reads `context` (it sees the value of the **nearest ancestor provider** of that context, or `null` if there is none).\n`memo: true` marks a memoized component (any kind). Assume parents always pass identical props.\n\nRe-render rules:\n- `{ type: \"state\", id }`: that node re-renders.\n- `{ type: \"provider\", id, value }`: the provider with that id gets a new value. If both old and new values are primitives and equal (`Object.is`), nothing happens. Objects and arrays always count as a new value. Otherwise every consumer of that context whose nearest provider is **this** provider re-renders (memo does not stop context updates). The provider itself and other nodes are not re-rendered by this update.\n- When a node re-renders, its children re-render too, **except** children with `memo: true` (their props did not change); the cascade continues below every re-rendered node.\n\nReturn `{ values, rerendered }`: `values` maps every consumer id to the value it sees **after** the update; `rerendered` lists the ids of re-rendered nodes in pre-order (document order). An update with an unknown id changes nothing.",
+ "description": null,
+ "input_format": "tree: the root node; update: the update object",
+ "output_format": "object {values, rerendered}",
+ "constraints": "at most 5000 nodes; tree depth at most 200; ids are unique strings",
+ "difficulty": "medium",
+ "interview_level": "intermediate",
+ "estimated_minutes": 35,
+ "time_limit_ms": 2000,
+ "memory_limit_mb": 256,
+ "primary_topic": "ui_logic",
+ "topics": [
+  "ui_logic",
+  "trees",
+  "state_management"
+ ],
+ "signature": {
+  "function": "analyze_context",
+  "params": [
+   {
+    "name": "tree",
+    "type": "json"
+   },
+   {
+    "name": "update",
+    "type": "json"
+   }
+  ],
+  "returns": "json"
+ },
+ "languages": [
+  "javascript",
+  "typescript"
+ ],
+ "comparison": {
+  "mode": "exact"
+ },
+ "examples": [
+  {
+   "args": [
+    {
+     "id": "App",
+     "kind": "component",
+     "children": [
+      {
+       "id": "ThemeP",
+       "kind": "provider",
+       "children": [
+        {
+         "id": "Layout",
+         "kind": "component",
+         "children": [
+          {
+           "id": "Header",
+           "kind": "component",
+           "children": [
+            {
+             "id": "ThemeBtn",
+             "kind": "consumer",
+             "context": "theme"
+            }
+           ],
+           "memo": true
+          },
+          {
+           "id": "Main",
+           "kind": "component",
+           "children": [
+            {
+             "id": "UserP",
+             "kind": "provider",
+             "children": [
+              {
+               "id": "Profile",
+               "kind": "consumer",
+               "children": [
+                {
+                 "id": "Avatar",
+                 "kind": "component"
+                }
+               ],
+               "memo": true,
+               "context": "user"
+              },
+              {
+               "id": "DarkZone",
+               "kind": "provider",
+               "children": [
+                {
+                 "id": "Card",
+                 "kind": "consumer",
+                 "context": "theme"
+                }
+               ],
+               "context": "theme",
+               "value": "dark"
+              }
+             ],
+             "context": "user",
+             "value": {
+              "name": "Ann"
+             }
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       "context": "theme",
+       "value": "light"
+      },
+      {
+       "id": "Footer",
+       "kind": "consumer",
+       "context": "user"
+      }
+     ]
+    },
+    {
+     "type": "provider",
+     "id": "ThemeP",
+     "value": "dark"
+    }
+   ],
+   "expected": {
+    "values": {
+     "ThemeBtn": "dark",
+     "Profile": {
+      "name": "Ann"
+     },
+     "Card": "dark",
+     "Footer": null
+    },
+    "rerendered": [
+     "ThemeBtn"
+    ]
+   },
+   "explanation": "Only ThemeBtn reads the outer theme provider; it re-renders although its parent Header is memo. Card reads the nested DarkZone provider and is not affected."
+  },
+  {
+   "args": [
+    {
+     "id": "App",
+     "kind": "component",
+     "children": [
+      {
+       "id": "ThemeP",
+       "kind": "provider",
+       "children": [
+        {
+         "id": "Layout",
+         "kind": "component",
+         "children": [
+          {
+           "id": "Header",
+           "kind": "component",
+           "children": [
+            {
+             "id": "ThemeBtn",
+             "kind": "consumer",
+             "context": "theme"
+            }
+           ],
+           "memo": true
+          },
+          {
+           "id": "Main",
+           "kind": "component",
+           "children": [
+            {
+             "id": "UserP",
+             "kind": "provider",
+             "children": [
+              {
+               "id": "Profile",
+               "kind": "consumer",
+               "children": [
+                {
+                 "id": "Avatar",
+                 "kind": "component"
+                }
+               ],
+               "memo": true,
+               "context": "user"
+              },
+              {
+               "id": "DarkZone",
+               "kind": "provider",
+               "children": [
+                {
+                 "id": "Card",
+                 "kind": "consumer",
+                 "context": "theme"
+                }
+               ],
+               "context": "theme",
+               "value": "dark"
+              }
+             ],
+             "context": "user",
+             "value": {
+              "name": "Ann"
+             }
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       "context": "theme",
+       "value": "light"
+      },
+      {
+       "id": "Footer",
+       "kind": "consumer",
+       "context": "user"
+      }
+     ]
+    },
+    {
+     "type": "state",
+     "id": "Layout"
+    }
+   ],
+   "expected": {
+    "values": {
+     "ThemeBtn": "light",
+     "Profile": {
+      "name": "Ann"
+     },
+     "Card": "dark",
+     "Footer": null
+    },
+    "rerendered": [
+     "Layout",
+     "Main",
+     "UserP",
+     "DarkZone",
+     "Card"
+    ]
+   },
+   "explanation": "Layout re-renders and cascades to Main, UserP and DarkZone and Card; Header and Profile are memo, so they and their subtrees are skipped."
+  }
+ ],
+ "tests": [
+  {
+   "args": [
+    {
+     "id": "App",
+     "kind": "component",
+     "children": [
+      {
+       "id": "ThemeP",
+       "kind": "provider",
+       "children": [
+        {
+         "id": "Layout",
+         "kind": "component",
+         "children": [
+          {
+           "id": "Header",
+           "kind": "component",
+           "children": [
+            {
+             "id": "ThemeBtn",
+             "kind": "consumer",
+             "context": "theme"
+            }
+           ],
+           "memo": true
+          },
+          {
+           "id": "Main",
+           "kind": "component",
+           "children": [
+            {
+             "id": "UserP",
+             "kind": "provider",
+             "children": [
+              {
+               "id": "Profile",
+               "kind": "consumer",
+               "children": [
+                {
+                 "id": "Avatar",
+                 "kind": "component"
+                }
+               ],
+               "memo": true,
+               "context": "user"
+              },
+              {
+               "id": "DarkZone",
+               "kind": "provider",
+               "children": [
+                {
+                 "id": "Card",
+                 "kind": "consumer",
+                 "context": "theme"
+                }
+               ],
+               "context": "theme",
+               "value": "dark"
+              }
+             ],
+             "context": "user",
+             "value": {
+              "name": "Ann"
+             }
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       "context": "theme",
+       "value": "light"
+      },
+      {
+       "id": "Footer",
+       "kind": "consumer",
+       "context": "user"
+      }
+     ]
+    },
+    {
+     "type": "provider",
+     "id": "ThemeP",
+     "value": "light"
+    }
+   ],
+   "expected": {
+    "values": {
+     "ThemeBtn": "light",
+     "Profile": {
+      "name": "Ann"
+     },
+     "Card": "dark",
+     "Footer": null
+    },
+    "rerendered": []
+   }
+  },
+  {
+   "args": [
+    {
+     "id": "App",
+     "kind": "component",
+     "children": [
+      {
+       "id": "ThemeP",
+       "kind": "provider",
+       "children": [
+        {
+         "id": "Layout",
+         "kind": "component",
+         "children": [
+          {
+           "id": "Header",
+           "kind": "component",
+           "children": [
+            {
+             "id": "ThemeBtn",
+             "kind": "consumer",
+             "context": "theme"
+            }
+           ],
+           "memo": true
+          },
+          {
+           "id": "Main",
+           "kind": "component",
+           "children": [
+            {
+             "id": "UserP",
+             "kind": "provider",
+             "children": [
+              {
+               "id": "Profile",
+               "kind": "consumer",
+               "children": [
+                {
+                 "id": "Avatar",
+                 "kind": "component"
+                }
+               ],
+               "memo": true,
+               "context": "user"
+              },
+              {
+               "id": "DarkZone",
+               "kind": "provider",
+               "children": [
+                {
+                 "id": "Card",
+                 "kind": "consumer",
+                 "context": "theme"
+                }
+               ],
+               "context": "theme",
+               "value": "dark"
+              }
+             ],
+             "context": "user",
+             "value": {
+              "name": "Ann"
+             }
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       "context": "theme",
+       "value": "light"
+      },
+      {
+       "id": "Footer",
+       "kind": "consumer",
+       "context": "user"
+      }
+     ]
+    },
+    {
+     "type": "provider",
+     "id": "UserP",
+     "value": {
+      "name": "Ann"
+     }
+    }
+   ],
+   "expected": {
+    "values": {
+     "ThemeBtn": "light",
+     "Profile": {
+      "name": "Ann"
+     },
+     "Card": "dark",
+     "Footer": null
+    },
+    "rerendered": [
+     "Profile",
+     "Avatar"
+    ]
+   }
+  },
+  {
+   "args": [
+    {
+     "id": "App",
+     "kind": "component",
+     "children": [
+      {
+       "id": "ThemeP",
+       "kind": "provider",
+       "children": [
+        {
+         "id": "Layout",
+         "kind": "component",
+         "children": [
+          {
+           "id": "Header",
+           "kind": "component",
+           "children": [
+            {
+             "id": "ThemeBtn",
+             "kind": "consumer",
+             "context": "theme"
+            }
+           ],
+           "memo": true
+          },
+          {
+           "id": "Main",
+           "kind": "component",
+           "children": [
+            {
+             "id": "UserP",
+             "kind": "provider",
+             "children": [
+              {
+               "id": "Profile",
+               "kind": "consumer",
+               "children": [
+                {
+                 "id": "Avatar",
+                 "kind": "component"
+                }
+               ],
+               "memo": true,
+               "context": "user"
+              },
+              {
+               "id": "DarkZone",
+               "kind": "provider",
+               "children": [
+                {
+                 "id": "Card",
+                 "kind": "consumer",
+                 "context": "theme"
+                }
+               ],
+               "context": "theme",
+               "value": "dark"
+              }
+             ],
+             "context": "user",
+             "value": {
+              "name": "Ann"
+             }
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       "context": "theme",
+       "value": "light"
+      },
+      {
+       "id": "Footer",
+       "kind": "consumer",
+       "context": "user"
+      }
+     ]
+    },
+    {
+     "type": "state",
+     "id": "App"
+    }
+   ],
+   "expected": {
+    "values": {
+     "ThemeBtn": "light",
+     "Profile": {
+      "name": "Ann"
+     },
+     "Card": "dark",
+     "Footer": null
+    },
+    "rerendered": [
+     "App",
+     "ThemeP",
+     "Layout",
+     "Main",
+     "UserP",
+     "DarkZone",
+     "Card",
+     "Footer"
+    ]
+   }
+  },
+  {
+   "args": [
+    {
+     "id": "App",
+     "kind": "component",
+     "children": [
+      {
+       "id": "ThemeP",
+       "kind": "provider",
+       "children": [
+        {
+         "id": "Layout",
+         "kind": "component",
+         "children": [
+          {
+           "id": "Header",
+           "kind": "component",
+           "children": [
+            {
+             "id": "ThemeBtn",
+             "kind": "consumer",
+             "context": "theme"
+            }
+           ],
+           "memo": true
+          },
+          {
+           "id": "Main",
+           "kind": "component",
+           "children": [
+            {
+             "id": "UserP",
+             "kind": "provider",
+             "children": [
+              {
+               "id": "Profile",
+               "kind": "consumer",
+               "children": [
+                {
+                 "id": "Avatar",
+                 "kind": "component"
+                }
+               ],
+               "memo": true,
+               "context": "user"
+              },
+              {
+               "id": "DarkZone",
+               "kind": "provider",
+               "children": [
+                {
+                 "id": "Card",
+                 "kind": "consumer",
+                 "context": "theme"
+                }
+               ],
+               "context": "theme",
+               "value": "dark"
+              }
+             ],
+             "context": "user",
+             "value": {
+              "name": "Ann"
+             }
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       "context": "theme",
+       "value": "light"
+      },
+      {
+       "id": "Footer",
+       "kind": "consumer",
+       "context": "user"
+      }
+     ]
+    },
+    {
+     "type": "state",
+     "id": "Header"
+    }
+   ],
+   "expected": {
+    "values": {
+     "ThemeBtn": "light",
+     "Profile": {
+      "name": "Ann"
+     },
+     "Card": "dark",
+     "Footer": null
+    },
+    "rerendered": [
+     "Header",
+     "ThemeBtn"
+    ]
+   }
+  },
+  {
+   "args": [
+    {
+     "id": "App",
+     "kind": "component",
+     "children": [
+      {
+       "id": "ThemeP",
+       "kind": "provider",
+       "children": [
+        {
+         "id": "Layout",
+         "kind": "component",
+         "children": [
+          {
+           "id": "Header",
+           "kind": "component",
+           "children": [
+            {
+             "id": "ThemeBtn",
+             "kind": "consumer",
+             "context": "theme"
+            }
+           ],
+           "memo": true
+          },
+          {
+           "id": "Main",
+           "kind": "component",
+           "children": [
+            {
+             "id": "UserP",
+             "kind": "provider",
+             "children": [
+              {
+               "id": "Profile",
+               "kind": "consumer",
+               "children": [
+                {
+                 "id": "Avatar",
+                 "kind": "component"
+                }
+               ],
+               "memo": true,
+               "context": "user"
+              },
+              {
+               "id": "DarkZone",
+               "kind": "provider",
+               "children": [
+                {
+                 "id": "Card",
+                 "kind": "consumer",
+                 "context": "theme"
+                }
+               ],
+               "context": "theme",
+               "value": "dark"
+              }
+             ],
+             "context": "user",
+             "value": {
+              "name": "Ann"
+             }
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       "context": "theme",
+       "value": "light"
+      },
+      {
+       "id": "Footer",
+       "kind": "consumer",
+       "context": "user"
+      }
+     ]
+    },
+    {
+     "type": "provider",
+     "id": "DarkZone",
+     "value": "contrast"
+    }
+   ],
+   "expected": {
+    "values": {
+     "ThemeBtn": "light",
+     "Profile": {
+      "name": "Ann"
+     },
+     "Card": "contrast",
+     "Footer": null
+    },
+    "rerendered": [
+     "Card"
+    ]
+   }
+  },
+  {
+   "args": [
+    {
+     "id": "App",
+     "kind": "component",
+     "children": [
+      {
+       "id": "ThemeP",
+       "kind": "provider",
+       "children": [
+        {
+         "id": "Layout",
+         "kind": "component",
+         "children": [
+          {
+           "id": "Header",
+           "kind": "component",
+           "children": [
+            {
+             "id": "ThemeBtn",
+             "kind": "consumer",
+             "context": "theme"
+            }
+           ],
+           "memo": true
+          },
+          {
+           "id": "Main",
+           "kind": "component",
+           "children": [
+            {
+             "id": "UserP",
+             "kind": "provider",
+             "children": [
+              {
+               "id": "Profile",
+               "kind": "consumer",
+               "children": [
+                {
+                 "id": "Avatar",
+                 "kind": "component"
+                }
+               ],
+               "memo": true,
+               "context": "user"
+              },
+              {
+               "id": "DarkZone",
+               "kind": "provider",
+               "children": [
+                {
+                 "id": "Card",
+                 "kind": "consumer",
+                 "context": "theme"
+                }
+               ],
+               "context": "theme",
+               "value": "dark"
+              }
+             ],
+             "context": "user",
+             "value": {
+              "name": "Ann"
+             }
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       "context": "theme",
+       "value": "light"
+      },
+      {
+       "id": "Footer",
+       "kind": "consumer",
+       "context": "user"
+      }
+     ]
+    },
+    {
+     "type": "state",
+     "id": "Nope"
+    }
+   ],
+   "expected": {
+    "values": {
+     "ThemeBtn": "light",
+     "Profile": {
+      "name": "Ann"
+     },
+     "Card": "dark",
+     "Footer": null
+    },
+    "rerendered": []
+   }
+  },
+  {
+   "args": [
+    {
+     "id": "Solo",
+     "kind": "consumer",
+     "context": "x"
+    },
+    {
+     "type": "state",
+     "id": "Solo"
+    }
+   ],
+   "expected": {
+    "values": {
+     "Solo": null
+    },
+    "rerendered": [
+     "Solo"
+    ]
+   }
+  },
+  {
+   "args": [
+    {
+     "id": "Root",
+     "kind": "component",
+     "children": [
+      {
+       "id": "P0",
+       "kind": "provider",
+       "children": [
+        {
+         "id": "C0_0",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf0_0",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": true
+        },
+        {
+         "id": "C0_1",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf0_1",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": false
+        },
+        {
+         "id": "C0_2",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf0_2",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": true
+        },
+        {
+         "id": "C0_3",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf0_3",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": false
+        }
+       ],
+       "context": "c",
+       "value": 0
+      },
+      {
+       "id": "P1",
+       "kind": "provider",
+       "children": [
+        {
+         "id": "C1_0",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf1_0",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": true
+        },
+        {
+         "id": "C1_1",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf1_1",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": false
+        },
+        {
+         "id": "C1_2",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf1_2",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": true
+        },
+        {
+         "id": "C1_3",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf1_3",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": false
+        }
+       ],
+       "context": "c",
+       "value": 1
+      },
+      {
+       "id": "P2",
+       "kind": "provider",
+       "children": [
+        {
+         "id": "C2_0",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf2_0",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": true
+        },
+        {
+         "id": "C2_1",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf2_1",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": false
+        },
+        {
+         "id": "C2_2",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf2_2",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": true
+        },
+        {
+         "id": "C2_3",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf2_3",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": false
+        }
+       ],
+       "context": "c",
+       "value": 2
+      },
+      {
+       "id": "P3",
+       "kind": "provider",
+       "children": [
+        {
+         "id": "C3_0",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf3_0",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": true
+        },
+        {
+         "id": "C3_1",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf3_1",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": false
+        },
+        {
+         "id": "C3_2",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf3_2",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": true
+        },
+        {
+         "id": "C3_3",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf3_3",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": false
+        }
+       ],
+       "context": "c",
+       "value": 3
+      },
+      {
+       "id": "P4",
+       "kind": "provider",
+       "children": [
+        {
+         "id": "C4_0",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf4_0",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": true
+        },
+        {
+         "id": "C4_1",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf4_1",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": false
+        },
+        {
+         "id": "C4_2",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf4_2",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": true
+        },
+        {
+         "id": "C4_3",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf4_3",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": false
+        }
+       ],
+       "context": "c",
+       "value": 4
+      },
+      {
+       "id": "P5",
+       "kind": "provider",
+       "children": [
+        {
+         "id": "C5_0",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf5_0",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": true
+        },
+        {
+         "id": "C5_1",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf5_1",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": false
+        },
+        {
+         "id": "C5_2",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf5_2",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": true
+        },
+        {
+         "id": "C5_3",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf5_3",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": false
+        }
+       ],
+       "context": "c",
+       "value": 5
+      },
+      {
+       "id": "P6",
+       "kind": "provider",
+       "children": [
+        {
+         "id": "C6_0",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf6_0",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": true
+        },
+        {
+         "id": "C6_1",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf6_1",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": false
+        },
+        {
+         "id": "C6_2",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf6_2",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": true
+        },
+        {
+         "id": "C6_3",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf6_3",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": false
+        }
+       ],
+       "context": "c",
+       "value": 6
+      },
+      {
+       "id": "P7",
+       "kind": "provider",
+       "children": [
+        {
+         "id": "C7_0",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf7_0",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": true
+        },
+        {
+         "id": "C7_1",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf7_1",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": false
+        },
+        {
+         "id": "C7_2",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf7_2",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": true
+        },
+        {
+         "id": "C7_3",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf7_3",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": false
+        }
+       ],
+       "context": "c",
+       "value": 7
+      },
+      {
+       "id": "P8",
+       "kind": "provider",
+       "children": [
+        {
+         "id": "C8_0",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf8_0",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": true
+        },
+        {
+         "id": "C8_1",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf8_1",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": false
+        },
+        {
+         "id": "C8_2",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf8_2",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": true
+        },
+        {
+         "id": "C8_3",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf8_3",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": false
+        }
+       ],
+       "context": "c",
+       "value": 8
+      },
+      {
+       "id": "P9",
+       "kind": "provider",
+       "children": [
+        {
+         "id": "C9_0",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf9_0",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": true
+        },
+        {
+         "id": "C9_1",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf9_1",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": false
+        },
+        {
+         "id": "C9_2",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf9_2",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": true
+        },
+        {
+         "id": "C9_3",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf9_3",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": false
+        }
+       ],
+       "context": "c",
+       "value": 9
+      }
+     ]
+    },
+    {
+     "type": "provider",
+     "id": "P7",
+     "value": 100
+    }
+   ],
+   "expected": {
+    "values": {
+     "C0_0": 0,
+     "C0_1": 0,
+     "C0_2": 0,
+     "C0_3": 0,
+     "C1_0": 1,
+     "C1_1": 1,
+     "C1_2": 1,
+     "C1_3": 1,
+     "C2_0": 2,
+     "C2_1": 2,
+     "C2_2": 2,
+     "C2_3": 2,
+     "C3_0": 3,
+     "C3_1": 3,
+     "C3_2": 3,
+     "C3_3": 3,
+     "C4_0": 4,
+     "C4_1": 4,
+     "C4_2": 4,
+     "C4_3": 4,
+     "C5_0": 5,
+     "C5_1": 5,
+     "C5_2": 5,
+     "C5_3": 5,
+     "C6_0": 6,
+     "C6_1": 6,
+     "C6_2": 6,
+     "C6_3": 6,
+     "C7_0": 100,
+     "C7_1": 100,
+     "C7_2": 100,
+     "C7_3": 100,
+     "C8_0": 8,
+     "C8_1": 8,
+     "C8_2": 8,
+     "C8_3": 8,
+     "C9_0": 9,
+     "C9_1": 9,
+     "C9_2": 9,
+     "C9_3": 9
+    },
+    "rerendered": [
+     "C7_0",
+     "Leaf7_0",
+     "C7_1",
+     "Leaf7_1",
+     "C7_2",
+     "Leaf7_2",
+     "C7_3",
+     "Leaf7_3"
+    ]
+   }
+  },
+  {
+   "args": [
+    {
+     "id": "Root",
+     "kind": "component",
+     "children": [
+      {
+       "id": "P0",
+       "kind": "provider",
+       "children": [
+        {
+         "id": "C0_0",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf0_0",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": true
+        },
+        {
+         "id": "C0_1",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf0_1",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": false
+        },
+        {
+         "id": "C0_2",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf0_2",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": true
+        },
+        {
+         "id": "C0_3",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf0_3",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": false
+        }
+       ],
+       "context": "c",
+       "value": 0
+      },
+      {
+       "id": "P1",
+       "kind": "provider",
+       "children": [
+        {
+         "id": "C1_0",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf1_0",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": true
+        },
+        {
+         "id": "C1_1",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf1_1",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": false
+        },
+        {
+         "id": "C1_2",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf1_2",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": true
+        },
+        {
+         "id": "C1_3",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf1_3",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": false
+        }
+       ],
+       "context": "c",
+       "value": 1
+      },
+      {
+       "id": "P2",
+       "kind": "provider",
+       "children": [
+        {
+         "id": "C2_0",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf2_0",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": true
+        },
+        {
+         "id": "C2_1",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf2_1",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": false
+        },
+        {
+         "id": "C2_2",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf2_2",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": true
+        },
+        {
+         "id": "C2_3",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf2_3",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": false
+        }
+       ],
+       "context": "c",
+       "value": 2
+      },
+      {
+       "id": "P3",
+       "kind": "provider",
+       "children": [
+        {
+         "id": "C3_0",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf3_0",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": true
+        },
+        {
+         "id": "C3_1",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf3_1",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": false
+        },
+        {
+         "id": "C3_2",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf3_2",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": true
+        },
+        {
+         "id": "C3_3",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf3_3",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": false
+        }
+       ],
+       "context": "c",
+       "value": 3
+      },
+      {
+       "id": "P4",
+       "kind": "provider",
+       "children": [
+        {
+         "id": "C4_0",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf4_0",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": true
+        },
+        {
+         "id": "C4_1",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf4_1",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": false
+        },
+        {
+         "id": "C4_2",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf4_2",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": true
+        },
+        {
+         "id": "C4_3",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf4_3",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": false
+        }
+       ],
+       "context": "c",
+       "value": 4
+      },
+      {
+       "id": "P5",
+       "kind": "provider",
+       "children": [
+        {
+         "id": "C5_0",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf5_0",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": true
+        },
+        {
+         "id": "C5_1",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf5_1",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": false
+        },
+        {
+         "id": "C5_2",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf5_2",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": true
+        },
+        {
+         "id": "C5_3",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf5_3",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": false
+        }
+       ],
+       "context": "c",
+       "value": 5
+      },
+      {
+       "id": "P6",
+       "kind": "provider",
+       "children": [
+        {
+         "id": "C6_0",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf6_0",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": true
+        },
+        {
+         "id": "C6_1",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf6_1",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": false
+        },
+        {
+         "id": "C6_2",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf6_2",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": true
+        },
+        {
+         "id": "C6_3",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf6_3",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": false
+        }
+       ],
+       "context": "c",
+       "value": 6
+      },
+      {
+       "id": "P7",
+       "kind": "provider",
+       "children": [
+        {
+         "id": "C7_0",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf7_0",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": true
+        },
+        {
+         "id": "C7_1",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf7_1",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": false
+        },
+        {
+         "id": "C7_2",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf7_2",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": true
+        },
+        {
+         "id": "C7_3",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf7_3",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": false
+        }
+       ],
+       "context": "c",
+       "value": 7
+      },
+      {
+       "id": "P8",
+       "kind": "provider",
+       "children": [
+        {
+         "id": "C8_0",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf8_0",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": true
+        },
+        {
+         "id": "C8_1",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf8_1",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": false
+        },
+        {
+         "id": "C8_2",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf8_2",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": true
+        },
+        {
+         "id": "C8_3",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf8_3",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": false
+        }
+       ],
+       "context": "c",
+       "value": 8
+      },
+      {
+       "id": "P9",
+       "kind": "provider",
+       "children": [
+        {
+         "id": "C9_0",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf9_0",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": true
+        },
+        {
+         "id": "C9_1",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf9_1",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": false
+        },
+        {
+         "id": "C9_2",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf9_2",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": true
+        },
+        {
+         "id": "C9_3",
+         "kind": "consumer",
+         "children": [
+          {
+           "id": "Leaf9_3",
+           "kind": "component"
+          }
+         ],
+         "context": "c",
+         "memo": false
+        }
+       ],
+       "context": "c",
+       "value": 9
+      }
+     ]
+    },
+    {
+     "type": "state",
+     "id": "P3"
+    }
+   ],
+   "expected": {
+    "values": {
+     "C0_0": 0,
+     "C0_1": 0,
+     "C0_2": 0,
+     "C0_3": 0,
+     "C1_0": 1,
+     "C1_1": 1,
+     "C1_2": 1,
+     "C1_3": 1,
+     "C2_0": 2,
+     "C2_1": 2,
+     "C2_2": 2,
+     "C2_3": 2,
+     "C3_0": 3,
+     "C3_1": 3,
+     "C3_2": 3,
+     "C3_3": 3,
+     "C4_0": 4,
+     "C4_1": 4,
+     "C4_2": 4,
+     "C4_3": 4,
+     "C5_0": 5,
+     "C5_1": 5,
+     "C5_2": 5,
+     "C5_3": 5,
+     "C6_0": 6,
+     "C6_1": 6,
+     "C6_2": 6,
+     "C6_3": 6,
+     "C7_0": 7,
+     "C7_1": 7,
+     "C7_2": 7,
+     "C7_3": 7,
+     "C8_0": 8,
+     "C8_1": 8,
+     "C8_2": 8,
+     "C8_3": 8,
+     "C9_0": 9,
+     "C9_1": 9,
+     "C9_2": 9,
+     "C9_3": 9
+    },
+    "rerendered": [
+     "P3",
+     "C3_1",
+     "Leaf3_1",
+     "C3_3",
+     "Leaf3_3"
+    ]
+   }
+  }
+ ],
+ "reference_time_complexity": "O(n)",
+ "reference_space_complexity": "O(n + d * c) for depth d and c contexts",
+ "optimal_approach": "Apply the provider update to a copy of the tree first (remember whether it is a real change). Then do one depth-first traversal carrying a map context -> {providerId, value} for the nearest providers and a flag `parentRendered`. A node re-renders if it is the state-update target, or the parent re-rendered and it is not memo, or it is a consumer whose nearest provider is the updated provider (when the update is a real change). Record consumer values and re-rendered ids in pre-order.",
+ "common_mistakes": [
+  "Letting memo stop a context update to a consumer.",
+  "Re-rendering consumers of the same context below a nested provider that overrides it.",
+  "Re-rendering the whole provider subtree on a provider update.",
+  "Treating an equal primitive value as a change, or an equal-looking object as no change.",
+  "Forgetting that the cascade continues below a consumer re-rendered by context."
+ ],
+ "hints": [
+  "Carry the nearest provider per context down the recursion (copy the map when entering a provider)."
+ ],
+ "source": {
+  "id": "interviewmind_curated",
+  "url": null,
+  "attribution": "Original problem written for InterviewMind.",
+  "original_id": "js_context_rerender"
+ },
+ "version": "1.0.0",
+ "skills": [
+  "Component Architecture"
+ ],
+ "exercise_type": "practical",
+ "content_type": "original",
+ "collected_on": "2026-12-01"
+}

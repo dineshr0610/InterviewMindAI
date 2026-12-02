@@ -1,0 +1,348 @@
+{
+  "id": "be_jwt_claims_check",
+  "title": "Validate JWT Structure and Claims",
+  "kind": "function",
+  "statement": "Validate the structure and claims of a JSON Web Token (signature verification is done elsewhere and is out of scope).\n\nA token is three base64url segments joined by `.`: header, payload, signature. Base64url uses `A-Z a-z 0-9 - _` with no padding; a segment whose length mod 4 is 1 is invalid. Header and payload decode to UTF-8 JSON.\n\nReturn the first failing check, in this order:\n1. `\"malformed\"`: not exactly 3 segments; empty header or payload; any segment (including the signature) with a character outside the alphabet or length mod 4 equal to 1; header or payload not valid UTF-8 JSON; header or payload not a JSON object.\n2. `\"unsupported_alg\"`: header `alg` is not one of `HS256`, `RS256`, `ES256` (missing or `none` included).\n3. `\"missing_exp\"`: payload `exp` is missing or not a number (booleans are not numbers).\n4. `\"expired\"`: `now >= exp + leeway`.\n5. `\"not_yet_valid\"`: payload has a numeric `nbf` and `now + leeway < nbf`.\n6. `\"bad_issuer\"`: payload `iss` is not exactly `issuer`.\n7. `\"bad_audience\"`: payload `aud` is neither a string equal to `audience` nor a list containing it.\n8. Otherwise `\"valid\"`.\n\nDecode base64url by hand or with your platform's decoder, but reject invalid input as described.",
+  "description": null,
+  "input_format": "token: string; now: integer seconds; issuer: string; audience: string; leeway: integer seconds",
+  "output_format": "string: one of the eight results",
+  "constraints": "len(token) <= 8000; 0 <= now <= 4 * 10^9; 0 <= leeway <= 3600; decoded JSON never uses NaN/Infinity",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 35,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "authentication",
+  "topics": [
+    "authentication",
+    "secure_coding",
+    "strings"
+  ],
+  "signature": {
+    "function": "check_token",
+    "params": [
+      {
+        "name": "token",
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "type": "long"
+      },
+      {
+        "name": "issuer",
+        "type": "string"
+      },
+      {
+        "name": "audience",
+        "type": "string"
+      },
+      {
+        "name": "leeway",
+        "type": "int"
+      }
+    ],
+    "returns": "string"
+  },
+  "languages": [
+    "python",
+    "javascript",
+    "typescript"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJhdXRoLmV4YW1wbGUiLCJhdWQiOlsiYXBpIiwid2ViIl0sImV4cCI6MTcwMDAwMDA2MH0.c2lnbmF0dXJl",
+        1700000000,
+        "auth.example",
+        "api",
+        0
+      ],
+      "expected": "valid",
+      "explanation": "Well-formed, HS256, not expired, the issuer matches and `api` is in the audience list."
+    },
+    {
+      "args": [
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJhdXRoLmV4YW1wbGUiLCJhdWQiOiJhcGkiLCJleHAiOjE2OTk5OTk5NzB9.c2lnbmF0dXJl",
+        1700000000,
+        "auth.example",
+        "api",
+        10
+      ],
+      "expected": "expired",
+      "explanation": "The token expired 30 seconds ago, which is more than the 10 second leeway."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "not-a-token",
+        1700000000,
+        "i",
+        "a",
+        0
+      ],
+      "expected": "malformed"
+    },
+    {
+      "args": [
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOjE3MDAwMDAwMDV9.c2lnbmF0dXJl.extra",
+        1700000000,
+        "i",
+        "a",
+        0
+      ],
+      "expected": "malformed"
+    },
+    {
+      "args": [
+        ".eyJleHAiOjE3MDAwMDAwMDB9.x",
+        1700000000,
+        "i",
+        "a",
+        0
+      ],
+      "expected": "malformed"
+    },
+    {
+      "args": [
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOjE3MDAwMDAwMDl9!.sig",
+        1700000000,
+        "i",
+        "a",
+        0
+      ],
+      "expected": "malformed"
+    },
+    {
+      "args": [
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOjE3MDAwMDAwMDl9.abcde",
+        1700000000,
+        "i",
+        "a",
+        0
+      ],
+      "expected": "malformed"
+    },
+    {
+      "args": [
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.__57fQ.sig",
+        1700000000,
+        "i",
+        "a",
+        0
+      ],
+      "expected": "malformed"
+    },
+    {
+      "args": [
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.WzEsMl0.sig",
+        1700000000,
+        "i",
+        "a",
+        0
+      ],
+      "expected": "malformed"
+    },
+    {
+      "args": [
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOg.sig",
+        1700000000,
+        "i",
+        "a",
+        0
+      ],
+      "expected": "malformed"
+    },
+    {
+      "args": [
+        "eyJhbGciOiJub25lIn0.eyJpc3MiOiJpIiwiYXVkIjoiYSIsImV4cCI6MTcwMDAwMDA5OX0.",
+        1700000000,
+        "i",
+        "a",
+        0
+      ],
+      "expected": "unsupported_alg"
+    },
+    {
+      "args": [
+        "eyJ0eXAiOiJKV1QifQ.eyJpc3MiOiJpIiwiYXVkIjoiYSIsImV4cCI6MTcwMDAwMDA5OX0.c2lnbmF0dXJl",
+        1700000000,
+        "i",
+        "a",
+        0
+      ],
+      "expected": "unsupported_alg"
+    },
+    {
+      "args": [
+        "eyJhbGciOlsiSFMyNTYiXX0.eyJpc3MiOiJpIiwiYXVkIjoiYSIsImV4cCI6MTcwMDAwMDA5OX0.c2lnbmF0dXJl",
+        1700000000,
+        "i",
+        "a",
+        0
+      ],
+      "expected": "unsupported_alg"
+    },
+    {
+      "args": [
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJpIiwiYXVkIjoiYSJ9.c2lnbmF0dXJl",
+        1700000000,
+        "i",
+        "a",
+        0
+      ],
+      "expected": "missing_exp"
+    },
+    {
+      "args": [
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJpIiwiYXVkIjoiYSIsImV4cCI6InRvbW9ycm93In0.c2lnbmF0dXJl",
+        1700000000,
+        "i",
+        "a",
+        0
+      ],
+      "expected": "missing_exp"
+    },
+    {
+      "args": [
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJpIiwiYXVkIjoiYSIsImV4cCI6dHJ1ZX0.c2lnbmF0dXJl",
+        1700000000,
+        "i",
+        "a",
+        0
+      ],
+      "expected": "missing_exp"
+    },
+    {
+      "args": [
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJpIiwiYXVkIjoiYSIsImV4cCI6MTcwMDAwMDAwMH0.c2lnbmF0dXJl",
+        1700000000,
+        "i",
+        "a",
+        0
+      ],
+      "expected": "expired"
+    },
+    {
+      "args": [
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJpIiwiYXVkIjoiYSIsImV4cCI6MTY5OTk5OTk5NX0.c2lnbmF0dXJl",
+        1700000000,
+        "i",
+        "a",
+        5
+      ],
+      "expected": "expired"
+    },
+    {
+      "args": [
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJpIiwiYXVkIjoiYSIsImV4cCI6MTY5OTk5OTk5NX0.c2lnbmF0dXJl",
+        1700000000,
+        "i",
+        "a",
+        6
+      ],
+      "expected": "valid"
+    },
+    {
+      "args": [
+        "eyJhbGciOiJSUzI1NiJ9.eyJpc3MiOiJpIiwiYXVkIjoiYSIsImV4cCI6MTcwMDAwMDYwMCwibmJmIjoxNzAwMDAwMDMwfQ.c2lnbmF0dXJl",
+        1700000000,
+        "i",
+        "a",
+        10
+      ],
+      "expected": "not_yet_valid"
+    },
+    {
+      "args": [
+        "eyJhbGciOiJSUzI1NiJ9.eyJpc3MiOiJpIiwiYXVkIjoiYSIsImV4cCI6MTcwMDAwMDYwMCwibmJmIjoxNzAwMDAwMDMwfQ.c2lnbmF0dXJl",
+        1700000000,
+        "i",
+        "a",
+        30
+      ],
+      "expected": "valid"
+    },
+    {
+      "args": [
+        "eyJhbGciOiJFUzI1NiJ9.eyJpc3MiOiJJIiwiYXVkIjoiYSIsImV4cCI6MTcwMDAwMDYwMH0.c2lnbmF0dXJl",
+        1700000000,
+        "i",
+        "a",
+        0
+      ],
+      "expected": "bad_issuer"
+    },
+    {
+      "args": [
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJhdWQiOiJhIiwiZXhwIjoxNzAwMDAwNjAwfQ.c2lnbmF0dXJl",
+        1700000000,
+        "i",
+        "a",
+        0
+      ],
+      "expected": "bad_issuer"
+    },
+    {
+      "args": [
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJpIiwiYXVkIjpbIngiLCJ5Il0sImV4cCI6MTcwMDAwMDYwMH0.c2lnbmF0dXJl",
+        1700000000,
+        "i",
+        "a",
+        0
+      ],
+      "expected": "bad_audience"
+    },
+    {
+      "args": [
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJpIiwiZXhwIjoxNzAwMDAwNjAwLjUsImF1ZCI6ImEiLCJuYmYiOjE2OTk5OTk5OTl9.c2lnbmF0dXJl",
+        1700000000,
+        "i",
+        "a",
+        0
+      ],
+      "expected": "valid"
+    },
+    {
+      "args": [
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJcdTAwZTltaXMiLCJhdWQiOlsiYSJdLCJleHAiOjE3MDAwMDAwMDF9.c2lnbmF0dXJl",
+        1700000000,
+        "émis",
+        "a",
+        0
+      ],
+      "expected": "valid"
+    }
+  ],
+  "reference_time_complexity": "O(n) in the token length",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Split on `.` and validate the shape first, then strictly validate the base64url alphabet and length before decoding (many library decoders silently skip bad characters). Decode bytes as strict UTF-8, parse JSON, and require objects. Then evaluate the claims in the specified order, comparing times with the leeway applied in the direction that favours the client, and treat booleans as non-numbers.",
+  "common_mistakes": [
+    "Accepting `alg: none` or a missing `alg`.",
+    "Trusting a lenient base64 decoder that ignores invalid characters.",
+    "Off-by-one on expiry: a token is already expired when `now == exp`.",
+    "Applying the leeway in the wrong direction for `nbf`.",
+    "Treating `aud` only as a string and failing on lists (or vice versa).",
+    "Treating `true` as a numeric `exp` in languages where booleans are integers."
+  ],
+  "hints": [
+    "Make one helper that returns the decoded object or signals `malformed`; the rest is ordered checks."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "be_jwt_claims_check"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Authentication"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

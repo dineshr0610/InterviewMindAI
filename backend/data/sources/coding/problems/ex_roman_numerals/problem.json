@@ -1,0 +1,223 @@
+{
+  "id": "ex_roman_numerals",
+  "title": "Integer to Roman Numeral",
+  "kind": "function",
+  "statement": "Convert `number` to a Roman numeral using the symbols I, V, X, L, C, D, M and standard subtractive notation (IV, IX, XL, XC, CD, CM).",
+  "input_format": "number: int",
+  "output_format": "string",
+  "constraints": "1 <= number <= 3999",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 12,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "greedy",
+  "topics": [
+    "greedy",
+    "strings",
+    "math"
+  ],
+  "signature": {
+    "function": "to_roman",
+    "params": [
+      {
+        "name": "number",
+        "type": "int"
+      }
+    ],
+    "returns": "string"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        4
+      ],
+      "expected": "IV",
+      "explanation": "4 is written with subtractive notation as IV."
+    },
+    {
+      "args": [
+        3888
+      ],
+      "expected": "MMMDCCCLXXXVIII",
+      "explanation": "3888 = MMM + DCCC + LXXX + VIII."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        1
+      ],
+      "expected": "I"
+    },
+    {
+      "args": [
+        2
+      ],
+      "expected": "II"
+    },
+    {
+      "args": [
+        3
+      ],
+      "expected": "III"
+    },
+    {
+      "args": [
+        5
+      ],
+      "expected": "V"
+    },
+    {
+      "args": [
+        6
+      ],
+      "expected": "VI"
+    },
+    {
+      "args": [
+        9
+      ],
+      "expected": "IX"
+    },
+    {
+      "args": [
+        16
+      ],
+      "expected": "XVI"
+    },
+    {
+      "args": [
+        27
+      ],
+      "expected": "XXVII"
+    },
+    {
+      "args": [
+        48
+      ],
+      "expected": "XLVIII"
+    },
+    {
+      "args": [
+        49
+      ],
+      "expected": "XLIX"
+    },
+    {
+      "args": [
+        59
+      ],
+      "expected": "LIX"
+    },
+    {
+      "args": [
+        66
+      ],
+      "expected": "LXVI"
+    },
+    {
+      "args": [
+        93
+      ],
+      "expected": "XCIII"
+    },
+    {
+      "args": [
+        141
+      ],
+      "expected": "CXLI"
+    },
+    {
+      "args": [
+        163
+      ],
+      "expected": "CLXIII"
+    },
+    {
+      "args": [
+        166
+      ],
+      "expected": "CLXVI"
+    },
+    {
+      "args": [
+        402
+      ],
+      "expected": "CDII"
+    },
+    {
+      "args": [
+        575
+      ],
+      "expected": "DLXXV"
+    },
+    {
+      "args": [
+        666
+      ],
+      "expected": "DCLXVI"
+    },
+    {
+      "args": [
+        911
+      ],
+      "expected": "CMXI"
+    },
+    {
+      "args": [
+        1024
+      ],
+      "expected": "MXXIV"
+    },
+    {
+      "args": [
+        1666
+      ],
+      "expected": "MDCLXVI"
+    },
+    {
+      "args": [
+        3000
+      ],
+      "expected": "MMM"
+    },
+    {
+      "args": [
+        3001
+      ],
+      "expected": "MMMI"
+    },
+    {
+      "args": [
+        3999
+      ],
+      "expected": "MMMCMXCIX"
+    }
+  ],
+  "reference_time_complexity": "O(1)",
+  "reference_space_complexity": "O(1)",
+  "optimal_approach": "Use a table of the 13 value/symbol pairs in descending order (1000 M, 900 CM, 500 D, 400 CD, ..., 4 IV, 1 I). Greedily subtract the largest value that still fits and append its symbol until the number reaches zero.",
+  "common_mistakes": [
+    "Omitting the subtractive pairs, producing IIII or VIIII",
+    "Processing the table in ascending order",
+    "Producing invalid forms such as IC or XM"
+  ],
+  "source": {
+    "id": "exercism_problem_specifications",
+    "url": "https://github.com/exercism/problem-specifications/tree/main/exercises/roman-numerals",
+    "attribution": "Adapted from exercism/problem-specifications (roman-numerals), Copyright (c) 2014, 2019, 2021 Exercism, MIT License.",
+    "original_id": "roman-numerals@58a752d5d7678acddf1e8b11009319eaec364520 (fetched 2026-12-01)",
+    "license_url": "https://github.com/exercism/problem-specifications/blob/main/LICENSE"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Algorithms"
+  ],
+  "exercise_type": "dsa",
+  "content_type": "external",
+  "collected_on": "2026-12-01"
+}

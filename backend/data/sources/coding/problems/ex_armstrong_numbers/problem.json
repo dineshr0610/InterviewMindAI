@@ -1,0 +1,116 @@
+{
+  "id": "ex_armstrong_numbers",
+  "title": "Armstrong Number",
+  "kind": "function",
+  "statement": "Return true if `number` is an Armstrong number: the sum of its digits, each raised to the power of the number of digits, equals the number itself.",
+  "description": "For example 9474 has four digits and 9^4 + 4^4 + 7^4 + 4^4 = 9474.",
+  "input_format": "number: int",
+  "output_format": "bool",
+  "constraints": "0 <= number <= 2^31 - 1",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 8,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "math",
+  "topics": ["math"],
+  "signature": {
+    "function": "is_armstrong_number",
+    "params": [
+      {
+        "name": "number",
+        "type": "int"
+      }
+    ],
+    "returns": "bool"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [153],
+      "expected": true,
+      "explanation": "153 has 3 digits and 1^3 + 5^3 + 3^3 = 153."
+    },
+    {
+      "args": [100],
+      "expected": false,
+      "explanation": "1^3 + 0^3 + 0^3 = 1, which is not 100."
+    }
+  ],
+  "tests": [
+    {
+      "args": [0],
+      "expected": true
+    },
+    {
+      "args": [5],
+      "expected": true
+    },
+    {
+      "args": [10],
+      "expected": false
+    },
+    {
+      "args": [9474],
+      "expected": true
+    },
+    {
+      "args": [9475],
+      "expected": false
+    },
+    {
+      "args": [9926315],
+      "expected": true
+    },
+    {
+      "args": [9926314],
+      "expected": false
+    },
+    {
+      "args": [2147483647],
+      "expected": false
+    },
+    {
+      "args": [1999999999],
+      "expected": false
+    },
+    {
+      "args": [1000000000],
+      "expected": false
+    },
+    {
+      "args": [999999999],
+      "expected": false
+    },
+    {
+      "args": [146511208],
+      "expected": true
+    },
+    {
+      "args": [472335975],
+      "expected": true
+    },
+    {
+      "args": [24678050],
+      "expected": true
+    }
+  ],
+  "reference_time_complexity": "O(d^2) for d digits (or O(d log d) with fast power)",
+  "reference_space_complexity": "O(1)",
+  "optimal_approach": "Count the digits d, then sum digit^d over all digits using integer arithmetic (a 64-bit accumulator is enough since 10 * 9^10 < 2^63). Compare the sum to the original number.",
+  "common_mistakes": ["Using a fixed exponent of 3 instead of the digit count", "Using floating-point pow and comparing inexact results", "Overflowing a 32-bit accumulator for 10-digit inputs", "Forgetting that 0 and single digits are Armstrong numbers"],
+  "source": {
+    "id": "exercism_problem_specifications",
+    "url": "https://github.com/exercism/problem-specifications/tree/main/exercises/armstrong-numbers",
+    "attribution": "Adapted from exercism/problem-specifications (armstrong-numbers), Copyright (c) 2014, 2019, 2021 Exercism, MIT License.",
+    "original_id": "armstrong-numbers@58a752d5d7678acddf1e8b11009319eaec364520 (fetched 2026-12-01)",
+    "license_url": "https://github.com/exercism/problem-specifications/blob/main/LICENSE"
+  },
+  "version": "1.0.1",
+  "skills": ["Algorithms"],
+  "exercise_type": "dsa",
+  "content_type": "external",
+  "collected_on": "2026-12-01"
+}
