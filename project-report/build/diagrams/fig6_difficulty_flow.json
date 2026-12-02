@@ -1,0 +1,12 @@
+{"id":"fig6_difficulty_flow","type":"flow","row_gap":0.5,"col_gap":0.5,
+ "rows":[
+  [{"id":"s","text":"Technical score s (0-10), difficulty d, follow-up depth","shape":"terminal","w":3.8}],
+  [{"id":"ts","text":"Topic score = s, or mean with previous score","w":3.4}],
+  [{"id":"d1","text":"Compare s with thresholds","shape":"decision","w":2.6}],
+  [{"id":"up","text":"d one step harder (max Hard); strong area","w":2.4},{"id":"same","text":"d unchanged","w":2.0},{"id":"down","text":"d one step easier (min Easy); weak area","w":2.4}],
+  [{"id":"d3","text":"depth ≥ 2?","shape":"decision","w":2.2}],
+  [{"id":"tt","text":"topic_transition: choose next topic by priority; depth = 0","w":2.6,"x":0.2},{"id":"d4","text":"new mis-conception?","shape":"decision","w":2.6,"x":0.62}],
+  [{"id":"md","text":"misconception diagnostic; depth + 1","w":2.6,"x":0.45},{"id":"band","text":"strategy from band of s; same topic; depth + 1 if deepening","w":2.6,"x":0.85}],
+  [{"id":"e","text":"Save state; generate next question at d","shape":"terminal","w":3.4}]
+ ],
+ "edges":[["s","ts"],["ts","d1"],["d1","up","s ≥ 8"],["d1","same","5 ≤ s ≤ 7"],["d1","down","s ≤ 4"],["up","d3"],["same","d3"],["down","d3"],["d3","tt","yes"],["d3","d4","no"],["d4","md","yes"],["d4","band","no"],["tt","e","","solid","left"],["md","e"],["band","e"]]}

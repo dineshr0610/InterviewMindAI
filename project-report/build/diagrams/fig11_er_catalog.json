@@ -1,0 +1,220 @@
+{
+ "id": "fig11_er_catalog",
+ "type": "er",
+ "col_w": 4.0,
+ "rows": [
+  [
+   "dataset_import_logs",
+   "dataset_versions",
+   "dataset_review_queue"
+  ],
+  [
+   "job_roles",
+   "role_skills",
+   "skills"
+  ],
+  [
+   "question_skills",
+   "technical_questions",
+   "question_reference_answers"
+  ],
+  [
+   "coding_problems",
+   "coding_problem_topics",
+   "coding_topics"
+  ],
+  [
+   "coding_reference_solutions",
+   "coding_problem_roles",
+   "role_coding_topics"
+  ]
+ ],
+ "entities": {
+  "dataset_versions": {
+   "title": "dataset_versions",
+   "fields": [
+    "PK id",
+    "dataset, version",
+    "source_sha256",
+    "UNIQUE(dataset, version, sha)"
+   ]
+  },
+  "dataset_import_logs": {
+   "title": "dataset_import_logs",
+   "fields": [
+    "PK id",
+    "FK dataset_version_id",
+    "entity, status",
+    "inserted, updated, unchanged",
+    "skipped, rejected"
+   ]
+  },
+  "dataset_review_queue": {
+   "title": "dataset_review_queue",
+   "fields": [
+    "PK id",
+    "entity, record_key, reason",
+    "record (JSON), review_status",
+    "FK dataset_version_id"
+   ]
+  },
+  "job_roles": {
+   "title": "job_roles",
+   "fields": [
+    "PK id",
+    "name (unique)",
+    "aliases, profile (JSON)"
+   ]
+  },
+  "role_skills": {
+   "title": "role_skills",
+   "fields": [
+    "PK,FK role_id",
+    "PK,FK skill_id",
+    "requirement required|preferred",
+    "alternative_group, group_min"
+   ]
+  },
+  "skills": {
+   "title": "skills",
+   "fields": [
+    "PK id (slug)",
+    "name (unique), category",
+    "aliases (JSON)"
+   ]
+  },
+  "technical_questions": {
+   "title": "technical_questions",
+   "fields": [
+    "PK id",
+    "FK role_id",
+    "question, topic, intent",
+    "difficulty, verification_status",
+    "UNIQUE(role_id, content_hash)"
+   ]
+  },
+  "question_skills": {
+   "title": "question_skills",
+   "fields": [
+    "PK,FK question_id",
+    "PK,FK skill_id"
+   ]
+  },
+  "question_reference_answers": {
+   "title": "question_reference_answers",
+   "fields": [
+    "PK,FK question_id",
+    "answer, rubric (JSON)",
+    "verification_status"
+   ]
+  },
+  "coding_problems": {
+   "title": "coding_problems",
+   "fields": [
+    "PK id",
+    "title, kind, difficulty",
+    "primary_topic, languages",
+    "verification_status, status",
+    "FK dataset_version_id"
+   ]
+  },
+  "coding_problem_topics": {
+   "title": "coding_problem_topics",
+   "fields": [
+    "PK,FK problem_id",
+    "PK,FK topic_id",
+    "is_primary"
+   ]
+  },
+  "coding_topics": {
+   "title": "coding_topics",
+   "fields": [
+    "PK id",
+    "name (unique), kind",
+    "FK skill_id -> skills"
+   ]
+  },
+  "coding_reference_solutions": {
+   "title": "coding_reference_solutions",
+   "fields": [
+    "PK,FK problem_id",
+    "PK language",
+    "source_code (private)",
+    "verification_status"
+   ]
+  },
+  "coding_problem_roles": {
+   "title": "coding_problem_roles",
+   "fields": [
+    "PK,FK problem_id",
+    "PK,FK role_id"
+   ]
+  },
+  "role_coding_topics": {
+   "title": "role_coding_topics",
+   "fields": [
+    "PK,FK role_id",
+    "PK,FK topic_id",
+    "weight (0, 1]",
+    "requirement, proficiency"
+   ]
+  }
+ },
+ "relations": [
+  [
+   "dataset_versions",
+   "dataset_import_logs",
+   "1 : N"
+  ],
+  [
+   "job_roles",
+   "role_skills",
+   "1 : N"
+  ],
+  [
+   "role_skills",
+   "skills",
+   "N : 1"
+  ],
+  [
+   "technical_questions",
+   "question_skills",
+   "1 : N"
+  ],
+  [
+   "coding_problems",
+   "coding_problem_topics",
+   "1 : N"
+  ],
+  [
+   "coding_problem_topics",
+   "coding_topics",
+   "N : 1"
+  ],
+  [
+   "coding_problems",
+   "coding_reference_solutions",
+   "1 : N"
+  ],
+  [
+   "coding_problems",
+   "coding_problem_roles",
+   "1 : N"
+  ],
+  [
+   "coding_topics",
+   "role_coding_topics",
+   "1 : N"
+  ],
+  [
+   "dataset_versions",
+   "dataset_review_queue",
+   "1 : N"
+  ],
+  [
+   "technical_questions",
+   "question_reference_answers",
+   "1 : 1"
+  ]
+ ]
+}

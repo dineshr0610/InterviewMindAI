@@ -1,0 +1,144 @@
+{
+ "id": "fig3_usecase",
+ "type": "usecase",
+ "system": "InterviewMind AI",
+ "actors": [
+  {
+   "id": "cand",
+   "label": "Candidate",
+   "side": "left"
+  },
+  {
+   "id": "admin",
+   "label": "Administrator",
+   "side": "right"
+  },
+  {
+   "id": "llm",
+   "label": "Local LLM (Ollama)",
+   "side": "right"
+  },
+  {
+   "id": "judge",
+   "label": "Code execution provider (Judge0)",
+   "side": "right"
+  }
+ ],
+ "cases": [
+  {
+   "id": "upload",
+   "text": "Upload resume (PDF/DOCX)"
+  },
+  {
+   "id": "match",
+   "text": "Select role and view role match"
+  },
+  {
+   "id": "interview",
+   "text": "Take adaptive interview"
+  },
+  {
+   "id": "run",
+   "text": "Run code on visible examples"
+  },
+  {
+   "id": "submit",
+   "text": "Submit or skip a coding problem"
+  },
+  {
+   "id": "codres",
+   "text": "Finish round, view results"
+  },
+  {
+   "id": "report",
+   "text": "View final report and training plan"
+  },
+  {
+   "id": "dataset",
+   "text": "Validate and import dataset"
+  },
+  {
+   "id": "problems",
+   "text": "Manage problems, blueprints"
+  },
+  {
+   "id": "monitor",
+   "text": "Monitor execution providers"
+  },
+  {
+   "id": "insights",
+   "text": "Generate AI resume insights"
+  },
+  {
+   "id": "qa",
+   "text": "Generate and evaluate questions"
+  },
+  {
+   "id": "explain",
+   "text": "Explain final report (AI)"
+  },
+  {
+   "id": "exec",
+   "text": "Execute code against tests"
+  }
+ ],
+ "links": [
+  [
+   "cand",
+   "upload"
+  ],
+  [
+   "cand",
+   "match"
+  ],
+  [
+   "cand",
+   "interview"
+  ],
+  [
+   "cand",
+   "run"
+  ],
+  [
+   "cand",
+   "submit"
+  ],
+  [
+   "cand",
+   "codres"
+  ],
+  [
+   "cand",
+   "report"
+  ],
+  [
+   "admin",
+   "dataset"
+  ],
+  [
+   "admin",
+   "problems"
+  ],
+  [
+   "admin",
+   "monitor"
+  ],
+  [
+   "llm",
+   "insights"
+  ],
+  [
+   "llm",
+   "qa"
+  ],
+  [
+   "llm",
+   "explain"
+  ],
+  [
+   "judge",
+   "exec"
+  ]
+ ],
+ "extra": []
+}

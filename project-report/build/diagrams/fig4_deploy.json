@@ -1,0 +1,9 @@
+{"id":"fig4_deploy","type":"blocks","row_gap":0.85,"width":13,
+ "rows":[
+  [{"id":"vite","text":"«execution environment» Vite dev server :3000 or static dist/ hosting","w":3.0,"x":0.12},{"id":"br","text":"«device» Candidate PC: browser running the React SPA","w":3.0,"x":0.47},{"id":"adm","text":"«device» Administrator client (X-Admin-Key)","w":2.8,"x":0.82}],
+  [{"id":"uv","text":"«execution environment» Uvicorn ASGI server :8000 running the FastAPI app (main:app)","w":4.0,"x":0.55}],
+  [{"id":"sb","text":"«process» Local OS sandbox: child process per run (AppContainer + Job Object)","w":3.2,"x":0.16},{"id":"ol","text":"«execution environment» Ollama :11434 with qwen3:4b, qwen3:1.7b, qwen3-embedding:0.6b","w":3.6,"x":0.5,"shape":"cloud"},{"id":"cache","text":"«artifact» Embedding cache (.npz files)","w":2.6,"x":0.84,"shape":"doc"}],
+  [{"id":"pg","text":"«cloud» Supabase PostgreSQL (via pooler)","shape":"db","w":3.0,"x":0.33},{"id":"j0","text":"«cloud» Judge0 CE HTTPS API (per-language route)","shape":"cloud","w":3.0,"x":0.68}]
+ ],
+ "edges":[["vite","br","serves bundle"],["br","uv","HTTP JSON"],["adm","uv","HTTP"],["uv","sb"],["uv","ol","HTTP"],["uv","cache"],["uv","pg","asyncpg"],["uv","j0","HTTPS"]],
+ "groups":[{"label":"Backend host (development machine)","members":["uv","sb","ol","cache"]}]}

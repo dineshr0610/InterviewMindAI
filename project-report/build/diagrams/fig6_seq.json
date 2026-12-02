@@ -1,0 +1,17 @@
+{"id":"fig6_seq","type":"sequence","col_w":2.8,"participants":[{"id":"c","label":"Candidate","kind":"actor"},{"id":"fe","label":"Interview page"},{"id":"api","label":"InterviewService"},{"id":"ai","label":"AIProvider"},{"id":"llm","label":"Ollama"},{"id":"db","label":"Database","kind":"db"}],
+ "messages":[
+  {"from":"fe","to":"api","text":"POST /start (role, resume text, difficulty)"},
+  {"from":"api","to":"api","text":"re-run Stage 1, initial state"},
+  {"from":"api","to":"ai","text":"generate baseline question"},
+  {"from":"api","to":"db","text":"save interview + pending message"},
+  {"from":"api","to":"fe","text":"interview_id, first question","dashed":true},
+  {"from":"c","to":"fe","text":"answers (text or voice)"},
+  {"from":"fe","to":"api","text":"POST /answer (idempotency key)"},
+  {"from":"api","to":"db","text":"claim pending message, commit"},
+  {"from":"api","to":"ai","text":"evaluate_answer (timeout 150 s)"},
+  {"from":"ai","to":"llm","text":"structured evaluation schema"},
+  {"note":"on failure: labelled heuristic fallback","over":["ai","llm"]},
+  {"from":"api","to":"api","text":"normalise, communication, adapt state"},
+  {"from":"api","to":"db","text":"store evaluation, next pending question"},
+  {"from":"api","to":"fe","text":"feedback, score, next question","dashed":true}
+ ]}

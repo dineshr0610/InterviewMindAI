@@ -1,0 +1,132 @@
+{
+ "id": "fig7_security",
+ "type": "flow",
+ "width": 11.0,
+ "col_gap": 0.45,
+ "row_gap": 0.9,
+ "rows": [
+  [
+   {
+    "id": "br",
+    "text": "Browser: statement, examples, hidden-test pass/fail only",
+    "w": 3.6
+   }
+  ],
+  [
+   {
+    "id": "api",
+    "text": "API: session token (SHA-256), rate limits, run cap, 30,000-char limit",
+    "w": 3.6
+   },
+   {
+    "id": "db",
+    "text": "PostgreSQL with RLS; hidden tests and references unreadable by public API",
+    "shape": "db",
+    "w": 3.2
+   }
+  ],
+  [
+   {
+    "id": "eng",
+    "text": "Engine: source pre-checks, nonce framing, expected outputs kept, judge",
+    "w": 3.8
+   }
+  ],
+  [
+   {
+    "id": "ac",
+    "text": "AppContainer: no network, no host files",
+    "w": 2.2
+   },
+   {
+    "id": "job",
+    "text": "Job Object: memory, CPU, process cap, kill-on-close",
+    "w": 2.4
+   },
+   {
+    "id": "env",
+    "text": "Minimal environment: no secrets",
+    "w": 2.1
+   },
+   {
+    "id": "j0",
+    "text": "Judge0: isolate sandbox, network off",
+    "shape": "cloud",
+    "w": 2.2
+   }
+  ],
+  [
+   {
+    "id": "py",
+    "text": "Python: audit hook, module allow-list",
+    "w": 2.2
+   },
+   {
+    "id": "jv",
+    "text": "Java: SecurityManager policy",
+    "w": 2.4
+   },
+   {
+    "id": "nd",
+    "text": "Node: permission model, read own workspace",
+    "w": 2.3
+   },
+   {
+    "id": "sq",
+    "text": "SQLite: read-only authorizer, timeout",
+    "w": 2.2
+   }
+  ]
+ ],
+ "edges": [
+  [
+   "br",
+   "api",
+   "HTTPS"
+  ],
+  [
+   "api",
+   "db"
+  ],
+  [
+   "api",
+   "eng"
+  ],
+  [
+   "eng",
+   "ac"
+  ],
+  [
+   "eng",
+   "job"
+  ],
+  [
+   "eng",
+   "env"
+  ],
+  [
+   "eng",
+   "j0",
+   "inputs only"
+  ]
+ ],
+ "groups": [
+  {
+   "label": "Local OS sandbox (Windows)",
+   "members": [
+    "ac",
+    "job",
+    "env"
+   ]
+  },
+  {
+   "label": "Language-level guards inside the sandboxed process",
+   "members": [
+    "py",
+    "jv",
+    "nd",
+    "sq"
+   ]
+  }
+ ]
+}

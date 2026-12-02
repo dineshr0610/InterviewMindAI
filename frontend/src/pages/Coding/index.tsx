@@ -178,7 +178,10 @@ export default function CodingPage() {
   }
 
   // ------------------------------------------------------------------ render
-  const resumeUsed = interviewSession?.id === interviewId && Boolean(interviewSession?.resumeUsed)
+  // The server's record wins (it survives refreshes and direct visits); the in-memory interview session is only a
+  // fallback before a coding session exists.
+  const resumeUsed =
+    session?.resume_used ?? (interviewSession?.id === interviewId && Boolean(interviewSession?.resumeUsed))
   const stagesBefore: StageKey[] = resumeUsed ? ['resume', 'interview'] : ['interview']
   const stagesSkipped: StageKey[] = resumeUsed ? [] : ['resume']
   let body: ReactNode = null

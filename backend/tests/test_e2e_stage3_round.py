@@ -37,6 +37,9 @@ async def test_stage1_to_stage4_with_coding_round(client):  # noqa: F811
     sid = started["session"]["session_id"]
     headers = {"X-Coding-Session-Token": started["session_token"]}
     assert started["session"]["role_id"] == "backend_developer" and started["session"]["level_reason"]
+    # Stage 1 status comes from the server (the coding page's stage tracker must not depend on client memory)
+    view = data(await client.get(f"/api/coding/sessions/{sid}", headers=headers))
+    assert view["resume_used"] is True
     weights = get_catalog().role_coding_topics["backend_developer"]
     position = 0
     while position is not None:

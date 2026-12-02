@@ -1,0 +1,13 @@
+{"id":"fig6_eval_flow","type":"flow","row_gap":0.5,"col_gap":0.5,
+ "rows":[
+  [{"id":"s","text":"Answer submitted (at least 10 characters)","shape":"terminal","w":3.4}],
+  [{"id":"id","text":"Idempotency: same key and answer replays stored result","w":3.6}],
+  [{"id":"cl","text":"Atomically claim pending question; commit","w":3.4}],
+  [{"id":"p","text":"Prompt: rubric, question, reference notes (if bank question), [ANSWER] tags","w":4.2}],
+  [{"id":"o","text":"Ollama chat with TechnicalEvaluation JSON schema, temperature 0","w":3.8}],
+  [{"id":"d","text":"Valid JSON within time limit?","shape":"decision","w":2.8}],
+  [{"id":"rt","text":"Re-prompt once; primary to fallback model on model error","w":2.6,"x":0.2},{"id":"mc","text":"Low correctness, on topic, no misconception? Second false-claim pass","w":3.0,"x":0.72}],
+  [{"id":"h","text":"Heuristic keyword fallback, labelled heuristic_fallback","w":2.6,"x":0.2},{"id":"n","text":"Normalise: clamp 0-10, filter lists, check example answer","w":3.0,"x":0.72}],
+  [{"id":"c","text":"Communication indicators; feedback; adapt difficulty; persist","w":4.0}]
+ ],
+ "edges":[["s","id"],["id","cl"],["cl","p"],["p","o"],["o","d"],["d","rt","no"],["d","mc","yes"],["rt","h","still failing"],["mc","n"],["h","c"],["n","c"]]}

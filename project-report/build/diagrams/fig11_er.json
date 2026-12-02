@@ -1,0 +1,212 @@
+{
+ "id": "fig11_er",
+ "type": "er",
+ "col_w": 4.2,
+ "rows": [
+  [
+   "job_roles",
+   "interviews",
+   "interview_messages"
+  ],
+  [
+   "coding_problems",
+   "coding_sessions",
+   "code_submissions"
+  ],
+  [
+   "coding_test_cases",
+   "coding_session_problems",
+   "coding_submissions"
+  ],
+  [
+   "coding_execution_results",
+   "coding_evaluation_results"
+  ]
+ ],
+ "entities": {
+  "job_roles": {
+   "title": "job_roles",
+   "fields": [
+    "PK id (varchar 60)",
+    "name (unique)",
+    "aliases (JSON)",
+    "profile (JSON)",
+    "status, source",
+    "content_hash"
+   ]
+  },
+  "interviews": {
+   "title": "interviews",
+   "fields": [
+    "PK id (UUID)",
+    "candidate_name, role, topic",
+    "difficulty, status, phase",
+    "resume_text",
+    "resume_match (JSON)",
+    "assessment_state (JSON)",
+    "final_assessment (JSON)",
+    "coding_result (JSON)",
+    "started_at, ended_at"
+   ]
+  },
+  "interview_messages": {
+   "title": "interview_messages",
+   "fields": [
+    "PK id (UUID)",
+    "FK interview_id -> interviews",
+    "question, answer",
+    "score, feedback",
+    "topic, question_difficulty",
+    "technical_evaluation (JSON)",
+    "communication_evaluation",
+    "answer_fingerprint"
+   ]
+  },
+  "coding_problems": {
+   "title": "coding_problems",
+   "fields": [
+    "PK id (varchar 80)",
+    "title, statement, kind",
+    "difficulty, primary_topic",
+    "signature, languages (JSON)",
+    "time_limit_ms, memory_limit_mb",
+    "license, source_id",
+    "verification_status, status",
+    "FK dataset_version_id",
+    "record_hash, content_hash"
+   ]
+  },
+  "coding_sessions": {
+   "title": "coding_sessions",
+   "fields": [
+    "PK id (UUID)",
+    "FK interview_id -> interviews",
+    "FK role_id -> job_roles",
+    "status, level",
+    "access_token_hash (unique)",
+    "config, context (JSON)",
+    "deadline_at, completed_at",
+    "summary (JSON)"
+   ]
+  },
+  "code_submissions": {
+   "title": "code_submissions (legacy)",
+   "fields": [
+    "PK id (UUID)",
+    "FK interview_id -> interviews",
+    "problem_id, language",
+    "source_code",
+    "result (JSON)"
+   ]
+  },
+  "coding_test_cases": {
+   "title": "coding_test_cases",
+   "fields": [
+    "PK id",
+    "FK problem_id",
+    "ordinal (unique per problem)",
+    "visibility example|hidden",
+    "args, expected (JSON)",
+    "data_sql"
+   ]
+  },
+  "coding_session_problems": {
+   "title": "coding_session_problems",
+   "fields": [
+    "PK id",
+    "FK session_id",
+    "FK problem_id",
+    "position (unique per session)",
+    "selection (JSON), status",
+    "draft_code, run_count",
+    "best_score, final_submission_id"
+   ]
+  },
+  "coding_submissions": {
+   "title": "coding_submissions",
+   "fields": [
+    "PK id (UUID)",
+    "FK session_id",
+    "FK session_problem_id",
+    "kind run|submit, language",
+    "source_code, source_sha256",
+    "status, created_at"
+   ]
+  },
+  "coding_execution_results": {
+   "title": "coding_execution_results",
+   "fields": [
+    "PK,FK submission_id",
+    "provider, isolation, status",
+    "passed / total",
+    "visible_*, hidden_* counts",
+    "wall_ms, cpu_ms, peak_memory_kb",
+    "tests (client-safe JSON)"
+   ],
+   "x": 1.5
+  },
+  "coding_evaluation_results": {
+   "title": "coding_evaluation_results",
+   "fields": [
+    "PK,FK submission_id",
+    "score (0-100)",
+    "correctness, efficiency, quality",
+    "breakdown, feedback (JSON)",
+    "evaluator_version"
+   ],
+   "x": 2.5
+  }
+ },
+ "relations": [
+  [
+   "interviews",
+   "interview_messages",
+   "1 : N"
+  ],
+  [
+   "interviews",
+   "coding_sessions",
+   "1 : N"
+  ],
+  [
+   "interviews",
+   "code_submissions",
+   "1 : N"
+  ],
+  [
+   "job_roles",
+   "coding_sessions",
+   "1 : N"
+  ],
+  [
+   "coding_problems",
+   "coding_test_cases",
+   "1 : N"
+  ],
+  [
+   "coding_sessions",
+   "coding_session_problems",
+   "1 : N"
+  ],
+  [
+   "coding_problems",
+   "coding_session_problems",
+   "1 : N"
+  ],
+  [
+   "coding_session_problems",
+   "coding_submissions",
+   "1 : N"
+  ],
+  [
+   "coding_submissions",
+   "coding_execution_results",
+   "1 : 1"
+  ],
+  [
+   "coding_submissions",
+   "coding_evaluation_results",
+   "1 : 1"
+  ]
+ ]
+}

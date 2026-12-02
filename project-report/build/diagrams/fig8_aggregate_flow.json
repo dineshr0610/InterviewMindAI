@@ -1,0 +1,12 @@
+{"id":"fig8_aggregate_flow","type":"flow","row_gap":0.5,
+ "rows":[
+  [{"id":"s","text":"Stored results of Stages 1-3","shape":"terminal","w":3.0,"x":0.4}],
+  [{"id":"a","text":"Six stage scores on 0-100, or 'not measured' (null)","w":3.4,"x":0.4}],
+  [{"id":"m","text":"M = set of measured stages","w":3.0,"x":0.4}],
+  [{"id":"d","text":"M empty?","shape":"decision","w":2.4,"x":0.4},{"id":"na","text":"Overall = n/a","w":2.0,"x":0.85}],
+  [{"id":"w","text":"W = sum of weights of stages in M","w":3.0,"x":0.4}],
+  [{"id":"o","text":"Overall = Σ w·S over M / W, one decimal","w":3.2,"x":0.4}],
+  [{"id":"c","text":"Record basis (M) and complete = all six measured","w":3.4,"x":0.4}],
+  [{"id":"e","text":"Stage scores, overall score, basis","shape":"terminal","w":3.0,"x":0.4}]
+ ],
+ "edges":[["s","a"],["a","m"],["m","d"],["d","w","no"],["d","na","yes"],["w","o"],["o","c"],["c","e"],["na","e","","solid","right"]]}

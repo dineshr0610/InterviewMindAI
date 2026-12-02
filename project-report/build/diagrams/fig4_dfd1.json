@@ -1,0 +1,165 @@
+{
+ "id": "fig4_dfd1",
+ "type": "flow",
+ "row_gap": 0.75,
+ "width": 12,
+ "rows": [
+  [
+   {
+    "id": "cand",
+    "text": "Candidate",
+    "shape": "actor",
+    "x": 0.18
+   }
+  ],
+  [
+   {
+    "id": "p1",
+    "text": "1.0 Analyse resume and match role",
+    "shape": "round",
+    "w": 2.8,
+    "x": 0.18
+   },
+   {
+    "id": "d4",
+    "text": "D4 Catalogue (roles, skills, questions, problems)",
+    "shape": "db",
+    "w": 2.8,
+    "x": 0.6
+   }
+  ],
+  [
+   {
+    "id": "p2",
+    "text": "2.0 Conduct adaptive interview",
+    "shape": "round",
+    "w": 2.8,
+    "x": 0.18
+   },
+   {
+    "id": "oll",
+    "text": "Ollama LLM",
+    "shape": "cloud",
+    "w": 2.0,
+    "x": 0.9
+   }
+  ],
+  [
+   {
+    "id": "d1",
+    "text": "D1 interviews",
+    "shape": "db",
+    "w": 2.4,
+    "x": 0.18
+   },
+   {
+    "id": "d2",
+    "text": "D2 interview_messages",
+    "shape": "db",
+    "w": 2.6,
+    "x": 0.6
+   }
+  ],
+  [
+   {
+    "id": "ex",
+    "text": "Execution provider",
+    "shape": "cloud",
+    "w": 2.0,
+    "x": 0.1
+   },
+   {
+    "id": "p3",
+    "text": "3.0 Run coding round",
+    "shape": "round",
+    "w": 2.4,
+    "x": 0.36
+   }
+  ],
+  [
+   {
+    "id": "d3",
+    "text": "D3 coding_sessions and submissions",
+    "shape": "db",
+    "w": 2.8,
+    "x": 0.18
+   },
+   {
+    "id": "p4",
+    "text": "4.0 Build final report and plan",
+    "shape": "round",
+    "w": 2.6,
+    "x": 0.6
+   },
+   {
+    "id": "d1b",
+    "text": "D1 interviews (duplicate)",
+    "shape": "db",
+    "w": 2.2,
+    "x": 0.9
+   }
+  ]
+ ],
+ "edges": [
+  [
+   "cand",
+   "p1",
+   "resume, role"
+  ],
+  [
+   "d4",
+   "p1",
+   "role skills"
+  ],
+  [
+   "p1",
+   "p2",
+   "resume_match"
+  ],
+  [
+   "p2",
+   "oll",
+   "prompts"
+  ],
+  [
+   "p2",
+   "d1",
+   "state, profile"
+  ],
+  [
+   "p2",
+   "d2",
+   "Q&A, evaluations"
+  ],
+  [
+   "d1",
+   "p3",
+   "Stage 1/2 context"
+  ],
+  [
+   "p3",
+   "ex",
+   "code, inputs"
+  ],
+  [
+   "p3",
+   "d3",
+   "results"
+  ],
+  [
+   "d3",
+   "p4",
+   "coding summary"
+  ],
+  [
+   "d2",
+   "p4",
+   "scores"
+  ],
+  [
+   "p4",
+   "d1b",
+   "final_assessment"
+  ]
+ ]
+}

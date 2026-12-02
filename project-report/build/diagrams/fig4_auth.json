@@ -1,0 +1,196 @@
+{
+ "id": "fig4_auth",
+ "type": "flow",
+ "row_gap": 0.55,
+ "width": 15,
+ "rows": [
+  [
+   {
+    "id": "req",
+    "text": "HTTP request (CORS origin check in middleware)",
+    "w": 3.6,
+    "x": 0.5
+   }
+  ],
+  [
+   {
+    "id": "c",
+    "text": "Coding session endpoint /api/coding/sessions/{id}/...",
+    "w": 2.8,
+    "x": 0.3
+   },
+   {
+    "id": "i",
+    "text": "Interview, health endpoints: no login, random UUID",
+    "w": 2.6,
+    "x": 0.5
+   },
+   {
+    "id": "a",
+    "text": "Admin endpoint /api/admin/coding/...",
+    "w": 2.8,
+    "x": 0.72
+   }
+  ],
+  [
+   {
+    "id": "e1",
+    "text": "401 token_required",
+    "shape": "terminal",
+    "w": 2.3,
+    "x": 0.08
+   },
+   {
+    "id": "c1",
+    "text": "X-Coding-Session-Token present?",
+    "shape": "decision",
+    "w": 3.0,
+    "x": 0.3
+   },
+   {
+    "id": "a1",
+    "text": "ADMIN_API_KEY configured (16+ chars)?",
+    "shape": "decision",
+    "w": 3.0,
+    "x": 0.72
+   },
+   {
+    "id": "e3",
+    "text": "503 admin API disabled",
+    "shape": "terminal",
+    "w": 2.3,
+    "x": 0.92
+   }
+  ],
+  [
+   {
+    "id": "e2",
+    "text": "403 forbidden",
+    "shape": "terminal",
+    "w": 2.3,
+    "x": 0.08
+   },
+   {
+    "id": "c2",
+    "text": "SHA-256(token) equals stored hash?",
+    "shape": "decision",
+    "w": 3.0,
+    "x": 0.3
+   },
+   {
+    "id": "a2",
+    "text": "X-Admin-Key matches (constant time)?",
+    "shape": "decision",
+    "w": 3.0,
+    "x": 0.72
+   },
+   {
+    "id": "e4",
+    "text": "401 admin key required",
+    "shape": "terminal",
+    "w": 2.3,
+    "x": 0.92
+   }
+  ],
+  [
+   {
+    "id": "e5",
+    "text": "409 closed / 429 rate limited",
+    "shape": "terminal",
+    "w": 2.3,
+    "x": 0.08
+   },
+   {
+    "id": "c3",
+    "text": "Session active, within deadline and rate limit?",
+    "shape": "decision",
+    "w": 3.0,
+    "x": 0.3
+   }
+  ],
+  [
+   {
+    "id": "h",
+    "text": "Route handler runs; backend connects to the database as table owner",
+    "w": 4.4,
+    "x": 0.5
+   }
+  ]
+ ],
+ "edges": [
+  [
+   "req",
+   "c"
+  ],
+  [
+   "req",
+   "i"
+  ],
+  [
+   "req",
+   "a"
+  ],
+  [
+   "c",
+   "c1"
+  ],
+  [
+   "a",
+   "a1"
+  ],
+  [
+   "c1",
+   "e1",
+   "no"
+  ],
+  [
+   "c1",
+   "c2",
+   "yes"
+  ],
+  [
+   "c2",
+   "e2",
+   "no"
+  ],
+  [
+   "c2",
+   "c3",
+   "yes"
+  ],
+  [
+   "c3",
+   "e5",
+   "no"
+  ],
+  [
+   "c3",
+   "h",
+   "yes"
+  ],
+  [
+   "a1",
+   "e3",
+   "no"
+  ],
+  [
+   "a1",
+   "a2",
+   "yes"
+  ],
+  [
+   "a2",
+   "e4",
+   "no"
+  ],
+  [
+   "a2",
+   "h",
+   "yes"
+  ],
+  [
+   "i",
+   "h"
+  ]
+ ]
+}

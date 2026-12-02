@@ -43,6 +43,8 @@ export interface CodingSessionView {
   interview_id: string
   role_id: string
   role_name: string | null
+  /** Whether Stage 1 (resume analysis) was part of this interview; drives the stage tracker. */
+  resume_used?: boolean
   status: CodingSessionStatus
   level: string
   level_reason: string | null

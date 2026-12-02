@@ -1,0 +1,117 @@
+{
+ "id": "fig8_arch",
+ "type": "flow",
+ "col_gap": 0.55,
+ "rows": [
+  [
+   {
+    "id": "s1",
+    "text": "Stage 1: resume strength, role match, missing skills",
+    "w": 2.6
+   },
+   {
+    "id": "s2",
+    "text": "Stage 2: answer scores, reasoning, communication, misconceptions",
+    "w": 2.8
+   },
+   {
+    "id": "s3",
+    "text": "Stage 3: coding_result + round summary",
+    "w": 2.6
+   }
+  ],
+  [
+   {
+    "id": "fa",
+    "text": "build_final_assessment (assessment.py)",
+    "w": 3.4
+   }
+  ],
+  [
+   {
+    "id": "ss",
+    "text": "Stage scores: weights, re-normalised",
+    "w": 2.6
+   },
+   {
+    "id": "gap",
+    "text": "Skill gaps, strengths, weaknesses, recommendations",
+    "w": 2.8
+   },
+   {
+    "id": "tp",
+    "text": "Training plan: focus areas, targets, weeks",
+    "w": 2.6
+   }
+  ],
+  [
+   {
+    "id": "st",
+    "text": "Stored final_assessment (interviews table)",
+    "shape": "db",
+    "w": 3.8
+   }
+  ],
+  [
+   {
+    "id": "ui",
+    "text": "FinalReport.tsx: overall, stages, roadmap",
+    "w": 2.8
+   },
+   {
+    "id": "ai",
+    "text": "Optional AI explanation (local Ollama, labelled)",
+    "w": 2.8
+   }
+  ]
+ ],
+ "edges": [
+  [
+   "s1",
+   "fa"
+  ],
+  [
+   "s2",
+   "fa"
+  ],
+  [
+   "s3",
+   "fa"
+  ],
+  [
+   "fa",
+   "ss"
+  ],
+  [
+   "fa",
+   "gap"
+  ],
+  [
+   "fa",
+   "tp"
+  ],
+  [
+   "ss",
+   "st"
+  ],
+  [
+   "gap",
+   "st"
+  ],
+  [
+   "tp",
+   "st"
+  ],
+  [
+   "st",
+   "ui",
+   "GET"
+  ],
+  [
+   "st",
+   "ai",
+   "explain only"
+  ]
+ ],
+ "row_gap": 0.75
+}

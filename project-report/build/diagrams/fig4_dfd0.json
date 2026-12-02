@@ -1,0 +1,91 @@
+{
+ "id": "fig4_dfd0",
+ "type": "flow",
+ "row_gap": 1.0,
+ "col_gap": 2.2,
+ "rows": [
+  [
+   {
+    "id": "cand",
+    "text": "Candidate",
+    "shape": "actor"
+   },
+   {
+    "id": "adm",
+    "text": "Administrator",
+    "shape": "actor"
+   }
+  ],
+  [
+   {
+    "id": "sys",
+    "text": "0. InterviewMind AI platform",
+    "shape": "round",
+    "w": 4.8,
+    "x": 0.4
+   },
+   {
+    "id": "db",
+    "text": "Platform database (Supabase PostgreSQL)",
+    "shape": "db",
+    "w": 2.4,
+    "x": 0.9
+   }
+  ],
+  [
+   {
+    "id": "oll",
+    "text": "Ollama LLM server",
+    "shape": "cloud",
+    "w": 2.2,
+    "x": 0.12
+   },
+   {
+    "id": "j0",
+    "text": "Execution provider (local sandbox / Judge0)",
+    "shape": "cloud",
+    "w": 2.6,
+    "x": 0.72
+   }
+  ],
+  [
+   {
+    "id": "cand2",
+    "text": "Candidate (views results)",
+    "shape": "actor"
+   }
+  ]
+ ],
+ "edges": [
+  [
+   "cand",
+   "sys",
+   "resume, role, answers, code"
+  ],
+  [
+   "adm",
+   "sys",
+   "admin key, import"
+  ],
+  [
+   "sys",
+   "db",
+   "read / write"
+  ],
+  [
+   "sys",
+   "oll",
+   "prompts / replies"
+  ],
+  [
+   "sys",
+   "j0",
+   "code / outcomes"
+  ],
+  [
+   "sys",
+   "cand2",
+   "report, feedback"
+  ]
+ ]
+}

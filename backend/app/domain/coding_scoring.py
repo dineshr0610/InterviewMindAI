@@ -59,11 +59,23 @@ def _expression_rank(expr: str) -> int:
     return max((_single_rank(f"o({t})") for t in terms if t), default=2)
 
 
+# "O(1) per call", "O(log n) amortised per operation", "O(k) per get/put request" ...
+_PER_OPERATION = re.compile(
+    r"^\s*(?:amorti[sz]ed\s+)?(?:time\s+)?(?:per|for each|each)\s+(?:[\w/-]+\s+)?"
+    r"(?:call|operation|op|query|request|event|message|update|insert|lookup|access|command|item|step|tick|packet)s?\b")
+# A per-operation cost applies to each of n operations; the function under test processes all of them, so the
+# comparable whole-function cost is one growth class higher (O(1)/call -> O(n), O(log n)/op -> O(n log n)).
+_TIMES_N = {0: 2, 1: 3, 2: 4, 3: 4, 4: 5, 5: 5, 6: 6}
+
+
 def reference_rank(reference: str) -> int:
-    """Rank the expected complexity text of a problem; when it names several O(...) costs (e.g. per query and
-    per build), the largest one counts."""
+    """Rank the expected complexity text of a problem for comparison with the whole-function static estimate.
+
+    When it names several O(...) costs (e.g. per query and per build), the largest one counts. A cost stated per
+    call / per operation is multiplied by the number of operations, because the estimate measures the function that
+    processes every operation (otherwise an optimal O(1)-per-call solution would look "worse" than expected)."""
     low = (reference or "").lower()
-    bodies = []
+    ranks = []
     for match in re.finditer(r"\bo\s*\(", low):
         depth = 0
         for i in range(match.end(), len(low)):
@@ -71,10 +83,13 @@ def reference_rank(reference: str) -> int:
                 depth += 1
             elif low[i] == ")":
                 if depth == 0:
-                    bodies.append(low[match.end():i])
+                    rank = _expression_rank(low[match.end():i])
+                    if _PER_OPERATION.match(low[i + 1:i + 60]):
+                        rank = _TIMES_N[rank]
+                    ranks.append(rank)
                     break
                 depth -= 1
-    return max(_expression_rank(b) for b in bodies) if bodies else _single_rank(low)
+    return max(ranks) if ranks else _single_rank(low)
 
 
 # ----------------------------------------------------------------------------- static analysis

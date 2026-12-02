@@ -1,0 +1,111 @@
+{
+ "id": "fig7_submit_seq",
+ "type": "sequence",
+ "col_w": 2.7,
+ "participants": [
+  {
+   "id": "c",
+   "label": "Candidate",
+   "kind": "actor"
+  },
+  {
+   "id": "fe",
+   "label": "Coding page (UI)"
+  },
+  {
+   "id": "api",
+   "label": "Coding API + service"
+  },
+  {
+   "id": "eng",
+   "label": "Execution engine + judge"
+  },
+  {
+   "id": "sb",
+   "label": "Sandbox / Judge0",
+   "kind": "ext"
+  },
+  {
+   "id": "db",
+   "label": "PostgreSQL",
+   "kind": "db"
+  }
+ ],
+ "messages": [
+  {
+   "from": "c",
+   "to": "fe",
+   "text": "Submit and confirm"
+  },
+  {
+   "from": "fe",
+   "to": "api",
+   "text": "POST submit (code, token)"
+  },
+  {
+   "from": "api",
+   "to": "db",
+   "text": "check token hash; lock session row"
+  },
+  {
+   "from": "api",
+   "to": "api",
+   "text": "limits, language, size"
+  },
+  {
+   "note": "Expected outputs never leave the API process",
+   "over": [
+    "api",
+    "eng"
+   ]
+  },
+  {
+   "from": "api",
+   "to": "eng",
+   "text": "execute(code, all test inputs)"
+  },
+  {
+   "from": "eng",
+   "to": "sb",
+   "text": "program, inputs, nonce"
+  },
+  {
+   "from": "sb",
+   "to": "eng",
+   "text": "framed results, time, memory",
+   "dashed": true
+  },
+  {
+   "from": "eng",
+   "to": "eng",
+   "text": "judge each test"
+  },
+  {
+   "from": "eng",
+   "to": "api",
+   "text": "report with per-test verdicts",
+   "dashed": true
+  },
+  {
+   "from": "api",
+   "to": "api",
+   "text": "score 70/15/15"
+  },
+  {
+   "from": "api",
+   "to": "db",
+   "text": "store submission, execution, evaluation"
+  },
+  {
+   "from": "api",
+   "to": "api",
+   "text": "next target, next problem"
+  },
+  {
+   "from": "api",
+   "to": "fe",
+   "text": "evaluation (hidden: pass/fail)",
+   "dashed": true
+  }
+ ]
+}

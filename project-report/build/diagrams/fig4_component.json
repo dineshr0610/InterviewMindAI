@@ -1,0 +1,218 @@
+{
+ "id": "fig4_component",
+ "type": "blocks",
+ "row_gap": 0.7,
+ "width": 13.5,
+ "rows": [
+  [
+   {
+    "id": "home",
+    "text": "«component» Home page (Stage 1)",
+    "w": 2.8,
+    "x": 0.2
+   },
+   {
+    "id": "intv",
+    "text": "«component» Interview page (Stages 2, 4)",
+    "w": 2.8,
+    "x": 0.5
+   },
+   {
+    "id": "code",
+    "text": "«component» Coding page (Stage 3)",
+    "w": 2.8,
+    "x": 0.8
+   }
+  ],
+  [
+   {
+    "id": "cli",
+    "text": "«component» API client (axios services)",
+    "w": 3.0,
+    "x": 0.5
+   }
+  ],
+  [
+   {
+    "id": "hapi",
+    "text": "«interface» Health API /api/health",
+    "w": 2.8,
+    "x": 0.12
+   },
+   {
+    "id": "iapi",
+    "text": "«interface» Interview API /api/interview",
+    "w": 2.8,
+    "x": 0.37
+   },
+   {
+    "id": "capi",
+    "text": "«interface» Coding API /api/coding",
+    "w": 2.8,
+    "x": 0.62
+   },
+   {
+    "id": "aapi",
+    "text": "«interface» Admin API /api/admin/coding",
+    "w": 2.8,
+    "x": 0.87
+   }
+  ],
+  [
+   {
+    "id": "rps",
+    "text": "«component» Resume processing service",
+    "w": 2.8,
+    "x": 0.12
+   },
+   {
+    "id": "isv",
+    "text": "«component» Interview service",
+    "w": 2.8,
+    "x": 0.37
+   },
+   {
+    "id": "csv",
+    "text": "«component» Coding round service",
+    "w": 2.8,
+    "x": 0.62
+   },
+   {
+    "id": "imp",
+    "text": "«component» Dataset importer",
+    "w": 2.8,
+    "x": 0.87
+   }
+  ],
+  [
+   {
+    "id": "aip",
+    "text": "«component» AI provider (ai_engine)",
+    "w": 2.8,
+    "x": 0.12
+   },
+   {
+    "id": "rep",
+    "text": "«component» Interview repository",
+    "w": 2.8,
+    "x": 0.37
+   },
+   {
+    "id": "eng",
+    "text": "«component» Execution engine",
+    "w": 2.8,
+    "x": 0.62
+   },
+   {
+    "id": "cat",
+    "text": "«component» Catalogue (in memory)",
+    "w": 2.8,
+    "x": 0.87
+   }
+  ],
+  [
+   {
+    "id": "oll",
+    "text": "Ollama server",
+    "shape": "cloud",
+    "w": 2.8,
+    "x": 0.12
+   },
+   {
+    "id": "pg",
+    "text": "PostgreSQL database",
+    "shape": "db",
+    "w": 2.8,
+    "x": 0.37
+   },
+   {
+    "id": "j0",
+    "text": "Local sandbox / Judge0",
+    "shape": "cloud",
+    "w": 2.8,
+    "x": 0.62
+   }
+  ]
+ ],
+ "edges": [
+  [
+   "cli",
+   "iapi"
+  ],
+  [
+   "cli",
+   "capi"
+  ],
+  [
+   "iapi",
+   "rps"
+  ],
+  [
+   "iapi",
+   "isv"
+  ],
+  [
+   "capi",
+   "csv"
+  ],
+  [
+   "aapi",
+   "imp"
+  ],
+  [
+   "isv",
+   "aip"
+  ],
+  [
+   "isv",
+   "rep"
+  ],
+  [
+   "csv",
+   "eng"
+  ],
+  [
+   "aip",
+   "oll",
+   "HTTP"
+  ],
+  [
+   "rep",
+   "pg",
+   "SQL"
+  ],
+  [
+   "eng",
+   "j0",
+   "processes / HTTP"
+  ]
+ ],
+ "groups": [
+  {
+   "label": "Frontend (browser)",
+   "members": [
+    "home",
+    "intv",
+    "code",
+    "cli"
+   ]
+  },
+  {
+   "label": "Backend (FastAPI process)",
+   "members": [
+    "iapi",
+    "capi",
+    "aapi",
+    "hapi",
+    "rps",
+    "isv",
+    "csv",
+    "imp",
+    "aip",
+    "rep",
+    "eng",
+    "cat"
+   ]
+  }
+ ]
+}

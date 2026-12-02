@@ -1,0 +1,126 @@
+{
+ "id": "fig7_arch",
+ "type": "flow",
+ "col_gap": 0.6,
+ "rows": [
+  [
+   {
+    "id": "fe",
+    "text": "Coding page (React, Monaco editor, countdown, autosave)",
+    "w": 3.4
+   }
+  ],
+  [
+   {
+    "id": "api",
+    "text": "Coding API /api/coding (FastAPI routes, X-Coding-Session-Token)",
+    "w": 3.4
+   }
+  ],
+  [
+   {
+    "id": "sel",
+    "text": "Selection and adaptation (coding_round.py)",
+    "w": 2.4
+   },
+   {
+    "id": "svc",
+    "text": "CodingRoundService: sessions, limits, run, submit, skip, complete",
+    "w": 2.8
+   },
+   {
+    "id": "sc",
+    "text": "Scoring 70/15/15 in coding_scoring.py",
+    "w": 2.4
+   }
+  ],
+  [
+   {
+    "id": "db",
+    "text": "PostgreSQL: sessions, submissions, results, problems",
+    "shape": "db",
+    "w": 2.4
+   },
+   {
+    "id": "eng",
+    "text": "Execution engine + server-side judge (engine.py, judge.py)",
+    "w": 2.8
+   },
+   {
+    "id": "s4",
+    "text": "Stage 4 hand-off (coding_result, final report)",
+    "w": 2.4
+   }
+  ],
+  [
+   {
+    "id": "loc",
+    "text": "Local OS sandbox (AppContainer + Job Object)",
+    "w": 2.8
+   },
+   {
+    "id": "j0",
+    "text": "Judge0 CE (remote provider)",
+    "shape": "cloud",
+    "w": 2.6
+   }
+  ]
+ ],
+ "edges": [
+  [
+   "fe",
+   "api",
+   "HTTPS JSON"
+  ],
+  [
+   "api",
+   "svc"
+  ],
+  [
+   "svc",
+   "sel"
+  ],
+  [
+   "svc",
+   "sc"
+  ],
+  [
+   "svc",
+   "db",
+   "store"
+  ],
+  [
+   "svc",
+   "eng",
+   "code + tests"
+  ],
+  [
+   "svc",
+   "s4",
+   "summary"
+  ],
+  [
+   "eng",
+   "loc",
+   "inputs only"
+  ],
+  [
+   "eng",
+   "j0",
+   "inputs only"
+  ]
+ ],
+ "groups": [
+  {
+   "label": "Backend (FastAPI)",
+   "members": [
+    "api",
+    "sel",
+    "svc",
+    "sc",
+    "eng",
+    "s4"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,10 @@
+{"id":"fig6_arch","type":"blocks","row_gap":0.65,"col_gap":0.55,
+ "rows":[
+  [{"id":"ui","text":"Interview page: text answer box, speech-to-text, text-to-speech, camera preview, results","w":5.0}],
+  [{"id":"api","text":"FastAPI /api/interview: /start, /answer, /{id}, /{id}/history, /{id}/end","w":5.0}],
+  [{"id":"db","text":"interviews + interview_messages (JSON state, evaluations)","shape":"db","w":3.0},{"id":"svc","text":"InterviewService: session lifecycle, idempotent answer claim, persistence","w":3.0},{"id":"prov","text":"AIProvider (timeouts, heuristic fallback)","w":2.4}],
+  [{"id":"adapt","text":"adaptive.py: difficulty, strategy, next topic","w":2.1},{"id":"eval","text":"evaluation.py + communication.py","w":2.3},{"id":"qgen","text":"Question generator + quality evaluator","w":2.1},{"id":"es","text":"Evaluation Service (structured schema)","w":2.1}],
+  [{"id":"rag","text":"RAGService: pgvector bank, local bank fallback","shape":"db","w":2.6,"x":0.5},{"id":"llm","text":"Ollama qwen3:4b / qwen3:1.7b, qwen3-embedding","shape":"cloud","w":2.6,"x":0.85}]
+ ],
+ "edges":[["ui","api","JSON / REST"],["api","svc"],["svc","db"],["svc","prov"],["svc","adapt"],["svc","eval"],["prov","qgen"],["prov","es"],["qgen","rag","retrieve"],["qgen","llm","prompt"],["es","llm","JSON schema"]],
+ "groups":[{"label":"Deterministic logic","members":["adapt","eval"]},{"label":"LLM-based operations","members":["qgen","es"]}]}

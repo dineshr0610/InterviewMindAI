@@ -1,0 +1,13 @@
+{"id":"fig7_testeval_flow","type":"flow","row_gap":0.5,
+ "rows":[
+  [{"id":"s","text":"Line of sandbox output","shape":"terminal","w":2.6,"x":0.38}],
+  [{"id":"d1","text":"Starts with this run's nonce?","shape":"decision","w":2.8,"x":0.38},{"id":"n1","text":"Ignored (candidate print or forged line)","w":2.5,"x":0.82}],
+  [{"id":"d2","text":"Test index already reported?","shape":"decision","w":2.8,"x":0.38},{"id":"n2","text":"Test fails: DuplicateResult","w":2.5,"x":0.82}],
+  [{"id":"d3","text":"Frame status OK?","shape":"decision","w":2.6,"x":0.38},{"id":"n3","text":"Runtime error or memory limit (error kind)","w":2.5,"x":0.82}],
+  [{"id":"d4","text":"Valid for declared return type?","shape":"decision","w":2.8,"x":0.38},{"id":"n4","text":"Wrong answer (InvalidReturn)","w":2.5,"x":0.82}],
+  [{"id":"cmp","text":"Compare with expected output (exact, unordered, float, sql_rows, text)","w":3.3,"x":0.38}],
+  [{"id":"d5","text":"Outputs match?","shape":"decision","w":2.5,"x":0.38},{"id":"wa","text":"Wrong answer","w":2.0,"x":0.82}],
+  [{"id":"ok","text":"Passed","shape":"terminal","w":1.8,"x":0.38}],
+  [{"id":"v","text":"Client view: hidden tests show only pass/fail and a generic error","w":3.6,"x":0.5}]
+ ],
+ "edges":[["s","d1"],["d1","d2","yes"],["d1","n1","no"],["d2","d3","no"],["d2","n2","yes"],["d3","d4","yes"],["d3","n3","no"],["d4","cmp","yes"],["d4","n4","no"],["cmp","d5"],["d5","ok","yes"],["d5","wa","no"],["ok","v"],["wa","v","","solid","right"]]}

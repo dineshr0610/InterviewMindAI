@@ -1,0 +1,12 @@
+{"id":"fig9_embed_flow","type":"flow","row_gap":0.6,
+ "rows":[
+  [{"id":"q","text":"Retrieval query: technology, topic, strategy, difficulty","w":3.4}],
+  [{"id":"pg","text":"pgvector enabled and reachable?","shape":"decision","w":2.8}],
+  [{"id":"sb","text":"Supabase pgvector top-k (similarity >= 0.55)","w":2.6,"x":0.22},{"id":"loc","text":"Local bank: role filter + keyword score","w":2.6,"x":0.75}],
+  [{"id":"emb","text":"Query embedded with qwen3-embedding (instruction prefix)","w":3.2,"x":0.75}],
+  [{"id":"cos","text":"Cosine similarity to cached normalised bank vectors; score += 50 x max(0, cos)","w":3.4,"x":0.75}],
+  [{"id":"top","text":"Top-3 retrieved questions","w":2.6}],
+  [{"id":"ctx","text":"Injected into LLM prompt as retrieved context","w":2.6,"x":0.25},{"id":"dir","text":"Also added as direct bank candidates","w":2.6,"x":0.75}],
+  [{"id":"dup","text":"Embed all candidates; reject if cosine >= 0.85 to an asked question with the same intent","w":4.2}],
+  [{"id":"sel","text":"Score remaining candidates and ask the best one","w":3.0,"shape":"terminal"}]],
+ "edges":[["q","pg"],["pg","sb","yes"],["pg","loc","no / empty"],["loc","emb"],["emb","cos"],["sb","top"],["cos","top"],["top","ctx"],["top","dir"],["ctx","dup"],["dir","dup"],["dup","sel"]]}

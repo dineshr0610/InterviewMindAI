@@ -181,7 +181,9 @@ class CodingRoundService:
                                              final_assessment=interview.final_assessment,
                                              state=dict(interview.assessment_state or {}), catalog=catalog)
         level, level_reason = cr.initial_level(context)
-        context.update({"level": level, "level_reason": level_reason})
+        # Stage 1 happened if the interview carries a resume; the coding page shows it in the stage tracker
+        context.update({"level": level, "level_reason": level_reason,
+                        "resume_used": bool((interview.resume_text or "").strip())})
         if preferred_language:
             context["preferred_language"] = preferred_language.lower()
             context["claimed_languages"] = [preferred_language.lower()] + context["claimed_languages"]
@@ -226,9 +228,16 @@ class CodingRoundService:
             problems.append({"position": r.position, "problem_id": r.problem_id, "title": p.get("title"),
                              "difficulty": r.difficulty, "status": r.status, "language": r.language,
                              "score": r.best_score if r.status == "submitted" else None})
+        resume_used = (s.context or {}).get("resume_used")
+        if resume_used is None:  # sessions created before the flag existed: read it from the interview
+            from app.models import Interview
+
+            text = (await self.db.execute(select(Interview.resume_text).where(Interview.id == s.interview_id))).scalar()
+            resume_used = bool((text or "").strip())
         await self.db.commit()
         return {
             "session_id": str(s.id), "interview_id": str(s.interview_id), "role_id": s.role_id,
+            "resume_used": bool(resume_used),
             "role_name": (catalog.roles.get(s.role_id) or {}).get("name"), "status": s.status, "level": s.level,
             "level_reason": (s.context or {}).get("level_reason"), "config": s.config,
             "current_position": s.current_position, "started_at": _aware(s.started_at).isoformat(),
