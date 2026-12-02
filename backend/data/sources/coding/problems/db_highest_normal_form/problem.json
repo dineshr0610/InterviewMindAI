@@ -1,0 +1,351 @@
+{
+  "id": "db_highest_normal_form",
+  "title": "Highest Normal Form of a Relation",
+  "kind": "function",
+  "statement": "Given a relation (all attributes atomic, so it is at least in 1NF) and its functional dependencies, return the highest normal form it satisfies: `\"BCNF\"`, `\"3NF\"`, `\"2NF\"` or `\"1NF\"`.\n\nDependencies use the format `\"A,B->C,D\"`. Split every dependency into single-attribute right sides and ignore trivial ones (right attribute already on the left). Using closures (repeatedly applying the dependencies), with **keys** = all candidate keys and **prime** attributes = attributes belonging to at least one candidate key:\n\n- **BCNF**: the left side of every non-trivial dependency is a superkey.\n- **3NF**: for every non-trivial dependency `X->A`, X is a superkey or A is prime.\n- **2NF**: no non-prime attribute is in the closure of a **proper subset** of any candidate key (no partial dependency, including derived ones).\n- otherwise **1NF**.\n\nReturn the highest form whose condition holds (a relation in BCNF is also in 3NF and 2NF, and so on).",
+  "description": null,
+  "input_format": "attributes: list of distinct attribute names; fds: list of `\"lhs->rhs\"` strings using only those names.",
+  "output_format": "One of the strings \"BCNF\", \"3NF\", \"2NF\", \"1NF\".",
+  "constraints": "1 <= len(attributes) <= 12; 0 <= len(fds) <= 40; names are 1-20 characters of [a-z0-9_].",
+  "difficulty": "hard",
+  "interview_level": "advanced",
+  "estimated_minutes": 40,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "database_design",
+  "topics": [
+    "database_design",
+    "bit_manipulation"
+  ],
+  "signature": {
+    "function": "highest_normal_form",
+    "params": [
+      {
+        "name": "attributes",
+        "type": "string[]"
+      },
+      {
+        "name": "fds",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "student_id",
+          "course_id",
+          "grade",
+          "student_name"
+        ],
+        [
+          "student_id,course_id->grade",
+          "student_id->student_name"
+        ]
+      ],
+      "expected": "1NF",
+      "explanation": "The key is {course_id, student_id}. student_name depends on student_id alone, a proper subset of the key, and is non-prime: a partial dependency, so the relation is only in 1NF."
+    },
+    {
+      "args": [
+        [
+          "order_id",
+          "customer_id",
+          "customer_city"
+        ],
+        [
+          "order_id->customer_id",
+          "customer_id->customer_city"
+        ]
+      ],
+      "expected": "2NF",
+      "explanation": "The key is {order_id}; there is no partial dependency (single-attribute key), but customer_id->customer_city has a non-superkey left side and a non-prime right side (transitive dependency), so the relation is in 2NF but not 3NF."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          "city",
+          "street",
+          "zip"
+        ],
+        [
+          "city,street->zip",
+          "zip->city"
+        ]
+      ],
+      "expected": "3NF"
+    },
+    {
+      "args": [
+        [
+          "a",
+          "b"
+        ],
+        []
+      ],
+      "expected": "BCNF"
+    },
+    {
+      "args": [
+        [
+          "a",
+          "b",
+          "c"
+        ],
+        [
+          "a->b,c",
+          "b->a"
+        ]
+      ],
+      "expected": "BCNF"
+    },
+    {
+      "args": [
+        [
+          "a",
+          "b",
+          "c",
+          "d"
+        ],
+        [
+          "a,b->c",
+          "c->d"
+        ]
+      ],
+      "expected": "2NF"
+    },
+    {
+      "args": [
+        [
+          "a",
+          "b",
+          "c",
+          "d"
+        ],
+        [
+          "a,b->c,d",
+          "a->a",
+          "c,d->c"
+        ]
+      ],
+      "expected": "BCNF"
+    },
+    {
+      "args": [
+        [
+          "a",
+          "b",
+          "c",
+          "d"
+        ],
+        [
+          "a,b->d",
+          "b->c",
+          "c->b"
+        ]
+      ],
+      "expected": "3NF"
+    },
+    {
+      "args": [
+        [
+          "a",
+          "b",
+          "c",
+          "d",
+          "e"
+        ],
+        [
+          "a->b",
+          "b->c",
+          "c->a",
+          "d->e"
+        ]
+      ],
+      "expected": "1NF"
+    },
+    {
+      "args": [
+        [
+          "p",
+          "q",
+          "r",
+          "s"
+        ],
+        [
+          "p,q->r",
+          "r->s",
+          "s->p"
+        ]
+      ],
+      "expected": "3NF"
+    },
+    {
+      "args": [
+        [
+          "a",
+          "b",
+          "c",
+          "d"
+        ],
+        [
+          "a->b",
+          "a,c->d"
+        ]
+      ],
+      "expected": "1NF"
+    },
+    {
+      "args": [
+        [
+          "a",
+          "b",
+          "c",
+          "d",
+          "e",
+          "f",
+          "g"
+        ],
+        [
+          "d->g",
+          "f,c->e",
+          "g->d",
+          "e->f",
+          "g->a",
+          "c->f",
+          "a,b->d"
+        ]
+      ],
+      "expected": "1NF"
+    },
+    {
+      "args": [
+        [
+          "a",
+          "b",
+          "c",
+          "d",
+          "e",
+          "f",
+          "g",
+          "h"
+        ],
+        [
+          "d->a",
+          "c,f->a",
+          "b,h->d",
+          "f->e",
+          "g->f",
+          "a->f",
+          "e,d->b",
+          "b->f"
+        ]
+      ],
+      "expected": "1NF"
+    },
+    {
+      "args": [
+        [
+          "a",
+          "b",
+          "c",
+          "d",
+          "e",
+          "f",
+          "g",
+          "h",
+          "i"
+        ],
+        [
+          "b,a->g",
+          "g,i->e",
+          "c,d->e",
+          "a,d->g",
+          "a,b->c",
+          "g,a->f"
+        ]
+      ],
+      "expected": "1NF"
+    },
+    {
+      "args": [
+        [
+          "a",
+          "b",
+          "c",
+          "d",
+          "e",
+          "f",
+          "g",
+          "h",
+          "i",
+          "j"
+        ],
+        [
+          "j,c->e",
+          "d->c",
+          "c->f",
+          "h->i",
+          "a->j",
+          "h->i",
+          "h,b->f",
+          "f->e",
+          "i->f"
+        ]
+      ],
+      "expected": "1NF"
+    },
+    {
+      "args": [
+        [
+          "a",
+          "b",
+          "c",
+          "d",
+          "e",
+          "f"
+        ],
+        [
+          "a,b->e",
+          "a,c->b",
+          "e,d->a",
+          "e->b"
+        ]
+      ],
+      "expected": "1NF"
+    }
+  ],
+  "reference_time_complexity": "O(2^n * f * n)",
+  "reference_space_complexity": "O(2^n)",
+  "optimal_approach": "First compute all candidate keys (enumerate attribute subsets by size, keep minimal ones whose closure is everything) and the set of prime attributes. BCNF and 3NF can be tested on the given dependencies with single-attribute right sides: a violation in the closure F+ always implies a violation among them. 2NF needs closures: for each candidate key and each proper subset of it, check whether the subset's closure adds a non-prime attribute.",
+  "common_mistakes": [
+    "Testing 2NF only on the given dependencies, missing partial dependencies that arise transitively (A->C, C->D with key {A,B}).",
+    "Treating attributes that are part of a composite key as non-prime.",
+    "Considering only one candidate key when computing prime attributes (3NF is satisfied by `zip->city` because city is prime).",
+    "Not ignoring trivial dependencies such as `a->a`, which would wrongly break BCNF."
+  ],
+  "hints": [
+    "Compute candidate keys first; everything else follows from closures."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "db_highest_normal_form"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Normalization"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

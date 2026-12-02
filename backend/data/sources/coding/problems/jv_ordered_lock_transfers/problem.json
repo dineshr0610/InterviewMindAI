@@ -1,0 +1,270 @@
+{
+  "id": "jv_ordered_lock_transfers",
+  "title": "Deadlock-Free Concurrent Transfers With Ordered Locking",
+  "kind": "function",
+  "statement": "A ledger moves money between accounts from many threads at once. Transfers in opposite directions (A->B and B->A) run concurrently, so naive nested locking deadlocks. Implement per-account locking that can never deadlock and an audit that sees a consistent total (declare top-level types without `public`):\n\n`class Bank`\n- `Bank(long[] initialBalances)` — accounts `0..n-1`.\n- `boolean transfer(int from, int to, long amount)` — returns `false` without changing anything if `from == to`, an id is out of range, `amount <= 0` or the source balance is too low; otherwise moves the money atomically and returns `true`. Two transfers touching different accounts must be able to run in parallel (no single global lock for transfers).\n- `long balance(int id)`\n- `long total()` — the sum of all balances as of one instant (no transfer half-applied), even while transfers are running.\n\nA hidden driver starts `threads` worker threads; each repeats the `transfers` list (`\"from to amount\"`) `rounds` times — odd-numbered threads with every transfer **reversed** (to -> from). An auditor thread calls `total()` repeatedly and checks it never differs from the initial total. Balances in the tests are large enough that no valid transfer is ever rejected for lack of funds, so the final state is deterministic. It returns `\"ok=<successful transfers>\"`, `\"rejected=<rejected transfers>\"`, `\"balances=<b0,b1,...>\"` and `\"audit=<b>\"`, or `[\"deadlock?\"]` if the threads do not finish in time.\n\nSandbox note: the judge forbids `ExecutorService.shutdown()` and `new ForkJoinPool(...)`; plain threads are fine.",
+  "description": null,
+  "input_format": "balances: initial balances; transfers: list of \"from to amount\"; threads, rounds: ints",
+  "output_format": "list of 4 strings as described",
+  "constraints": "1 <= len(balances) <= 20; 0 <= len(transfers) <= 50; 1 <= threads <= 8; 1 <= rounds <= 3000",
+  "difficulty": "hard",
+  "interview_level": "advanced",
+  "estimated_minutes": 45,
+  "time_limit_ms": 8000,
+  "memory_limit_mb": 256,
+  "primary_topic": "concurrency",
+  "topics": [
+    "concurrency",
+    "java",
+    "backend_logic"
+  ],
+  "signature": {
+    "function": "run_transfers",
+    "params": [
+      {
+        "name": "balances",
+        "type": "int[]"
+      },
+      {
+        "name": "transfers",
+        "type": "string[]"
+      },
+      {
+        "name": "threads",
+        "type": "int"
+      },
+      {
+        "name": "rounds",
+        "type": "int"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "java"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          100000,
+          100000
+        ],
+        [
+          "0 1 5",
+          "1 0 2"
+        ],
+        2,
+        1000
+      ],
+      "expected": [
+        "ok=4000",
+        "rejected=0",
+        "balances=100000,100000",
+        "audit=true"
+      ],
+      "explanation": "Thread 0 runs 0->1 (5) and 1->0 (2), thread 1 the reverse; the net effect cancels out and every transfer succeeds."
+    },
+    {
+      "args": [
+        [
+          1000,
+          0,
+          0
+        ],
+        [
+          "0 1 1",
+          "0 0 5",
+          "0 7 1",
+          "1 2 0"
+        ],
+        1,
+        10
+      ],
+      "expected": [
+        "ok=10",
+        "rejected=30",
+        "balances=990,10,0",
+        "audit=true"
+      ],
+      "explanation": "Only the 0->1 transfer is valid (self transfers, unknown accounts and zero amounts are rejected): 10 succeed, 30 are rejected."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          5
+        ],
+        [],
+        1,
+        1
+      ],
+      "expected": [
+        "ok=0",
+        "rejected=0",
+        "balances=5",
+        "audit=true"
+      ]
+    },
+    {
+      "args": [
+        [
+          1000000000,
+          1000000000,
+          1000000000
+        ],
+        [
+          "0 1 7",
+          "1 2 11",
+          "2 0 13"
+        ],
+        8,
+        3000
+      ],
+      "expected": [
+        "ok=72000",
+        "rejected=0",
+        "balances=1000000000,1000000000,1000000000",
+        "audit=true"
+      ]
+    },
+    {
+      "args": [
+        [
+          2000000000,
+          2000000000
+        ],
+        [
+          "0 1 1",
+          "1 0 1"
+        ],
+        8,
+        3000
+      ],
+      "expected": [
+        "ok=48000",
+        "rejected=0",
+        "balances=2000000000,2000000000",
+        "audit=true"
+      ]
+    },
+    {
+      "args": [
+        [
+          300000,
+          300000,
+          300000,
+          300000
+        ],
+        [
+          "0 3 3",
+          "3 0 2",
+          "1 2 5",
+          "2 1 4",
+          "0 1 1"
+        ],
+        6,
+        2000
+      ],
+      "expected": [
+        "ok=60000",
+        "rejected=0",
+        "balances=300000,300000,300000,300000",
+        "audit=true"
+      ]
+    },
+    {
+      "args": [
+        [
+          100,
+          100
+        ],
+        [
+          "0 1 100"
+        ],
+        1,
+        1
+      ],
+      "expected": [
+        "ok=1",
+        "rejected=0",
+        "balances=0,200",
+        "audit=true"
+      ]
+    },
+    {
+      "args": [
+        [
+          1000000,
+          1000000,
+          1000000,
+          1000000,
+          1000000,
+          1000000,
+          1000000,
+          1000000,
+          1000000,
+          1000000
+        ],
+        [
+          "0 9 1",
+          "9 0 1",
+          "1 8 2",
+          "8 1 3",
+          "2 7 1",
+          "3 6 1",
+          "4 5 1",
+          "5 4 2",
+          "-1 0 1",
+          "0 10 1"
+        ],
+        7,
+        1500
+      ],
+      "expected": [
+        "ok=84000",
+        "rejected=21000",
+        "balances=1000000,1001500,998500,998500,1001500,998500,1001500,1001500,998500,1000000",
+        "audit=true"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(1) per transfer, O(n) per total()",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Give every account its own ReentrantLock (or lock object). transfer validates ids, amount and from != to first, then locks the account with the smaller id before the larger one (a global lock order removes the circular wait), checks funds and moves the money, and unlocks in finally. total() locks all accounts in ascending order, sums, then unlocks; because it uses the same order it cannot deadlock with transfers and sees no half-applied transfer.",
+  "common_mistakes": [
+    "Locking from then to (synchronized(from) { synchronized(to) { ... } }), which deadlocks for opposite transfers.",
+    "Locking both accounts in id order but returning early inside the critical section without unlocking.",
+    "Computing total() without locks, so the auditor sees money in flight.",
+    "Using one global lock for everything: correct but serialises all transfers (explicitly not allowed).",
+    "Checking the balance before taking the locks (check-then-act race)."
+  ],
+  "hints": [
+    "Deadlock needs a cycle in the wait-for graph; acquiring locks in one global order makes a cycle impossible."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "jv_ordered_lock_transfers"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Java",
+    "Concurrency",
+    "Multithreading"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "java": "import java.util.*;\nimport java.util.concurrent.locks.*;\n\nclass Bank {\n    Bank(long[] initialBalances) {\n        // TODO\n    }\n\n    boolean transfer(int from, int to, long amount) {\n        return false;\n    }\n\n    long balance(int id) { return 0; }\n\n    long total() { return 0; }\n}\n"
+  },
+  "drivers": {
+    "java": "class Driver {\n  static String[] runTransfers(int[] balances, String[] transfers, int threads, int rounds) {\n    long[] init = new long[balances.length];\n    long expectedTotal = 0;\n    for (int i = 0; i < balances.length; i++) { init[i] = balances[i]; expectedTotal += balances[i]; }\n    Bank bank = new Bank(init);\n    int[][] ops = new int[transfers.length][];\n    for (int i = 0; i < transfers.length; i++) {\n      String[] p = transfers[i].split(\" \");\n      ops[i] = new int[] {Integer.parseInt(p[0]), Integer.parseInt(p[1]), Integer.parseInt(p[2])};\n    }\n    java.util.concurrent.atomic.AtomicLong ok = new java.util.concurrent.atomic.AtomicLong();\n    java.util.concurrent.atomic.AtomicLong rejected = new java.util.concurrent.atomic.AtomicLong();\n    java.util.concurrent.atomic.AtomicBoolean auditOk = new java.util.concurrent.atomic.AtomicBoolean(true);\n    java.util.concurrent.atomic.AtomicBoolean stop = new java.util.concurrent.atomic.AtomicBoolean(false);\n    java.util.concurrent.CountDownLatch gate = new java.util.concurrent.CountDownLatch(1);\n    Thread[] ws = new Thread[threads];\n    for (int t = 0; t < threads; t++) {\n      final boolean reverse = t % 2 == 1;\n      ws[t] = new Thread(() -> {\n        try { gate.await(); } catch (InterruptedException e) { return; }\n        for (int r = 0; r < rounds; r++) for (int[] o : ops) {\n          boolean done = reverse ? bank.transfer(o[1], o[0], o[2]) : bank.transfer(o[0], o[1], o[2]);\n          if (done) ok.incrementAndGet(); else rejected.incrementAndGet();\n        }\n      });\n      ws[t].setDaemon(true);\n    }\n    final long expected = expectedTotal;\n    Thread auditor = new Thread(() -> {\n      try { gate.await(); } catch (InterruptedException e) { return; }\n      int checks = 0;\n      while (!stop.get() || checks < 3) { if (bank.total() != expected) auditOk.set(false); checks++; }\n    });\n    auditor.setDaemon(true);\n    for (Thread w : ws) w.start();\n    auditor.start();\n    gate.countDown();\n    try {\n      long deadline = System.currentTimeMillis() + 6000;\n      for (Thread w : ws) { w.join(Math.max(1, deadline - System.currentTimeMillis())); if (w.isAlive()) return new String[] {\"deadlock?\"}; }\n      stop.set(true);\n      auditor.join(Math.max(1, deadline - System.currentTimeMillis()));\n      if (auditor.isAlive()) return new String[] {\"deadlock?\"};\n    } catch (InterruptedException e) { return new String[] {\"interrupted\"}; }\n    java.util.StringJoiner j = new java.util.StringJoiner(\",\");\n    for (int i = 0; i < balances.length; i++) j.add(String.valueOf(bank.balance(i)));\n    return new String[] {\"ok=\" + ok.get(), \"rejected=\" + rejected.get(), \"balances=\" + j, \"audit=\" + auditOk.get()};\n  }\n}\n"
+  }
+}

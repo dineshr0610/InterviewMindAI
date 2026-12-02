@@ -1,0 +1,201 @@
+{
+  "id": "jv_lazy_once_initializer",
+  "title": "Thread-Safe Lazy Value With Double-Checked Locking",
+  "kind": "function",
+  "statement": "Expensive clients (connection pools, parsers) should be created on first use, exactly once, even when many request threads ask for them simultaneously. Implement a reusable lazy holder (declare top-level types without `public`):\n\n`final class Lazy<T> implements Supplier<T>`\n- `static <T> Lazy<T> of(Supplier<? extends T> initializer)` — `null` throws `IllegalArgumentException`.\n- `T get()` — runs the initializer **at most once successfully**, no matter how many threads call `get()` concurrently; threads arriving while it runs wait for its result. A `null` result is a valid value and is cached too. If the initializer throws a `RuntimeException`, that exception propagates to the caller and nothing is cached, so a later `get()` tries again.\n- `boolean isInitialized()`\n- `<R> Lazy<R> map(Function<? super T, ? extends R> f)` — a new lazy value computed from this one; creating it must not trigger any computation.\n\nA hidden driver checks:\n1. `threads` threads call `get()` at the same moment on a lazy whose initializer is slow (it sleeps 30 ms) and creates a new object: `\"calls=<initializer calls> same=<all threads got the same instance> initialized=<isInitialized()>\"`;\n2. an initializer failing `failures` times before returning `\"ready\"`: one line per `get()` call until success, `\"error:<message>\"` or `\"value=ready\"`, then `\"retries=<initializer calls>\"`;\n3. `\"nullCached=<b>\"` — a `null`-returning initializer called once for three `get()`s;\n4. `\"mapLazy=<b> mapped=<value> baseCalls=<n>\"` for `base.map(x -> \"v\" + (x + 1))` where `base` yields 20.\n\nSandbox note: the judge forbids `ExecutorService.shutdown()` and `new ForkJoinPool(...)`; plain threads are fine.",
+  "description": null,
+  "input_format": "threads: int; failures: int",
+  "output_format": "list of strings as described",
+  "constraints": "1 <= threads <= 32; 0 <= failures <= 5",
+  "difficulty": "medium",
+  "interview_level": "advanced",
+  "estimated_minutes": 30,
+  "time_limit_ms": 6000,
+  "memory_limit_mb": 256,
+  "primary_topic": "concurrency",
+  "topics": [
+    "concurrency",
+    "java",
+    "functional"
+  ],
+  "signature": {
+    "function": "exercise_lazy",
+    "params": [
+      {
+        "name": "threads",
+        "type": "int"
+      },
+      {
+        "name": "failures",
+        "type": "int"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "java"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        4,
+        1
+      ],
+      "expected": [
+        "calls=1 same=true initialized=true",
+        "error:boom 1",
+        "value=ready",
+        "retries=2",
+        "nullCached=true",
+        "mapLazy=true mapped=v21 baseCalls=1"
+      ],
+      "explanation": "Four threads race on the first get(): the initializer runs once and all see the same object; one failure is retried."
+    },
+    {
+      "args": [
+        1,
+        0
+      ],
+      "expected": [
+        "calls=1 same=true initialized=true",
+        "value=ready",
+        "retries=1",
+        "nullCached=true",
+        "mapLazy=true mapped=v21 baseCalls=1"
+      ],
+      "explanation": "Single thread, no failures."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        32,
+        0
+      ],
+      "expected": [
+        "calls=1 same=true initialized=true",
+        "value=ready",
+        "retries=1",
+        "nullCached=true",
+        "mapLazy=true mapped=v21 baseCalls=1"
+      ]
+    },
+    {
+      "args": [
+        16,
+        5
+      ],
+      "expected": [
+        "calls=1 same=true initialized=true",
+        "error:boom 1",
+        "error:boom 2",
+        "error:boom 3",
+        "error:boom 4",
+        "error:boom 5",
+        "value=ready",
+        "retries=6",
+        "nullCached=true",
+        "mapLazy=true mapped=v21 baseCalls=1"
+      ]
+    },
+    {
+      "args": [
+        8,
+        2
+      ],
+      "expected": [
+        "calls=1 same=true initialized=true",
+        "error:boom 1",
+        "error:boom 2",
+        "value=ready",
+        "retries=3",
+        "nullCached=true",
+        "mapLazy=true mapped=v21 baseCalls=1"
+      ]
+    },
+    {
+      "args": [
+        2,
+        3
+      ],
+      "expected": [
+        "calls=1 same=true initialized=true",
+        "error:boom 1",
+        "error:boom 2",
+        "error:boom 3",
+        "value=ready",
+        "retries=4",
+        "nullCached=true",
+        "mapLazy=true mapped=v21 baseCalls=1"
+      ]
+    },
+    {
+      "args": [
+        24,
+        1
+      ],
+      "expected": [
+        "calls=1 same=true initialized=true",
+        "error:boom 1",
+        "value=ready",
+        "retries=2",
+        "nullCached=true",
+        "mapLazy=true mapped=v21 baseCalls=1"
+      ]
+    },
+    {
+      "args": [
+        12,
+        4
+      ],
+      "expected": [
+        "calls=1 same=true initialized=true",
+        "error:boom 1",
+        "error:boom 2",
+        "error:boom 3",
+        "error:boom 4",
+        "value=ready",
+        "retries=5",
+        "nullCached=true",
+        "mapLazy=true mapped=v21 baseCalls=1"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(1) per get after initialisation",
+  "reference_space_complexity": "O(1)",
+  "optimal_approach": "Use double-checked locking with a volatile flag: if (!initialized) { synchronized (this) { if (!initialized) { value = initializer.get(); initialized = true; } } } return value; - writing value before the volatile flag publishes it safely. Because the flag (not value != null) marks completion, null is cached; an exception leaves the flag false so the next call retries. map returns Lazy.of(() -> f.apply(get())).",
+  "common_mistakes": [
+    "Checking value == null to decide whether to initialise, so null results are recomputed forever.",
+    "Omitting volatile (or the lock) - other threads may see a half-constructed value or compute twice.",
+    "Caching the failure or swallowing the initializer's exception.",
+    "Holding no lock while initialising, so concurrent first calls each run the initializer.",
+    "Evaluating the mapped value eagerly in map()."
+  ],
+  "hints": [
+    "Write the value first and the volatile 'initialized' flag last."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "jv_lazy_once_initializer"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Java",
+    "Multithreading",
+    "Concurrency"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "java": "import java.util.*;\nimport java.util.function.*;\n\nfinal class Lazy<T> implements Supplier<T> {\n    static <T> Lazy<T> of(Supplier<? extends T> initializer) {\n        throw new UnsupportedOperationException(\"TODO\");\n    }\n\n    @Override\n    public T get() {\n        return null;\n    }\n\n    boolean isInitialized() { return false; }\n\n    <R> Lazy<R> map(Function<? super T, ? extends R> f) {\n        return null;\n    }\n}\n"
+  },
+  "drivers": {
+    "java": "class Driver {\n  static String[] exerciseLazy(int threads, int failures) {\n    java.util.List<String> out = new java.util.ArrayList<>();\n    java.util.concurrent.atomic.AtomicInteger calls = new java.util.concurrent.atomic.AtomicInteger();\n    Lazy<Object> slow = Lazy.of(() -> {\n      calls.incrementAndGet();\n      try { Thread.sleep(30); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }\n      return new Object();\n    });\n    Object[] seen = new Object[threads];\n    java.util.concurrent.CountDownLatch gate = new java.util.concurrent.CountDownLatch(1);\n    Thread[] ts = new Thread[threads];\n    for (int i = 0; i < threads; i++) {\n      final int id = i;\n      ts[i] = new Thread(() -> { try { gate.await(); } catch (InterruptedException e) { return; } seen[id] = slow.get(); });\n      ts[i].setDaemon(true);\n      ts[i].start();\n    }\n    boolean before = slow.isInitialized();\n    gate.countDown();\n    try { for (Thread t : ts) { t.join(5000); if (t.isAlive()) return new String[] {\"timeout\"}; } } catch (InterruptedException e) { return new String[] {\"interrupted\"}; }\n    boolean same = true;\n    for (Object o : seen) if (o == null || o != seen[0]) same = false;\n    out.add(\"calls=\" + calls.get() + \" same=\" + same + \" initialized=\" + (slow.isInitialized() && !before));\n\n    java.util.concurrent.atomic.AtomicInteger tries = new java.util.concurrent.atomic.AtomicInteger();\n    Lazy<String> flaky = Lazy.of(() -> {\n      int n = tries.incrementAndGet();\n      if (n <= failures) throw new IllegalStateException(\"boom \" + n);\n      return \"ready\";\n    });\n    for (int i = 0; i <= failures; i++) {\n      try { out.add(\"value=\" + flaky.get()); } catch (IllegalStateException e) { out.add(\"error:\" + e.getMessage()); }\n    }\n    flaky.get();\n    out.add(\"retries=\" + tries.get());\n\n    java.util.concurrent.atomic.AtomicInteger nullCalls = new java.util.concurrent.atomic.AtomicInteger();\n    Lazy<String> nothing = Lazy.of(() -> { nullCalls.incrementAndGet(); return null; });\n    boolean allNull = nothing.get() == null && nothing.get() == null && nothing.get() == null;\n    out.add(\"nullCached=\" + (allNull && nullCalls.get() == 1 && nothing.isInitialized()));\n\n    java.util.concurrent.atomic.AtomicInteger baseCalls = new java.util.concurrent.atomic.AtomicInteger();\n    Lazy<Integer> base = Lazy.of(() -> { baseCalls.incrementAndGet(); return 20; });\n    java.util.function.Function<Number, String> f = x -> \"v\" + (x.intValue() + 1);\n    Lazy<CharSequence> mapped = base.map(f);\n    boolean lazyMap = baseCalls.get() == 0;\n    CharSequence v = mapped.get();\n    base.get();\n    out.add(\"mapLazy=\" + lazyMap + \" mapped=\" + v + \" baseCalls=\" + baseCalls.get());\n    return out.toArray(new String[0]);\n  }\n}\n"
+  }
+}

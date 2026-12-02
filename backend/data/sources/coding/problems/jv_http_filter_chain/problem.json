@@ -1,0 +1,279 @@
+{
+  "id": "jv_http_filter_chain",
+  "title": "HTTP Filter Chain With Authentication and Rate Limiting",
+  "kind": "function",
+  "statement": "Servlet filters and Spring interceptors are a **chain of responsibility**: each filter may answer the request itself (short-circuit) or pass a possibly modified request on and post-process the response. Build that machinery and two security filters in plain Java (declare top-level types without `public`).\n\nProvided by the judge (do not declare them):\n```java\nfinal class Request {   // immutable\n    String method(); String path(); String header(String name);  // header names case-insensitive, null if absent\n    String attribute(String name);                               // null if absent\n    Request withAttribute(String name, String value);            // a copy with one more attribute\n}\nfinal class Response { Response(int status, String body); int status(); String body(); }\n```\n\nImplement:\n- `interface Chain { Response proceed(Request request); }` and `interface Filter { Response handle(Request request, Chain chain); }`\n- `class Pipeline` with constructor `(List<Filter> filters, Function<Request, Response> handler)` and `Response dispatch(Request request)`: filter 0 runs first; `chain.proceed(r)` runs the next filter with `r`, and after the last filter the handler. Each `Chain` instance may be proceeded **at most once** — a second call throws `IllegalStateException`. Any `RuntimeException` that escapes the whole chain becomes `Response(500, \"internal error\")`.\n- `class AuthFilter` with constructor `(Map<String, String> tokenToUser)`: paths starting with `/public` pass through untouched. Otherwise the `Authorization` header must be `Bearer <token>` (scheme case-insensitive, single space): no header or another scheme -> `401 \"missing token\"`; unknown token -> `401 \"invalid token\"`; else it proceeds with attribute `user` set to the user.\n- `class RateLimitFilter` with constructor `(int maxPerUser)` (`< 1` throws `IllegalArgumentException`): counts the requests that reach it per `user` attribute (`\"anonymous\"` if absent); a request beyond `maxPerUser` gets `429 \"too many requests\"` without proceeding.\n\nThe hidden driver builds the pipeline from `filters` (`\"log\"`/`\"log2\"` = its recording filters that log `\"><name>:<path>\"` before and `\"<<name>:<status>\"` after proceeding, `\"auth\"`, `\"rate <n>\"`, `\"twice\"` = a buggy filter that calls `proceed` twice), tokens `\"token=user\"`, and a handler answering `200 \"hello <user or anonymous> at <path>\"` (path `/boom` throws). Each request `\"METHOD path[ Authorization value]\"` prints `\"<status> <body> | <log entries joined by ,>\"`; an invalid configuration prints `[\"invalid pipeline\"]`.",
+  "description": null,
+  "input_format": "filters: list of filter specs; tokens: list of \"token=user\"; requests: \"METHOD path\" optionally followed by a space and the Authorization header value",
+  "output_format": "one line per request",
+  "constraints": "0 <= len(filters) <= 10; 0 <= len(requests) <= 300",
+  "difficulty": "medium",
+  "interview_level": "advanced",
+  "estimated_minutes": 45,
+  "time_limit_ms": 4000,
+  "memory_limit_mb": 256,
+  "primary_topic": "rest_api",
+  "topics": [
+    "rest_api",
+    "java",
+    "authentication"
+  ],
+  "signature": {
+    "function": "dispatch_requests",
+    "params": [
+      {
+        "name": "filters",
+        "type": "string[]"
+      },
+      {
+        "name": "tokens",
+        "type": "string[]"
+      },
+      {
+        "name": "requests",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "java"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "log",
+          "auth",
+          "rate 2"
+        ],
+        [
+          "t1=ann",
+          "t2=bob"
+        ],
+        [
+          "GET /orders Bearer t1",
+          "GET /orders bearer t1",
+          "GET /orders Bearer t1",
+          "GET /orders",
+          "GET /public/docs",
+          "GET /orders Bearer nope"
+        ]
+      ],
+      "expected": [
+        "200 hello ann at /orders | >log:/orders,handler,<log:200",
+        "200 hello ann at /orders | >log:/orders,handler,<log:200",
+        "429 too many requests | >log:/orders,<log:429",
+        "401 missing token | >log:/orders,<log:401",
+        "200 hello anonymous at /public/docs | >log:/public/docs,handler,<log:200",
+        "401 invalid token | >log:/orders,<log:401"
+      ],
+      "explanation": "ann's third request exceeds the limit of 2; a missing header is 401 'missing token', an unknown token 'invalid token'; /public skips authentication (anonymous)."
+    },
+    {
+      "args": [
+        [
+          "log",
+          "twice",
+          "log2"
+        ],
+        [],
+        [
+          "GET /x",
+          "GET /boom"
+        ]
+      ],
+      "expected": [
+        "500 internal error | >log:/x,>log2:/x,handler,<log2:200",
+        "500 internal error | >log:/boom,>log2:/boom,handler"
+      ],
+      "explanation": "The buggy filter's second proceed throws IllegalStateException, so the request becomes a 500; a crashing handler also yields 500."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [],
+        [],
+        [
+          "GET /",
+          "POST /boom"
+        ]
+      ],
+      "expected": [
+        "200 hello anonymous at / | handler",
+        "500 internal error | handler"
+      ]
+    },
+    {
+      "args": [
+        [
+          "rate 0"
+        ],
+        [],
+        [
+          "GET /"
+        ]
+      ],
+      "expected": [
+        "invalid pipeline"
+      ]
+    },
+    {
+      "args": [
+        [
+          "rate 1",
+          "auth"
+        ],
+        [
+          "k=zed"
+        ],
+        [
+          "GET /a Bearer k",
+          "GET /b Bearer k",
+          "GET /public Bearer k"
+        ]
+      ],
+      "expected": [
+        "200 hello zed at /a | handler",
+        "429 too many requests | ",
+        "429 too many requests | "
+      ]
+    },
+    {
+      "args": [
+        [
+          "auth",
+          "rate 1",
+          "log"
+        ],
+        [
+          "k=zed",
+          "j=zed",
+          "m=moe"
+        ],
+        [
+          "GET /a Bearer k",
+          "GET /a Bearer j",
+          "GET /a Bearer m",
+          "GET /public/x",
+          "GET /public/y"
+        ]
+      ],
+      "expected": [
+        "200 hello zed at /a | >log:/a,handler,<log:200",
+        "429 too many requests | ",
+        "200 hello moe at /a | >log:/a,handler,<log:200",
+        "200 hello anonymous at /public/x | >log:/public/x,handler,<log:200",
+        "429 too many requests | "
+      ]
+    },
+    {
+      "args": [
+        [
+          "log",
+          "log2",
+          "auth"
+        ],
+        [
+          "abc=amy"
+        ],
+        [
+          "GET /p Basic abc",
+          "GET /p Bearer",
+          "GET /p Bearer  abc",
+          "GET /p BEARER abc",
+          "GET /boom Bearer abc"
+        ]
+      ],
+      "expected": [
+        "401 missing token | >log:/p,>log2:/p,<log2:401,<log:401",
+        "401 missing token | >log:/p,>log2:/p,<log2:401,<log:401",
+        "401 invalid token | >log:/p,>log2:/p,<log2:401,<log:401",
+        "200 hello amy at /p | >log:/p,>log2:/p,handler,<log2:200,<log:200",
+        "500 internal error | >log:/boom,>log2:/boom,handler"
+      ]
+    },
+    {
+      "args": [
+        [
+          "twice"
+        ],
+        [],
+        [
+          "GET /once"
+        ]
+      ],
+      "expected": [
+        "500 internal error | handler"
+      ]
+    },
+    {
+      "args": [
+        [
+          "log",
+          "auth",
+          "log2",
+          "rate 3"
+        ],
+        [
+          "a=u1",
+          "b=u2"
+        ],
+        [
+          "GET /1 Bearer a",
+          "GET /2 Bearer b",
+          "GET /3 Bearer a",
+          "GET /4 Bearer a",
+          "GET /5 Bearer a",
+          "GET /6 Bearer x"
+        ]
+      ],
+      "expected": [
+        "200 hello u1 at /1 | >log:/1,>log2:/1,handler,<log2:200,<log:200",
+        "200 hello u2 at /2 | >log:/2,>log2:/2,handler,<log2:200,<log:200",
+        "200 hello u1 at /3 | >log:/3,>log2:/3,handler,<log2:200,<log:200",
+        "200 hello u1 at /4 | >log:/4,>log2:/4,handler,<log2:200,<log:200",
+        "429 too many requests | >log:/5,>log2:/5,<log2:429,<log:429",
+        "401 invalid token | >log:/6,<log:401"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(f) per request for f filters",
+  "reference_space_complexity": "O(f + users)",
+  "optimal_approach": "dispatch creates a Chain for index 0. A Chain for index i is an object with a boolean used flag: proceed checks and sets the flag (throwing IllegalStateException when already used) and then either calls filters.get(i).handle(r, chainFor(i + 1)) or, past the last filter, handler.apply(r). dispatch wraps the first call in try/catch(RuntimeException) -> 500. AuthFilter parses the header with regionMatches(true, 0, \"Bearer \", 0, 7) and looks the token up; RateLimitFilter keeps a HashMap<String, Integer> (ConcurrentHashMap in production) and increments before deciding.",
+  "common_mistakes": [
+    "Passing the original request instead of the modified one to the next filter.",
+    "Letting a filter call proceed twice (the handler runs twice: duplicate side effects).",
+    "Running the handler even though a filter short-circuited.",
+    "Counting rate-limit hits for requests that were rejected earlier in the chain or keying by token instead of user.",
+    "Treating 'bearer' in lower case or a missing header as an invalid token instead of a missing one."
+  ],
+  "hints": [
+    "Model each step of the chain as its own small object holding the index of the next filter."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "jv_http_filter_chain"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Java",
+    "Design Patterns",
+    "Authentication"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "java": "import java.util.*;\nimport java.util.function.*;\n\n// Request and Response are provided by the judge.\n\ninterface Chain {\n    Response proceed(Request request);\n}\n\ninterface Filter {\n    Response handle(Request request, Chain chain);\n}\n\nclass Pipeline {\n    Pipeline(List<Filter> filters, Function<Request, Response> handler) {\n        // TODO\n    }\n\n    Response dispatch(Request request) {\n        return new Response(501, \"not implemented\");\n    }\n}\n\nclass AuthFilter implements Filter {\n    AuthFilter(Map<String, String> tokenToUser) {}\n\n    public Response handle(Request request, Chain chain) { return chain.proceed(request); }\n}\n\nclass RateLimitFilter implements Filter {\n    RateLimitFilter(int maxPerUser) {}\n\n    public Response handle(Request request, Chain chain) { return chain.proceed(request); }\n}\n"
+  },
+  "drivers": {
+    "java": "final class Request {\n  private final String method, path;\n  private final java.util.Map<String, String> headers, attributes;\n  Request(String method, String path, java.util.Map<String, String> headers, java.util.Map<String, String> attributes) {\n    this.method = method; this.path = path; this.headers = headers; this.attributes = attributes;\n  }\n  String method() { return method; }\n  String path() { return path; }\n  String header(String name) { return headers.get(name.toLowerCase(java.util.Locale.ROOT)); }\n  String attribute(String name) { return attributes.get(name); }\n  Request withAttribute(String name, String value) {\n    java.util.Map<String, String> a = new java.util.HashMap<>(attributes);\n    a.put(name, value);\n    return new Request(method, path, headers, a);\n  }\n}\n\nfinal class Response {\n  private final int status; private final String body;\n  Response(int status, String body) { this.status = status; this.body = body; }\n  int status() { return status; }\n  String body() { return body; }\n}\n\nclass Driver {\n  static java.util.List<String> log;\n\n  static Filter logging(String name) {\n    return (req, chain) -> {\n      log.add(\">\" + name + \":\" + req.path());\n      Response r = chain.proceed(req);\n      log.add(\"<\" + name + \":\" + r.status());\n      return r;\n    };\n  }\n\n  static String[] dispatchRequests(String[] filters, String[] tokens, String[] requests) {\n    java.util.Map<String, String> tok = new java.util.HashMap<>();\n    for (String t : tokens) { int e = t.indexOf('='); tok.put(t.substring(0, e), t.substring(e + 1)); }\n    java.util.List<Filter> fs = new java.util.ArrayList<>();\n    try {\n      for (String f : filters) {\n        String[] p = f.split(\" \");\n        switch (p[0]) {\n          case \"log\": case \"log2\": fs.add(logging(p[0])); break;\n          case \"auth\": fs.add(new AuthFilter(tok)); break;\n          case \"rate\": fs.add(new RateLimitFilter(Integer.parseInt(p[1]))); break;\n          default: fs.add((req, chain) -> { chain.proceed(req); return chain.proceed(req); });\n        }\n      }\n    } catch (IllegalArgumentException e) {\n      return new String[] {\"invalid pipeline\"};\n    }\n    Pipeline pipe = new Pipeline(fs, req -> {\n      log.add(\"handler\");\n      if (req.path().equals(\"/boom\")) throw new IllegalStateException(\"handler crashed\");\n      String u = req.attribute(\"user\");\n      return new Response(200, \"hello \" + (u == null ? \"anonymous\" : u) + \" at \" + req.path());\n    });\n    String[] out = new String[requests.length];\n    for (int i = 0; i < requests.length; i++) {\n      String[] p = requests[i].split(\" \", 3);\n      java.util.Map<String, String> h = new java.util.HashMap<>();\n      if (p.length > 2) h.put(\"authorization\", p[2]);\n      log = new java.util.ArrayList<>();\n      Response r = pipe.dispatch(new Request(p[0], p[1], h, new java.util.HashMap<>()));\n      out[i] = r.status() + \" \" + r.body() + \" | \" + String.join(\",\", log);\n    }\n    return out;\n  }\n}\n"
+  }
+}

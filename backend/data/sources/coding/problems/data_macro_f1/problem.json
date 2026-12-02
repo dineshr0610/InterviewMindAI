@@ -1,0 +1,193 @@
+{
+  "id": "data_macro_f1",
+  "title": "Macro-Averaged F1 Score",
+  "kind": "function",
+  "statement": "Return the **macro-averaged F1 score** of a multi-class classifier. The set of classes is every label that appears in `y_true` **or** `y_pred`. For each class compute precision = TP / (TP + FP) and recall = TP / (TP + FN), each 0 when its denominator is 0, and F1 = 2 * precision * recall / (precision + recall), 0 when precision + recall is 0. The result is the unweighted mean of the per-class F1 scores (no rounding). Solve it in plain code: no numpy, pandas or scikit-learn are available.",
+  "description": null,
+  "input_format": "y_true: int[], y_pred: int[] of equal length n >= 1.",
+  "output_format": "float, compared with an absolute tolerance of 1e-6.",
+  "constraints": "1 <= n <= 10^5; labels are integers in [-10^6, 10^6]; at most 1000 distinct labels.",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 15,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "ml_metrics",
+  "topics": [
+    "ml_metrics",
+    "hashing",
+    "statistics"
+  ],
+  "signature": {
+    "function": "macro_f1",
+    "params": [
+      {
+        "name": "y_true",
+        "type": "int[]"
+      },
+      {
+        "name": "y_pred",
+        "type": "int[]"
+      }
+    ],
+    "returns": "float"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "float",
+    "abs_tol": 1e-06
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          0,
+          0,
+          1,
+          1
+        ],
+        [
+          0,
+          1,
+          1,
+          1
+        ]
+      ],
+      "expected": 0.7333333333333334,
+      "explanation": "Class 0: precision 1/1, recall 1/2, F1 = 2/3. Class 1: precision 2/3, recall 2/2, F1 = 0.8. Macro F1 = (0.6667 + 0.8) / 2 = 0.733333..."
+    },
+    {
+      "args": [
+        [
+          1,
+          2,
+          3
+        ],
+        [
+          1,
+          2,
+          3
+        ]
+      ],
+      "expected": 1.0,
+      "explanation": "Every class is predicted perfectly, so each F1 is 1 and the mean is 1.0."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          1,
+          1
+        ]
+      ],
+      "expected": 0.0
+    },
+    {
+      "args": [
+        [
+          5
+        ],
+        [
+          5
+        ]
+      ],
+      "expected": 1.0
+    },
+    {
+      "args": [
+        [
+          0,
+          1,
+          2,
+          0,
+          1,
+          2
+        ],
+        [
+          0,
+          2,
+          1,
+          0,
+          0,
+          1
+        ]
+      ],
+      "expected": 0.26666666666666666
+    },
+    {
+      "args": [
+        [
+          1,
+          1,
+          1,
+          1,
+          2
+        ],
+        [
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      ],
+      "expected": 0.4444444444444445
+    },
+    {
+      "args": [
+        [
+          -3,
+          7,
+          7,
+          9,
+          -3,
+          9,
+          9
+        ],
+        [
+          -3,
+          7,
+          9,
+          9,
+          7,
+          9,
+          4
+        ]
+      ],
+      "expected": 0.45833333333333326
+    }
+  ],
+  "reference_time_complexity": "O(n + k)",
+  "reference_space_complexity": "O(k)",
+  "optimal_approach": "One pass over the pairs fills three hash maps: TP per class (true == pred), FP per predicted class and FN per true class when they differ. Then iterate over the union of labels, compute precision, recall and F1 with the zero-denominator rules, and average. Macro averaging weights every class equally, unlike micro averaging.",
+  "common_mistakes": [
+    "Only iterating over classes in y_true, missing classes that were only predicted (their F1 is 0 and must be averaged).",
+    "Dividing by zero for a class that was never predicted.",
+    "Computing micro-F1 (global TP/FP/FN) or accuracy instead of the macro average.",
+    "Averaging precision and recall first and computing one F1 from the averages."
+  ],
+  "hints": [
+    "Count TP, FP and FN per class in one pass."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "data_macro_f1"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Model Evaluation",
+    "Classification"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

@@ -1,0 +1,288 @@
+{
+  "id": "mbpp_12_sort_matrix",
+  "title": "Sort Matrix Rows by Sum",
+  "kind": "function",
+  "supersedes": [
+    "mbpp_12_sort_matrix"
+  ],
+  "statement": "Given a matrix `m` (a list of integer rows), return its rows sorted in ascending order of their sums. Rows with equal sums must keep their original relative order (stable sort).",
+  "input_format": "m: list of rows, each a list of integers",
+  "output_format": "list of rows (same rows, reordered)",
+  "constraints": "1 <= number of rows <= 10^4; 1 <= row length <= 100; -10^6 <= m[i][j] <= 10^6",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 10,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "sorting",
+  "topics": [
+    "sorting",
+    "matrices",
+    "arrays"
+  ],
+  "signature": {
+    "function": "sort_matrix",
+    "params": [
+      {
+        "name": "m",
+        "type": "int[][]"
+      }
+    ],
+    "returns": "int[][]"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          [
+            1,
+            2,
+            3
+          ],
+          [
+            2,
+            4,
+            5
+          ],
+          [
+            1,
+            1,
+            1
+          ]
+        ]
+      ],
+      "expected": [
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          1,
+          2,
+          3
+        ],
+        [
+          2,
+          4,
+          5
+        ]
+      ],
+      "explanation": "Row sums are 6, 11 and 3, so the order is 3, 6, 11."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          [
+            1,
+            2,
+            3
+          ],
+          [
+            -2,
+            4,
+            -5
+          ],
+          [
+            1,
+            -1,
+            1
+          ]
+        ]
+      ],
+      "expected": [
+        [
+          -2,
+          4,
+          -5
+        ],
+        [
+          1,
+          -1,
+          1
+        ],
+        [
+          1,
+          2,
+          3
+        ]
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            5,
+            8,
+            9
+          ],
+          [
+            6,
+            4,
+            3
+          ],
+          [
+            2,
+            1,
+            4
+          ]
+        ]
+      ],
+      "expected": [
+        [
+          2,
+          1,
+          4
+        ],
+        [
+          6,
+          4,
+          3
+        ],
+        [
+          5,
+          8,
+          9
+        ]
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            3,
+            0
+          ],
+          [
+            1,
+            2
+          ],
+          [
+            0,
+            0
+          ]
+        ]
+      ],
+      "expected": [
+        [
+          0,
+          0
+        ],
+        [
+          3,
+          0
+        ],
+        [
+          1,
+          2
+        ]
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            7
+          ]
+        ]
+      ],
+      "expected": [
+        [
+          7
+        ]
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            1,
+            1
+          ],
+          [
+            2
+          ],
+          [
+            0,
+            0,
+            0
+          ]
+        ]
+      ],
+      "expected": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          2
+        ]
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            1000000,
+            1000000
+          ],
+          [
+            -1000000,
+            -1000000
+          ],
+          [
+            5,
+            -5
+          ]
+        ]
+      ],
+      "expected": [
+        [
+          -1000000,
+          -1000000
+        ],
+        [
+          5,
+          -5
+        ],
+        [
+          1000000,
+          1000000
+        ]
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(r * c + r log r)",
+  "reference_space_complexity": "O(r)",
+  "optimal_approach": "Compute each row's sum once, then sort the rows with a stable sort keyed by that sum (Python's sorted, Java's Arrays.sort on objects and C++'s std::stable_sort are stable). Precomputing the sums avoids re-summing a row on every comparison.",
+  "common_mistakes": [
+    "Sorting the values inside each row instead of reordering the rows",
+    "Using an unstable sort, which can swap rows with equal sums",
+    "Recomputing row sums inside the comparator, adding an O(c) factor to every comparison",
+    "Sorting in descending order"
+  ],
+  "source": {
+    "id": "google_mbpp",
+    "url": "https://huggingface.co/datasets/google-research-datasets/mbpp",
+    "attribution": "Adapted from Google Research MBPP Sanitized (CC-BY-4.0, https://huggingface.co/datasets/google-research-datasets/mbpp).",
+    "original_id": "mbpp_12_sort_matrix",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  "version": "2.1.0",
+  "skills": [
+    "Algorithms"
+  ],
+  "exercise_type": "practical",
+  "content_type": "external",
+  "collected_on": "2026-12-01"
+}

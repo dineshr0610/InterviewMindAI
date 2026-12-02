@@ -1,0 +1,803 @@
+{
+  "id": "js_form_controller",
+  "title": "Controlled Form State With Validation Rules",
+  "kind": "function",
+  "statement": "Implement `createForm({ initialValues, rules })`, the state logic behind a controlled sign-up form (framework-agnostic; a UI would call it from input handlers).\n\n`rules` maps a field to an ordered list of rule objects; a field's error is the message of its **first failing rule**:\n| rule | fails when | default message |\n|---|---|---|\n| `{ required: true }` | value is `\"\"`, `null` or `undefined` (strings are trimmed first) | `<field> is required` |\n| `{ minLength: n }` / `{ maxLength: n }` | string length `< n` / `> n` | `<field> must be at least <n> characters` / `<field> must be at most <n> characters` |\n| `{ pattern: \"<regex source>\" }` | `new RegExp(source)` does not match | `<field> is invalid` |\n| `{ matches: \"<other field>\" }` | value differs from the other field's current value | `<field> must match <other field>` |\n| `{ min: n }` / `{ max: n }` | `Number(value)` is NaN (message `<field> must be a number`), or `< n` / `> n` | `<field> must be >= <n>` / `<field> must be <= <n>` |\nA rule may carry its own `message`. All rules except `required` are skipped when the value is empty.\n\nAPI:\n- `getValues()` (a copy), `setValue(field, value)`, `blur(field)` (marks the field touched).\n- `getErrors()` returns the **visible** errors as an object `{ field: message }` in rules order: a field's validation error is visible once the field is touched or after any submit attempt; a server error (see submit) for a field is always visible and takes precedence until that field's value is changed.\n- `isValid()` (no validation errors at all, visible or not), `isDirty()` (some value differs (`!==`) from the initial value), `isSubmitting()`.\n- `async submit(onSubmit)`: marks the form as submitted. If invalid, resolves `{ ok: false, errors: <all validation errors> }` without calling `onSubmit`. Otherwise sets submitting, awaits `onSubmit(valuesCopy)`, clears submitting and resolves `{ ok: true, result }`. If `onSubmit` rejects with an error that has a `fieldErrors` object, store those as server errors and resolve `{ ok: false, errors: fieldErrors }`; other rejections propagate (submitting is cleared in every case).\n- `reset(nextInitial?)`: restore the initial values (or replace them with `nextInitial`) and clear touched, submitted and server errors.\n- `subscribe(listener)` returns an unsubscribe function; listeners are called (with no arguments) after every **change** of state: a value that actually changed, a field becoming touched, submit start/end, reset.\n\nThe hidden driver runs operation scripts on a sign-up form and reports values, visible errors, flags and notification counts. Its `onSubmit` rejects with `fieldErrors: { email: \"email already registered\" }` for `taken@example.com`.",
+  "description": null,
+  "input_format": "rules: object of rule lists; initial: object of initial values; ops: list of operations (`set <field> <value...>`, `blur <field>`, `errors`, `valid`, `dirty`, `values`, `submit`, `reset`, `reset_to <json>`, `notes`)",
+  "output_format": "list of observation strings",
+  "constraints": "at most 20 fields; 1 <= len(ops) <= 500",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 45,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "state_management",
+  "topics": [
+    "state_management",
+    "ui_logic",
+    "input_validation"
+  ],
+  "signature": {
+    "function": "drive_form",
+    "params": [
+      {
+        "name": "rules",
+        "type": "json"
+      },
+      {
+        "name": "initial",
+        "type": "json"
+      },
+      {
+        "name": "ops",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "javascript",
+    "typescript"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        {
+          "email": [
+            {
+              "required": true
+            },
+            {
+              "pattern": "^[^@\\s]+@[^@\\s]+\\.[a-z]{2,}$",
+              "message": "enter a valid email"
+            }
+          ],
+          "password": [
+            {
+              "required": true
+            },
+            {
+              "minLength": 8
+            }
+          ],
+          "confirm": [
+            {
+              "required": true,
+              "message": "please repeat the password"
+            },
+            {
+              "matches": "password"
+            }
+          ],
+          "age": [
+            {
+              "min": 18
+            },
+            {
+              "max": 120
+            }
+          ],
+          "nickname": [
+            {
+              "maxLength": 12
+            }
+          ]
+        },
+        {
+          "email": "",
+          "password": "",
+          "confirm": "",
+          "age": "",
+          "nickname": ""
+        },
+        [
+          "errors",
+          "blur email",
+          "errors",
+          "set email ann@",
+          "errors",
+          "set email ann@example.com",
+          "errors",
+          "dirty",
+          "valid"
+        ]
+      ],
+      "expected": [
+        "errors {}",
+        "blur email",
+        "errors {\"email\":\"email is required\"}",
+        "set email",
+        "errors {\"email\":\"enter a valid email\"}",
+        "set email",
+        "errors {}",
+        "dirty true",
+        "valid false"
+      ],
+      "explanation": "Errors appear only after the field is touched; the custom pattern message replaces the default; the form is still invalid because other required fields are empty."
+    },
+    {
+      "args": [
+        {
+          "email": [
+            {
+              "required": true
+            },
+            {
+              "pattern": "^[^@\\s]+@[^@\\s]+\\.[a-z]{2,}$",
+              "message": "enter a valid email"
+            }
+          ],
+          "password": [
+            {
+              "required": true
+            },
+            {
+              "minLength": 8
+            }
+          ],
+          "confirm": [
+            {
+              "required": true,
+              "message": "please repeat the password"
+            },
+            {
+              "matches": "password"
+            }
+          ],
+          "age": [
+            {
+              "min": 18
+            },
+            {
+              "max": 120
+            }
+          ],
+          "nickname": [
+            {
+              "maxLength": 12
+            }
+          ]
+        },
+        {
+          "email": "",
+          "password": "",
+          "confirm": "",
+          "age": "",
+          "nickname": ""
+        },
+        [
+          "submit",
+          "errors",
+          "set email ann@example.com",
+          "set password secret12",
+          "set confirm secret12",
+          "submit",
+          "notes"
+        ]
+      ],
+      "expected": [
+        "submit {\"ok\":false,\"errors\":{\"email\":\"email is required\",\"password\":\"password is required\",\"confirm\":\"please repeat the password\"}} submittingDuring=false after=false",
+        "errors {\"email\":\"email is required\",\"password\":\"password is required\",\"confirm\":\"please repeat the password\"}",
+        "set email",
+        "set password",
+        "set confirm",
+        "submit {\"ok\":true,\"result\":\"saved ann@example.com\"} submittingDuring=true after=false",
+        "notifications 6"
+      ],
+      "explanation": "The first submit is rejected and makes every error visible; after filling the fields the second submit succeeds."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        {
+          "email": [
+            {
+              "required": true
+            },
+            {
+              "pattern": "^[^@\\s]+@[^@\\s]+\\.[a-z]{2,}$",
+              "message": "enter a valid email"
+            }
+          ],
+          "password": [
+            {
+              "required": true
+            },
+            {
+              "minLength": 8
+            }
+          ],
+          "confirm": [
+            {
+              "required": true,
+              "message": "please repeat the password"
+            },
+            {
+              "matches": "password"
+            }
+          ],
+          "age": [
+            {
+              "min": 18
+            },
+            {
+              "max": 120
+            }
+          ],
+          "nickname": [
+            {
+              "maxLength": 12
+            }
+          ]
+        },
+        {
+          "email": "",
+          "password": "",
+          "confirm": "",
+          "age": "",
+          "nickname": ""
+        },
+        [
+          "valid",
+          "dirty",
+          "values",
+          "notes"
+        ]
+      ],
+      "expected": [
+        "valid false",
+        "dirty false",
+        "values {\"email\":\"\",\"password\":\"\",\"confirm\":\"\",\"age\":\"\",\"nickname\":\"\"}",
+        "notifications 0"
+      ]
+    },
+    {
+      "args": [
+        {
+          "email": [
+            {
+              "required": true
+            },
+            {
+              "pattern": "^[^@\\s]+@[^@\\s]+\\.[a-z]{2,}$",
+              "message": "enter a valid email"
+            }
+          ],
+          "password": [
+            {
+              "required": true
+            },
+            {
+              "minLength": 8
+            }
+          ],
+          "confirm": [
+            {
+              "required": true,
+              "message": "please repeat the password"
+            },
+            {
+              "matches": "password"
+            }
+          ],
+          "age": [
+            {
+              "min": 18
+            },
+            {
+              "max": 120
+            }
+          ],
+          "nickname": [
+            {
+              "maxLength": 12
+            }
+          ]
+        },
+        {
+          "email": "",
+          "password": "",
+          "confirm": "",
+          "age": "",
+          "nickname": ""
+        },
+        [
+          "set password short",
+          "blur password",
+          "set confirm shorter",
+          "blur confirm",
+          "errors",
+          "set password shorter1",
+          "errors",
+          "set confirm shorter1",
+          "errors"
+        ]
+      ],
+      "expected": [
+        "set password",
+        "blur password",
+        "set confirm",
+        "blur confirm",
+        "errors {\"password\":\"password must be at least 8 characters\",\"confirm\":\"confirm must match password\"}",
+        "set password",
+        "errors {\"confirm\":\"confirm must match password\"}",
+        "set confirm",
+        "errors {}"
+      ]
+    },
+    {
+      "args": [
+        {
+          "email": [
+            {
+              "required": true
+            },
+            {
+              "pattern": "^[^@\\s]+@[^@\\s]+\\.[a-z]{2,}$",
+              "message": "enter a valid email"
+            }
+          ],
+          "password": [
+            {
+              "required": true
+            },
+            {
+              "minLength": 8
+            }
+          ],
+          "confirm": [
+            {
+              "required": true,
+              "message": "please repeat the password"
+            },
+            {
+              "matches": "password"
+            }
+          ],
+          "age": [
+            {
+              "min": 18
+            },
+            {
+              "max": 120
+            }
+          ],
+          "nickname": [
+            {
+              "maxLength": 12
+            }
+          ]
+        },
+        {
+          "email": "",
+          "password": "",
+          "confirm": "",
+          "age": "",
+          "nickname": ""
+        },
+        [
+          "set age 17",
+          "blur age",
+          "errors",
+          "set age abc",
+          "errors",
+          "set age 121",
+          "errors",
+          "set age 18",
+          "errors",
+          "set age ",
+          "errors"
+        ]
+      ],
+      "expected": [
+        "set age",
+        "blur age",
+        "errors {\"age\":\"age must be >= 18\"}",
+        "set age",
+        "errors {\"age\":\"age must be a number\"}",
+        "set age",
+        "errors {\"age\":\"age must be <= 120\"}",
+        "set age",
+        "errors {}",
+        "set age",
+        "errors {}"
+      ]
+    },
+    {
+      "args": [
+        {
+          "email": [
+            {
+              "required": true
+            },
+            {
+              "pattern": "^[^@\\s]+@[^@\\s]+\\.[a-z]{2,}$",
+              "message": "enter a valid email"
+            }
+          ],
+          "password": [
+            {
+              "required": true
+            },
+            {
+              "minLength": 8
+            }
+          ],
+          "confirm": [
+            {
+              "required": true,
+              "message": "please repeat the password"
+            },
+            {
+              "matches": "password"
+            }
+          ],
+          "age": [
+            {
+              "min": 18
+            },
+            {
+              "max": 120
+            }
+          ],
+          "nickname": [
+            {
+              "maxLength": 12
+            }
+          ]
+        },
+        {
+          "email": "",
+          "password": "",
+          "confirm": "",
+          "age": "",
+          "nickname": ""
+        },
+        [
+          "set email taken@example.com",
+          "set password password1",
+          "set confirm password1",
+          "submit",
+          "errors",
+          "valid",
+          "set email new@example.com",
+          "errors",
+          "submit"
+        ]
+      ],
+      "expected": [
+        "set email",
+        "set password",
+        "set confirm",
+        "submit {\"ok\":false,\"errors\":{\"email\":\"email already registered\"}} submittingDuring=true after=false",
+        "errors {\"email\":\"email already registered\"}",
+        "valid true",
+        "set email",
+        "errors {}",
+        "submit {\"ok\":true,\"result\":\"saved new@example.com\"} submittingDuring=true after=false"
+      ]
+    },
+    {
+      "args": [
+        {
+          "email": [
+            {
+              "required": true
+            },
+            {
+              "pattern": "^[^@\\s]+@[^@\\s]+\\.[a-z]{2,}$",
+              "message": "enter a valid email"
+            }
+          ],
+          "password": [
+            {
+              "required": true
+            },
+            {
+              "minLength": 8
+            }
+          ],
+          "confirm": [
+            {
+              "required": true,
+              "message": "please repeat the password"
+            },
+            {
+              "matches": "password"
+            }
+          ],
+          "age": [
+            {
+              "min": 18
+            },
+            {
+              "max": 120
+            }
+          ],
+          "nickname": [
+            {
+              "maxLength": 12
+            }
+          ]
+        },
+        {
+          "email": "",
+          "password": "",
+          "confirm": "",
+          "age": "",
+          "nickname": ""
+        },
+        [
+          "set email a@b.co",
+          "dirty",
+          "set email ",
+          "dirty",
+          "blur email",
+          "blur email",
+          "set email ",
+          "notes"
+        ]
+      ],
+      "expected": [
+        "set email",
+        "dirty true",
+        "set email",
+        "dirty false",
+        "blur email",
+        "blur email",
+        "set email",
+        "notifications 3"
+      ]
+    },
+    {
+      "args": [
+        {
+          "email": [
+            {
+              "required": true
+            },
+            {
+              "pattern": "^[^@\\s]+@[^@\\s]+\\.[a-z]{2,}$",
+              "message": "enter a valid email"
+            }
+          ],
+          "password": [
+            {
+              "required": true
+            },
+            {
+              "minLength": 8
+            }
+          ],
+          "confirm": [
+            {
+              "required": true,
+              "message": "please repeat the password"
+            },
+            {
+              "matches": "password"
+            }
+          ],
+          "age": [
+            {
+              "min": 18
+            },
+            {
+              "max": 120
+            }
+          ],
+          "nickname": [
+            {
+              "maxLength": 12
+            }
+          ]
+        },
+        {
+          "email": "",
+          "password": "",
+          "confirm": "",
+          "age": "",
+          "nickname": ""
+        },
+        [
+          "submit",
+          "reset",
+          "errors",
+          "notes",
+          "reset_to {\"email\":\"x@y.zz\",\"password\":\"12345678\",\"confirm\":\"12345678\",\"age\":\"30\",\"nickname\":\"\"}",
+          "valid",
+          "dirty",
+          "values",
+          "submit"
+        ]
+      ],
+      "expected": [
+        "submit {\"ok\":false,\"errors\":{\"email\":\"email is required\",\"password\":\"password is required\",\"confirm\":\"please repeat the password\"}} submittingDuring=false after=false",
+        "reset",
+        "errors {}",
+        "notifications 2",
+        "reset_to",
+        "valid true",
+        "dirty false",
+        "values {\"email\":\"x@y.zz\",\"password\":\"12345678\",\"confirm\":\"12345678\",\"age\":\"30\",\"nickname\":\"\"}",
+        "submit {\"ok\":true,\"result\":\"saved x@y.zz\"} submittingDuring=true after=false"
+      ]
+    },
+    {
+      "args": [
+        {
+          "email": [
+            {
+              "required": true
+            },
+            {
+              "pattern": "^[^@\\s]+@[^@\\s]+\\.[a-z]{2,}$",
+              "message": "enter a valid email"
+            }
+          ],
+          "password": [
+            {
+              "required": true
+            },
+            {
+              "minLength": 8
+            }
+          ],
+          "confirm": [
+            {
+              "required": true,
+              "message": "please repeat the password"
+            },
+            {
+              "matches": "password"
+            }
+          ],
+          "age": [
+            {
+              "min": 18
+            },
+            {
+              "max": 120
+            }
+          ],
+          "nickname": [
+            {
+              "maxLength": 12
+            }
+          ]
+        },
+        {
+          "email": "",
+          "password": "",
+          "confirm": "",
+          "age": "",
+          "nickname": ""
+        },
+        [
+          "set nickname a-very-long-nickname",
+          "blur nickname",
+          "errors",
+          "set confirm    ",
+          "blur confirm",
+          "errors"
+        ]
+      ],
+      "expected": [
+        "set nickname",
+        "blur nickname",
+        "errors {\"nickname\":\"nickname must be at most 12 characters\"}",
+        "set confirm",
+        "blur confirm",
+        "errors {\"confirm\":\"please repeat the password\",\"nickname\":\"nickname must be at most 12 characters\"}"
+      ]
+    },
+    {
+      "args": [
+        {
+          "code": [
+            {
+              "required": true
+            },
+            {
+              "pattern": "^[A-Z]{3}-\\d{2}$"
+            }
+          ]
+        },
+        {
+          "code": "ABC-12"
+        },
+        [
+          "valid",
+          "submit",
+          "set code abc-12",
+          "submit",
+          "errors"
+        ]
+      ],
+      "expected": [
+        "valid true",
+        "submit {\"ok\":true,\"result\":\"saved ABC-12\"} submittingDuring=true after=false",
+        "set code",
+        "submit {\"ok\":false,\"errors\":{\"code\":\"code is invalid\"}} submittingDuring=false after=false",
+        "errors {\"code\":\"code is invalid\"}"
+      ]
+    },
+    {
+      "args": [
+        {
+          "x": [
+            {
+              "min": 0,
+              "message": "no negatives"
+            }
+          ]
+        },
+        {
+          "x": "5"
+        },
+        [
+          "set x -1",
+          "errors",
+          "blur x",
+          "errors",
+          "set x 0",
+          "valid",
+          "dirty",
+          "set x 5",
+          "dirty"
+        ]
+      ],
+      "expected": [
+        "set x",
+        "errors {}",
+        "blur x",
+        "errors {\"x\":\"no negatives\"}",
+        "set x",
+        "valid true",
+        "dirty true",
+        "set x",
+        "dirty false"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(f * r) per validation for f fields and r rules",
+  "reference_space_complexity": "O(f)",
+  "optimal_approach": "Store values, initial values, a touched set, a submitted flag, a submitting flag and server errors in the closure. Compute validation errors on demand with a pure validate(values) that loops over the rules in order and returns the first message per field. getErrors overlays server errors on the validation errors filtered by visibility. Every mutator compares old and new state and only then notifies a snapshot of the listeners. submit uses try/finally to clear submitting.",
+  "common_mistakes": [
+    "Showing errors for untouched fields before the first submit attempt.",
+    "Running minLength/pattern on empty optional fields.",
+    "Not re-checking a `matches` rule when the other field changes (validating only on change of the field itself).",
+    "Keeping a server error after the user edited that field.",
+    "Leaving isSubmitting true after onSubmit rejects.",
+    "Notifying listeners when nothing changed."
+  ],
+  "hints": [
+    "Derive errors from values instead of storing them, then only visibility and server errors are state."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "js_form_controller"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "State Management"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "drivers": {
+    "javascript": "async function driveForm(rules, initial, ops) {\n  const form = createForm({ initialValues: initial, rules });\n  let notes = 0;\n  form.subscribe(() => notes++);\n  let extra = 0;\n  const unsub = form.subscribe(() => extra++);\n  unsub();\n  const out = [];\n  const onSubmit = async (values) => {\n    await new Promise((r) => setTimeout(r, 0));\n    if (values.email === \"taken@example.com\") {\n      const e = new Error(\"conflict\");\n      e.fieldErrors = { email: \"email already registered\" };\n      throw e;\n    }\n    return \"saved \" + (values.email || Object.values(values).join(\",\"));\n  };\n  for (const op of ops) {\n    const sp = op.split(\" \");\n    const cmd = sp[0];\n    if (cmd === \"set\") {\n      form.setValue(sp[1], sp.slice(2).join(\" \"));\n      out.push(\"set \" + sp[1]);\n    } else if (cmd === \"blur\") { form.blur(sp[1]); out.push(\"blur \" + sp[1]); }\n    else if (cmd === \"errors\") out.push(\"errors \" + JSON.stringify(form.getErrors()));\n    else if (cmd === \"valid\") out.push(\"valid \" + form.isValid());\n    else if (cmd === \"dirty\") out.push(\"dirty \" + form.isDirty());\n    else if (cmd === \"values\") out.push(\"values \" + JSON.stringify(form.getValues()));\n    else if (cmd === \"notes\") out.push(\"notifications \" + notes + (extra ? \" (unsubscribed listener called \" + extra + \")\" : \"\"));\n    else if (cmd === \"reset\") { form.reset(); out.push(\"reset\"); }\n    else if (cmd === \"reset_to\") { form.reset(JSON.parse(op.slice(9))); out.push(\"reset_to\"); }\n    else if (cmd === \"submit\") {\n      const p = form.submit(onSubmit);\n      const during = form.isSubmitting();\n      try {\n        const r = await p;\n        out.push(\"submit \" + JSON.stringify(r) + \" submittingDuring=\" + during + \" after=\" + form.isSubmitting());\n      } catch (e) {\n        out.push(\"submit threw \" + e.message + \" after=\" + form.isSubmitting());\n      }\n    }\n  }\n  return out;\n}\n",
+    "typescript": "async function driveForm(rules, initial, ops) {\n  const form = createForm({ initialValues: initial, rules });\n  let notes = 0;\n  form.subscribe(() => notes++);\n  let extra = 0;\n  const unsub = form.subscribe(() => extra++);\n  unsub();\n  const out = [];\n  const onSubmit = async (values) => {\n    await new Promise((r) => setTimeout(r, 0));\n    if (values.email === \"taken@example.com\") {\n      const e = new Error(\"conflict\");\n      e.fieldErrors = { email: \"email already registered\" };\n      throw e;\n    }\n    return \"saved \" + (values.email || Object.values(values).join(\",\"));\n  };\n  for (const op of ops) {\n    const sp = op.split(\" \");\n    const cmd = sp[0];\n    if (cmd === \"set\") {\n      form.setValue(sp[1], sp.slice(2).join(\" \"));\n      out.push(\"set \" + sp[1]);\n    } else if (cmd === \"blur\") { form.blur(sp[1]); out.push(\"blur \" + sp[1]); }\n    else if (cmd === \"errors\") out.push(\"errors \" + JSON.stringify(form.getErrors()));\n    else if (cmd === \"valid\") out.push(\"valid \" + form.isValid());\n    else if (cmd === \"dirty\") out.push(\"dirty \" + form.isDirty());\n    else if (cmd === \"values\") out.push(\"values \" + JSON.stringify(form.getValues()));\n    else if (cmd === \"notes\") out.push(\"notifications \" + notes + (extra ? \" (unsubscribed listener called \" + extra + \")\" : \"\"));\n    else if (cmd === \"reset\") { form.reset(); out.push(\"reset\"); }\n    else if (cmd === \"reset_to\") { form.reset(JSON.parse(op.slice(9))); out.push(\"reset_to\"); }\n    else if (cmd === \"submit\") {\n      const p = form.submit(onSubmit);\n      const during = form.isSubmitting();\n      try {\n        const r = await p;\n        out.push(\"submit \" + JSON.stringify(r) + \" submittingDuring=\" + during + \" after=\" + form.isSubmitting());\n      } catch (e) {\n        out.push(\"submit threw \" + e.message + \" after=\" + form.isSubmitting());\n      }\n    }\n  }\n  return out;\n}\n"
+  },
+  "starter_overrides": {
+    "javascript": "/**\n * @param {{initialValues: Record<string, any>, rules: Record<string, Array<object>>}} config\n */\nfunction createForm({ initialValues, rules }) {\n  let values = { ...initialValues };\n  return {\n    getValues: () => ({ ...values }),\n    setValue(field, value) { values[field] = value; },\n    blur(field) {},\n    getErrors() { return {}; },\n    isValid() { return true; },\n    isDirty() { return false; },\n    isSubmitting() { return false; },\n    async submit(onSubmit) { return { ok: true, result: await onSubmit({ ...values }) }; },\n    reset(nextInitial) {},\n    subscribe(listener) { return () => {}; },\n  };\n}\n",
+    "typescript": "type Rule = {\n  required?: boolean; minLength?: number; maxLength?: number; pattern?: string;\n  matches?: string; min?: number; max?: number; message?: string;\n};\ntype Values = Record<string, any>;\ntype SubmitResult = { ok: true; result: unknown } | { ok: false; errors: Record<string, string> };\n\nfunction createForm({ initialValues, rules }: { initialValues: Values; rules: Record<string, Rule[]> }) {\n  let values: Values = { ...initialValues };\n  return {\n    getValues: (): Values => ({ ...values }),\n    setValue(field: string, value: unknown): void { values[field] = value; },\n    blur(field: string): void {},\n    getErrors(): Record<string, string> { return {}; },\n    isValid(): boolean { return true; },\n    isDirty(): boolean { return false; },\n    isSubmitting(): boolean { return false; },\n    async submit(onSubmit: (values: Values) => Promise<unknown>): Promise<SubmitResult> {\n      return { ok: true, result: await onSubmit({ ...values }) };\n    },\n    reset(nextInitial?: Values): void {},\n    subscribe(listener: () => void): () => void { return () => {}; },\n  };\n}\n"
+  }
+}

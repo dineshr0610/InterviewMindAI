@@ -1,0 +1,233 @@
+{
+  "id": "sql_org_chart_paths",
+  "title": "Org Chart Reporting Chains",
+  "kind": "sql",
+  "statement": "Render the company org chart. A *root* is an employee whose `manager_id` is `NULL` (there may be several roots). For every employee reachable from a root by following manager -> report links, return:\n\n- `employee_id`, `full_name`\n- `depth`: 0 for a root, 1 for a root's direct reports, and so on\n- `chain`: the names from the root down to the employee, joined with `' > '` (for a root it is just the root's name)\n\nEmployees whose `manager_id` points to a non-existent employee are not reachable and must not appear. The data contains no cycles. Return the columns in that order; row order does not matter.",
+  "description": null,
+  "input_format": "Table `employees(employee_id, full_name, manager_id)`.",
+  "output_format": "Columns: employee_id, full_name, depth, chain. Any row order.",
+  "constraints": "At most 1000 employees; hierarchy depth at most 20; no cycles.",
+  "difficulty": "hard",
+  "interview_level": "advanced",
+  "estimated_minutes": 25,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "sql_subqueries",
+  "topics": [
+    "sql_subqueries",
+    "sql_joins",
+    "recursion"
+  ],
+  "sql": {
+    "schema": "CREATE TABLE employees (\n  employee_id INTEGER PRIMARY KEY,\n  full_name TEXT NOT NULL,\n  manager_id INTEGER          -- NULL for a root of the org chart\n);"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "sql_rows",
+    "order_matters": false
+  },
+  "examples": [
+    {
+      "data": "INSERT INTO employees (employee_id, full_name, manager_id) VALUES\n  (1, 'Ines', NULL),\n  (2, 'Jai', 1),\n  (3, 'Kofi', 2),\n  (4, 'Lena', 1);",
+      "expected": {
+        "columns": [
+          "employee_id",
+          "full_name",
+          "depth",
+          "chain"
+        ],
+        "rows": [
+          [
+            1,
+            "Ines",
+            0,
+            "Ines"
+          ],
+          [
+            2,
+            "Jai",
+            1,
+            "Ines > Jai"
+          ],
+          [
+            4,
+            "Lena",
+            1,
+            "Ines > Lena"
+          ],
+          [
+            3,
+            "Kofi",
+            2,
+            "Ines > Jai > Kofi"
+          ]
+        ]
+      },
+      "explanation": "Ines is the root (depth 0). Jai and Lena report to Ines (depth 1, chains 'Ines > Jai' and 'Ines > Lena'). Kofi reports to Jai: depth 2, chain 'Ines > Jai > Kofi'."
+    }
+  ],
+  "tests": [
+    {
+      "data": "INSERT INTO employees (employee_id, full_name, manager_id) VALUES\n  (1, 'Root A', NULL),\n  (2, 'Root B', NULL),\n  (3, 'A1', 1),\n  (4, 'B1', 2),\n  (5, 'B1a', 4);",
+      "expected": {
+        "columns": [
+          "employee_id",
+          "full_name",
+          "depth",
+          "chain"
+        ],
+        "rows": [
+          [
+            1,
+            "Root A",
+            0,
+            "Root A"
+          ],
+          [
+            2,
+            "Root B",
+            0,
+            "Root B"
+          ],
+          [
+            3,
+            "A1",
+            1,
+            "Root A > A1"
+          ],
+          [
+            4,
+            "B1",
+            1,
+            "Root B > B1"
+          ],
+          [
+            5,
+            "B1a",
+            2,
+            "Root B > B1 > B1a"
+          ]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO employees (employee_id, full_name, manager_id) VALUES\n  (1, 'Boss', NULL),\n  (2, 'Ghost Report', 99),\n  (3, 'Under Ghost', 2),\n  (4, 'Direct', 1);",
+      "expected": {
+        "columns": [
+          "employee_id",
+          "full_name",
+          "depth",
+          "chain"
+        ],
+        "rows": [
+          [
+            1,
+            "Boss",
+            0,
+            "Boss"
+          ],
+          [
+            4,
+            "Direct",
+            1,
+            "Boss > Direct"
+          ]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO employees (employee_id, full_name, manager_id) VALUES\n  (1, 'Only', NULL);",
+      "expected": {
+        "columns": [
+          "employee_id",
+          "full_name",
+          "depth",
+          "chain"
+        ],
+        "rows": [
+          [
+            1,
+            "Only",
+            0,
+            "Only"
+          ]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO employees (employee_id, full_name, manager_id) VALUES\n  (10, 'L0', NULL),\n  (11, 'L1', 10),\n  (12, 'L2', 11),\n  (13, 'L3', 12),\n  (14, 'L4', 13),\n  (15, 'L1b', 10);",
+      "expected": {
+        "columns": [
+          "employee_id",
+          "full_name",
+          "depth",
+          "chain"
+        ],
+        "rows": [
+          [
+            10,
+            "L0",
+            0,
+            "L0"
+          ],
+          [
+            11,
+            "L1",
+            1,
+            "L0 > L1"
+          ],
+          [
+            15,
+            "L1b",
+            1,
+            "L0 > L1b"
+          ],
+          [
+            12,
+            "L2",
+            2,
+            "L0 > L1 > L2"
+          ],
+          [
+            13,
+            "L3",
+            3,
+            "L0 > L1 > L2 > L3"
+          ],
+          [
+            14,
+            "L4",
+            4,
+            "L0 > L1 > L2 > L3 > L4"
+          ]
+        ]
+      }
+    }
+  ],
+  "reference_time_complexity": "O(n) rows produced, each join step indexed on manager_id",
+  "reference_space_complexity": "O(n * depth) for the chain strings",
+  "optimal_approach": "Use WITH RECURSIVE. The anchor member selects roots (manager_id IS NULL) with depth 0 and chain = full_name. The recursive member joins employees to the CTE on e.manager_id = t.employee_id, adding 1 to depth and appending ' > ' || e.full_name to the chain. Because recursion starts only from roots, employees with a dangling manager_id are never reached.",
+  "common_mistakes": [
+    "Joining in the wrong direction (t.manager_id = e.employee_id), which walks up instead of down.",
+    "Starting the recursion from every employee, producing duplicate rows and partial chains.",
+    "Using UNION instead of UNION ALL needlessly (it hides bugs and costs a sort; there are no cycles here).",
+    "Treating employees with a dangling manager_id as roots."
+  ],
+  "hints": [
+    "A recursive CTE has an anchor SELECT and a recursive SELECT combined with UNION ALL.",
+    "Carry the chain string along as a column of the CTE."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "sql_org_chart_paths"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "SQL"
+  ],
+  "exercise_type": "sql",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

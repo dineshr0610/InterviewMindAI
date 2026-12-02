@@ -1,0 +1,218 @@
+{
+  "id": "db_sql_bill_of_materials",
+  "title": "Bill of Materials Explosion",
+  "kind": "sql",
+  "statement": "Manufacturing planning must know how many raw parts to purchase for the open build orders. Write one query (SQLite dialect).\n\n`bom` lists, for each assembly (`parent_id`), the parts it is made of (`child_id`) and how many units of the child one unit of the parent needs (`qty`). Children can themselves be assemblies, nested to any depth, and the same sub-assembly may be used by several parents. Parts with `is_raw = 1` are purchased and have no children.\n\nFor all rows of `build_orders` together (each asks for `units` of `part_id`; a part may be ordered more than once), return every raw part that is needed:\n\n- `part_id`\n- `name`\n- `total_units`: total number of units required\n\nSort by `part_id` ascending. Assemblies are not listed; a raw part ordered directly counts as needed. An assembly without any `bom` rows needs nothing.",
+  "description": null,
+  "input_format": "Tables `parts(part_id, name, is_raw)`, `bom(parent_id, child_id, qty)`, `build_orders(part_id, units)`.",
+  "output_format": "Columns: part_id, name, total_units, sorted by part_id.",
+  "constraints": "At most 2000 parts and 10000 bom rows; the bom graph has no cycles; depth <= 12; total_units < 2^62.",
+  "difficulty": "hard",
+  "interview_level": "advanced",
+  "estimated_minutes": 30,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "sql_subqueries",
+  "topics": [
+    "sql_subqueries",
+    "sql_aggregation",
+    "database_design"
+  ],
+  "sql": {
+    "schema": "CREATE TABLE parts (\n  part_id TEXT PRIMARY KEY,\n  name TEXT NOT NULL,\n  is_raw INTEGER NOT NULL       -- 1 = purchased raw material, 0 = assembly built from other parts\n);\nCREATE TABLE bom (\n  parent_id TEXT NOT NULL REFERENCES parts(part_id),\n  child_id TEXT NOT NULL REFERENCES parts(part_id),\n  qty INTEGER NOT NULL,         -- units of child needed for ONE unit of parent\n  PRIMARY KEY (parent_id, child_id)\n);\nCREATE TABLE build_orders (\n  part_id TEXT NOT NULL REFERENCES parts(part_id),\n  units INTEGER NOT NULL\n);"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "sql_rows",
+    "order_matters": true
+  },
+  "examples": [
+    {
+      "data": "INSERT INTO parts (part_id, name, is_raw) VALUES\n  ('BIKE', 'City bike', 0),\n  ('WHEEL', 'Wheel assembly', 0),\n  ('FRAME', 'Frame', 0),\n  ('RIM', 'Rim', 1),\n  ('SPOKE', 'Spoke', 1),\n  ('TUBE', 'Steel tube', 1),\n  ('BOLT', 'M6 bolt', 1),\n  ('SEAT', 'Saddle', 1);\nINSERT INTO bom (parent_id, child_id, qty) VALUES\n  ('BIKE', 'WHEEL', 2),\n  ('BIKE', 'FRAME', 1),\n  ('BIKE', 'SEAT', 1),\n  ('BIKE', 'BOLT', 4),\n  ('WHEEL', 'RIM', 1),\n  ('WHEEL', 'SPOKE', 32),\n  ('WHEEL', 'BOLT', 2),\n  ('FRAME', 'TUBE', 3),\n  ('FRAME', 'BOLT', 6);\nINSERT INTO build_orders (part_id, units) VALUES\n  ('BIKE', 10);",
+      "expected": {
+        "columns": [
+          "part_id",
+          "name",
+          "total_units"
+        ],
+        "rows": [
+          [
+            "BOLT",
+            "M6 bolt",
+            140
+          ],
+          [
+            "RIM",
+            "Rim",
+            20
+          ],
+          [
+            "SEAT",
+            "Saddle",
+            10
+          ],
+          [
+            "SPOKE",
+            "Spoke",
+            640
+          ],
+          [
+            "TUBE",
+            "Steel tube",
+            30
+          ]
+        ]
+      },
+      "explanation": "One bike needs 4 bolts directly, 2 wheels x 2 bolts and 1 frame x 6 bolts = 14 bolts, so 10 bikes need 140. Spokes: 10 x 2 x 32 = 640. Assemblies (BIKE, WHEEL, FRAME) are not listed."
+    },
+    {
+      "data": "INSERT INTO parts (part_id, name, is_raw) VALUES\n  ('BIKE', 'City bike', 0),\n  ('WHEEL', 'Wheel assembly', 0),\n  ('FRAME', 'Frame', 0),\n  ('RIM', 'Rim', 1),\n  ('SPOKE', 'Spoke', 1),\n  ('TUBE', 'Steel tube', 1),\n  ('BOLT', 'M6 bolt', 1),\n  ('SEAT', 'Saddle', 1);\nINSERT INTO bom (parent_id, child_id, qty) VALUES\n  ('BIKE', 'WHEEL', 2),\n  ('BIKE', 'FRAME', 1),\n  ('BIKE', 'SEAT', 1),\n  ('BIKE', 'BOLT', 4),\n  ('WHEEL', 'RIM', 1),\n  ('WHEEL', 'SPOKE', 32),\n  ('WHEEL', 'BOLT', 2),\n  ('FRAME', 'TUBE', 3),\n  ('FRAME', 'BOLT', 6);\nINSERT INTO build_orders (part_id, units) VALUES\n  ('WHEEL', 3),\n  ('FRAME', 1),\n  ('SEAT', 5);",
+      "expected": {
+        "columns": [
+          "part_id",
+          "name",
+          "total_units"
+        ],
+        "rows": [
+          [
+            "BOLT",
+            "M6 bolt",
+            12
+          ],
+          [
+            "RIM",
+            "Rim",
+            3
+          ],
+          [
+            "SEAT",
+            "Saddle",
+            5
+          ],
+          [
+            "SPOKE",
+            "Spoke",
+            96
+          ],
+          [
+            "TUBE",
+            "Steel tube",
+            3
+          ]
+        ]
+      },
+      "explanation": "Several build orders are summed: 3 wheels need 3 rims, 96 spokes and 6 bolts; the frame adds 3 tubes and 6 bolts (12 bolts in total). A raw part ordered directly (SEAT) is simply needed as-is."
+    }
+  ],
+  "tests": [
+    {
+      "data": "INSERT INTO parts (part_id, name, is_raw) VALUES\n  ('BIKE', 'City bike', 0),\n  ('WHEEL', 'Wheel assembly', 0),\n  ('FRAME', 'Frame', 0),\n  ('RIM', 'Rim', 1),\n  ('SPOKE', 'Spoke', 1),\n  ('TUBE', 'Steel tube', 1),\n  ('BOLT', 'M6 bolt', 1),\n  ('SEAT', 'Saddle', 1);\nINSERT INTO bom (parent_id, child_id, qty) VALUES\n  ('BIKE', 'WHEEL', 2),\n  ('BIKE', 'FRAME', 1),\n  ('BIKE', 'SEAT', 1),\n  ('BIKE', 'BOLT', 4),\n  ('WHEEL', 'RIM', 1),\n  ('WHEEL', 'SPOKE', 32),\n  ('WHEEL', 'BOLT', 2),\n  ('FRAME', 'TUBE', 3),\n  ('FRAME', 'BOLT', 6);",
+      "expected": {
+        "columns": [
+          "part_id",
+          "name",
+          "total_units"
+        ],
+        "rows": []
+      }
+    },
+    {
+      "data": "INSERT INTO parts (part_id, name, is_raw) VALUES\n  ('A', 'Top', 0),\n  ('B', 'Mid', 0),\n  ('C', 'Mid2', 0),\n  ('D', 'Shared sub', 0),\n  ('X', 'Screw', 1),\n  ('Y', 'Plate', 1);\nINSERT INTO bom (parent_id, child_id, qty) VALUES\n  ('A', 'B', 2),\n  ('A', 'C', 3),\n  ('B', 'D', 2),\n  ('C', 'D', 1),\n  ('D', 'X', 5),\n  ('D', 'Y', 1),\n  ('C', 'Y', 7);\nINSERT INTO build_orders (part_id, units) VALUES\n  ('A', 1);",
+      "expected": {
+        "columns": [
+          "part_id",
+          "name",
+          "total_units"
+        ],
+        "rows": [
+          [
+            "X",
+            "Screw",
+            35
+          ],
+          [
+            "Y",
+            "Plate",
+            28
+          ]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO parts (part_id, name, is_raw) VALUES\n  ('L1', 'Level 1', 0),\n  ('L2', 'Level 2', 0),\n  ('L3', 'Level 3', 0),\n  ('L4', 'Level 4', 0),\n  ('L5', 'Level 5', 0),\n  ('R', 'Resin', 1);\nINSERT INTO bom (parent_id, child_id, qty) VALUES\n  ('L1', 'L2', 3),\n  ('L2', 'L3', 3),\n  ('L3', 'L4', 3),\n  ('L4', 'L5', 3),\n  ('L5', 'R', 3);\nINSERT INTO build_orders (part_id, units) VALUES\n  ('L1', 2),\n  ('L3', 1);",
+      "expected": {
+        "columns": [
+          "part_id",
+          "name",
+          "total_units"
+        ],
+        "rows": [
+          [
+            "R",
+            "Resin",
+            513
+          ]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO parts (part_id, name, is_raw) VALUES\n  ('KIT', 'Starter kit', 0),\n  ('CABLE', 'Cable', 1),\n  ('PSU', 'Power supply', 1);\nINSERT INTO bom (parent_id, child_id, qty) VALUES\n  ('KIT', 'CABLE', 2),\n  ('KIT', 'PSU', 1);\nINSERT INTO build_orders (part_id, units) VALUES\n  ('CABLE', 7),\n  ('KIT', 2),\n  ('KIT', 1);",
+      "expected": {
+        "columns": [
+          "part_id",
+          "name",
+          "total_units"
+        ],
+        "rows": [
+          [
+            "CABLE",
+            "Cable",
+            13
+          ],
+          [
+            "PSU",
+            "Power supply",
+            3
+          ]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO parts (part_id, name, is_raw) VALUES\n  ('BOX', 'Empty box', 0),\n  ('GLUE', 'Glue', 1);\nINSERT INTO build_orders (part_id, units) VALUES\n  ('BOX', 4);",
+      "expected": {
+        "columns": [
+          "part_id",
+          "name",
+          "total_units"
+        ],
+        "rows": []
+      }
+    }
+  ],
+  "reference_time_complexity": "O(number of root-to-leaf paths)",
+  "reference_space_complexity": "O(number of paths)",
+  "optimal_approach": "A recursive CTE seeds one row per build order (part, units) and repeatedly joins `bom` on `parent_id`, multiplying the carried units by `qty`. Every path through a shared sub-assembly yields its own row, so a final GROUP BY over the raw parts (join `parts` and keep `is_raw = 1`) sums the requirements across all paths and orders.",
+  "common_mistakes": [
+    "Forgetting to multiply quantities down the levels (adding qty instead of multiplying).",
+    "Using UNION instead of UNION ALL, which merges identical (part, units) rows from different paths and under-counts.",
+    "Exploding a single product and ignoring that several build orders must be summed.",
+    "Listing assemblies as well as raw parts."
+  ],
+  "hints": [
+    "Carry the cumulative units in the recursive member.",
+    "Aggregate only after the recursion is done."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "db_sql_bill_of_materials"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "SQL"
+  ],
+  "exercise_type": "sql",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

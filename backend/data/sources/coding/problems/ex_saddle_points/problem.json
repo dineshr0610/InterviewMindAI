@@ -1,0 +1,294 @@
+{
+  "id": "ex_saddle_points",
+  "title": "Tree House Saddle Points",
+  "kind": "function",
+  "statement": "A grid of tree heights is given as a matrix. A good spot for a tree house is a tree that is **the tallest in its row**\n(greater than or equal to every other tree in the row) and **the shortest in its column** (less than or equal to every\nother tree in the column).\n\nReturn every such position as `[row, column]` using **1-based** indices. The order of the returned positions does not\nmatter. Return an empty list if there are none (including for an empty matrix).",
+  "input_format": "matrix: int[][] (rectangular; may be empty)",
+  "output_format": "int[][]: list of [row, column] pairs, 1-based, any order",
+  "constraints": "0 <= rows, columns <= 300; 0 <= height <= 10^9",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 15,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "matrices",
+  "topics": [
+    "matrices",
+    "arrays"
+  ],
+  "signature": {
+    "function": "saddle_points",
+    "params": [
+      {
+        "name": "matrix",
+        "type": "int[][]"
+      }
+    ],
+    "returns": "int[][]"
+  },
+  "comparison": {
+    "mode": "unordered"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          [
+            9,
+            8,
+            7
+          ],
+          [
+            5,
+            3,
+            2
+          ],
+          [
+            6,
+            6,
+            7
+          ]
+        ]
+      ],
+      "expected": [
+        [
+          2,
+          1
+        ]
+      ],
+      "explanation": "Can identify single saddle point."
+    },
+    {
+      "args": [
+        [
+          []
+        ]
+      ],
+      "expected": [],
+      "explanation": "Can identify that empty matrix has no saddle points."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          [
+            1,
+            2,
+            3
+          ],
+          [
+            3,
+            1,
+            2
+          ],
+          [
+            2,
+            3,
+            1
+          ]
+        ]
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        [
+          [
+            4,
+            5,
+            4
+          ],
+          [
+            3,
+            5,
+            5
+          ],
+          [
+            1,
+            5,
+            4
+          ]
+        ]
+      ],
+      "expected": [
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          2
+        ],
+        [
+          3,
+          2
+        ]
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            6,
+            7,
+            8
+          ],
+          [
+            5,
+            5,
+            5
+          ],
+          [
+            7,
+            5,
+            6
+          ]
+        ]
+      ],
+      "expected": [
+        [
+          2,
+          1
+        ],
+        [
+          2,
+          2
+        ],
+        [
+          2,
+          3
+        ]
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            8,
+            7,
+            9
+          ],
+          [
+            6,
+            7,
+            6
+          ],
+          [
+            3,
+            2,
+            5
+          ]
+        ]
+      ],
+      "expected": [
+        [
+          3,
+          3
+        ]
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            3,
+            1,
+            3
+          ],
+          [
+            3,
+            2,
+            4
+          ]
+        ]
+      ],
+      "expected": [
+        [
+          1,
+          3
+        ],
+        [
+          1,
+          1
+        ]
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            2
+          ],
+          [
+            1
+          ],
+          [
+            4
+          ],
+          [
+            1
+          ]
+        ]
+      ],
+      "expected": [
+        [
+          2,
+          1
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            2,
+            5,
+            3,
+            5
+          ]
+        ]
+      ],
+      "expected": [
+        [
+          1,
+          2
+        ],
+        [
+          1,
+          4
+        ]
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(R * C)",
+  "reference_space_complexity": "O(R + C)",
+  "optimal_approach": "Precompute the maximum of every row and the minimum of every column in one pass each, then a cell is a saddle point when it equals both its row maximum and its column minimum.",
+  "common_mistakes": [
+    "Using 0-based indices in the output",
+    "Using strict comparisons so ties are not reported",
+    "Re-scanning the whole row and column for every cell (O(R*C*(R+C)))",
+    "Crashing on an empty matrix ([] or [[]])"
+  ],
+  "hints": [
+    "Precompute row maxima and column minima."
+  ],
+  "source": {
+    "id": "exercism_problem_specifications",
+    "url": "https://github.com/exercism/problem-specifications/tree/58a752d5d7678acddf1e8b11009319eaec364520/exercises/saddle-points",
+    "attribution": "Adapted from exercism/problem-specifications (saddle-points), Copyright (c) Exercism, MIT License.",
+    "original_id": "problem-specifications/saddle-points@58a752d5d7678acddf1e8b11009319eaec364520",
+    "license_url": "https://github.com/exercism/problem-specifications/blob/58a752d5d7678acddf1e8b11009319eaec364520/LICENSE"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Algorithms"
+  ],
+  "exercise_type": "dsa",
+  "content_type": "external",
+  "collected_on": "2026-12-01"
+}

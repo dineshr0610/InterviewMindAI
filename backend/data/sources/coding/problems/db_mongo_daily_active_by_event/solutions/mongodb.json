@@ -1,0 +1,44 @@
+{
+  "collection": "events",
+  "aggregate": [
+    {
+      "$match": {
+        "ts": {
+          "$gte": 1767225600,
+          "$lt": 1767312000
+        },
+        "user_id": {
+          "$exists": true,
+          "$ne": null
+        }
+      }
+    },
+    {
+      "$group": {
+        "_id": "$type",
+        "events": {
+          "$sum": 1
+        },
+        "user_set": {
+          "$addToSet": "$user_id"
+        }
+      }
+    },
+    {
+      "$project": {
+        "_id": 0,
+        "type": "$_id",
+        "events": 1,
+        "users": {
+          "$size": "$user_set"
+        }
+      }
+    },
+    {
+      "$sort": {
+        "users": -1,
+        "type": 1
+      }
+    }
+  ]
+}

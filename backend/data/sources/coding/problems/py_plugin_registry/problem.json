@@ -1,0 +1,439 @@
+{
+  "id": "py_plugin_registry",
+  "title": "Self-Registering Exporter Plugins With __init_subclass__",
+  "kind": "function",
+  "statement": "A reporting tool loads export formats as plugins. Build a plugin registry with `__init_subclass__` (Factory + Registry):\n\n- Base class `Exporter`. A subclass declared as `class CsvExporter(Exporter, name=\"csv\")` registers itself under the\n  **lower-cased** name. A subclass declared **without** `name=` is an intermediate/abstract class and is not registered.\n  Registering a name that is already taken raises `ValueError` at class-definition time (the earlier class stays\n  registered).\n- `Exporter.available()` returns the sorted registered names. `Exporter.create(name, **options)` instantiates the class\n  registered under `name` (case-insensitive) or raises `KeyError` for unknown names.\n- Each exporter class declares a class attribute `defaults` (dict of option -> default value). `Exporter.__init__(self,\n  **options)` merges `defaults` with `options` into `self.options`; an option not present in `defaults` raises `TypeError`.\n- `export(rows)` takes a list of dicts and returns a string. Provide two built-in plugins:\n  - `\"csv\"`: options `delimiter=\",\"` and `header=True`. Columns are the keys of the first row in order; the header line\n    (if enabled) lists them; each row line lists the values (`str()`, missing keys as empty strings) joined by the\n    delimiter. Lines are joined with `\"\\n\"`. No rows → empty string.\n  - `\"jsonl\"`: option `sort_keys=True`; one `json.dumps(row, sort_keys=...)` per line joined with `\"\\n\"`.\n\nWhen the hidden checker's code is loaded it defines its own plugins: `class UpperExporter(Exporter, name=\"UPPER\")`,\nan unregistered intermediate `class _Base(Exporter)` with a registered child `name=\"tsv\"` (a csv variant), and attempts\n`class Clash(Exporter, name=\"CSV\")`. The checker then reports `available()` and the outputs of `create(...)` calls.\n",
+  "description": null,
+  "input_format": "calls: list of [name, options, rows] create/export requests",
+  "output_format": "object {\"available\": names, \"clash\": \"ValueError\" or \"registered\", \"results\": per call the exported string or \"KeyError\"/\"TypeError\"}",
+  "constraints": "0 <= len(rows) <= 100; values are strings or numbers; 1 <= len(calls) <= 20",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "oop",
+  "topics": [
+    "oop",
+    "python"
+  ],
+  "signature": {
+    "function": "run_plugins",
+    "params": [
+      {
+        "name": "calls",
+        "type": "json"
+      }
+    ],
+    "returns": "json"
+  },
+  "languages": [
+    "python"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          [
+            "csv",
+            {},
+            [
+              {
+                "name": "ada",
+                "lang": "py",
+                "score": 9
+              },
+              {
+                "name": "linus",
+                "score": 7.5,
+                "lang": "c"
+              }
+            ]
+          ],
+          [
+            "JSONL",
+            {
+              "sort_keys": false
+            },
+            [
+              {
+                "name": "ada",
+                "lang": "py",
+                "score": 9
+              }
+            ]
+          ],
+          [
+            "xml",
+            {},
+            [
+              {
+                "name": "ada",
+                "lang": "py",
+                "score": 9
+              },
+              {
+                "name": "linus",
+                "score": 7.5,
+                "lang": "c"
+              }
+            ]
+          ]
+        ]
+      ],
+      "expected": {
+        "available": [
+          "csv",
+          "jsonl",
+          "tsv",
+          "upper"
+        ],
+        "clash": "ValueError",
+        "results": [
+          "name,lang,score\nada,py,9\nlinus,c,7.5",
+          "{\"name\": \"ada\", \"lang\": \"py\", \"score\": 9}",
+          "KeyError"
+        ]
+      },
+      "explanation": "csv uses the first row's key order for columns; jsonl keeps insertion order when sort_keys is False; xml is not registered. The checker's own plugins (upper, tsv) are listed, and redefining 'CSV' raised ValueError."
+    },
+    {
+      "args": [
+        [
+          [
+            "tsv",
+            {},
+            [
+              {
+                "name": "ada",
+                "lang": "py",
+                "score": 9
+              },
+              {
+                "name": "linus",
+                "score": 7.5,
+                "lang": "c"
+              }
+            ]
+          ],
+          [
+            "upper",
+            {
+              "field": "lang"
+            },
+            [
+              {
+                "name": "ada",
+                "lang": "py",
+                "score": 9
+              },
+              {
+                "name": "linus",
+                "score": 7.5,
+                "lang": "c"
+              }
+            ]
+          ],
+          [
+            "csv",
+            {
+              "colour": "red"
+            },
+            [
+              {
+                "name": "ada",
+                "lang": "py",
+                "score": 9
+              },
+              {
+                "name": "linus",
+                "score": 7.5,
+                "lang": "c"
+              }
+            ]
+          ]
+        ]
+      ],
+      "expected": {
+        "available": [
+          "csv",
+          "jsonl",
+          "tsv",
+          "upper"
+        ],
+        "clash": "ValueError",
+        "results": [
+          "ada\tpy\t9\nlinus\tc\t7.5",
+          "PY|C",
+          "TypeError"
+        ]
+      },
+      "explanation": "tsv is the checker's csv variant (tab delimiter, no header) registered through an unregistered intermediate class. 'colour' is not a csv option."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          [
+            "csv",
+            {},
+            []
+          ],
+          [
+            "jsonl",
+            {},
+            []
+          ]
+        ]
+      ],
+      "expected": {
+        "available": [
+          "csv",
+          "jsonl",
+          "tsv",
+          "upper"
+        ],
+        "clash": "ValueError",
+        "results": [
+          "",
+          ""
+        ]
+      }
+    },
+    {
+      "args": [
+        [
+          [
+            "csv",
+            {
+              "delimiter": ";",
+              "header": false
+            },
+            [
+              {
+                "a": 1,
+                "b": 2
+              },
+              {
+                "b": 3
+              },
+              {
+                "a": "x",
+                "c": 9
+              }
+            ]
+          ]
+        ]
+      ],
+      "expected": {
+        "available": [
+          "csv",
+          "jsonl",
+          "tsv",
+          "upper"
+        ],
+        "clash": "ValueError",
+        "results": [
+          "1;2\n;3\nx;"
+        ]
+      }
+    },
+    {
+      "args": [
+        [
+          [
+            "jsonl",
+            {},
+            [
+              {
+                "b": 1,
+                "a": [
+                  1,
+                  2
+                ]
+              },
+              {
+                "é": "ü"
+              }
+            ]
+          ],
+          [
+            "Csv",
+            {
+              "header": true
+            },
+            [
+              {
+                "k": true
+              }
+            ]
+          ]
+        ]
+      ],
+      "expected": {
+        "available": [
+          "csv",
+          "jsonl",
+          "tsv",
+          "upper"
+        ],
+        "clash": "ValueError",
+        "results": [
+          "{\"a\": [1, 2], \"b\": 1}\n{\"\\u00e9\": \"\\u00fc\"}",
+          "k\nTrue"
+        ]
+      }
+    },
+    {
+      "args": [
+        [
+          [
+            "_base",
+            {},
+            [
+              {
+                "name": "ada",
+                "lang": "py",
+                "score": 9
+              },
+              {
+                "name": "linus",
+                "score": 7.5,
+                "lang": "c"
+              }
+            ]
+          ],
+          [
+            "",
+            {},
+            [
+              {
+                "name": "ada",
+                "lang": "py",
+                "score": 9
+              },
+              {
+                "name": "linus",
+                "score": 7.5,
+                "lang": "c"
+              }
+            ]
+          ],
+          [
+            "upper",
+            {},
+            [
+              {
+                "name": "x"
+              },
+              {
+                "other": 1
+              }
+            ]
+          ]
+        ]
+      ],
+      "expected": {
+        "available": [
+          "csv",
+          "jsonl",
+          "tsv",
+          "upper"
+        ],
+        "clash": "ValueError",
+        "results": [
+          "KeyError",
+          "KeyError",
+          "X|"
+        ]
+      }
+    },
+    {
+      "args": [
+        [
+          [
+            "upper",
+            {
+              "field": "name",
+              "extra": 1
+            },
+            [
+              {
+                "name": "ada",
+                "lang": "py",
+                "score": 9
+              },
+              {
+                "name": "linus",
+                "score": 7.5,
+                "lang": "c"
+              }
+            ]
+          ],
+          [
+            "tsv",
+            {
+              "header": true
+            },
+            [
+              {
+                "a": 1
+              }
+            ]
+          ]
+        ]
+      ],
+      "expected": {
+        "available": [
+          "csv",
+          "jsonl",
+          "tsv",
+          "upper"
+        ],
+        "clash": "ValueError",
+        "results": [
+          "TypeError",
+          "a\n1"
+        ]
+      }
+    }
+  ],
+  "reference_time_complexity": "O(1) registration and lookup; O(total cells) per export",
+  "reference_space_complexity": "O(number of plugins)",
+  "optimal_approach": "Keep a class-level dict on Exporter. In __init_subclass__(cls, name=None, **kwargs) call super().__init_subclass__(**kwargs), and when a name is given lower-case it, raise ValueError if present, else store cls. create looks up the lower-cased name (KeyError when absent) and calls cls(**options). __init__ validates options against cls.defaults and merges them. The two exporters only implement export().",
+  "common_mistakes": [
+    "Registering every subclass (including intermediate ones without a name).",
+    "Silently overwriting an existing registration instead of raising.",
+    "Forgetting to forward **kwargs to super().__init_subclass__.",
+    "Sharing one mutable options dict between instances (mutating defaults).",
+    "Using a metaclass with a registry per subclass, so plugins are invisible from Exporter."
+  ],
+  "hints": [
+    "`class X(Base, name='y')` passes name='y' to Base.__init_subclass__."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "py_plugin_registry"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Python",
+    "Design Patterns",
+    "Object Oriented Programming"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "python": "import json\n\n\nclass Exporter:\n    registry = {}\n    defaults = {}\n\n    def __init_subclass__(cls, name=None, **kwargs):\n        pass\n\n    def __init__(self, **options):\n        pass\n\n    @classmethod\n    def create(cls, name, **options):\n        pass\n\n    @classmethod\n    def available(cls):\n        pass\n\n    def export(self, rows):\n        raise NotImplementedError\n\n\nclass CsvExporter(Exporter, name=\"csv\"):\n    defaults = {\"delimiter\": \",\", \"header\": True}\n\n\nclass JsonLinesExporter(Exporter, name=\"jsonl\"):\n    defaults = {\"sort_keys\": True}\n"
+  },
+  "drivers": {
+    "python": "class UpperExporter(Exporter, name=\"UPPER\"):\n    defaults = {\"field\": \"name\"}\n\n    def export(self, rows):\n        return \"|\".join(str(r.get(self.options[\"field\"], \"\")).upper() for r in rows)\n\n\nclass _Base(Exporter):\n    defaults = {\"delimiter\": \"\\t\", \"header\": False}\n\n\nclass _Tsv(_Base, name=\"tsv\"):\n    def export(self, rows):\n        return Exporter.create(\"csv\", **self.options).export(rows)\n\n\ntry:\n    class _Clash(Exporter, name=\"CSV\"):\n        def export(self, rows):\n            return \"clash\"\n    _CLASH = \"registered\"\nexcept ValueError:\n    _CLASH = \"ValueError\"\n\n\ndef run_plugins(calls):\n    results = []\n    for name, options, rows in calls:\n        try:\n            results.append(Exporter.create(name, **options).export(rows))\n        except KeyError:\n            results.append(\"KeyError\")\n        except TypeError:\n            results.append(\"TypeError\")\n    return {\"available\": list(Exporter.available()), \"clash\": _CLASH, \"results\": results}\n"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "collection": "users",
+  "find": {
+    "status": "active",
+    "plan": {
+      "$in": [
+        "pro",
+        "enterprise"
+      ]
+    }
+  },
+  "projection": {
+    "_id": 0,
+    "name": 1,
+    "email": 1
+  },
+  "sort": {
+    "name": 1
+  }
+}

@@ -1,0 +1,155 @@
+{
+  "id": "ex_all_your_base",
+  "title": "Base Conversion",
+  "kind": "function",
+  "statement": "`digits` represents a non-negative number in base `input_base` (most significant digit first). Return its digits in base `output_base`, most significant first, without leading zeros. The number zero (including an empty digit list or one made only of zeros) is returned as [0]. Do not use a built-in base conversion.",
+  "input_format": "input_base: int; digits: int[]; output_base: int",
+  "output_format": "int[] digits in the output base",
+  "constraints": "2 <= input_base, output_base <= 1000; 0 <= len(digits) <= 15; 0 <= digits[i] < input_base; the value fits in a signed 64-bit integer",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 15,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "math",
+  "topics": ["math", "arrays"],
+  "signature": {
+    "function": "rebase",
+    "params": [
+      {
+        "name": "input_base",
+        "type": "int"
+      },
+      {
+        "name": "digits",
+        "type": "int[]"
+      },
+      {
+        "name": "output_base",
+        "type": "int"
+      }
+    ],
+    "returns": "int[]"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        10,
+        [4, 2],
+        2
+      ],
+      "expected": [1, 0, 1, 0, 1, 0],
+      "explanation": "42 in base 10 is 101010 in base 2."
+    },
+    {
+      "args": [
+        3,
+        [1, 1, 2, 0],
+        16
+      ],
+      "expected": [2, 10],
+      "explanation": "1120 in base 3 equals 42, which is 2A (digits 2, 10) in base 16."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        2,
+        [1],
+        10
+      ],
+      "expected": [1]
+    },
+    {
+      "args": [
+        2,
+        [1, 0, 1],
+        10
+      ],
+      "expected": [5]
+    },
+    {
+      "args": [
+        10,
+        [5],
+        2
+      ],
+      "expected": [1, 0, 1]
+    },
+    {
+      "args": [
+        2,
+        [1, 0, 1, 0, 1, 0],
+        10
+      ],
+      "expected": [4, 2]
+    },
+    {
+      "args": [
+        16,
+        [2, 10],
+        3
+      ],
+      "expected": [1, 1, 2, 0]
+    },
+    {
+      "args": [
+        97,
+        [3, 46, 60],
+        73
+      ],
+      "expected": [6, 10, 45]
+    },
+    {
+      "args": [
+        2,
+        [],
+        10
+      ],
+      "expected": [0]
+    },
+    {
+      "args": [
+        10,
+        [0],
+        2
+      ],
+      "expected": [0]
+    },
+    {
+      "args": [
+        10,
+        [0, 0, 0],
+        2
+      ],
+      "expected": [0]
+    },
+    {
+      "args": [
+        7,
+        [0, 6, 0],
+        10
+      ],
+      "expected": [4, 2]
+    }
+  ],
+  "reference_time_complexity": "O(n + log_b(value))",
+  "reference_space_complexity": "O(log_b(value))",
+  "optimal_approach": "Evaluate the input with Horner's rule (value = value * input_base + digit) in a 64-bit integer. Then repeatedly take value % output_base and divide by output_base, collecting remainders, and reverse them. Return [0] when the value is zero.",
+  "common_mistakes": ["Returning [] instead of [0] for a zero value", "Keeping leading zeros from the input", "Forgetting to reverse the remainders", "Accumulating in 32-bit integers"],
+  "source": {
+    "id": "exercism_problem_specifications",
+    "url": "https://github.com/exercism/problem-specifications/tree/main/exercises/all-your-base",
+    "attribution": "Adapted from exercism/problem-specifications (all-your-base), Copyright (c) 2014, 2019, 2021 Exercism, MIT License.",
+    "original_id": "all-your-base@58a752d5d7678acddf1e8b11009319eaec364520 (fetched 2026-12-01)",
+    "license_url": "https://github.com/exercism/problem-specifications/blob/main/LICENSE"
+  },
+  "version": "1.0.1",
+  "skills": ["Algorithms"],
+  "exercise_type": "practical",
+  "content_type": "external",
+  "collected_on": "2026-12-01"
+}

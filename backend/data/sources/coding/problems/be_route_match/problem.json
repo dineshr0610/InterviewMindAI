@@ -1,0 +1,229 @@
+{
+  "id": "be_route_match",
+  "title": "REST Route Matching With Path Parameters",
+  "kind": "function",
+  "statement": "Implement the matching step of an HTTP router.\n\nEach route is `\"METHOD /path\"`, where a path segment is either a literal or a parameter `{name}`. Each request is `\"METHOD /path\"`, optionally followed by a query string starting at the first `?` (ignore it).\n\n- Paths are split on `/` and empty segments are ignored (so `/users/` equals `/users`).\n- A route matches a path if it has the same number of segments, every literal segment is equal (case-sensitive) and every parameter segment matches any segment value.\n- Among the matching routes with the request's method, pick the most specific one: compare the routes segment by segment from the left; at the first position where one has a literal and the other a parameter, the literal wins. If both have the same shape, the route declared first wins.\n\nFor each request return:\n- `\"404\"` if no route matches the path with any method;\n- `\"405 M1,M2\"` if routes match the path but none with this method, listing their distinct methods sorted ascending;\n- otherwise the index of the chosen route, followed (if the route has parameters) by a space and `name=value` pairs in path order joined by `,` (for example `\"4 id=7,orderId=99\"`).",
+  "description": null,
+  "input_format": "routes: list of strings; requests: list of strings",
+  "output_format": "list of strings, one per request",
+  "constraints": "1 <= len(routes) <= 200; 0 <= len(requests) <= 2000; paths have <= 10 segments; methods are upper-case; segments contain no spaces",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "rest_api",
+  "topics": [
+    "rest_api",
+    "backend_logic",
+    "strings"
+  ],
+  "signature": {
+    "function": "match_routes",
+    "params": [
+      {
+        "name": "routes",
+        "type": "string[]"
+      },
+      {
+        "name": "requests",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "GET /users",
+          "GET /users/{id}",
+          "GET /users/me",
+          "POST /users",
+          "GET /users/{id}/orders/{orderId}",
+          "DELETE /users/{id}"
+        ],
+        [
+          "GET /users/42",
+          "GET /users/me",
+          "PUT /users/42",
+          "GET /users/7/orders/99?expand=items"
+        ]
+      ],
+      "expected": [
+        "1 id=42",
+        "2",
+        "405 DELETE,GET",
+        "4 id=7,orderId=99"
+      ],
+      "explanation": "`/users/42` matches route 1. `/users/me` matches routes 1 and 2; the literal `me` wins. PUT matches the path of routes 1, 2 and 5 but no PUT route exists. The query string is ignored."
+    },
+    {
+      "args": [
+        [
+          "GET /users",
+          "GET /users/{id}",
+          "GET /users/me",
+          "POST /users",
+          "GET /users/{id}/orders/{orderId}",
+          "DELETE /users/{id}"
+        ],
+        [
+          "GET /teams",
+          "GET /users/",
+          "POST //users"
+        ]
+      ],
+      "expected": [
+        "404",
+        "0",
+        "3"
+      ],
+      "explanation": "No route has the path `/teams`; empty segments are ignored for the other two."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          "GET /users",
+          "GET /users/{id}",
+          "GET /users/me",
+          "POST /users",
+          "GET /users/{id}/orders/{orderId}",
+          "DELETE /users/{id}"
+        ],
+        []
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        [
+          "GET /",
+          "GET /{page}"
+        ],
+        [
+          "GET /",
+          "GET /about",
+          "HEAD /",
+          "GET /?x=1"
+        ]
+      ],
+      "expected": [
+        "0",
+        "1 page=about",
+        "405 GET",
+        "0"
+      ]
+    },
+    {
+      "args": [
+        [
+          "GET /{a}/b",
+          "GET /a/{b}",
+          "GET /{x}/{y}"
+        ],
+        [
+          "GET /a/b",
+          "GET /z/b",
+          "GET /a/z",
+          "GET /q/r",
+          "GET /a/b/c"
+        ]
+      ],
+      "expected": [
+        "1 b=b",
+        "0 a=z",
+        "1 b=z",
+        "2 x=q,y=r",
+        "404"
+      ]
+    },
+    {
+      "args": [
+        [
+          "GET /files/{id}",
+          "GET /files/{name}"
+        ],
+        [
+          "GET /files/report.pdf"
+        ]
+      ],
+      "expected": [
+        "0 id=report.pdf"
+      ]
+    },
+    {
+      "args": [
+        [
+          "POST /v1/orders",
+          "PATCH /v1/orders/{id}",
+          "PUT /v1/orders/{id}",
+          "GET /v1/orders/{id}"
+        ],
+        [
+          "DELETE /v1/orders/5",
+          "DELETE /v1/orders",
+          "GET /V1/orders/5",
+          "PATCH /v1/orders/abc-1?dry=true"
+        ]
+      ],
+      "expected": [
+        "405 GET,PATCH,PUT",
+        "405 POST",
+        "404",
+        "1 id=abc-1"
+      ]
+    },
+    {
+      "args": [
+        [
+          "GET /a/{x}/c/{y}",
+          "GET /a/b/{z}/d"
+        ],
+        [
+          "GET /a/b/c/d",
+          "GET /a/q/c/d",
+          "GET /a/b/x/d"
+        ]
+      ],
+      "expected": [
+        "1 z=c",
+        "0 x=q,y=d",
+        "1 z=x"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(q * r * s) for q requests, r routes and s segments",
+  "reference_space_complexity": "O(r * s)",
+  "optimal_approach": "Pre-split every route into method and segment list. For each request strip the query string, split the path and test every route of equal length, collecting parameters as you go. Track the set of methods whose path matched (for 405) and, among routes with the right method, keep the one whose literal/parameter shape is lexicographically smallest (literal < parameter), keeping the earlier route on ties. A segment trie gives the same answer faster for very large route tables.",
+  "common_mistakes": [
+    "Returning 404 instead of 405 when the path exists for other methods.",
+    "Picking the first declared matching route instead of the most specific one.",
+    "Matching the query string as part of the last segment.",
+    "Letting a parameter match an empty segment or a different number of segments.",
+    "Listing duplicate or unsorted methods in the 405 response."
+  ],
+  "hints": [
+    "Represent a route's shape as a string of 0 (literal) and 1 (parameter) and compare shapes."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "be_route_match"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "REST API",
+    "HTTP"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

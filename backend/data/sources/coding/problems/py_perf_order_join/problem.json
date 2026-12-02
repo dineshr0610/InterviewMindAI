@@ -1,0 +1,369 @@
+{
+  "id": "py_perf_order_join",
+  "title": "Replace a Nested-Loop Join With a Hash Index",
+  "kind": "function",
+  "statement": "A nightly report joins order lines with the product catalogue. The current code (starter) is correct but scans the\nwhole catalogue for every order line and takes hours:\n\n```python\ndef order_totals(products, orders):\n    totals = {}\n    unknown = 0\n    for sku, qty in orders:\n        price = None\n        for p_sku, p_price, active in products:      # O(P) per order line\n            if p_sku == sku and active:\n                price = p_price                       # the LAST active entry wins\n        if price is None:\n            unknown += 1\n        else:\n            totals[sku] = totals.get(sku, 0) + qty * price\n    return {\"totals\": totals, \"unknown\": unknown}\n```\n\nRewrite `order_totals(products, orders)` so it runs in O(P + O) and returns exactly the same result. Note the\ndetails the old code encodes: a SKU may appear several times in the catalogue — the **last active** entry wins and\ninactive entries are ignored; order lines with no active product are counted in `unknown`; `totals` keeps SKUs in the\norder they first appear among the matched order lines.\n\nThe hidden checker uses explicit small inputs and generated large ones (`n` products and `n` order lines with `seed`),\nreporting the number of SKUs in `totals`, the grand total, the first five `(sku, total)` pairs and `unknown`.\n",
+  "description": null,
+  "input_format": "products: list of [sku, price_cents, active]; orders: list of [sku, qty]; n, seed: generated input size and seed (n == 0 uses the explicit lists)",
+  "output_format": "object {\"skus\": int, \"grand_total\": int, \"head\": list of [sku, total], \"unknown\": int}",
+  "constraints": "P, O <= 10^5; prices and quantities are non-negative integers below 10^6",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 15,
+  "time_limit_ms": 4000,
+  "memory_limit_mb": 256,
+  "primary_topic": "python",
+  "topics": [
+    "python",
+    "hashing",
+    "complexity"
+  ],
+  "signature": {
+    "function": "run_join",
+    "params": [
+      {
+        "name": "products",
+        "type": "json"
+      },
+      {
+        "name": "orders",
+        "type": "json"
+      },
+      {
+        "name": "n",
+        "type": "int"
+      },
+      {
+        "name": "seed",
+        "type": "int"
+      }
+    ],
+    "returns": "json"
+  },
+  "languages": [
+    "python"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          [
+            "A",
+            100,
+            true
+          ],
+          [
+            "B",
+            250,
+            true
+          ],
+          [
+            "A",
+            120,
+            true
+          ],
+          [
+            "C",
+            999,
+            false
+          ]
+        ],
+        [
+          [
+            "B",
+            2
+          ],
+          [
+            "A",
+            1
+          ],
+          [
+            "C",
+            5
+          ],
+          [
+            "Z",
+            1
+          ],
+          [
+            "A",
+            3
+          ]
+        ],
+        0,
+        0
+      ],
+      "expected": {
+        "skus": 2,
+        "grand_total": 980,
+        "head": [
+          [
+            "B",
+            500
+          ],
+          [
+            "A",
+            480
+          ]
+        ],
+        "unknown": 2
+      },
+      "explanation": "A's last active price is 120, so A totals 4 * 120 = 480; B totals 500; C is inactive and Z unknown, so 2 lines are unknown. totals lists B before A (first matched order)."
+    },
+    {
+      "args": [
+        [
+          [
+            "A",
+            100,
+            true
+          ],
+          [
+            "A",
+            300,
+            false
+          ]
+        ],
+        [
+          [
+            "A",
+            2
+          ]
+        ],
+        0,
+        0
+      ],
+      "expected": {
+        "skus": 1,
+        "grand_total": 200,
+        "head": [
+          [
+            "A",
+            200
+          ]
+        ],
+        "unknown": 0
+      },
+      "explanation": "An inactive later entry does not override the active price."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [],
+        [],
+        0,
+        0
+      ],
+      "expected": {
+        "skus": 0,
+        "grand_total": 0,
+        "head": [],
+        "unknown": 0
+      }
+    },
+    {
+      "args": [
+        [
+          [
+            "X",
+            0,
+            true
+          ]
+        ],
+        [
+          [
+            "X",
+            0
+          ],
+          [
+            "X",
+            7
+          ]
+        ],
+        0,
+        0
+      ],
+      "expected": {
+        "skus": 1,
+        "grand_total": 0,
+        "head": [
+          [
+            "X",
+            0
+          ]
+        ],
+        "unknown": 0
+      }
+    },
+    {
+      "args": [
+        [
+          [
+            "A",
+            5,
+            false
+          ],
+          [
+            "A",
+            6,
+            false
+          ]
+        ],
+        [
+          [
+            "A",
+            1
+          ]
+        ],
+        0,
+        0
+      ],
+      "expected": {
+        "skus": 0,
+        "grand_total": 0,
+        "head": [],
+        "unknown": 1
+      }
+    },
+    {
+      "args": [
+        [],
+        [],
+        1000,
+        3
+      ],
+      "expected": {
+        "skus": 338,
+        "grand_total": 12092661,
+        "head": [
+          [
+            "S334",
+            41373
+          ],
+          [
+            "S173",
+            21104
+          ],
+          [
+            "S313",
+            89338
+          ],
+          [
+            "S709",
+            5452
+          ],
+          [
+            "S47",
+            14008
+          ]
+        ],
+        "unknown": 472
+      }
+    },
+    {
+      "args": [
+        [],
+        [],
+        100000,
+        42
+      ],
+      "expected": {
+        "skus": 32882,
+        "grand_total": 1191355034,
+        "head": [
+          [
+            "S53810",
+            187370
+          ],
+          [
+            "S84637",
+            22914
+          ],
+          [
+            "S87506",
+            256744
+          ],
+          [
+            "S93888",
+            24584
+          ],
+          [
+            "S34355",
+            42468
+          ]
+        ],
+        "unknown": 49863
+      }
+    },
+    {
+      "args": [
+        [],
+        [],
+        100000,
+        7
+      ],
+      "expected": {
+        "skus": 32959,
+        "grand_total": 1195363112,
+        "head": [
+          [
+            "S66520",
+            8076
+          ],
+          [
+            "S63902",
+            79477
+          ],
+          [
+            "S7736",
+            10470
+          ],
+          [
+            "S82407",
+            16378
+          ],
+          [
+            "S3279",
+            68882
+          ]
+        ],
+        "unknown": 49846
+      }
+    }
+  ],
+  "reference_time_complexity": "O(P + O)",
+  "reference_space_complexity": "O(P)",
+  "optimal_approach": "Build a dict sku -> price in one pass over the catalogue, assigning only for active entries so later active entries overwrite earlier ones. Then make one pass over the orders, looking up each SKU in O(1) and accumulating totals in a dict (which keeps first-insertion order).",
+  "common_mistakes": [
+    "Building the index with the first active entry instead of the last.",
+    "Letting an inactive entry overwrite (or delete) an earlier active price.",
+    "Using a dict comprehension over all entries, which keeps the last entry even if inactive.",
+    "Sorting the output, changing the key order of totals."
+  ],
+  "hints": [
+    "`if active: index[sku] = price` in catalogue order reproduces 'last active wins'."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "py_perf_order_join"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Performance"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "python": "def order_totals(products, orders):\n    totals = {}\n    unknown = 0\n    for sku, qty in orders:\n        price = None\n        for p_sku, p_price, active in products:\n            if p_sku == sku and active:\n                price = p_price\n        if price is None:\n            unknown += 1\n        else:\n            totals[sku] = totals.get(sku, 0) + qty * price\n    return {\"totals\": totals, \"unknown\": unknown}\n"
+  },
+  "drivers": {
+    "python": "def _gen(n, seed):\n    x = seed\n    def nxt():\n        nonlocal x\n        x = (x * 1103515245 + 12345) % 2147483648\n        return x >> 8\n    products = [(\"S%d\" % (nxt() % n), nxt() % 5000, nxt() % 5 != 0) for _ in range(n)]\n    orders = [(\"S%d\" % (nxt() % (n + n // 10)), nxt() % 20) for _ in range(n)]\n    return products, orders\n\n\ndef run_join(products, orders, n, seed):\n    if n:\n        products, orders = _gen(n, seed)\n    else:\n        products = [tuple(p) for p in products]\n        orders = [tuple(o) for o in orders]\n    res = order_totals(products, orders)\n    totals = res[\"totals\"]\n    return {\"skus\": len(totals), \"grand_total\": sum(totals.values()),\n            \"head\": [[k, v] for k, v in list(totals.items())[:5]], \"unknown\": res[\"unknown\"]}\n"
+  }
+}

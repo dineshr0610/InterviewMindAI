@@ -1,0 +1,116 @@
+{
+  "id": "db_sql_plan_first_and_current",
+  "title": "First and Current Subscription Plan",
+  "kind": "sql",
+  "statement": "The SaaS billing team wants a per-account summary of plan history. Each row of `plan_changes` records that an account switched to `plan` at `monthly_price` on `changed_on`. Write one query (SQLite dialect).\n\nOrder an account's changes by `changed_on`, and changes on the same day by `change_id`. For every account return:\n\n- `account_id`\n- `first_plan`: plan of its first change\n- `current_plan`: plan of its last change\n- `changes`: number of rows for the account\n- `price_delta`: last `monthly_price` minus first `monthly_price`, `ROUND(..., 2)`\n\nRow order does not matter.",
+  "description": null,
+  "input_format": "Table `plan_changes(change_id, account_id, plan, monthly_price, changed_on)`.",
+  "output_format": "Columns: account_id, first_plan, current_plan, changes, price_delta. Any row order.",
+  "constraints": "At most 200000 rows. change_id values are unique.",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 15,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "sql_window_functions",
+  "topics": ["sql_window_functions", "sql_aggregation"],
+  "sql": {
+    "schema": "CREATE TABLE plan_changes (\n  change_id INTEGER PRIMARY KEY, -- increases with insertion order\n  account_id INTEGER NOT NULL,\n  plan TEXT NOT NULL,\n  monthly_price REAL NOT NULL,\n  changed_on TEXT NOT NULL       -- 'YYYY-MM-DD'\n);"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "sql_rows",
+    "order_matters": false
+  },
+  "examples": [
+    {
+      "data": "INSERT INTO plan_changes (change_id, account_id, plan, monthly_price, changed_on) VALUES\n  (1, 100, 'starter', 19.0, '2025-01-05'),\n  (2, 100, 'team', 49.0, '2025-04-01'),\n  (3, 100, 'business', 99.0, '2025-09-12'),\n  (4, 200, 'team', 49.0, '2025-02-10'),\n  (5, 200, 'starter', 19.0, '2025-03-01'),\n  (6, 300, 'starter', 19.0, '2025-06-30');",
+      "expected": {
+        "columns": ["account_id", "first_plan", "current_plan", "changes", "price_delta"],
+        "rows": [
+          [100, "starter", "business", 3, 80.0],
+          [200, "team", "starter", 2, -30.0],
+          [300, "starter", "starter", 1, 0.0]
+        ]
+      },
+      "explanation": "Account 100 moved starter -> team -> business (+80.00). Account 200 downgraded from team to starter (-30.00). Account 300 has a single row, so its first and current plan are the same and the delta is 0."
+    },
+    {
+      "data": "INSERT INTO plan_changes (change_id, account_id, plan, monthly_price, changed_on) VALUES\n  (7, 400, 'team', 49.0, '2025-05-01'),\n  (5, 400, 'starter', 19.0, '2025-01-01'),\n  (9, 400, 'business', 99.0, '2025-05-01'),\n  (8, 400, 'team', 45.5, '2025-03-01');",
+      "expected": {
+        "columns": ["account_id", "first_plan", "current_plan", "changes", "price_delta"],
+        "rows": [
+          [400, "starter", "business", 4, 80.0]
+        ]
+      },
+      "explanation": "Rows are ordered by date, then change_id: 5 (starter), 8 (team), 7 (team), 9 (business). Two changes on 2025-05-01 are ordered by change_id, so the current plan is business; delta 99 - 19 = 80."
+    }
+  ],
+  "tests": [
+    {
+      "data": "",
+      "expected": {
+        "columns": ["account_id", "first_plan", "current_plan", "changes", "price_delta"],
+        "rows": []
+      }
+    },
+    {
+      "data": "INSERT INTO plan_changes (change_id, account_id, plan, monthly_price, changed_on) VALUES\n  (1, 1, 'free', 0.0, '2025-01-01'),\n  (2, 1, 'free', 0.0, '2025-02-01'),\n  (3, 2, 'pro', 12.99, '2025-01-01'),\n  (4, 2, 'free', 0.0, '2025-01-01');",
+      "expected": {
+        "columns": ["account_id", "first_plan", "current_plan", "changes", "price_delta"],
+        "rows": [
+          [1, "free", "free", 2, 0.0],
+          [2, "pro", "free", 2, -12.99]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO plan_changes (change_id, account_id, plan, monthly_price, changed_on) VALUES\n  (1, 1, 'business', 99.0, '2025-02-02'),\n  (2, 2, 'team', 49.0, '2025-03-03'),\n  (3, 3, 'starter', 19.0, '2025-04-04'),\n  (4, 4, 'free', 0.0, '2025-05-05'),\n  (5, 0, 'business', 99.0, '2025-06-06'),\n  (6, 1, 'team', 49.0, '2025-07-07'),\n  (7, 2, 'starter', 19.0, '2025-08-08'),\n  (8, 3, 'free', 0.0, '2025-09-09'),\n  (9, 4, 'business', 99.0, '2025-10-10'),\n  (10, 0, 'team', 49.0, '2025-11-11'),\n  (11, 1, 'starter', 19.0, '2025-12-12'),\n  (12, 2, 'free', 0.0, '2025-01-13'),\n  (13, 3, 'business', 99.0, '2025-02-14'),\n  (14, 4, 'team', 49.0, '2025-03-15'),\n  (15, 0, 'starter', 19.0, '2025-04-16'),\n  (16, 1, 'free', 0.0, '2025-05-17'),\n  (17, 2, 'business', 99.0, '2025-06-18'),\n  (18, 3, 'team', 49.0, '2025-07-19'),\n  (19, 4, 'starter', 19.0, '2025-08-20'),\n  (20, 0, 'free', 0.0, '2025-09-21'),\n  (21, 1, 'business', 99.0, '2025-10-22'),\n  (22, 2, 'team', 49.0, '2025-11-23'),\n  (23, 3, 'starter', 19.0, '2025-12-24'),\n  (24, 4, 'free', 0.0, '2025-01-25'),\n  (25, 0, 'business', 99.0, '2025-02-26'),\n  (26, 1, 'team', 49.0, '2025-03-27'),\n  (27, 2, 'starter', 19.0, '2025-04-01'),\n  (28, 3, 'free', 0.0, '2025-05-02'),\n  (29, 4, 'business', 99.0, '2025-06-03'),\n  (30, 0, 'team', 49.0, '2025-07-04'),\n  (31, 1, 'starter', 19.0, '2025-08-05'),\n  (32, 2, 'free', 0.0, '2025-09-06'),\n  (33, 3, 'business', 99.0, '2025-10-07'),\n  (34, 4, 'team', 49.0, '2025-11-08'),\n  (35, 0, 'starter', 19.0, '2025-12-09'),\n  (36, 1, 'free', 0.0, '2025-01-10'),\n  (37, 2, 'business', 99.0, '2025-02-11'),\n  (38, 3, 'team', 49.0, '2025-03-12'),\n  (39, 4, 'starter', 19.0, '2025-04-13'),\n  (40, 0, 'free', 0.0, '2025-05-14');",
+      "expected": {
+        "columns": ["account_id", "first_plan", "current_plan", "changes", "price_delta"],
+        "rows": [
+          [0, "business", "starter", 8, -80.0],
+          [1, "free", "starter", 8, 19.0],
+          [2, "free", "team", 8, 49.0],
+          [3, "business", "starter", 8, -80.0],
+          [4, "free", "team", 8, 49.0]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO plan_changes (change_id, account_id, plan, monthly_price, changed_on) VALUES\n  (10, 9, 'team', 49.0, '2025-12-31'),\n  (3, 9, 'starter', 19.0, '2026-01-01'),\n  (1, 9, 'free', 0.0, '2025-12-31');",
+      "expected": {
+        "columns": ["account_id", "first_plan", "current_plan", "changes", "price_delta"],
+        "rows": [
+          [9, "free", "starter", 3, 19.0]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO plan_changes (change_id, account_id, plan, monthly_price, changed_on) VALUES\n  (1, 77, 'starter', 19.99, '2025-01-01'),\n  (2, 77, 'starter', 21.49, '2025-06-01'),\n  (3, 78, 'team', 49.0, '2025-06-01');",
+      "expected": {
+        "columns": ["account_id", "first_plan", "current_plan", "changes", "price_delta"],
+        "rows": [
+          [77, "starter", "starter", 2, 1.5],
+          [78, "team", "team", 1, 0.0]
+        ]
+      }
+    }
+  ],
+  "reference_time_complexity": "O(n log n)",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Define one window PARTITION BY account_id ORDER BY changed_on, change_id with the explicit frame ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING, then take FIRST_VALUE and LAST_VALUE of plan and price over it and collapse to one row per account with DISTINCT (or filter on ROW_NUMBER() = 1).",
+  "common_mistakes": ["Using LAST_VALUE with the default frame (which ends at the current row), so it returns the current row's plan, not the account's last plan.", "Ordering only by changed_on, which makes same-day changes ambiguous.", "Using MIN(plan)/MAX(plan), which compares plan names alphabetically rather than by time.", "Ordering by change_id alone although change_id does not follow changed_on."],
+  "hints": ["What is the default window frame when ORDER BY is present?"],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "db_sql_plan_first_and_current"
+  },
+  "version": "1.0.0",
+  "skills": ["SQL"],
+  "exercise_type": "sql",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

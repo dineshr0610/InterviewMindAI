@@ -1,0 +1,185 @@
+{
+  "id": "jv_boundary_test_suite",
+  "title": "Write a Boundary Test Suite That Kills Every Mutant",
+  "kind": "function",
+  "statement": "This time you do not write the production code — you write the **tests**. The judge measures your suite with *mutation testing*: it runs your test cases against the correct implementation and against several faulty variants (mutants), each of which gets exactly one rule or boundary of the specification slightly wrong. A good suite passes on the correct code and fails on every mutant.\n\nSpecification of `long fee(long weightGrams, long distanceKm)` (shipping fee in cents):\n- `weightGrams < 1`, `weightGrams > 30000` or `distanceKm < 0` -> `IllegalArgumentException`.\n- Base fee 499 for up to 1000 g (inclusive). Above 1000 g, add 150 for **each started** 500 g (1001..1500 g -> +150, 1501..2000 g -> +300, ...).\n- Distance surcharge: more than 100 km -> +200; more than 500 km -> another +300 on top (+500 in total).\n- Bulky surcharge: more than 20000 g -> +1000.\n\nImplement (declare top-level types without `public`) `final class ShippingFeeTests` with `static List<long[]> cases()` returning **at most 20** test cases `{weightGrams, distanceKm, expectedFee}`; use `expectedFee = -1` for inputs that must throw `IllegalArgumentException`.\n\nThe hidden driver first runs every case against the correct implementation. If any expectation is wrong it returns `[\"wrong expectation: <weight> <distance>\"]` for the first wrong case (or `[\"too many cases\"]`). Otherwise it returns `\"valid\"` followed by `\"<mutant> killed\"` or `\"<mutant> survived\"` for each requested mutant id (a mutant is killed if at least one of your cases fails on it). The expected answer is always `valid` with every mutant killed.",
+  "description": null,
+  "input_format": "mutants: list of hidden mutant ids to evaluate (M1..M9)",
+  "output_format": "\"valid\" followed by one line per requested mutant, or a single diagnostic line",
+  "constraints": "your suite: 1..20 cases; weights and distances fit in a long",
+  "difficulty": "medium",
+  "interview_level": "advanced",
+  "estimated_minutes": 40,
+  "time_limit_ms": 4000,
+  "memory_limit_mb": 256,
+  "primary_topic": "testing",
+  "topics": [
+    "testing",
+    "java"
+  ],
+  "signature": {
+    "function": "evaluate_suite",
+    "params": [
+      {
+        "name": "mutants",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "java"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "M1",
+          "M3"
+        ]
+      ],
+      "expected": [
+        "valid",
+        "M1 killed",
+        "M3 killed"
+      ],
+      "explanation": "Two of the hidden mutants: a suite with cases at exactly 1000 g and 100 km kills both."
+    },
+    {
+      "args": [
+        [
+          "M2"
+        ]
+      ],
+      "expected": [
+        "valid",
+        "M2 killed"
+      ],
+      "explanation": "A mutant that rounds the 500 g steps down survives unless a case sits just above a step boundary (e.g. 1001 g)."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        []
+      ],
+      "expected": [
+        "valid"
+      ]
+    },
+    {
+      "args": [
+        [
+          "M4"
+        ]
+      ],
+      "expected": [
+        "valid",
+        "M4 killed"
+      ]
+    },
+    {
+      "args": [
+        [
+          "M5",
+          "M6",
+          "M7"
+        ]
+      ],
+      "expected": [
+        "valid",
+        "M5 killed",
+        "M6 killed",
+        "M7 killed"
+      ]
+    },
+    {
+      "args": [
+        [
+          "M8",
+          "M9"
+        ]
+      ],
+      "expected": [
+        "valid",
+        "M8 killed",
+        "M9 killed"
+      ]
+    },
+    {
+      "args": [
+        [
+          "M1",
+          "M2",
+          "M3",
+          "M4",
+          "M5",
+          "M6",
+          "M7",
+          "M8",
+          "M9"
+        ]
+      ],
+      "expected": [
+        "valid",
+        "M1 killed",
+        "M2 killed",
+        "M3 killed",
+        "M4 killed",
+        "M5 killed",
+        "M6 killed",
+        "M7 killed",
+        "M8 killed",
+        "M9 killed"
+      ]
+    },
+    {
+      "args": [
+        [
+          "M9",
+          "M1"
+        ]
+      ],
+      "expected": [
+        "valid",
+        "M9 killed",
+        "M1 killed"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(cases * mutants)",
+  "reference_space_complexity": "O(cases)",
+  "optimal_approach": "Derive cases from the boundaries of every rule, testing both sides of each: weight 0/1 and 30000/30001, 1000/1001, 1500/1501 (started increments), 20000/20001 (bulky), distance -1/0, 100/101 and 500/501 (and a long distance to check that the two distance surcharges add up). Compute each expected fee by hand from the specification, not from an implementation. Equivalence classes alone (one 'small', one 'heavy', one 'far' parcel) leave most boundary mutants alive.",
+  "common_mistakes": [
+    "Testing only typical values, so off-by-one mutants at 1000 g, 100 km or 20000 g survive.",
+    "Forgetting the exception boundaries (0 g, 30001 g, -1 km) and their valid neighbours (1 g, 30000 g, 0 km).",
+    "Computing the expected fee with floor instead of 'each started 500 g'.",
+    "Not covering a distance above 500 km, where both surcharges apply."
+  ],
+  "hints": [
+    "For every comparison in the specification write one case just inside and one just outside the boundary."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "jv_boundary_test_suite"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Java",
+    "Testing"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "java": "import java.util.*;\n\nfinal class ShippingFeeTests {\n    private ShippingFeeTests() {}\n\n    static List<long[]> cases() {\n        List<long[]> cases = new ArrayList<>();\n        // {weightGrams, distanceKm, expectedFee}; expectedFee = -1 means IllegalArgumentException\n        cases.add(new long[] {500, 10, 499});\n        return cases;\n    }\n}\n"
+  },
+  "drivers": {
+    "java": "class Driver {\n  interface Fee { long fee(long w, long d); }\n\n  static Fee variant(String id) {\n    return (w, d) -> {\n      boolean m5 = id.equals(\"M5\"), m6 = id.equals(\"M6\"), m7 = id.equals(\"M7\");\n      if ((m5 ? w < 0 : w < 1) || (m6 ? w >= 30000 : w > 30000) || (!m7 && d < 0)) throw new IllegalArgumentException(\"bad input\");\n      long fee = 499;\n      long limit = id.equals(\"M1\") ? 999 : 1000;\n      if (w > limit) {\n        long extra = w - limit;\n        long steps = id.equals(\"M2\") ? extra / 500 : (extra + 499) / 500;\n        fee += 150 * steps;\n      }\n      boolean far = id.equals(\"M3\") ? d >= 100 : d > 100;\n      if (id.equals(\"M4\")) { if (d > 500) fee += 300; else if (far) fee += 200; }\n      else { if (far) fee += 200; if (d > 500) fee += 300; }\n      long bulky = id.equals(\"M9\") ? 2000 : 20000;\n      if (id.equals(\"M8\") ? w >= 20000 : w > bulky) fee += 1000;\n      return fee;\n    };\n  }\n\n  static boolean passes(Fee f, long[] c) {\n    try { return f.fee(c[0], c[1]) == c[2]; }\n    catch (IllegalArgumentException e) { return c[2] == -1; }\n  }\n\n  static String[] evaluateSuite(String[] mutants) {\n    java.util.List<long[]> cases = ShippingFeeTests.cases();\n    if (cases.size() > 20) return new String[] {\"too many cases\"};\n    if (cases.isEmpty()) return new String[] {\"no cases\"};\n    Fee ref = variant(\"REF\");\n    for (long[] c : cases) if (!passes(ref, c)) return new String[] {\"wrong expectation: \" + c[0] + \" \" + c[1]};\n    java.util.List<String> out = new java.util.ArrayList<>();\n    out.add(\"valid\");\n    for (String m : mutants) {\n      Fee f = variant(m);\n      boolean killed = false;\n      for (long[] c : cases) if (!passes(f, c)) { killed = true; break; }\n      out.add(m + (killed ? \" killed\" : \" survived\"));\n    }\n    return out.toArray(new String[0]);\n  }\n}\n"
+  }
+}

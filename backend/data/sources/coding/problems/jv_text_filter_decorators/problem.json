@@ -1,0 +1,261 @@
+{
+  "id": "jv_text_filter_decorators",
+  "title": "Composable Text Filters With the Decorator Pattern",
+  "kind": "function",
+  "statement": "A comment service cleans user text with small filters that can be stacked in any order. Implement them as **decorators** (declare top-level types without `public`):\n\n- `interface TextFilter { String apply(String s); }`\n- `abstract class FilterDecorator implements TextFilter` — wraps another `TextFilter` (`null` throws `IllegalArgumentException`); its `apply` first lets the wrapped filter process the text and then applies its own `protected abstract String transform(String s)`. Make `apply` `final` so subclasses cannot change that order.\n- Decorators, each with a constructor whose first parameter is the wrapped filter:\n  - `Trim(TextFilter inner)` — `String.strip()`.\n  - `Upper(TextFilter inner)` — upper case with `Locale.ROOT`.\n  - `CollapseSpaces(TextFilter inner)` — every run of whitespace becomes one space.\n  - `Mask(TextFilter inner, String word)` — every non-overlapping occurrence of `word`, found left to right ignoring ASCII case, is replaced by as many `*` as it has characters; an empty `word` throws `IllegalArgumentException`.\n  - `Truncate(TextFilter inner, int max)` — if the text is longer than `max` characters, keep the first `max` characters and append `\"~\"`; `max < 1` throws `IllegalArgumentException`.\n\nA hidden driver starts from its own lambda filter `s -> s.replace('_', ' ')`, wraps it with the decorators listed in `chain` (first entry = innermost) — `\"trim\"`, `\"upper\"`, `\"collapse\"`, `\"mask <word>\"`, `\"truncate <max>\"` — and returns the filtered text of every input. If a constructor throws, the result is `[\"invalid chain\"]`.",
+  "description": null,
+  "input_format": "chain: list of decorator specs, innermost first; inputs: list of ASCII strings",
+  "output_format": "one filtered string per input, or [\"invalid chain\"]",
+  "constraints": "0 <= len(chain) <= 20; 0 <= len(inputs) <= 200; inputs up to 1000 characters",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 25,
+  "time_limit_ms": 4000,
+  "memory_limit_mb": 256,
+  "primary_topic": "oop",
+  "topics": [
+    "oop",
+    "java",
+    "strings"
+  ],
+  "signature": {
+    "function": "apply_filters",
+    "params": [
+      {
+        "name": "chain",
+        "type": "string[]"
+      },
+      {
+        "name": "inputs",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "java"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "trim",
+          "collapse",
+          "mask darn",
+          "upper"
+        ],
+        [
+          "  Darn_it,   this is DARN slow  "
+        ]
+      ],
+      "expected": [
+        "**** IT, THIS IS **** SLOW"
+      ],
+      "explanation": "The lambda turns _ into a space, then trim, collapse, mask (ignoring case) and upper are applied from the inside out."
+    },
+    {
+      "args": [
+        [
+          "upper",
+          "truncate 5"
+        ],
+        [
+          "hello world",
+          "hi",
+          "exact"
+        ]
+      ],
+      "expected": [
+        "HELLO~",
+        "HI",
+        "EXACT"
+      ],
+      "explanation": "Only texts longer than 5 characters are cut and marked with ~."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [],
+        [
+          "as_is",
+          ""
+        ]
+      ],
+      "expected": [
+        "as is",
+        ""
+      ]
+    },
+    {
+      "args": [
+        [
+          "mask "
+        ],
+        [
+          "x"
+        ]
+      ],
+      "expected": [
+        "invalid chain"
+      ]
+    },
+    {
+      "args": [
+        [
+          "truncate 0"
+        ],
+        [
+          "x"
+        ]
+      ],
+      "expected": [
+        "invalid chain"
+      ]
+    },
+    {
+      "args": [
+        [
+          "truncate 3",
+          "upper"
+        ],
+        [
+          "abcdef"
+        ]
+      ],
+      "expected": [
+        "ABC~"
+      ]
+    },
+    {
+      "args": [
+        [
+          "trim"
+        ],
+        [
+          "__padded__",
+          "_ x _"
+        ]
+      ],
+      "expected": [
+        "padded",
+        "x"
+      ]
+    },
+    {
+      "args": [
+        [
+          "truncate 3",
+          "mask abcd"
+        ],
+        [
+          "abcdef",
+          "ABCD"
+        ]
+      ],
+      "expected": [
+        "abc~",
+        "ABC~"
+      ]
+    },
+    {
+      "args": [
+        [
+          "upper",
+          "truncate 3"
+        ],
+        [
+          "abcdef"
+        ]
+      ],
+      "expected": [
+        "ABC~"
+      ]
+    },
+    {
+      "args": [
+        [
+          "mask aa"
+        ],
+        [
+          "aaaa",
+          "aAaAa",
+          "baaab"
+        ]
+      ],
+      "expected": [
+        "****",
+        "****a",
+        "b**ab"
+      ]
+    },
+    {
+      "args": [
+        [
+          "mask a.b"
+        ],
+        [
+          "a.b axb A.B"
+        ]
+      ],
+      "expected": [
+        "*** axb ***"
+      ]
+    },
+    {
+      "args": [
+        [
+          "collapse",
+          "trim",
+          "mask x"
+        ],
+        [
+          "\t x \n\n x\t",
+          "   ",
+          "no_match_here"
+        ]
+      ],
+      "expected": [
+        "* *",
+        "",
+        "no match here"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(k * n) for k decorators and text length n",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "FilterDecorator stores the wrapped filter and implements public final String apply(String s) { return transform(inner.apply(s)); }. Each concrete decorator only implements transform: strip(), toUpperCase(Locale.ROOT), replaceAll(\"\\\\s+\", \" \"), a left-to-right scan with regionMatches(true, i, word, 0, len) for Mask, and substring(0, max) + \"~\" for Truncate. The order of wrapping decides the order of application.",
+  "common_mistakes": [
+    "Applying the decorator's own transformation before the wrapped filter.",
+    "Masking with a regular expression built from the raw word (special characters break it).",
+    "Re-scanning inside a replaced region (overlapping matches).",
+    "Truncating to max - 1 characters or appending the marker when the text fits exactly."
+  ],
+  "hints": [
+    "String.regionMatches(true, offset, other, 0, len) compares ignoring case without allocating."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "jv_text_filter_decorators"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Java",
+    "Object Oriented Programming",
+    "Design Patterns"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "java": "import java.util.*;\n\ninterface TextFilter {\n    String apply(String s);\n}\n\nabstract class FilterDecorator implements TextFilter {\n    // TODO: wrapped filter, final apply, abstract transform\n}\n\n// TODO: Trim, Upper, CollapseSpaces, Mask, Truncate\n"
+  },
+  "drivers": {
+    "java": "class Driver {\n  static String[] applyFilters(String[] chain, String[] inputs) {\n    TextFilter f = s -> s.replace('_', ' ');\n    try {\n      for (String c : chain) {\n        String[] p = c.split(\" \", 2);\n        switch (p[0]) {\n          case \"trim\": f = new Trim(f); break;\n          case \"upper\": f = new Upper(f); break;\n          case \"collapse\": f = new CollapseSpaces(f); break;\n          case \"mask\": f = new Mask(f, p.length > 1 ? p[1] : \"\"); break;\n          default: f = new Truncate(f, Integer.parseInt(p[1]));\n        }\n      }\n    } catch (IllegalArgumentException e) {\n      return new String[] {\"invalid chain\"};\n    }\n    FilterDecorator check = f instanceof FilterDecorator ? (FilterDecorator) f : null;\n    String[] out = new String[inputs.length];\n    for (int i = 0; i < inputs.length; i++) out[i] = f.apply(inputs[i]);\n    return out;\n  }\n}\n"
+  }
+}

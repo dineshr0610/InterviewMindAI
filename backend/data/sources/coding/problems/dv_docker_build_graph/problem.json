@@ -1,0 +1,111 @@
+{
+  "id": "dv_docker_build_graph",
+  "title": "Multi-Stage Docker Build Plan",
+  "kind": "function",
+  "statement": "BuildKit only builds the stages a target actually needs and builds independent stages in parallel. Given the lines of a multi-stage Dockerfile and a target, return the build plan as parallel levels. This is a static analysis of the Dockerfile text; nothing is built.\n\n**Stages.** Every line whose first token is `FROM` (case-insensitive) starts a new stage, numbered from 0. Tokens starting with `--` (such as `--platform=...`) are ignored; the next token is the base image and an optional `AS <name>` (case-insensitive `AS`) names the stage. Stage names are case-insensitive (compare and print them lower-cased); an unnamed stage is labelled by its number. Lines before the first `FROM` are ignored.\n\n**Dependencies of the current stage** (the most recent `FROM`):\n\n- `FROM <x>` where `<x>` (case-insensitive) is the name of an earlier stage depends on that stage;\n- a `COPY` token `--from=<x>`;\n- a `RUN` token `--mount=<options>` where the comma-separated options contain `from=<x>`.\n\nFor `--from` and `from=`: if `<x>` is all digits it is a stage number and must be smaller than the current stage's number; if `<x>` is the name of an already defined stage it refers to that stage, which must not be the current stage. Any other `<x>` is an external image (for example `nginx:1.27`) and creates no dependency.\n\n**Errors.** Return `[\"ERROR line <n>\"]` (lines numbered from 1) for the first line that defines a stage name already used, or references the current or a later stage. Return `[\"ERROR target\"]` if the Dockerfile has no stage or `target` is not a stage name. `target == \"\"` means the last stage.\n\n**Plan.** Take the target and every stage it depends on, directly or transitively. A stage's level is 0 if it depends on no stage, otherwise 1 + the maximum level of its dependencies. Return one string per level (level 0 first) listing the labels of that level's stages in stage-number order, joined by commas.",
+  "input_format": "lines: list of Dockerfile lines (no continuations); target: string.",
+  "output_format": "list of strings, one per level, or a single error string.",
+  "constraints": "At most 500 lines and 100 stages; tokens are separated by whitespace.",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "containers",
+  "topics": ["containers", "graphs", "config_processing"],
+  "signature": {
+    "function": "build_plan",
+    "params": [
+      {
+        "name": "lines",
+        "type": "string[]"
+      },
+      {
+        "name": "target",
+        "type": "string"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        ["FROM --platform=$BUILDPLATFORM golang:1.22 AS deps", "RUN go mod download", "FROM deps AS build", "RUN --mount=type=cache,target=/root/.cache/go-build go build -o /out/app ./cmd/app", "FROM node:20 AS assets", "RUN npm ci && npm run build", "FROM deps AS test", "RUN go test ./...", "FROM gcr.io/distroless/base AS final", "COPY --from=build /out/app /app", "COPY --from=assets /web/dist /static", "COPY --from=nginx:1.27 /etc/nginx/mime.types /etc/"],
+        ""
+      ],
+      "expected": ["deps,assets", "build", "final"],
+      "explanation": "final needs build and assets; build needs deps. test is not needed. deps and assets have no stage dependencies and can build in parallel."
+    },
+    {
+      "args": [
+        ["FROM --platform=$BUILDPLATFORM golang:1.22 AS deps", "RUN go mod download", "FROM deps AS build", "RUN --mount=type=cache,target=/root/.cache/go-build go build -o /out/app ./cmd/app", "FROM node:20 AS assets", "RUN npm ci && npm run build", "FROM deps AS test", "RUN go test ./...", "FROM gcr.io/distroless/base AS final", "COPY --from=build /out/app /app", "COPY --from=assets /web/dist /static", "COPY --from=nginx:1.27 /etc/nginx/mime.types /etc/"],
+        "TEST"
+      ],
+      "expected": ["deps", "test"],
+      "explanation": "The test stage only needs deps."
+    }
+  ],
+  "tests": [
+    {
+      "args": [[], ""],
+      "expected": ["ERROR target"]
+    },
+    {
+      "args": [["FROM alpine", "RUN echo hi"], "missing"],
+      "expected": ["ERROR target"]
+    },
+    {
+      "args": [["FROM alpine", "RUN echo hi"], ""],
+      "expected": ["0"]
+    },
+    {
+      "args": [["FROM alpine AS a", "FROM alpine AS b", "COPY --from=0 /x /x", "FROM b", "COPY --from=a /y /y", "RUN --mount=type=bind,from=1,target=/z true"], ""],
+      "expected": ["a", "b", "2"]
+    },
+    {
+      "args": [["FROM alpine AS a", "COPY --from=2 /x /x", "FROM alpine AS b"], "a"],
+      "expected": ["ERROR line 2"]
+    },
+    {
+      "args": [["FROM alpine AS a", "FROM alpine AS b", "COPY --from=B /x /x"], "b"],
+      "expected": ["ERROR line 3"]
+    },
+    {
+      "args": [["FROM alpine AS a", "FROM alpine AS A"], "a"],
+      "expected": ["ERROR line 2"]
+    },
+    {
+      "args": [
+        ["# syntax=docker/dockerfile:1", "ARG V=1", "from Alpine as Base", "FROM base AS mid", "FROM BASE as other", "FROM mid AS top", "COPY --from=other /o /o", "COPY --from=c /c /c"],
+        "Top"
+      ],
+      "expected": ["base", "mid,other", "top"]
+    },
+    {
+      "args": [
+        ["FROM x AS s0", "FROM x AS s1", "FROM x AS s2", "COPY --from=s0 / /", "FROM x AS s3", "COPY --from=s1 / /", "COPY --from=s2 / /", "FROM s3 AS s4", "RUN --mount=from=s0 --mount=type=cache,from=s1 true"],
+        ""
+      ],
+      "expected": ["s0,s1", "s2", "s3", "s4"]
+    }
+  ],
+  "reference_time_complexity": "O(L + S + E)",
+  "reference_space_complexity": "O(S + E)",
+  "optimal_approach": "Parse the lines once, maintaining a name -> stage-number map that only contains stages defined so far; this naturally distinguishes stage references from external images and catches forward/self references. Collect each stage's dependency set, walk back from the target to find the needed stages, and compute levels with a memoised longest-path recursion (dependencies always point to earlier stages, so the graph is acyclic).",
+  "common_mistakes": ["Treating `--from=nginx:1.27` as a missing stage instead of an external image.", "Building every stage instead of only those reachable from the target.", "Ignoring `RUN --mount=...,from=<stage>` dependencies.", "Comparing stage names case-sensitively.", "Using the shortest instead of the longest dependency chain for the level."],
+  "hints": ["A stage can only reference stages defined above it.", "level(s) = 1 + max(level(d) for d in deps(s))."],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "dv_docker_build_graph"
+  },
+  "version": "1.0.0",
+  "skills": ["Docker", "Containerization"],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

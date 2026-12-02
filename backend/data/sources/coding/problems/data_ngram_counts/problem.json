@@ -1,0 +1,185 @@
+{
+  "id": "data_ngram_counts",
+  "title": "Word N-Gram Frequencies",
+  "kind": "function",
+  "statement": "Count the word n-grams of a text. Lowercase the text and split it into tokens: every maximal run of characters `a-z` / `0-9` is a token (punctuation and whitespace separate tokens). An n-gram is `n` consecutive tokens joined by a single space.\n\nReturn a list of `[ngram, count]` pairs sorted by count **descending**, then by the n-gram string ascending. Return an empty list when the text has fewer than `n` tokens. Text is ASCII.",
+  "description": null,
+  "input_format": "text: string; n: int.",
+  "output_format": "json: list of [string, int] pairs.",
+  "constraints": "0 <= len(text) <= 10^5; 1 <= n <= 5.",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 12,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "nlp",
+  "topics": [
+    "nlp",
+    "text_processing",
+    "hashing",
+    "sorting"
+  ],
+  "signature": {
+    "function": "ngram_counts",
+    "params": [
+      {
+        "name": "text",
+        "type": "string"
+      },
+      {
+        "name": "n",
+        "type": "int"
+      }
+    ],
+    "returns": "json"
+  },
+  "languages": [
+    "python",
+    "javascript",
+    "typescript"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "To be, or not to be.",
+        2
+      ],
+      "expected": [
+        [
+          "to be",
+          2
+        ],
+        [
+          "be or",
+          1
+        ],
+        [
+          "not to",
+          1
+        ],
+        [
+          "or not",
+          1
+        ]
+      ],
+      "explanation": "Tokens: to, be, or, not, to, be. Bigrams: 'to be' twice, then 'be or', 'not to', 'or not' once each in alphabetical order."
+    },
+    {
+      "args": [
+        "Fast cars, FAST trains",
+        1
+      ],
+      "expected": [
+        [
+          "fast",
+          2
+        ],
+        [
+          "cars",
+          1
+        ],
+        [
+          "trains",
+          1
+        ]
+      ],
+      "explanation": "Unigram counts: 'fast' 2, then 'cars' and 'trains' with 1 each."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "",
+        1
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        "single",
+        2
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        "a a a a",
+        3
+      ],
+      "expected": [
+        [
+          "a a a",
+          2
+        ]
+      ]
+    },
+    {
+      "args": [
+        "Log in; log out. LOG IN again!",
+        2
+      ],
+      "expected": [
+        [
+          "log in",
+          2
+        ],
+        [
+          "in again",
+          1
+        ],
+        [
+          "in log",
+          1
+        ],
+        [
+          "log out",
+          1
+        ],
+        [
+          "out log",
+          1
+        ]
+      ]
+    },
+    {
+      "args": [
+        "x1 y2 z3",
+        3
+      ],
+      "expected": [
+        [
+          "x1 y2 z3",
+          1
+        ]
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(T * n + G log G) for T tokens and G distinct n-grams",
+  "reference_space_complexity": "O(G)",
+  "optimal_approach": "Tokenize with a single regular-expression scan (or a manual character loop), slide a window of n tokens over the token list, join each window and count it in a hash map. Finally sort the (n-gram, count) items with the key (-count, n-gram).",
+  "common_mistakes": [
+    "Splitting on spaces only, so 'end.' and 'end' are different tokens.",
+    "Forgetting to lowercase.",
+    "Producing n-grams that cross past the last token (off-by-one in the window loop).",
+    "Not breaking count ties alphabetically, producing a hash-order dependent result."
+  ],
+  "hints": [
+    "There are len(tokens) - n + 1 windows."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "data_ngram_counts"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Natural Language Processing"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

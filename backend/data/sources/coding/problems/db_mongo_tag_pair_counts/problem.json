@@ -1,0 +1,676 @@
+{
+  "id": "db_mongo_tag_pair_counts",
+  "title": "Co-occurring Tag Pairs",
+  "kind": "mongo",
+  "statement": "Write the answer in MongoDB query syntax (supported subset; see the description): submit one JSON document (a find query or an aggregation pipeline).\n\nTo suggest related topics, the blog team counts how often two tags appear on the same post. Each `posts` document has a `tags` array of **distinct** strings (the field may be missing or empty).\n\nFor every unordered pair of different tags that appear together on at least **2** posts, return a document with exactly:\n\n- `a`, `b`: the two tags with `a < b` (plain string comparison, case-sensitive)\n- `posts`: number of posts carrying both tags\n\nSort by `posts` descending, then `a` ascending, then `b` ascending.\n\nNote: the engine has no `$lookup`, `$expr` or array-set operators; the pipeline must build the pairs itself.",
+  "description": "Submit one JSON document in MongoDB query syntax (supported subset): either a find query `{\"collection\": ..., \"find\": {...}, \"projection\": {...}, \"sort\": {...}, \"skip\": n, \"limit\": n}` or an aggregation `{\"collection\": ..., \"aggregate\": [stages...]}`. The query runs against an in-sandbox MongoDB-compatible engine that supports a documented subset: query operators $eq $ne $gt $gte $lt $lte $in $nin $and $or $nor $not $exists $size $all $elemMatch $regex (with $options), dotted paths, inclusion or exclusion projections, sort/skip/limit, and the stages $match $project $addFields/$set $group ($sum $avg $min $max $first $last $push $addToSet $count) $sort $skip $limit $unwind $count, with field references and the expressions $add $subtract $multiply $divide $concat $toUpper $toLower $size $cond $ifNull $round and comparison expressions. $lookup, $expr and $facet are not available.",
+  "input_format": "Collection `posts`: `{_id: int, title: string, tags?: [string]}` with distinct tags per post.",
+  "output_format": "Array of `{a, b, posts}` documents.",
+  "constraints": "0 <= number of posts <= 2000; at most 12 tags per post (the pair expansion stays below 20000 documents).",
+  "difficulty": "medium",
+  "interview_level": "advanced",
+  "estimated_minutes": 35,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "data_manipulation",
+  "topics": [
+    "data_manipulation",
+    "query_optimization"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "data": {
+        "posts": [
+          {
+            "_id": 1,
+            "title": "Post 1",
+            "tags": [
+              "sql",
+              "postgres",
+              "indexing"
+            ]
+          },
+          {
+            "_id": 2,
+            "title": "Post 2",
+            "tags": [
+              "postgres",
+              "sql"
+            ]
+          },
+          {
+            "_id": 3,
+            "title": "Post 3",
+            "tags": [
+              "indexing",
+              "sql"
+            ]
+          },
+          {
+            "_id": 4,
+            "title": "Post 4",
+            "tags": [
+              "mongodb"
+            ]
+          },
+          {
+            "_id": 5,
+            "title": "Post 5",
+            "tags": [
+              "indexing",
+              "postgres",
+              "sql"
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "a": "indexing",
+          "b": "sql",
+          "posts": 3
+        },
+        {
+          "a": "postgres",
+          "b": "sql",
+          "posts": 3
+        },
+        {
+          "a": "indexing",
+          "b": "postgres",
+          "posts": 2
+        }
+      ],
+      "explanation": "Pairs are formed within each post and written with the alphabetically smaller tag as a: (postgres, sql) occurs in posts 1, 2, 5; (indexing, sql) in 1, 3, 5; (indexing, postgres) in 1 and 5. Post 4 has a single tag and forms no pair."
+    },
+    {
+      "data": {
+        "posts": [
+          {
+            "_id": 1,
+            "title": "Post 1",
+            "tags": [
+              "b",
+              "a"
+            ]
+          },
+          {
+            "_id": 2,
+            "title": "Post 2",
+            "tags": [
+              "a",
+              "c"
+            ]
+          },
+          {
+            "_id": 3,
+            "title": "Post 3",
+            "tags": [
+              "c",
+              "b"
+            ]
+          },
+          {
+            "_id": 4,
+            "title": "Post 4"
+          },
+          {
+            "_id": 5,
+            "title": "Post 5",
+            "tags": []
+          }
+        ]
+      },
+      "expected": [],
+      "explanation": "Every pair occurs only once, so nothing reaches the minimum of 2 posts. Posts without tags or with an empty array are ignored."
+    }
+  ],
+  "tests": [
+    {
+      "data": {
+        "posts": []
+      },
+      "expected": []
+    },
+    {
+      "data": {
+        "posts": [
+          {
+            "_id": 1,
+            "title": "Post 1",
+            "tags": [
+              "x",
+              "y"
+            ]
+          },
+          {
+            "_id": 2,
+            "title": "Post 2",
+            "tags": [
+              "y",
+              "x"
+            ]
+          },
+          {
+            "_id": 3,
+            "title": "Post 3",
+            "tags": [
+              "X",
+              "y"
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "a": "x",
+          "b": "y",
+          "posts": 2
+        }
+      ]
+    },
+    {
+      "data": {
+        "posts": [
+          {
+            "_id": 1,
+            "title": "Post 1",
+            "tags": [
+              "auth",
+              "cache"
+            ]
+          },
+          {
+            "_id": 2,
+            "title": "Post 2",
+            "tags": [
+              "api",
+              "cache",
+              "docker"
+            ]
+          },
+          {
+            "_id": 3,
+            "title": "Post 3",
+            "tags": [
+              "api",
+              "db"
+            ]
+          },
+          {
+            "_id": 4,
+            "title": "Post 4",
+            "tags": [
+              "docker"
+            ]
+          },
+          {
+            "_id": 5,
+            "title": "Post 5",
+            "tags": [
+              "docker",
+              "k8s"
+            ]
+          },
+          {
+            "_id": 6,
+            "title": "Post 6",
+            "tags": [
+              "api"
+            ]
+          },
+          {
+            "_id": 7,
+            "title": "Post 7",
+            "tags": [
+              "auth",
+              "cache",
+              "db",
+              "docker"
+            ]
+          },
+          {
+            "_id": 8,
+            "title": "Post 8",
+            "tags": [
+              "cache"
+            ]
+          },
+          {
+            "_id": 9,
+            "title": "Post 9",
+            "tags": [
+              "api",
+              "db"
+            ]
+          },
+          {
+            "_id": 10,
+            "title": "Post 10",
+            "tags": [
+              "api",
+              "cache",
+              "docker"
+            ]
+          },
+          {
+            "_id": 11,
+            "title": "Post 11",
+            "tags": [
+              "cache",
+              "db",
+              "docker",
+              "k8s"
+            ]
+          },
+          {
+            "_id": 12,
+            "title": "Post 12",
+            "tags": [
+              "api"
+            ]
+          },
+          {
+            "_id": 13,
+            "title": "Post 13",
+            "tags": [
+              "auth",
+              "cache"
+            ]
+          },
+          {
+            "_id": 14,
+            "title": "Post 14",
+            "tags": [
+              "api",
+              "cache",
+              "docker"
+            ]
+          },
+          {
+            "_id": 15,
+            "title": "Post 15",
+            "tags": [
+              "api",
+              "db"
+            ]
+          },
+          {
+            "_id": 16,
+            "title": "Post 16",
+            "tags": [
+              "docker"
+            ]
+          },
+          {
+            "_id": 17,
+            "title": "Post 17",
+            "tags": [
+              "docker",
+              "k8s"
+            ]
+          },
+          {
+            "_id": 18,
+            "title": "Post 18",
+            "tags": [
+              "api"
+            ]
+          },
+          {
+            "_id": 19,
+            "title": "Post 19",
+            "tags": [
+              "auth",
+              "cache",
+              "db",
+              "docker"
+            ]
+          },
+          {
+            "_id": 20,
+            "title": "Post 20",
+            "tags": [
+              "cache"
+            ]
+          },
+          {
+            "_id": 21,
+            "title": "Post 21",
+            "tags": [
+              "api",
+              "db"
+            ]
+          },
+          {
+            "_id": 22,
+            "title": "Post 22",
+            "tags": [
+              "api",
+              "cache",
+              "docker"
+            ]
+          },
+          {
+            "_id": 23,
+            "title": "Post 23",
+            "tags": [
+              "cache",
+              "db",
+              "docker",
+              "k8s"
+            ]
+          },
+          {
+            "_id": 24,
+            "title": "Post 24",
+            "tags": [
+              "api"
+            ]
+          },
+          {
+            "_id": 25,
+            "title": "Post 25",
+            "tags": [
+              "auth",
+              "cache"
+            ]
+          },
+          {
+            "_id": 26,
+            "title": "Post 26",
+            "tags": [
+              "api",
+              "cache",
+              "docker"
+            ]
+          },
+          {
+            "_id": 27,
+            "title": "Post 27",
+            "tags": [
+              "api",
+              "db"
+            ]
+          },
+          {
+            "_id": 28,
+            "title": "Post 28",
+            "tags": [
+              "docker"
+            ]
+          },
+          {
+            "_id": 29,
+            "title": "Post 29",
+            "tags": [
+              "docker",
+              "k8s"
+            ]
+          },
+          {
+            "_id": 30,
+            "title": "Post 30",
+            "tags": [
+              "api"
+            ]
+          },
+          {
+            "_id": 31,
+            "title": "Post 31",
+            "tags": [
+              "auth",
+              "cache",
+              "db",
+              "docker"
+            ]
+          },
+          {
+            "_id": 32,
+            "title": "Post 32",
+            "tags": [
+              "cache"
+            ]
+          },
+          {
+            "_id": 33,
+            "title": "Post 33",
+            "tags": [
+              "api",
+              "db"
+            ]
+          },
+          {
+            "_id": 34,
+            "title": "Post 34",
+            "tags": [
+              "api",
+              "cache",
+              "docker"
+            ]
+          },
+          {
+            "_id": 35,
+            "title": "Post 35",
+            "tags": [
+              "cache",
+              "db",
+              "docker",
+              "k8s"
+            ]
+          },
+          {
+            "_id": 36,
+            "title": "Post 36",
+            "tags": [
+              "api"
+            ]
+          },
+          {
+            "_id": 37,
+            "title": "Post 37",
+            "tags": [
+              "auth",
+              "cache"
+            ]
+          },
+          {
+            "_id": 38,
+            "title": "Post 38",
+            "tags": [
+              "api",
+              "cache",
+              "docker"
+            ]
+          },
+          {
+            "_id": 39,
+            "title": "Post 39",
+            "tags": [
+              "api",
+              "db"
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "a": "cache",
+          "b": "docker",
+          "posts": 13
+        },
+        {
+          "a": "api",
+          "b": "cache",
+          "posts": 7
+        },
+        {
+          "a": "api",
+          "b": "db",
+          "posts": 7
+        },
+        {
+          "a": "api",
+          "b": "docker",
+          "posts": 7
+        },
+        {
+          "a": "auth",
+          "b": "cache",
+          "posts": 7
+        },
+        {
+          "a": "cache",
+          "b": "db",
+          "posts": 6
+        },
+        {
+          "a": "db",
+          "b": "docker",
+          "posts": 6
+        },
+        {
+          "a": "docker",
+          "b": "k8s",
+          "posts": 6
+        },
+        {
+          "a": "auth",
+          "b": "db",
+          "posts": 3
+        },
+        {
+          "a": "auth",
+          "b": "docker",
+          "posts": 3
+        },
+        {
+          "a": "cache",
+          "b": "k8s",
+          "posts": 3
+        },
+        {
+          "a": "db",
+          "b": "k8s",
+          "posts": 3
+        }
+      ]
+    },
+    {
+      "data": {
+        "posts": [
+          {
+            "_id": 1,
+            "title": "Post 1",
+            "tags": [
+              "a",
+              "b",
+              "c",
+              "d"
+            ]
+          },
+          {
+            "_id": 2,
+            "title": "Post 2",
+            "tags": [
+              "a",
+              "b",
+              "c",
+              "d"
+            ]
+          },
+          {
+            "_id": 3,
+            "title": "Post 3",
+            "tags": [
+              "d",
+              "c"
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "a": "c",
+          "b": "d",
+          "posts": 3
+        },
+        {
+          "a": "a",
+          "b": "b",
+          "posts": 2
+        },
+        {
+          "a": "a",
+          "b": "c",
+          "posts": 2
+        },
+        {
+          "a": "a",
+          "b": "d",
+          "posts": 2
+        },
+        {
+          "a": "b",
+          "b": "c",
+          "posts": 2
+        },
+        {
+          "a": "b",
+          "b": "d",
+          "posts": 2
+        }
+      ]
+    },
+    {
+      "data": {
+        "posts": [
+          {
+            "_id": 1,
+            "title": "Post 1",
+            "tags": [
+              "solo"
+            ]
+          },
+          {
+            "_id": 2,
+            "title": "Post 2",
+            "tags": [
+              "solo"
+            ]
+          }
+        ]
+      },
+      "expected": []
+    }
+  ],
+  "reference_time_complexity": "O(sum of k^2 over posts + p log p)",
+  "reference_space_complexity": "O(sum of k^2)",
+  "optimal_approach": "Copy the array into a second field with `$addFields`, `$unwind` both fields to get every ordered (tag, other) combination of a post, keep each unordered pair once by computing `{$lt: [\"$tags\", \"$other\"]}` into a flag and matching it (this also removes a tag paired with itself), then `$group` by the pair, `$match` the minimum count, reshape with `$project` and `$sort`.",
+  "common_mistakes": [
+    "Unwinding the same field twice, which does not create pairs.",
+    "Keeping both (a, b) and (b, a), doubling every pair.",
+    "Forgetting to remove (t, t) self-pairs.",
+    "Applying the minimum of 2 before grouping."
+  ],
+  "hints": [
+    "Duplicate the array before unwinding.",
+    "An expression result can be stored with $addFields and then filtered with $match."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "db_mongo_tag_pair_counts"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "MongoDB"
+  ],
+  "exercise_type": "mongodb",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

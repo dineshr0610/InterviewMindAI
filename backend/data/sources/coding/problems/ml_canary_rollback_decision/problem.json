@@ -1,0 +1,1162 @@
+{
+  "id": "ml_canary_rollback_decision",
+  "title": "Canary Model Rollout: Promote or Roll Back",
+  "kind": "function",
+  "statement": "A new model version serves a slice of traffic (the canary) next to the current version (the baseline).\nMonitoring produces one record per time window:\n`{\"requests\", \"baseline_error\", \"canary_error\", \"baseline_p99_ms\", \"canary_p99_ms\"}` (error rates are fractions).\n\n`policy` = `{\"min_requests\", \"max_error_delta\", \"max_latency_ratio\", \"hard_error_limit\", \"consecutive_violations\", \"required_healthy\"}`.\nProcess the windows in order:\n\n1. A window with `requests < min_requests` is **skipped**: it changes nothing (it neither counts nor breaks a\n   streak).\n2. If `canary_error >= hard_error_limit`, decide `\"rollback\"` immediately.\n3. A window **violates** when `canary_error - baseline_error > max_error_delta` or\n   `canary_p99_ms > baseline_p99_ms * max_latency_ratio`. Violations increase the consecutive-violation streak;\n   when it reaches `consecutive_violations`, decide `\"rollback\"`.\n4. Otherwise the window is **healthy**: the streak resets to 0 and the healthy count increases; when the healthy\n   count (total, not necessarily consecutive) reaches `required_healthy`, decide `\"promote\"`.\n\nThe first decision ends the rollout. If no decision is reached the result is `\"continue\"` with window `-1`.\nReturn `{\"decision\": string, \"window\": int (0-based index of the deciding window or -1), \"healthy\": int, \"violations\": int}`\nwhere the last two are the totals counted up to and including the deciding window (all windows if none).",
+  "description": null,
+  "input_format": "windows: list of window objects; policy: object of thresholds.",
+  "output_format": "object {\"decision\", \"window\", \"healthy\", \"violations\"}.",
+  "constraints": "0 <= number of windows <= 10^5; rates in [0, 1]; latencies > 0; tests avoid values within 1e-9 of a threshold.",
+  "difficulty": "easy",
+  "interview_level": "intermediate",
+  "estimated_minutes": 25,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "ml_metrics",
+  "topics": [
+    "ml_metrics",
+    "data_pipelines"
+  ],
+  "signature": {
+    "function": "canary_decision",
+    "params": [
+      {
+        "name": "windows",
+        "type": "json"
+      },
+      {
+        "name": "policy",
+        "type": "json"
+      }
+    ],
+    "returns": "json"
+  },
+  "languages": [
+    "python",
+    "javascript",
+    "typescript"
+  ],
+  "comparison": {
+    "mode": "exact",
+    "abs_tol": 1e-06
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          {
+            "requests": 500,
+            "baseline_error": 0.01,
+            "canary_error": 0.015,
+            "baseline_p99_ms": 200.0,
+            "canary_p99_ms": 210.0
+          },
+          {
+            "requests": 500,
+            "baseline_error": 0.01,
+            "canary_error": 0.03,
+            "baseline_p99_ms": 200.0,
+            "canary_p99_ms": 210.0
+          },
+          {
+            "requests": 20,
+            "baseline_error": 0.01,
+            "canary_error": 0.2,
+            "baseline_p99_ms": 200.0,
+            "canary_p99_ms": 900.0
+          },
+          {
+            "requests": 500,
+            "baseline_error": 0.01,
+            "canary_error": 0.01,
+            "baseline_p99_ms": 200.0,
+            "canary_p99_ms": 260.0
+          }
+        ],
+        {
+          "min_requests": 100,
+          "max_error_delta": 0.01,
+          "max_latency_ratio": 1.2,
+          "hard_error_limit": 0.05,
+          "consecutive_violations": 2,
+          "required_healthy": 6
+        }
+      ],
+      "expected": {
+        "decision": "rollback",
+        "window": 3,
+        "healthy": 1,
+        "violations": 2
+      },
+      "explanation": "Window 0 is healthy. Window 1 violates (error delta 0.02). Window 2 has only 20 requests and is skipped. Window 3 violates on latency (260 > 240): the streak reaches 2 -> rollback at window 3 with 1 healthy and 2 violations."
+    },
+    {
+      "args": [
+        [
+          {
+            "requests": 300,
+            "baseline_error": 0.01,
+            "canary_error": 0.011,
+            "baseline_p99_ms": 200.0,
+            "canary_p99_ms": 200.0
+          },
+          {
+            "requests": 300,
+            "baseline_error": 0.01,
+            "canary_error": 0.011,
+            "baseline_p99_ms": 200.0,
+            "canary_p99_ms": 200.0
+          },
+          {
+            "requests": 300,
+            "baseline_error": 0.01,
+            "canary_error": 0.011,
+            "baseline_p99_ms": 200.0,
+            "canary_p99_ms": 200.0
+          }
+        ],
+        {
+          "min_requests": 100,
+          "max_error_delta": 0.01,
+          "max_latency_ratio": 1.2,
+          "hard_error_limit": 0.05,
+          "consecutive_violations": 3,
+          "required_healthy": 3
+        }
+      ],
+      "expected": {
+        "decision": "promote",
+        "window": 2,
+        "healthy": 3,
+        "violations": 0
+      },
+      "explanation": "Three healthy windows in a row reach required_healthy = 3 at window 2 -> promote."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [],
+        {
+          "min_requests": 100,
+          "max_error_delta": 0.01,
+          "max_latency_ratio": 1.2,
+          "hard_error_limit": 0.05,
+          "consecutive_violations": 3,
+          "required_healthy": 6
+        }
+      ],
+      "expected": {
+        "decision": "continue",
+        "window": -1,
+        "healthy": 0,
+        "violations": 0
+      }
+    },
+    {
+      "args": [
+        [
+          {
+            "requests": 10,
+            "baseline_error": 0.0,
+            "canary_error": 0.9,
+            "baseline_p99_ms": 1.0,
+            "canary_p99_ms": 100.0
+          }
+        ],
+        {
+          "min_requests": 100,
+          "max_error_delta": 0.01,
+          "max_latency_ratio": 1.2,
+          "hard_error_limit": 0.05,
+          "consecutive_violations": 3,
+          "required_healthy": 6
+        }
+      ],
+      "expected": {
+        "decision": "continue",
+        "window": -1,
+        "healthy": 0,
+        "violations": 0
+      }
+    },
+    {
+      "args": [
+        [
+          {
+            "requests": 100,
+            "baseline_error": 0.0,
+            "canary_error": 0.05,
+            "baseline_p99_ms": 1.0,
+            "canary_p99_ms": 1.0
+          }
+        ],
+        {
+          "min_requests": 100,
+          "max_error_delta": 0.01,
+          "max_latency_ratio": 1.2,
+          "hard_error_limit": 0.05,
+          "consecutive_violations": 3,
+          "required_healthy": 6
+        }
+      ],
+      "expected": {
+        "decision": "rollback",
+        "window": 0,
+        "healthy": 0,
+        "violations": 0
+      }
+    },
+    {
+      "args": [
+        [
+          {
+            "requests": 100,
+            "baseline_error": 0.01,
+            "canary_error": 0.03,
+            "baseline_p99_ms": 200.0,
+            "canary_p99_ms": 200.0
+          },
+          {
+            "requests": 100,
+            "baseline_error": 0.01,
+            "canary_error": 0.01,
+            "baseline_p99_ms": 200.0,
+            "canary_p99_ms": 200.0
+          },
+          {
+            "requests": 100,
+            "baseline_error": 0.01,
+            "canary_error": 0.03,
+            "baseline_p99_ms": 200.0,
+            "canary_p99_ms": 200.0
+          },
+          {
+            "requests": 100,
+            "baseline_error": 0.01,
+            "canary_error": 0.03,
+            "baseline_p99_ms": 200.0,
+            "canary_p99_ms": 200.0
+          }
+        ],
+        {
+          "min_requests": 100,
+          "max_error_delta": 0.01,
+          "max_latency_ratio": 1.2,
+          "hard_error_limit": 0.05,
+          "consecutive_violations": 3,
+          "required_healthy": 6
+        }
+      ],
+      "expected": {
+        "decision": "continue",
+        "window": -1,
+        "healthy": 1,
+        "violations": 3
+      }
+    },
+    {
+      "args": [
+        [
+          {
+            "requests": 100,
+            "baseline_error": 0.01,
+            "canary_error": 0.03,
+            "baseline_p99_ms": 200.0,
+            "canary_p99_ms": 200.0
+          },
+          {
+            "requests": 50,
+            "baseline_error": 0.01,
+            "canary_error": 0.01,
+            "baseline_p99_ms": 200.0,
+            "canary_p99_ms": 200.0
+          },
+          {
+            "requests": 100,
+            "baseline_error": 0.01,
+            "canary_error": 0.03,
+            "baseline_p99_ms": 200.0,
+            "canary_p99_ms": 200.0
+          },
+          {
+            "requests": 100,
+            "baseline_error": 0.01,
+            "canary_error": 0.01,
+            "baseline_p99_ms": 200.0,
+            "canary_p99_ms": 300.0
+          }
+        ],
+        {
+          "min_requests": 100,
+          "max_error_delta": 0.01,
+          "max_latency_ratio": 1.2,
+          "hard_error_limit": 0.05,
+          "consecutive_violations": 3,
+          "required_healthy": 6
+        }
+      ],
+      "expected": {
+        "decision": "rollback",
+        "window": 3,
+        "healthy": 0,
+        "violations": 3
+      }
+    },
+    {
+      "args": [
+        [
+          {
+            "requests": 1000,
+            "baseline_error": 0.02,
+            "canary_error": 0.025,
+            "baseline_p99_ms": 100.0,
+            "canary_p99_ms": 119.0
+          },
+          {
+            "requests": 1000,
+            "baseline_error": 0.02,
+            "canary_error": 0.025,
+            "baseline_p99_ms": 100.0,
+            "canary_p99_ms": 119.0
+          },
+          {
+            "requests": 1000,
+            "baseline_error": 0.02,
+            "canary_error": 0.025,
+            "baseline_p99_ms": 100.0,
+            "canary_p99_ms": 119.0
+          },
+          {
+            "requests": 1000,
+            "baseline_error": 0.02,
+            "canary_error": 0.025,
+            "baseline_p99_ms": 100.0,
+            "canary_p99_ms": 119.0
+          },
+          {
+            "requests": 1000,
+            "baseline_error": 0.02,
+            "canary_error": 0.025,
+            "baseline_p99_ms": 100.0,
+            "canary_p99_ms": 119.0
+          },
+          {
+            "requests": 1000,
+            "baseline_error": 0.02,
+            "canary_error": 0.04,
+            "baseline_p99_ms": 100.0,
+            "canary_p99_ms": 100.0
+          },
+          {
+            "requests": 1000,
+            "baseline_error": 0.02,
+            "canary_error": 0.02,
+            "baseline_p99_ms": 100.0,
+            "canary_p99_ms": 100.0
+          }
+        ],
+        {
+          "min_requests": 100,
+          "max_error_delta": 0.01,
+          "max_latency_ratio": 1.2,
+          "hard_error_limit": 0.05,
+          "consecutive_violations": 3,
+          "required_healthy": 6
+        }
+      ],
+      "expected": {
+        "decision": "promote",
+        "window": 6,
+        "healthy": 6,
+        "violations": 1
+      }
+    },
+    {
+      "args": [
+        [
+          {
+            "requests": 900,
+            "baseline_error": 0.0091,
+            "canary_error": 0.0079,
+            "baseline_p99_ms": 183.5,
+            "canary_p99_ms": 207.9
+          },
+          {
+            "requests": 400,
+            "baseline_error": 0.0098,
+            "canary_error": 0.0093,
+            "baseline_p99_ms": 180.9,
+            "canary_p99_ms": 182.4
+          },
+          {
+            "requests": 400,
+            "baseline_error": 0.0054,
+            "canary_error": 0.0092,
+            "baseline_p99_ms": 194.3,
+            "canary_p99_ms": 190.5
+          },
+          {
+            "requests": 400,
+            "baseline_error": 0.0052,
+            "canary_error": 0.0055,
+            "baseline_p99_ms": 191.5,
+            "canary_p99_ms": 209.7
+          },
+          {
+            "requests": 400,
+            "baseline_error": 0.0057,
+            "canary_error": 0.0061,
+            "baseline_p99_ms": 209.4,
+            "canary_p99_ms": 188.1
+          },
+          {
+            "requests": 50,
+            "baseline_error": 0.0099,
+            "canary_error": 0.0087,
+            "baseline_p99_ms": 190.8,
+            "canary_p99_ms": 223.2
+          },
+          {
+            "requests": 900,
+            "baseline_error": 0.0087,
+            "canary_error": 0.0092,
+            "baseline_p99_ms": 205.0,
+            "canary_p99_ms": 186.6
+          },
+          {
+            "requests": 50,
+            "baseline_error": 0.0073,
+            "canary_error": 0.0094,
+            "baseline_p99_ms": 202.7,
+            "canary_p99_ms": 201.1
+          },
+          {
+            "requests": 1500,
+            "baseline_error": 0.0053,
+            "canary_error": 0.0058,
+            "baseline_p99_ms": 212.2,
+            "canary_p99_ms": 200.0
+          },
+          {
+            "requests": 900,
+            "baseline_error": 0.0076,
+            "canary_error": 0.0095,
+            "baseline_p99_ms": 182.4,
+            "canary_p99_ms": 195.1
+          },
+          {
+            "requests": 400,
+            "baseline_error": 0.0078,
+            "canary_error": 0.0084,
+            "baseline_p99_ms": 203.7,
+            "canary_p99_ms": 195.9
+          },
+          {
+            "requests": 400,
+            "baseline_error": 0.0081,
+            "canary_error": 0.006,
+            "baseline_p99_ms": 181.5,
+            "canary_p99_ms": 197.2
+          },
+          {
+            "requests": 1500,
+            "baseline_error": 0.0054,
+            "canary_error": 0.005,
+            "baseline_p99_ms": 211.0,
+            "canary_p99_ms": 180.9
+          },
+          {
+            "requests": 900,
+            "baseline_error": 0.0059,
+            "canary_error": 0.0091,
+            "baseline_p99_ms": 212.8,
+            "canary_p99_ms": 262.6
+          },
+          {
+            "requests": 900,
+            "baseline_error": 0.0061,
+            "canary_error": 0.0263,
+            "baseline_p99_ms": 202.7,
+            "canary_p99_ms": 195.2
+          },
+          {
+            "requests": 900,
+            "baseline_error": 0.0055,
+            "canary_error": 0.0074,
+            "baseline_p99_ms": 214.0,
+            "canary_p99_ms": 252.7
+          },
+          {
+            "requests": 900,
+            "baseline_error": 0.0067,
+            "canary_error": 0.0282,
+            "baseline_p99_ms": 200.4,
+            "canary_p99_ms": 222.4
+          },
+          {
+            "requests": 50,
+            "baseline_error": 0.0051,
+            "canary_error": 0.0275,
+            "baseline_p99_ms": 190.1,
+            "canary_p99_ms": 190.9
+          },
+          {
+            "requests": 400,
+            "baseline_error": 0.0076,
+            "canary_error": 0.0288,
+            "baseline_p99_ms": 182.7,
+            "canary_p99_ms": 191.0
+          },
+          {
+            "requests": 1500,
+            "baseline_error": 0.0072,
+            "canary_error": 0.0279,
+            "baseline_p99_ms": 210.9,
+            "canary_p99_ms": 267.5
+          },
+          {
+            "requests": 900,
+            "baseline_error": 0.0093,
+            "canary_error": 0.0268,
+            "baseline_p99_ms": 217.2,
+            "canary_p99_ms": 191.6
+          },
+          {
+            "requests": 1500,
+            "baseline_error": 0.0055,
+            "canary_error": 0.028,
+            "baseline_p99_ms": 204.9,
+            "canary_p99_ms": 283.0
+          },
+          {
+            "requests": 900,
+            "baseline_error": 0.0062,
+            "canary_error": 0.006,
+            "baseline_p99_ms": 217.0,
+            "canary_p99_ms": 222.2
+          },
+          {
+            "requests": 900,
+            "baseline_error": 0.0071,
+            "canary_error": 0.0254,
+            "baseline_p99_ms": 185.5,
+            "canary_p99_ms": 197.2
+          },
+          {
+            "requests": 400,
+            "baseline_error": 0.0088,
+            "canary_error": 0.0251,
+            "baseline_p99_ms": 213.5,
+            "canary_p99_ms": 311.3
+          },
+          {
+            "requests": 900,
+            "baseline_error": 0.0079,
+            "canary_error": 0.0051,
+            "baseline_p99_ms": 192.4,
+            "canary_p99_ms": 192.0
+          },
+          {
+            "requests": 1500,
+            "baseline_error": 0.0065,
+            "canary_error": 0.0283,
+            "baseline_p99_ms": 184.1,
+            "canary_p99_ms": 200.4
+          },
+          {
+            "requests": 1500,
+            "baseline_error": 0.0052,
+            "canary_error": 0.0265,
+            "baseline_p99_ms": 210.2,
+            "canary_p99_ms": 297.7
+          },
+          {
+            "requests": 50,
+            "baseline_error": 0.0092,
+            "canary_error": 0.0298,
+            "baseline_p99_ms": 208.7,
+            "canary_p99_ms": 207.0
+          },
+          {
+            "requests": 1500,
+            "baseline_error": 0.006,
+            "canary_error": 0.0292,
+            "baseline_p99_ms": 219.5,
+            "canary_p99_ms": 291.1
+          },
+          {
+            "requests": 900,
+            "baseline_error": 0.0095,
+            "canary_error": 0.0097,
+            "baseline_p99_ms": 214.0,
+            "canary_p99_ms": 315.9
+          },
+          {
+            "requests": 400,
+            "baseline_error": 0.0051,
+            "canary_error": 0.0262,
+            "baseline_p99_ms": 192.5,
+            "canary_p99_ms": 217.3
+          },
+          {
+            "requests": 50,
+            "baseline_error": 0.0057,
+            "canary_error": 0.025,
+            "baseline_p99_ms": 205.5,
+            "canary_p99_ms": 257.1
+          },
+          {
+            "requests": 900,
+            "baseline_error": 0.0068,
+            "canary_error": 0.0097,
+            "baseline_p99_ms": 209.6,
+            "canary_p99_ms": 226.8
+          },
+          {
+            "requests": 900,
+            "baseline_error": 0.0085,
+            "canary_error": 0.0251,
+            "baseline_p99_ms": 200.0,
+            "canary_p99_ms": 184.0
+          },
+          {
+            "requests": 400,
+            "baseline_error": 0.0079,
+            "canary_error": 0.0255,
+            "baseline_p99_ms": 194.2,
+            "canary_p99_ms": 208.8
+          },
+          {
+            "requests": 50,
+            "baseline_error": 0.0083,
+            "canary_error": 0.0052,
+            "baseline_p99_ms": 217.2,
+            "canary_p99_ms": 180.1
+          },
+          {
+            "requests": 1500,
+            "baseline_error": 0.0051,
+            "canary_error": 0.0273,
+            "baseline_p99_ms": 193.9,
+            "canary_p99_ms": 189.2
+          },
+          {
+            "requests": 50,
+            "baseline_error": 0.0098,
+            "canary_error": 0.0287,
+            "baseline_p99_ms": 181.2,
+            "canary_p99_ms": 223.8
+          },
+          {
+            "requests": 1500,
+            "baseline_error": 0.008,
+            "canary_error": 0.0279,
+            "baseline_p99_ms": 187.6,
+            "canary_p99_ms": 212.2
+          }
+        ],
+        {
+          "min_requests": 100,
+          "max_error_delta": 0.01,
+          "max_latency_ratio": 1.2,
+          "hard_error_limit": 0.05,
+          "consecutive_violations": 3,
+          "required_healthy": 6
+        }
+      ],
+      "expected": {
+        "decision": "promote",
+        "window": 6,
+        "healthy": 6,
+        "violations": 0
+      }
+    },
+    {
+      "args": [
+        [
+          {
+            "requests": 1500,
+            "baseline_error": 0.0098,
+            "canary_error": 0.0052,
+            "baseline_p99_ms": 208.6,
+            "canary_p99_ms": 199.2
+          },
+          {
+            "requests": 400,
+            "baseline_error": 0.0083,
+            "canary_error": 0.0089,
+            "baseline_p99_ms": 181.3,
+            "canary_p99_ms": 212.5
+          },
+          {
+            "requests": 1500,
+            "baseline_error": 0.007,
+            "canary_error": 0.0058,
+            "baseline_p99_ms": 210.3,
+            "canary_p99_ms": 215.0
+          },
+          {
+            "requests": 50,
+            "baseline_error": 0.0085,
+            "canary_error": 0.0076,
+            "baseline_p99_ms": 201.4,
+            "canary_p99_ms": 188.4
+          },
+          {
+            "requests": 900,
+            "baseline_error": 0.0084,
+            "canary_error": 0.0065,
+            "baseline_p99_ms": 187.3,
+            "canary_p99_ms": 217.5
+          },
+          {
+            "requests": 50,
+            "baseline_error": 0.0083,
+            "canary_error": 0.0072,
+            "baseline_p99_ms": 184.4,
+            "canary_p99_ms": 218.9
+          },
+          {
+            "requests": 900,
+            "baseline_error": 0.0059,
+            "canary_error": 0.0058,
+            "baseline_p99_ms": 207.4,
+            "canary_p99_ms": 208.4
+          },
+          {
+            "requests": 50,
+            "baseline_error": 0.0081,
+            "canary_error": 0.0069,
+            "baseline_p99_ms": 214.4,
+            "canary_p99_ms": 206.2
+          },
+          {
+            "requests": 1500,
+            "baseline_error": 0.0059,
+            "canary_error": 0.0062,
+            "baseline_p99_ms": 208.2,
+            "canary_p99_ms": 211.0
+          },
+          {
+            "requests": 900,
+            "baseline_error": 0.0092,
+            "canary_error": 0.0051,
+            "baseline_p99_ms": 198.4,
+            "canary_p99_ms": 222.4
+          },
+          {
+            "requests": 400,
+            "baseline_error": 0.0063,
+            "canary_error": 0.0087,
+            "baseline_p99_ms": 197.2,
+            "canary_p99_ms": 204.0
+          },
+          {
+            "requests": 1500,
+            "baseline_error": 0.005,
+            "canary_error": 0.01,
+            "baseline_p99_ms": 208.3,
+            "canary_p99_ms": 222.4
+          },
+          {
+            "requests": 400,
+            "baseline_error": 0.0098,
+            "canary_error": 0.0066,
+            "baseline_p99_ms": 190.2,
+            "canary_p99_ms": 215.0
+          },
+          {
+            "requests": 400,
+            "baseline_error": 0.0095,
+            "canary_error": 0.0085,
+            "baseline_p99_ms": 182.7,
+            "canary_p99_ms": 226.9
+          },
+          {
+            "requests": 1500,
+            "baseline_error": 0.005,
+            "canary_error": 0.009,
+            "baseline_p99_ms": 194.4,
+            "canary_p99_ms": 209.2
+          },
+          {
+            "requests": 900,
+            "baseline_error": 0.009,
+            "canary_error": 0.0051,
+            "baseline_p99_ms": 199.3,
+            "canary_p99_ms": 228.6
+          },
+          {
+            "requests": 400,
+            "baseline_error": 0.0084,
+            "canary_error": 0.0066,
+            "baseline_p99_ms": 199.4,
+            "canary_p99_ms": 204.9
+          },
+          {
+            "requests": 50,
+            "baseline_error": 0.0081,
+            "canary_error": 0.0086,
+            "baseline_p99_ms": 211.6,
+            "canary_p99_ms": 202.4
+          },
+          {
+            "requests": 1500,
+            "baseline_error": 0.0064,
+            "canary_error": 0.0094,
+            "baseline_p99_ms": 210.8,
+            "canary_p99_ms": 206.5
+          },
+          {
+            "requests": 1500,
+            "baseline_error": 0.0091,
+            "canary_error": 0.0076,
+            "baseline_p99_ms": 215.2,
+            "canary_p99_ms": 219.0
+          },
+          {
+            "requests": 1500,
+            "baseline_error": 0.0097,
+            "canary_error": 0.0063,
+            "baseline_p99_ms": 191.8,
+            "canary_p99_ms": 191.6
+          },
+          {
+            "requests": 50,
+            "baseline_error": 0.0074,
+            "canary_error": 0.0097,
+            "baseline_p99_ms": 182.3,
+            "canary_p99_ms": 190.7
+          },
+          {
+            "requests": 50,
+            "baseline_error": 0.0098,
+            "canary_error": 0.0076,
+            "baseline_p99_ms": 207.1,
+            "canary_p99_ms": 226.6
+          },
+          {
+            "requests": 900,
+            "baseline_error": 0.0099,
+            "canary_error": 0.0093,
+            "baseline_p99_ms": 216.2,
+            "canary_p99_ms": 202.4
+          },
+          {
+            "requests": 900,
+            "baseline_error": 0.0051,
+            "canary_error": 0.0063,
+            "baseline_p99_ms": 197.3,
+            "canary_p99_ms": 194.2
+          },
+          {
+            "requests": 1500,
+            "baseline_error": 0.0054,
+            "canary_error": 0.0091,
+            "baseline_p99_ms": 200.6,
+            "canary_p99_ms": 188.3
+          },
+          {
+            "requests": 400,
+            "baseline_error": 0.0085,
+            "canary_error": 0.0074,
+            "baseline_p99_ms": 186.0,
+            "canary_p99_ms": 194.4
+          },
+          {
+            "requests": 400,
+            "baseline_error": 0.0054,
+            "canary_error": 0.0096,
+            "baseline_p99_ms": 202.8,
+            "canary_p99_ms": 198.5
+          },
+          {
+            "requests": 50,
+            "baseline_error": 0.0069,
+            "canary_error": 0.0086,
+            "baseline_p99_ms": 199.6,
+            "canary_p99_ms": 212.5
+          },
+          {
+            "requests": 50,
+            "baseline_error": 0.0065,
+            "canary_error": 0.0086,
+            "baseline_p99_ms": 191.3,
+            "canary_p99_ms": 224.7
+          }
+        ],
+        {
+          "min_requests": 100,
+          "max_error_delta": 0.01,
+          "max_latency_ratio": 1.2,
+          "hard_error_limit": 0.05,
+          "consecutive_violations": 3,
+          "required_healthy": 6
+        }
+      ],
+      "expected": {
+        "decision": "promote",
+        "window": 8,
+        "healthy": 6,
+        "violations": 0
+      }
+    },
+    {
+      "args": [
+        [
+          {
+            "requests": 1500,
+            "baseline_error": 0.0098,
+            "canary_error": 0.0052,
+            "baseline_p99_ms": 208.6,
+            "canary_p99_ms": 199.2
+          },
+          {
+            "requests": 400,
+            "baseline_error": 0.0083,
+            "canary_error": 0.0089,
+            "baseline_p99_ms": 181.3,
+            "canary_p99_ms": 212.5
+          },
+          {
+            "requests": 1500,
+            "baseline_error": 0.007,
+            "canary_error": 0.0058,
+            "baseline_p99_ms": 210.3,
+            "canary_p99_ms": 215.0
+          },
+          {
+            "requests": 50,
+            "baseline_error": 0.0085,
+            "canary_error": 0.0076,
+            "baseline_p99_ms": 201.4,
+            "canary_p99_ms": 188.4
+          },
+          {
+            "requests": 900,
+            "baseline_error": 0.0084,
+            "canary_error": 0.0065,
+            "baseline_p99_ms": 187.3,
+            "canary_p99_ms": 217.5
+          },
+          {
+            "requests": 50,
+            "baseline_error": 0.0083,
+            "canary_error": 0.0072,
+            "baseline_p99_ms": 184.4,
+            "canary_p99_ms": 218.9
+          },
+          {
+            "requests": 900,
+            "baseline_error": 0.0059,
+            "canary_error": 0.0058,
+            "baseline_p99_ms": 207.4,
+            "canary_p99_ms": 208.4
+          },
+          {
+            "requests": 50,
+            "baseline_error": 0.0081,
+            "canary_error": 0.0069,
+            "baseline_p99_ms": 214.4,
+            "canary_p99_ms": 206.2
+          },
+          {
+            "requests": 1500,
+            "baseline_error": 0.0059,
+            "canary_error": 0.0062,
+            "baseline_p99_ms": 208.2,
+            "canary_p99_ms": 211.0
+          },
+          {
+            "requests": 900,
+            "baseline_error": 0.0092,
+            "canary_error": 0.0051,
+            "baseline_p99_ms": 198.4,
+            "canary_p99_ms": 222.4
+          },
+          {
+            "requests": 400,
+            "baseline_error": 0.0063,
+            "canary_error": 0.0087,
+            "baseline_p99_ms": 197.2,
+            "canary_p99_ms": 204.0
+          },
+          {
+            "requests": 1500,
+            "baseline_error": 0.005,
+            "canary_error": 0.01,
+            "baseline_p99_ms": 208.3,
+            "canary_p99_ms": 222.4
+          },
+          {
+            "requests": 400,
+            "baseline_error": 0.0098,
+            "canary_error": 0.0066,
+            "baseline_p99_ms": 190.2,
+            "canary_p99_ms": 215.0
+          },
+          {
+            "requests": 400,
+            "baseline_error": 0.0095,
+            "canary_error": 0.0085,
+            "baseline_p99_ms": 182.7,
+            "canary_p99_ms": 226.9
+          },
+          {
+            "requests": 1500,
+            "baseline_error": 0.005,
+            "canary_error": 0.009,
+            "baseline_p99_ms": 194.4,
+            "canary_p99_ms": 209.2
+          },
+          {
+            "requests": 900,
+            "baseline_error": 0.009,
+            "canary_error": 0.0051,
+            "baseline_p99_ms": 199.3,
+            "canary_p99_ms": 228.6
+          },
+          {
+            "requests": 400,
+            "baseline_error": 0.0084,
+            "canary_error": 0.0066,
+            "baseline_p99_ms": 199.4,
+            "canary_p99_ms": 204.9
+          },
+          {
+            "requests": 50,
+            "baseline_error": 0.0081,
+            "canary_error": 0.0086,
+            "baseline_p99_ms": 211.6,
+            "canary_p99_ms": 202.4
+          },
+          {
+            "requests": 1500,
+            "baseline_error": 0.0064,
+            "canary_error": 0.0094,
+            "baseline_p99_ms": 210.8,
+            "canary_p99_ms": 206.5
+          },
+          {
+            "requests": 1500,
+            "baseline_error": 0.0091,
+            "canary_error": 0.0076,
+            "baseline_p99_ms": 215.2,
+            "canary_p99_ms": 219.0
+          },
+          {
+            "requests": 1500,
+            "baseline_error": 0.0097,
+            "canary_error": 0.0063,
+            "baseline_p99_ms": 191.8,
+            "canary_p99_ms": 191.6
+          },
+          {
+            "requests": 50,
+            "baseline_error": 0.0074,
+            "canary_error": 0.0097,
+            "baseline_p99_ms": 182.3,
+            "canary_p99_ms": 190.7
+          },
+          {
+            "requests": 50,
+            "baseline_error": 0.0098,
+            "canary_error": 0.0076,
+            "baseline_p99_ms": 207.1,
+            "canary_p99_ms": 226.6
+          },
+          {
+            "requests": 900,
+            "baseline_error": 0.0099,
+            "canary_error": 0.0093,
+            "baseline_p99_ms": 216.2,
+            "canary_p99_ms": 202.4
+          },
+          {
+            "requests": 900,
+            "baseline_error": 0.0051,
+            "canary_error": 0.0063,
+            "baseline_p99_ms": 197.3,
+            "canary_p99_ms": 194.2
+          },
+          {
+            "requests": 1500,
+            "baseline_error": 0.0054,
+            "canary_error": 0.0091,
+            "baseline_p99_ms": 200.6,
+            "canary_p99_ms": 188.3
+          },
+          {
+            "requests": 400,
+            "baseline_error": 0.0085,
+            "canary_error": 0.0074,
+            "baseline_p99_ms": 186.0,
+            "canary_p99_ms": 194.4
+          },
+          {
+            "requests": 400,
+            "baseline_error": 0.0054,
+            "canary_error": 0.0096,
+            "baseline_p99_ms": 202.8,
+            "canary_p99_ms": 198.5
+          },
+          {
+            "requests": 50,
+            "baseline_error": 0.0069,
+            "canary_error": 0.0086,
+            "baseline_p99_ms": 199.6,
+            "canary_p99_ms": 212.5
+          },
+          {
+            "requests": 50,
+            "baseline_error": 0.0065,
+            "canary_error": 0.0086,
+            "baseline_p99_ms": 191.3,
+            "canary_p99_ms": 224.7
+          }
+        ],
+        {
+          "min_requests": 100,
+          "max_error_delta": 0.01,
+          "max_latency_ratio": 1.2,
+          "hard_error_limit": 0.05,
+          "consecutive_violations": 3,
+          "required_healthy": 1000
+        }
+      ],
+      "expected": {
+        "decision": "continue",
+        "window": -1,
+        "healthy": 21,
+        "violations": 1
+      }
+    }
+  ],
+  "reference_time_complexity": "O(w)",
+  "reference_space_complexity": "O(1)",
+  "optimal_approach": "Single pass with three counters (streak, healthy, violations). Apply the rules in the stated priority for every window that has enough traffic and return at the first decision; otherwise return continue with the totals.",
+  "common_mistakes": [
+    "Letting a low-traffic window reset the violation streak.",
+    "Checking the hard error limit after the violation streak.",
+    "Requiring the healthy windows to be consecutive.",
+    "Comparing latency with a difference instead of a ratio.",
+    "Counting skipped windows as healthy."
+  ],
+  "hints": [
+    "Write the rules as an if / elif chain in exactly the stated order."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "ml_canary_rollback_decision"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "MLOps"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

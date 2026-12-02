@@ -1,0 +1,129 @@
+{
+  "id": "normalize_path",
+  "title": "Simplify a Unix Path",
+  "kind": "function",
+  "statement": "Given an absolute Unix-style path (it starts with `/`), return its canonical form:\n\n- consecutive slashes count as one;\n- a `.` segment means the current directory and is dropped;\n- a `..` segment removes the previous directory, but never goes above the root;\n- any other segment (including `...` or names starting with a dot) is a normal directory name;\n- the result starts with a single `/` and has no trailing slash, except the root itself which is `/`.",
+  "description": null,
+  "input_format": "path: string",
+  "output_format": "string",
+  "constraints": "1 <= len(path) <= 3000; path starts with '/' and contains letters, digits, '.', '_', '-' and '/'",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 25,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "stacks",
+  "topics": [
+    "stacks",
+    "strings",
+    "automation_scripting"
+  ],
+  "signature": {
+    "function": "simplify_path",
+    "params": [
+      {
+        "name": "path",
+        "type": "string"
+      }
+    ],
+    "returns": "string"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "/var/log/../tmp/./cache/"
+      ],
+      "expected": "/var/tmp/cache",
+      "explanation": "'..' cancels 'log' and '.' is dropped, giving /var/tmp/cache."
+    },
+    {
+      "args": [
+        "/../../"
+      ],
+      "expected": "/",
+      "explanation": "You cannot go above the root, so the result is '/'."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "/home//foo/"
+      ],
+      "expected": "/home/foo"
+    },
+    {
+      "args": [
+        "/a/./b/../../c/"
+      ],
+      "expected": "/c"
+    },
+    {
+      "args": [
+        "/a/../../b/../c//.//"
+      ],
+      "expected": "/c"
+    },
+    {
+      "args": [
+        "/..."
+      ],
+      "expected": "/..."
+    },
+    {
+      "args": [
+        "/"
+      ],
+      "expected": "/"
+    },
+    {
+      "args": [
+        "/a/b/c/../../../.."
+      ],
+      "expected": "/"
+    },
+    {
+      "args": [
+        "/.hidden/./x"
+      ],
+      "expected": "/.hidden/x"
+    },
+    {
+      "args": [
+        "/a//b////c/d//././/.."
+      ],
+      "expected": "/a/b/c"
+    },
+    {
+      "args": [
+        "/d0/d1/d2/d3/d4/d5/d6/d7/d8/d9/d10/d11/d12/d13/d14/d15/d16/d17/d18/d19/d20/d21/d22/d23/d24/d25/d26/d27/d28/d29/d30/d31/d32/d33/d34/d35/d36/d37/d38/d39/d40/d41/d42/d43/d44/d45/d46/d47/d48/d49/d50/d51/d52/d53/d54/d55/d56/d57/d58/d59/d60/d61/d62/d63/d64/d65/d66/d67/d68/d69/d70/d71/d72/d73/d74/d75/d76/d77/d78/d79/d80/d81/d82/d83/d84/d85/d86/d87/d88/d89/d90/d91/d92/d93/d94/d95/d96/d97/d98/d99/d100/d101/d102/d103/d104/d105/d106/d107/d108/d109/d110/d111/d112/d113/d114/d115/d116/d117/d118/d119/d120/d121/d122/d123/d124/d125/d126/d127/d128/d129/d130/d131/d132/d133/d134/d135/d136/d137/d138/d139/d140/d141/d142/d143/d144/d145/d146/d147/d148/d149/d150/d151/d152/d153/d154/d155/d156/d157/d158/d159/d160/d161/d162/d163/d164/d165/d166/d167/d168/d169/d170/d171/d172/d173/d174/d175/d176/d177/d178/d179/d180/d181/d182/d183/d184/d185/d186/d187/d188/d189/d190/d191/d192/d193/d194/d195/d196/d197/d198/d199/d200/d201/d202/d203/d204/d205/d206/d207/d208/d209/d210/d211/d212/d213/d214/d215/d216/d217/d218/d219/d220/d221/d222/d223/d224/d225/d226/d227/d228/d229/d230/d231/d232/d233/d234/d235/d236/d237/d238/d239/d240/d241/d242/d243/d244/d245/d246/d247/d248/d249/d250/d251/d252/d253/d254/d255/d256/d257/d258/d259/d260/d261/d262/d263/d264/d265/d266/d267/d268/d269/d270/d271/d272/d273/d274/d275/d276/d277/d278/d279/d280/d281/d282/d283/d284/d285/d286/d287/d288/d289/d290/d291/d292/d293/d294/d295/d296/d297/d298/d299/../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../.."
+      ],
+      "expected": "/d0/d1/d2/d3/d4/d5/d6/d7/d8/d9/d10/d11/d12/d13/d14/d15/d16/d17/d18/d19/d20/d21/d22/d23/d24/d25/d26/d27/d28/d29/d30/d31/d32/d33/d34/d35/d36/d37/d38/d39/d40/d41/d42/d43/d44/d45/d46/d47/d48/d49/d50/d51/d52/d53/d54/d55/d56/d57/d58/d59/d60/d61/d62/d63/d64/d65/d66/d67/d68/d69/d70/d71/d72/d73/d74/d75/d76/d77/d78/d79/d80/d81/d82/d83/d84/d85/d86/d87/d88/d89/d90/d91/d92/d93/d94/d95/d96/d97/d98/d99/d100/d101/d102/d103/d104/d105/d106/d107/d108/d109/d110/d111/d112/d113/d114/d115/d116/d117/d118/d119/d120/d121/d122/d123/d124/d125/d126/d127/d128/d129/d130/d131/d132/d133/d134/d135/d136/d137/d138/d139/d140/d141/d142/d143/d144/d145/d146/d147/d148/d149"
+    }
+  ],
+  "reference_time_complexity": "O(n)",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Split the path on '/', then walk the segments with a stack: skip empty and '.' segments, pop on '..' when the stack is non-empty, otherwise push the segment. Join the stack with '/' and prefix a '/'. O(n) time and space.",
+  "common_mistakes": [
+    "Treating '...' or '.hidden' as special instead of as ordinary names.",
+    "Popping from an empty stack on '..' at the root.",
+    "Returning an empty string instead of '/' when everything cancels out.",
+    "Leaving a trailing slash or double slashes in the output."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": null,
+    "original_id": "normalize_path"
+  },
+  "version": "2.1.0",
+  "skills": [
+    "Data Structures"
+  ],
+  "exercise_type": "dsa",
+  "content_type": "original",
+  "collected_on": "2026-11-28"
+}

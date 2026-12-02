@@ -14,7 +14,8 @@ from __future__ import annotations
 from datetime import datetime
 
 from sqlalchemy import (
-    JSON, CheckConstraint, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint,
+    JSON, Boolean, CheckConstraint, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint,
+    false,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.sql import func
@@ -186,8 +187,8 @@ class CodingProblem(_Timestamps, Base):
     function_name: Mapped[str] = mapped_column(String(80), nullable=False)
     starter_code: Mapped[str] = mapped_column(Text, nullable=False)
     reference_solution: Mapped[str] = mapped_column(Text, nullable=False)
-    reference_time_complexity: Mapped[str] = mapped_column(String(60), nullable=False)
-    reference_space_complexity: Mapped[str] = mapped_column(String(60), nullable=False)
+    reference_time_complexity: Mapped[str] = mapped_column(String(200), nullable=False)
+    reference_space_complexity: Mapped[str] = mapped_column(String(200), nullable=False)
     coding_topic: Mapped[str] = mapped_column(String(120), nullable=False)
     provenance: Mapped[str] = mapped_column(String(200), nullable=False)
     license: Mapped[str | None] = mapped_column(String(120))
@@ -195,6 +196,39 @@ class CodingProblem(_Timestamps, Base):
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="active")
     dataset_version_id: Mapped[int | None] = mapped_column(ForeignKey("dataset_versions.id", ondelete="SET NULL"))
     record_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    # Added in production by migration 009 (reconstructed in this repository).
+    time_limit_ms: Mapped[int] = mapped_column(Integer, nullable=False, default=2000, server_default="8000")
+    memory_limit_mb: Mapped[int] = mapped_column(Integer, nullable=False, default=256, server_default="256")
+    source_category: Mapped[str] = mapped_column(String(40), nullable=False, default="HUMAN_CURATED",
+                                                 server_default="HUMAN_CURATED")
+    source_url: Mapped[str | None] = mapped_column(Text)
+    attribution: Mapped[str | None] = mapped_column(Text)
+    # Stage 3 v2 (migration 010): multi-language format. Legacy rows keep format_version 1.
+    kind: Mapped[str] = mapped_column(String(20), nullable=False, default="function", server_default="function")
+    description: Mapped[str | None] = mapped_column(Text)
+    interview_level: Mapped[str | None] = mapped_column(String(20))
+    estimated_minutes: Mapped[int | None] = mapped_column(Integer)
+    primary_topic: Mapped[str | None] = mapped_column(String(60))
+    signature: Mapped[dict | None] = mapped_column(JSON)
+    comparison: Mapped[dict | None] = mapped_column(JSON)
+    sql_schema: Mapped[str | None] = mapped_column(Text)
+    languages: Mapped[list | None] = mapped_column(JSON)
+    optimal_approach: Mapped[str | None] = mapped_column(Text)
+    common_mistakes: Mapped[list | None] = mapped_column(JSON)
+    hints: Mapped[list | None] = mapped_column(JSON)
+    rubric: Mapped[dict | None] = mapped_column(JSON)
+    source_id: Mapped[str | None] = mapped_column(String(120))
+    problem_version: Mapped[str | None] = mapped_column(String(20))
+    content_hash: Mapped[str | None] = mapped_column(String(64))
+    format_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
+    # Format 2.1 (migration 013)
+    exercise_type: Mapped[str | None] = mapped_column(String(30))
+    content_type: Mapped[str | None] = mapped_column(String(20))
+    collected_on: Mapped[str | None] = mapped_column(String(10))
+    license_url: Mapped[str | None] = mapped_column(Text)
+    starter_overrides: Mapped[dict | None] = mapped_column(JSON)
+    drivers: Mapped[dict | None] = mapped_column(JSON)  # hidden test drivers: never exposed to clients
+    runtime_requirements: Mapped[list | None] = mapped_column(JSON)
 
 
 class CodingProblemRole(Base):
@@ -215,8 +249,10 @@ class CodingTestCase(Base):
     problem_id: Mapped[str] = mapped_column(ForeignKey("coding_problems.id", ondelete="CASCADE"), nullable=False)
     ordinal: Mapped[int] = mapped_column(Integer, nullable=False)
     visibility: Mapped[str] = mapped_column(String(10), nullable=False)
-    args: Mapped[list] = mapped_column(JSON, nullable=False)
+    args: Mapped[list | None] = mapped_column(JSON, nullable=True)
     expected: Mapped[dict | list | str | int | float | bool | None] = mapped_column(JSON, nullable=True)
+    explanation: Mapped[str | None] = mapped_column(Text)
+    data_sql: Mapped[str | None] = mapped_column(Text)  # SQL problems: per-test INSERT fixtures
 
 
 class TrainingTopic(_Timestamps, Base):
@@ -293,10 +329,69 @@ class DatasetSource(_Timestamps, Base):
     license: Mapped[str | None] = mapped_column(String(120))
     notes: Mapped[str | None] = mapped_column(Text)
     record_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    url: Mapped[str | None] = mapped_column(Text)
+    attribution: Mapped[str | None] = mapped_column(Text)
+    redistribution: Mapped[str | None] = mapped_column(String(20))
+    requires_attribution: Mapped[bool | None] = mapped_column(Boolean)
+
+
+class CodingTopic(_Timestamps, Base):
+    """Coding-round taxonomy (concepts and technologies), each linked to a Stage 1 canonical skill."""
+    __tablename__ = "coding_topics"
+    __table_args__ = (CheckConstraint("kind in ('concept','technology')", name="ck_coding_topic_kind"),)
+
+    id: Mapped[str] = mapped_column(String(60), primary_key=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False, unique=True)
+    kind: Mapped[str] = mapped_column(String(20), nullable=False)
+    category: Mapped[str] = mapped_column(String(40), nullable=False)
+    skill_id: Mapped[str | None] = mapped_column(ForeignKey("skills.id", ondelete="SET NULL"))
+    description: Mapped[str | None] = mapped_column(Text)
+    record_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+
+
+class CodingProblemTopic(Base):
+    __tablename__ = "coding_problem_topics"
+    __table_args__ = (Index("ix_coding_problem_topics_topic", "topic_id"),)
+
+    problem_id: Mapped[str] = mapped_column(ForeignKey("coding_problems.id", ondelete="CASCADE"), primary_key=True)
+    topic_id: Mapped[str] = mapped_column(ForeignKey("coding_topics.id", ondelete="CASCADE"), primary_key=True)
+    is_primary: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
+
+
+class RoleCodingTopic(Base):
+    """Role coding blueprint: how much of a role's coding round each topic should carry."""
+    __tablename__ = "role_coding_topics"
+    __table_args__ = (
+        CheckConstraint("weight > 0 and weight <= 1", name="ck_role_topic_weight"),
+        CheckConstraint("requirement in ('required','preferred')", name="ck_role_topic_requirement"),
+        CheckConstraint("proficiency in ('beginner','intermediate','advanced','expert')", name="ck_role_topic_level"),
+    )
+
+    role_id: Mapped[str] = mapped_column(ForeignKey("job_roles.id", ondelete="CASCADE"), primary_key=True)
+    topic_id: Mapped[str] = mapped_column(ForeignKey("coding_topics.id", ondelete="CASCADE"), primary_key=True)
+    weight: Mapped[float] = mapped_column(Float, nullable=False)
+    requirement: Mapped[str] = mapped_column(String(20), nullable=False)
+    proficiency: Mapped[str] = mapped_column(String(20), nullable=False)
+    source: Mapped[str] = mapped_column(String(200), nullable=False)
+
+
+class CodingReferenceSolution(Base):
+    """Private reference solutions (never returned by any public API), with their sandbox verification."""
+    __tablename__ = "coding_reference_solutions"
+    __table_args__ = (CheckConstraint("verification_status in ('passed','failed','skipped')", name="ck_reference_verification"),)
+
+    problem_id: Mapped[str] = mapped_column(ForeignKey("coding_problems.id", ondelete="CASCADE"), primary_key=True)
+    language: Mapped[str] = mapped_column(String(20), primary_key=True)
+    source_code: Mapped[str] = mapped_column(Text, nullable=False)
+    verification_status: Mapped[str] = mapped_column(String(20), nullable=False)
+    verified_at: Mapped[str | None] = mapped_column(String(40))
+    verification: Mapped[dict | None] = mapped_column(JSON)
+    record_hash: Mapped[str] = mapped_column(String(64), nullable=False)
 
 
 CATALOG_TABLES = [
     DatasetVersion, DatasetImportLog, DatasetReviewItem, JobRole, Skill, RoleSkill, TechnicalQuestion,
     QuestionSkill, QuestionReferenceAnswer, CodingProblem, CodingProblemRole, CodingTestCase, TrainingTopic,
     TrainingResource, EvaluationCase, CodingProblemSkill, TrainingTopicSkill, DatasetSource,
+    CodingTopic, CodingProblemTopic, RoleCodingTopic, CodingReferenceSolution,
 ]

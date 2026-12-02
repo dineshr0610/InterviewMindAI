@@ -1,0 +1,292 @@
+{
+  "id": "bk_partition_assignment",
+  "title": "Consumer Group Partition Assignment",
+  "kind": "function",
+  "statement": "Members of a consumer group share the partitions of the topics they subscribe to; each partition is consumed by exactly one subscribed member. Implement the two classic assignment strategies.\n\n`topics` lists `\"topic:partitions\"`; partitions are numbered `0..partitions-1`. `members` lists `\"member:topic1,topic2,...\"` (a member may subscribe to topics that do not exist; ignore those).\n\n- **range**: for each topic separately (topics in byte order), take its subscribed members sorted by id; with `p` partitions and `c` members, each member gets a contiguous block of `p / c` partitions (integer division) and the first `p % c` members get one extra, in member order.\n- **roundrobin**: list all partitions of all topics sorted by topic, then partition number. Walk the members sorted by id in a circular order: for each partition, starting from the member after the one that received the previous partition, give it to the first member (going around the circle) that subscribes to the partition's topic.\n\nReturn one line per member sorted by id: `\"<member>: <topic>-<partition>,...\"` with the member's partitions sorted by topic then partition number, or `\"<member>: -\"` if it has none. Partitions of topics nobody subscribes to stay unassigned; list them in a final line `\"unassigned: ...\"` (same format) only if there are any.",
+  "description": null,
+  "input_format": "strategy: \"range\" or \"roundrobin\"; topics: list of \"topic:partitions\"; members: list of \"member:topics\"",
+  "output_format": "list of assignment lines",
+  "constraints": "0 <= len(topics) <= 100 (unique names); 0 <= partitions <= 1000; 0 <= len(members) <= 100 (unique ids); names are ASCII without : , - or spaces",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "queues",
+  "topics": [
+    "queues",
+    "sorting",
+    "hashing"
+  ],
+  "signature": {
+    "function": "assign_partitions",
+    "params": [
+      {
+        "name": "strategy",
+        "type": "string"
+      },
+      {
+        "name": "topics",
+        "type": "string[]"
+      },
+      {
+        "name": "members",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "range",
+        [
+          "orders:5",
+          "users:2"
+        ],
+        [
+          "c1:orders,users",
+          "c2:orders",
+          "c3:orders,users"
+        ]
+      ],
+      "expected": [
+        "c1: orders-0,orders-1,users-0",
+        "c2: orders-2,orders-3",
+        "c3: orders-4,users-1"
+      ],
+      "explanation": "orders: 5 partitions over c1, c2, c3 -> sizes 2, 2, 1. users: 2 partitions over c1, c3 -> one each."
+    },
+    {
+      "args": [
+        "roundrobin",
+        [
+          "orders:5",
+          "users:2"
+        ],
+        [
+          "c1:orders,users",
+          "c2:orders",
+          "c3:orders,users"
+        ]
+      ],
+      "expected": [
+        "c1: orders-0,orders-3,users-1",
+        "c2: orders-1,orders-4",
+        "c3: orders-2,users-0"
+      ],
+      "explanation": "Partitions orders-0..4, users-0..1 go around the circle c1, c2, c3, c1, c2, then users-0 to c3 (next after c2), users-1 to c1 (next subscriber after c3)."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "range",
+        [],
+        []
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        "roundrobin",
+        [
+          "t:3"
+        ],
+        []
+      ],
+      "expected": [
+        "unassigned: t-0,t-1,t-2"
+      ]
+    },
+    {
+      "args": [
+        "range",
+        [
+          "t:3",
+          "lonely:2"
+        ],
+        [
+          "a:t",
+          "b:t,ghost"
+        ]
+      ],
+      "expected": [
+        "a: t-0,t-1",
+        "b: t-2",
+        "unassigned: lonely-0,lonely-1"
+      ]
+    },
+    {
+      "args": [
+        "roundrobin",
+        [
+          "t:3",
+          "lonely:2"
+        ],
+        [
+          "a:t",
+          "b:t,ghost"
+        ]
+      ],
+      "expected": [
+        "a: t-0,t-2",
+        "b: t-1",
+        "unassigned: lonely-0,lonely-1"
+      ]
+    },
+    {
+      "args": [
+        "range",
+        [
+          "a:12",
+          "b:1",
+          "c:0"
+        ],
+        [
+          "m10:a,b",
+          "m2:a",
+          "m9:a,b,c",
+          "z:"
+        ]
+      ],
+      "expected": [
+        "m10: a-0,a-1,a-2,a-3,b-0",
+        "m2: a-4,a-5,a-6,a-7",
+        "m9: a-8,a-9,a-10,a-11",
+        "z: -"
+      ]
+    },
+    {
+      "args": [
+        "roundrobin",
+        [
+          "a:12",
+          "b:1",
+          "c:0"
+        ],
+        [
+          "m10:a,b",
+          "m2:a",
+          "m9:a,b,c",
+          "z:"
+        ]
+      ],
+      "expected": [
+        "m10: a-0,a-3,a-6,a-9,b-0",
+        "m2: a-1,a-4,a-7,a-10",
+        "m9: a-2,a-5,a-8,a-11",
+        "z: -"
+      ]
+    },
+    {
+      "args": [
+        "roundrobin",
+        [
+          "x:4",
+          "y:4"
+        ],
+        [
+          "p:y",
+          "q:x",
+          "r:x,y"
+        ]
+      ],
+      "expected": [
+        "p: y-0,y-2",
+        "q: x-0,x-2",
+        "r: x-1,x-3,y-1,y-3"
+      ]
+    },
+    {
+      "args": [
+        "range",
+        [
+          "t0:0",
+          "t1:3",
+          "t2:6",
+          "t3:9",
+          "t4:12",
+          "t5:15",
+          "t6:18",
+          "t7:21"
+        ],
+        [
+          "c0:t1,t2,t4,t5,t7",
+          "c1:t0,t1,t3,t4,t6,t7",
+          "c2:t0,t2,t3,t5,t6",
+          "c3:t1,t2,t4,t5,t7",
+          "c4:t0,t1,t3,t4,t6,t7",
+          "c5:t0,t2,t3,t5,t6"
+        ]
+      ],
+      "expected": [
+        "c0: t1-0,t2-0,t2-1,t4-0,t4-1,t4-2,t5-0,t5-1,t5-2,t5-3,t7-0,t7-1,t7-2,t7-3,t7-4,t7-5",
+        "c1: t1-1,t3-0,t3-1,t3-2,t4-3,t4-4,t4-5,t6-0,t6-1,t6-2,t6-3,t6-4,t7-6,t7-7,t7-8,t7-9,t7-10",
+        "c2: t2-2,t2-3,t3-3,t3-4,t5-4,t5-5,t5-6,t5-7,t6-5,t6-6,t6-7,t6-8,t6-9",
+        "c3: t1-2,t2-4,t4-6,t4-7,t4-8,t5-8,t5-9,t5-10,t5-11,t7-11,t7-12,t7-13,t7-14,t7-15",
+        "c4: t3-5,t3-6,t4-9,t4-10,t4-11,t6-10,t6-11,t6-12,t6-13,t7-16,t7-17,t7-18,t7-19,t7-20",
+        "c5: t2-5,t3-7,t3-8,t5-12,t5-13,t5-14,t6-14,t6-15,t6-16,t6-17"
+      ]
+    },
+    {
+      "args": [
+        "roundrobin",
+        [
+          "t0:0",
+          "t1:3",
+          "t2:6",
+          "t3:9",
+          "t4:12",
+          "t5:15",
+          "t6:18",
+          "t7:21"
+        ],
+        [
+          "c0:t1,t2,t4,t5,t7",
+          "c1:t0,t1,t3,t4,t6,t7",
+          "c2:t0,t2,t3,t5,t6",
+          "c3:t1,t2,t4,t5,t7",
+          "c4:t0,t1,t3,t4,t6,t7",
+          "c5:t0,t2,t3,t5,t6"
+        ]
+      ],
+      "expected": [
+        "c0: t1-0,t2-1,t2-5,t4-2,t4-6,t4-10,t5-3,t5-7,t5-11,t7-2,t7-6,t7-10,t7-14,t7-18",
+        "c1: t1-1,t3-0,t3-4,t3-8,t4-3,t4-7,t4-11,t6-0,t6-4,t6-8,t6-12,t6-16,t7-3,t7-7,t7-11,t7-15,t7-19",
+        "c2: t2-2,t3-1,t3-5,t5-0,t5-4,t5-8,t5-12,t6-1,t6-5,t6-9,t6-13,t6-17",
+        "c3: t1-2,t2-3,t4-0,t4-4,t4-8,t5-1,t5-5,t5-9,t5-13,t7-0,t7-4,t7-8,t7-12,t7-16,t7-20",
+        "c4: t3-2,t3-6,t4-1,t4-5,t4-9,t6-2,t6-6,t6-10,t6-14,t7-1,t7-5,t7-9,t7-13,t7-17",
+        "c5: t2-0,t2-4,t3-3,t3-7,t5-2,t5-6,t5-10,t5-14,t6-3,t6-7,t6-11,t6-15"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(P * M) for round robin (P partitions, M members), O(P + T * M log M) for range",
+  "reference_space_complexity": "O(P + M)",
+  "optimal_approach": "Parse subscriptions into sets. Range: per topic sort its subscribers and hand out blocks of size p // c, with the remainder going to the first members. Round robin: iterate partitions in (topic, partition) order with a pointer into the sorted member list, advancing around the circle to the next subscriber of the topic. Finally format each member's sorted partitions and collect the unassigned ones.",
+  "common_mistakes": [
+    "Restarting the round-robin pointer at the first member for every topic.",
+    "Assigning a partition to a member that does not subscribe to its topic.",
+    "Giving the remainder partitions to the last members in range assignment.",
+    "Sorting partitions as strings (\"t-10\" before \"t-2\").",
+    "Crashing on members that subscribe to unknown topics."
+  ],
+  "hints": [],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "bk_partition_assignment"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Message Queues"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

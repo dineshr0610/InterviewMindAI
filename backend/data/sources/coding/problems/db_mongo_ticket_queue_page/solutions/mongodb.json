@@ -1,0 +1,23 @@
+{
+  "collection": "tickets",
+  "find": {
+    "status": {
+      "$in": [
+        "open",
+        "pending"
+      ]
+    }
+  },
+  "projection": {
+    "_id": 1,
+    "priority": 1,
+    "created": 1
+  },
+  "sort": {
+    "priority": -1,
+    "created": 1,
+    "_id": 1
+  },
+  "skip": 3,
+  "limit": 3
+}

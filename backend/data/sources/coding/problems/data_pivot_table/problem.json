@@ -1,0 +1,268 @@
+{
+  "id": "data_pivot_table",
+  "title": "Build a Pivot Table",
+  "kind": "function",
+  "statement": "Turn long-format records into a pivot table that sums a numeric field. Given `records` (JSON objects) and the field names `index`, `columns` and `values`, return\n\n`{\"columns\": [c1, c2, ...], \"rows\": [[i1, v11, v12, ...], ...]}`\n\n- `columns`: the distinct values of the `columns` field, sorted ascending\n- one row per distinct value of the `index` field, sorted ascending; the first element is the index value, followed by the **sum** of `values` for each column in order, or `0` when there is no record for that cell\n\nAll index and column values are strings and all `values` are numbers. With no records, return `{\"columns\": [], \"rows\": []}`. Solve it in plain code: no numpy, pandas or scikit-learn are available.",
+  "description": null,
+  "input_format": "records: json (list of objects); index, columns, values: string field names.",
+  "output_format": "json object with keys columns and rows.",
+  "constraints": "0 <= len(records) <= 10^5; at most 500 distinct index values and 100 distinct column values.",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 20,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "data_manipulation",
+  "topics": [
+    "data_manipulation",
+    "hashing",
+    "sorting"
+  ],
+  "signature": {
+    "function": "pivot_table",
+    "params": [
+      {
+        "name": "records",
+        "type": "json"
+      },
+      {
+        "name": "index",
+        "type": "string"
+      },
+      {
+        "name": "columns",
+        "type": "string"
+      },
+      {
+        "name": "values",
+        "type": "string"
+      }
+    ],
+    "returns": "json"
+  },
+  "languages": [
+    "python",
+    "javascript",
+    "typescript"
+  ],
+  "comparison": {
+    "mode": "exact",
+    "abs_tol": 1e-06
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          {
+            "region": "west",
+            "quarter": "Q1",
+            "revenue": 100
+          },
+          {
+            "region": "east",
+            "quarter": "Q2",
+            "revenue": 40
+          },
+          {
+            "region": "west",
+            "quarter": "Q2",
+            "revenue": 60
+          },
+          {
+            "region": "west",
+            "quarter": "Q1",
+            "revenue": 25
+          }
+        ],
+        "region",
+        "quarter",
+        "revenue"
+      ],
+      "expected": {
+        "columns": [
+          "Q1",
+          "Q2"
+        ],
+        "rows": [
+          [
+            "east",
+            0,
+            40
+          ],
+          [
+            "west",
+            125,
+            60
+          ]
+        ]
+      },
+      "explanation": "Columns are Q1, Q2. east has only Q2 = 40 (Q1 is 0). west has Q1 = 100 + 25 = 125 and Q2 = 60. Rows are sorted: east, west."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [],
+        "a",
+        "b",
+        "c"
+      ],
+      "expected": {
+        "columns": [],
+        "rows": []
+      }
+    },
+    {
+      "args": [
+        [
+          {
+            "p": "x",
+            "q": "k",
+            "v": 1.5
+          }
+        ],
+        "p",
+        "q",
+        "v"
+      ],
+      "expected": {
+        "columns": [
+          "k"
+        ],
+        "rows": [
+          [
+            "x",
+            1.5
+          ]
+        ]
+      }
+    },
+    {
+      "args": [
+        [
+          {
+            "s": "z",
+            "m": "jan",
+            "n": 1
+          },
+          {
+            "s": "y",
+            "m": "feb",
+            "n": 2
+          },
+          {
+            "s": "z",
+            "m": "mar",
+            "n": -3
+          },
+          {
+            "s": "z",
+            "m": "jan",
+            "n": 4
+          }
+        ],
+        "s",
+        "m",
+        "n"
+      ],
+      "expected": {
+        "columns": [
+          "feb",
+          "jan",
+          "mar"
+        ],
+        "rows": [
+          [
+            "y",
+            2,
+            0,
+            0
+          ],
+          [
+            "z",
+            0,
+            5,
+            -3
+          ]
+        ]
+      }
+    },
+    {
+      "args": [
+        [
+          {
+            "dept": "ops",
+            "yr": "2025",
+            "cost": 10
+          },
+          {
+            "dept": "ops",
+            "yr": "2026",
+            "cost": 0
+          },
+          {
+            "dept": "eng",
+            "yr": "2026",
+            "cost": 7
+          },
+          {
+            "dept": "Eng",
+            "yr": "2025",
+            "cost": 1
+          }
+        ],
+        "dept",
+        "yr",
+        "cost"
+      ],
+      "expected": {
+        "columns": [
+          "2025",
+          "2026"
+        ],
+        "rows": [
+          [
+            "Eng",
+            1,
+            0
+          ],
+          [
+            "eng",
+            0,
+            7
+          ],
+          [
+            "ops",
+            10,
+            0
+          ]
+        ]
+      }
+    }
+  ],
+  "reference_time_complexity": "O(n + r log r + c log c + r * c)",
+  "reference_space_complexity": "O(r * c)",
+  "optimal_approach": "Accumulate sums in a dictionary keyed by (index value, column value) while collecting the distinct index and column values in sets. Sort both sets, then emit one row per index value, reading each cell from the dictionary with 0 as the default. This is a single pass plus output construction.",
+  "common_mistakes": [
+    "Overwriting a cell instead of summing duplicates.",
+    "Leaving missing cells out (ragged rows) instead of filling 0.",
+    "Ordering columns by first appearance instead of sorting.",
+    "Building a dense grid before knowing all column values, causing misaligned cells."
+  ],
+  "hints": [
+    "A composite key (row, column) in a hash map is all the state you need."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "data_pivot_table"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Data Analysis"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

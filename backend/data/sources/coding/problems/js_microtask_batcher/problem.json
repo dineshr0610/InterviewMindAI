@@ -1,0 +1,187 @@
+{
+  "id": "js_microtask_batcher",
+  "title": "Microtask Batcher (Event Loop)",
+  "kind": "function",
+  "statement": "UI frameworks batch state updates made in the same synchronous block and apply them once, before the browser gets control back. Implement `createBatcher(flush)` returning `{ add(item) }` with these event-loop rules:\n\n- `add(item)` appends `item` to the pending batch. If no flush is scheduled, schedule one with **exactly one microtask hop** (`queueMicrotask(cb)` or `Promise.resolve().then(cb)`): never with `setTimeout`/`setImmediate`, and never with extra hops.\n- When the scheduled microtask runs, it takes the whole pending batch (in `add` order) and calls `flush(batch)`. Items added **during** `flush` (synchronously or later) form the next batch.\n- Flushes never overlap: if `flush` returned a promise (thenable), the next batch is flushed only **after that promise settles** (schedule it then, again with one microtask hop). If `flush` returned a plain value or threw, the next batch may be scheduled right away.\n- `add` returns a promise for its batch's outcome: it fulfils with the value `flush` returned (the resolved value when it returned a promise) or rejects with the error `flush` threw / its promise rejected with. Every item of a batch gets the same outcome.\n- `flush` is never called with an empty batch.\n\nThe hidden driver runs scenarios that mix synchronous code, `Promise.then` callbacks, `setTimeout(0)` callbacks and `add` calls and logs the order of events (for example `sync-end`, `flush[a,b]`, `then`, `timeout`) and the outcome of every `add` promise.",
+  "description": null,
+  "input_format": "scenario: the name of a hidden driver scenario",
+  "output_format": "list of strings: the event log, then the outcomes of the add promises",
+  "constraints": "at most 10^4 adds per scenario",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 35,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "async_programming",
+  "topics": [
+    "async_programming",
+    "javascript",
+    "state_management"
+  ],
+  "signature": {
+    "function": "drive_batcher",
+    "params": [
+      {
+        "name": "scenario",
+        "type": "string"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "javascript",
+    "typescript"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "basic"
+      ],
+      "expected": [
+        "sync-end | flush[a,b] | then | timeout",
+        "a:ok n=2",
+        "b:ok n=2"
+      ],
+      "explanation": "Both adds happen in the same synchronous block, so one flush runs after `sync-end`, before the `then` callback registered later and before the timer."
+    },
+    {
+      "args": [
+        "two_ticks"
+      ],
+      "expected": [
+        "flush[a] | after-await | sync-end | flush[b]",
+        "a:ok a",
+        "b:ok b"
+      ],
+      "explanation": "The driver awaits between the two adds; the first batch was already flushed when `b` is added, so there are two flushes."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "add_in_flush"
+      ],
+      "expected": [
+        "flush[a,b] | added x | flush[x] | timeout",
+        "a:ok 2",
+        "b:ok 2",
+        "x:ok 1"
+      ]
+    },
+    {
+      "args": [
+        "async_flush"
+      ],
+      "expected": [
+        "flush[a] | timer adds b,c | donea | flush[b,c] | donebc",
+        "a:ok v1",
+        "b:ok v2",
+        "c:ok v2"
+      ]
+    },
+    {
+      "args": [
+        "errors"
+      ],
+      "expected": [
+        "flush[ok1,bad] | flush[ok2]",
+        "ok1:err cannot apply ok1+bad",
+        "bad:err cannot apply ok1+bad",
+        "ok2:ok fine"
+      ]
+    },
+    {
+      "args": [
+        "no_adds"
+      ],
+      "expected": [
+        "calls=0 | calls=1",
+        "z:ok 1"
+      ]
+    },
+    {
+      "args": [
+        "many"
+      ],
+      "expected": [
+        "sync-end | flush[0,1,2,...,4999 (5000)]",
+        "i0:ok 5000",
+        "i1000:ok 5000",
+        "i2000:ok 5000",
+        "i3000:ok 5000",
+        "i4000:ok 5000"
+      ]
+    },
+    {
+      "args": [
+        "async_reentrant"
+      ],
+      "expected": [
+        "flush[a] | resolveda | flush[y] | resolvedy | timeout",
+        "a:ok a",
+        "y:ok y"
+      ]
+    },
+    {
+      "args": [
+        "rejecting_flush"
+      ],
+      "expected": [
+        "flush[r,s] | flush[t]",
+        "r:err rejected rs",
+        "s:err rejected rs",
+        "t:ok good"
+      ]
+    },
+    {
+      "args": [
+        "timer_adds"
+      ],
+      "expected": [
+        "sync-end | flush[o] | t1 | flush[p] | t2 | flush[q]",
+        "o:ok 1",
+        "p:ok 1",
+        "q:ok 1"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(1) amortised per add",
+  "reference_space_complexity": "O(b) for the pending batch",
+  "optimal_approach": "Keep the pending items with their resolve/reject callbacks, a `scheduled` flag and a `busy` flag. add() pushes {item, resolve, reject} and calls schedule(), which queues one microtask unless one is already queued or a flush is busy. The microtask swaps out the pending list, calls flush inside try/catch, and if the result is a thenable marks busy until it settles, then resolves/rejects the batch's promises and calls schedule() again if items arrived meanwhile.",
+  "common_mistakes": [
+    "Using setTimeout, so the flush happens after timers and after the browser could render.",
+    "Scheduling one microtask per add instead of one per batch.",
+    "Clearing the pending batch after calling flush, which loses items added during flush or flushes them twice.",
+    "Starting the next batch while an async flush is still running.",
+    "Leaving add promises pending when flush throws."
+  ],
+  "hints": [
+    "Swap the pending array for a new empty one before calling flush."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "js_microtask_batcher"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Event Loop",
+    "Asynchronous JavaScript",
+    "JavaScript"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "drivers": {
+    "javascript": "async function driveBatcher(scenario) {\n  const log = [];\n  const results = [];\n  const track = (label, p) => {\n    if (!p || typeof p.then !== \"function\") { results.push(label + \":not a promise\"); return; }\n    const slot = results.length;\n    results.push(label + \":pending\");\n    p.then((v) => { results[slot] = label + \":ok \" + v; }, (e) => { results[slot] = label + \":err \" + (e && e.message); });\n  };\n  const fmt = (batch) => \"flush[\" + (batch.length > 6 ? batch.slice(0, 3).join(\",\") + \",...,\" + batch[batch.length - 1] + \" (\" + batch.length + \")\" : batch.join(\",\")) + \"]\";\n  const later = () => new Promise((r) => setTimeout(r, 0));\n  if (scenario === \"basic\") {\n    const b = createBatcher((batch) => { log.push(fmt(batch)); return \"n=\" + batch.length; });\n    track(\"a\", b.add(\"a\"));\n    track(\"b\", b.add(\"b\"));\n    Promise.resolve().then(() => log.push(\"then\"));\n    setTimeout(() => log.push(\"timeout\"), 0);\n    log.push(\"sync-end\");\n  } else if (scenario === \"two_ticks\") {\n    const b = createBatcher((batch) => { log.push(fmt(batch)); return batch.join(\"\"); });\n    track(\"a\", b.add(\"a\"));\n    await Promise.resolve();\n    log.push(\"after-await\");\n    track(\"b\", b.add(\"b\"));\n    log.push(\"sync-end\");\n  } else if (scenario === \"add_in_flush\") {\n    let b;\n    b = createBatcher((batch) => {\n      log.push(fmt(batch));\n      if (batch.includes(\"a\")) { track(\"x\", b.add(\"x\")); log.push(\"added x\"); }\n      return batch.length;\n    });\n    track(\"a\", b.add(\"a\"));\n    track(\"b\", b.add(\"b\"));\n    setTimeout(() => log.push(\"timeout\"), 0);\n  } else if (scenario === \"async_flush\") {\n    const b = createBatcher((batch) => {\n      log.push(fmt(batch));\n      return new Promise((r) => setTimeout(() => { log.push(\"done\" + batch.join(\"\")); r(\"v\" + batch.length); }, 0));\n    });\n    track(\"a\", b.add(\"a\"));\n    setTimeout(() => { log.push(\"timer adds b,c\"); track(\"b\", b.add(\"b\")); track(\"c\", b.add(\"c\")); }, 0);\n  } else if (scenario === \"errors\") {\n    const b = createBatcher((batch) => {\n      log.push(fmt(batch));\n      if (batch.includes(\"bad\")) throw new Error(\"cannot apply \" + batch.join(\"+\"));\n      return \"fine\";\n    });\n    track(\"ok1\", b.add(\"ok1\"));\n    track(\"bad\", b.add(\"bad\"));\n    await later();\n    track(\"ok2\", b.add(\"ok2\"));\n  } else if (scenario === \"no_adds\") {\n    let calls = 0;\n    const b = createBatcher(() => { calls++; return 1; });\n    await later();\n    log.push(\"calls=\" + calls);\n    track(\"z\", b.add(\"z\"));\n    await later();\n    log.push(\"calls=\" + calls);\n  } else if (scenario === \"many\") {\n    const b = createBatcher((batch) => { log.push(fmt(batch)); return batch.length; });\n    for (let i = 0; i < 5000; i++) { const p = b.add(i); if (i % 1000 === 0) track(\"i\" + i, p); }\n    log.push(\"sync-end\");\n  } else if (scenario === \"async_reentrant\") {\n    let b;\n    b = createBatcher((batch) => {\n      log.push(fmt(batch));\n      if (batch[0] === \"a\") track(\"y\", b.add(\"y\"));\n      return Promise.resolve().then(() => { log.push(\"resolved\" + batch.join(\"\")); return batch.join(\"\"); });\n    });\n    track(\"a\", b.add(\"a\"));\n    setTimeout(() => log.push(\"timeout\"), 0);\n  } else if (scenario === \"rejecting_flush\") {\n    const b = createBatcher((batch) => {\n      log.push(fmt(batch));\n      return batch.includes(\"r\") ? Promise.reject(new Error(\"rejected \" + batch.join(\"\"))) : Promise.resolve(\"good\");\n    });\n    track(\"r\", b.add(\"r\"));\n    track(\"s\", b.add(\"s\"));\n    await later();\n    track(\"t\", b.add(\"t\"));\n  } else if (scenario === \"timer_adds\") {\n    const b = createBatcher((batch) => { log.push(fmt(batch)); return batch.length; });\n    setTimeout(() => { track(\"p\", b.add(\"p\")); log.push(\"t1\"); }, 0);\n    setTimeout(() => { track(\"q\", b.add(\"q\")); log.push(\"t2\"); }, 0);\n    track(\"o\", b.add(\"o\"));\n    log.push(\"sync-end\");\n  } else {\n    return [\"unknown\"];\n  }\n  for (let i = 0; i < 6; i++) await later();\n  return [log.join(\" | \"), ...results];\n}\n",
+    "typescript": "async function driveBatcher(scenario) {\n  const log = [];\n  const results = [];\n  const track = (label, p) => {\n    if (!p || typeof p.then !== \"function\") { results.push(label + \":not a promise\"); return; }\n    const slot = results.length;\n    results.push(label + \":pending\");\n    p.then((v) => { results[slot] = label + \":ok \" + v; }, (e) => { results[slot] = label + \":err \" + (e && e.message); });\n  };\n  const fmt = (batch) => \"flush[\" + (batch.length > 6 ? batch.slice(0, 3).join(\",\") + \",...,\" + batch[batch.length - 1] + \" (\" + batch.length + \")\" : batch.join(\",\")) + \"]\";\n  const later = () => new Promise((r) => setTimeout(r, 0));\n  if (scenario === \"basic\") {\n    const b = createBatcher((batch) => { log.push(fmt(batch)); return \"n=\" + batch.length; });\n    track(\"a\", b.add(\"a\"));\n    track(\"b\", b.add(\"b\"));\n    Promise.resolve().then(() => log.push(\"then\"));\n    setTimeout(() => log.push(\"timeout\"), 0);\n    log.push(\"sync-end\");\n  } else if (scenario === \"two_ticks\") {\n    const b = createBatcher((batch) => { log.push(fmt(batch)); return batch.join(\"\"); });\n    track(\"a\", b.add(\"a\"));\n    await Promise.resolve();\n    log.push(\"after-await\");\n    track(\"b\", b.add(\"b\"));\n    log.push(\"sync-end\");\n  } else if (scenario === \"add_in_flush\") {\n    let b;\n    b = createBatcher((batch) => {\n      log.push(fmt(batch));\n      if (batch.includes(\"a\")) { track(\"x\", b.add(\"x\")); log.push(\"added x\"); }\n      return batch.length;\n    });\n    track(\"a\", b.add(\"a\"));\n    track(\"b\", b.add(\"b\"));\n    setTimeout(() => log.push(\"timeout\"), 0);\n  } else if (scenario === \"async_flush\") {\n    const b = createBatcher((batch) => {\n      log.push(fmt(batch));\n      return new Promise((r) => setTimeout(() => { log.push(\"done\" + batch.join(\"\")); r(\"v\" + batch.length); }, 0));\n    });\n    track(\"a\", b.add(\"a\"));\n    setTimeout(() => { log.push(\"timer adds b,c\"); track(\"b\", b.add(\"b\")); track(\"c\", b.add(\"c\")); }, 0);\n  } else if (scenario === \"errors\") {\n    const b = createBatcher((batch) => {\n      log.push(fmt(batch));\n      if (batch.includes(\"bad\")) throw new Error(\"cannot apply \" + batch.join(\"+\"));\n      return \"fine\";\n    });\n    track(\"ok1\", b.add(\"ok1\"));\n    track(\"bad\", b.add(\"bad\"));\n    await later();\n    track(\"ok2\", b.add(\"ok2\"));\n  } else if (scenario === \"no_adds\") {\n    let calls = 0;\n    const b = createBatcher(() => { calls++; return 1; });\n    await later();\n    log.push(\"calls=\" + calls);\n    track(\"z\", b.add(\"z\"));\n    await later();\n    log.push(\"calls=\" + calls);\n  } else if (scenario === \"many\") {\n    const b = createBatcher((batch) => { log.push(fmt(batch)); return batch.length; });\n    for (let i = 0; i < 5000; i++) { const p = b.add(i); if (i % 1000 === 0) track(\"i\" + i, p); }\n    log.push(\"sync-end\");\n  } else if (scenario === \"async_reentrant\") {\n    let b;\n    b = createBatcher((batch) => {\n      log.push(fmt(batch));\n      if (batch[0] === \"a\") track(\"y\", b.add(\"y\"));\n      return Promise.resolve().then(() => { log.push(\"resolved\" + batch.join(\"\")); return batch.join(\"\"); });\n    });\n    track(\"a\", b.add(\"a\"));\n    setTimeout(() => log.push(\"timeout\"), 0);\n  } else if (scenario === \"rejecting_flush\") {\n    const b = createBatcher((batch) => {\n      log.push(fmt(batch));\n      return batch.includes(\"r\") ? Promise.reject(new Error(\"rejected \" + batch.join(\"\"))) : Promise.resolve(\"good\");\n    });\n    track(\"r\", b.add(\"r\"));\n    track(\"s\", b.add(\"s\"));\n    await later();\n    track(\"t\", b.add(\"t\"));\n  } else if (scenario === \"timer_adds\") {\n    const b = createBatcher((batch) => { log.push(fmt(batch)); return batch.length; });\n    setTimeout(() => { track(\"p\", b.add(\"p\")); log.push(\"t1\"); }, 0);\n    setTimeout(() => { track(\"q\", b.add(\"q\")); log.push(\"t2\"); }, 0);\n    track(\"o\", b.add(\"o\"));\n    log.push(\"sync-end\");\n  } else {\n    return [\"unknown\"];\n  }\n  for (let i = 0; i < 6; i++) await later();\n  return [log.join(\" | \"), ...results];\n}\n"
+  },
+  "starter_overrides": {
+    "javascript": "/**\n * @param {(batch: any[]) => any} flush\n * @returns {{add: (item: any) => Promise<any>}}\n */\nfunction createBatcher(flush) {\n  return {\n    add(item) {\n      // TODO: schedule one microtask per batch\n    },\n  };\n}\n",
+    "typescript": "function createBatcher<T, R>(flush: (batch: T[]) => R | PromiseLike<R>): { add(item: T): Promise<R> } {\n  return {\n    add(item: T): Promise<R> {\n      // TODO: schedule one microtask per batch\n      return Promise.resolve(flush([item]));\n    },\n  };\n}\n"
+  }
+}

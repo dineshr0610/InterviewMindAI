@@ -1,0 +1,283 @@
+{
+  "id": "ex_transpose",
+  "title": "Transpose Text",
+  "kind": "function",
+  "statement": "Transpose the text given as `lines`: output row i is formed from the i-th character of every input line, top to bottom. When lines have different lengths, a missing character is replaced by a space only if some later line has a character in that column; never add trailing padding. Every character of the input (including spaces) must appear in the output.",
+  "description": "For example [\"ABC\", \"DE\"] becomes [\"AD\", \"BE\", \"C\"] and [\"AB\", \"DEF\"] becomes [\"AD\", \"BE\", \" F\"].",
+  "input_format": "lines: string[]",
+  "output_format": "string[]",
+  "constraints": "0 <= len(lines) <= 100; 0 <= len(lines[i]) <= 100; printable ASCII",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 20,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "matrices",
+  "topics": [
+    "matrices",
+    "strings"
+  ],
+  "signature": {
+    "function": "transpose",
+    "params": [
+      {
+        "name": "lines",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "ABC",
+          "123"
+        ]
+      ],
+      "expected": [
+        "A1",
+        "B2",
+        "C3"
+      ],
+      "explanation": "Column 0 becomes row \"A1\", and so on."
+    },
+    {
+      "args": [
+        [
+          "The longest line.",
+          "A long line.",
+          "A longer line.",
+          "A line."
+        ]
+      ],
+      "expected": [
+        "TAAA",
+        "h   ",
+        "elll",
+        " ooi",
+        "lnnn",
+        "ogge",
+        "n e.",
+        "glr",
+        "ei ",
+        "snl",
+        "tei",
+        " .n",
+        "l e",
+        "i .",
+        "n",
+        "e",
+        "."
+      ],
+      "explanation": "Shorter rows are padded on the left side of the output with spaces, never padded on the right."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        []
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        [
+          "A1"
+        ]
+      ],
+      "expected": [
+        "A",
+        "1"
+      ]
+    },
+    {
+      "args": [
+        [
+          "A",
+          "1"
+        ]
+      ],
+      "expected": [
+        "A1"
+      ]
+    },
+    {
+      "args": [
+        [
+          "Single line."
+        ]
+      ],
+      "expected": [
+        "S",
+        "i",
+        "n",
+        "g",
+        "l",
+        "e",
+        " ",
+        "l",
+        "i",
+        "n",
+        "e",
+        "."
+      ]
+    },
+    {
+      "args": [
+        [
+          "The fourth line.",
+          "The fifth line."
+        ]
+      ],
+      "expected": [
+        "TT",
+        "hh",
+        "ee",
+        "  ",
+        "ff",
+        "oi",
+        "uf",
+        "rt",
+        "th",
+        "h ",
+        " l",
+        "li",
+        "in",
+        "ne",
+        "e.",
+        "."
+      ]
+    },
+    {
+      "args": [
+        [
+          "The first line.",
+          "The second line."
+        ]
+      ],
+      "expected": [
+        "TT",
+        "hh",
+        "ee",
+        "  ",
+        "fs",
+        "ie",
+        "rc",
+        "so",
+        "tn",
+        " d",
+        "l ",
+        "il",
+        "ni",
+        "en",
+        ".e",
+        " ."
+      ]
+    },
+    {
+      "args": [
+        [
+          "HEART",
+          "EMBER",
+          "ABUSE",
+          "RESIN",
+          "TREND"
+        ]
+      ],
+      "expected": [
+        "HEART",
+        "EMBER",
+        "ABUSE",
+        "RESIN",
+        "TREND"
+      ]
+    },
+    {
+      "args": [
+        [
+          "FRACTURE",
+          "OUTLINED",
+          "BLOOMING",
+          "SEPTETTE"
+        ]
+      ],
+      "expected": [
+        "FOBS",
+        "RULE",
+        "ATOP",
+        "CLOT",
+        "TIME",
+        "UNIT",
+        "RENT",
+        "EDGE"
+      ]
+    },
+    {
+      "args": [
+        [
+          "T",
+          "EE",
+          "AAA",
+          "SSSS",
+          "EEEEE",
+          "RRRRRR"
+        ]
+      ],
+      "expected": [
+        "TEASER",
+        " EASER",
+        "  ASER",
+        "   SER",
+        "    ER",
+        "     R"
+      ]
+    },
+    {
+      "args": [
+        [
+          "11",
+          "2",
+          "3333",
+          "444",
+          "555555",
+          "66666"
+        ]
+      ],
+      "expected": [
+        "123456",
+        "1 3456",
+        "  3456",
+        "  3 56",
+        "    56",
+        "    5"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(R * C)",
+  "reference_space_complexity": "O(R * C)",
+  "optimal_approach": "Process lines from the bottom up, tracking the maximum length seen so far, and right-pad each line with spaces to that running maximum. After this, line lengths are non-increasing, so output row c is simply the concatenation of line[r][c] for every row r whose padded length exceeds c.",
+  "common_mistakes": [
+    "Padding every line to the global maximum, which adds trailing spaces",
+    "Dropping spaces that genuinely appear in the input",
+    "Stripping trailing whitespace from the output rows",
+    "Crashing on an empty input"
+  ],
+  "source": {
+    "id": "exercism_problem_specifications",
+    "url": "https://github.com/exercism/problem-specifications/tree/main/exercises/transpose",
+    "attribution": "Adapted from exercism/problem-specifications (transpose), Copyright (c) 2014, 2019, 2021 Exercism, MIT License.",
+    "original_id": "transpose@58a752d5d7678acddf1e8b11009319eaec364520 (fetched 2026-12-01)",
+    "license_url": "https://github.com/exercism/problem-specifications/blob/main/LICENSE"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Algorithms"
+  ],
+  "exercise_type": "practical",
+  "content_type": "external",
+  "collected_on": "2026-12-01"
+}

@@ -1,0 +1,360 @@
+{
+  "id": "js_url_builder",
+  "title": "Build Request URLs From Templates",
+  "kind": "function",
+  "statement": "Front ends build API URLs from route templates all the time, and subtle encoding bugs are common. Implement `buildUrl(base, template, pathParams, query)` returning the URL string.\n\n- `base` is an absolute URL that may already contain a path, a query string and a `#fragment`, e.g. `https://api.example.com/v2/?lang=en#top`.\n- `template` is a path such as `/users/:userId/posts/{postId}`. Placeholders are `:name` or `{name}` where `name` matches `[A-Za-z_][A-Za-z0-9_]*`. Each is replaced by `encodeURIComponent(String(pathParams[name]))`; if the value is `null` or `undefined` (or missing) throw `Error(\"missing path param <name>\")`. Unused path params are ignored.\n- **Path join**: the base path without trailing slashes, then `/`, then the template without leading slashes. An empty template keeps the base path unchanged (`https://a.b` has the path `` and `https://a.b/` the path `/`).\n- **Query**: keep the base query's `key=value` pairs (as raw text, in order) except those whose key (decoded) is also a key of `query` with a value other than `null`/`undefined` (an empty array also counts as present); then append the entries of `query` in insertion order: `null`/`undefined` values are skipped, arrays become repeated keys (skipping `null`/`undefined` items), numbers and booleans are converted with `String`, keys and values are encoded with `encodeURIComponent`. Any other value type (an object) throws `TypeError(\"unsupported query value for <key>\")`. Omit `?` when there are no pairs.\n- The base `#fragment`, if any, is kept at the very end.\n\nThe hidden driver calls `buildUrl` for a list of cases and reports each URL or the thrown error.",
+  "description": null,
+  "input_format": "cases: list of [base, template, pathParams, query]",
+  "output_format": "list of strings: the URL or `<ErrorName>: <message>`",
+  "constraints": "at most 200 cases; URLs up to 2000 characters",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 20,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "rest_api",
+  "topics": [
+    "rest_api",
+    "strings"
+  ],
+  "signature": {
+    "function": "run_url_cases",
+    "params": [
+      {
+        "name": "cases",
+        "type": "json"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "javascript",
+    "typescript"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          [
+            "https://api.example.com/v2/",
+            "/users/:userId/posts/{postId}",
+            {
+              "userId": 42,
+              "postId": "a b"
+            },
+            {
+              "sort": "-date",
+              "tags": [
+                "x",
+                "y z"
+              ]
+            }
+          ]
+        ]
+      ],
+      "expected": [
+        "https://api.example.com/v2/users/42/posts/a%20b?sort=-date&tags=x&tags=y%20z"
+      ],
+      "explanation": "Path params are encoded (space -> %20), base and template paths are joined with one slash, arrays repeat their key."
+    },
+    {
+      "args": [
+        [
+          [
+            "https://shop.example/api?lang=en&page=1#reviews",
+            "items/:id",
+            {
+              "id": "../admin"
+            },
+            {
+              "page": 2,
+              "inStock": true
+            }
+          ],
+          [
+            "https://a.b",
+            "/x/:missing",
+            {},
+            {}
+          ]
+        ]
+      ],
+      "expected": [
+        "https://shop.example/api/items/..%2Fadmin?lang=en&page=2&inStock=true#reviews",
+        "Error: missing path param missing"
+      ],
+      "explanation": "`page` from the base query is replaced, `lang` kept; the fragment stays at the end; `../admin` is encoded so it cannot change the path; a missing param throws."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          [
+            "https://a.b",
+            "",
+            {},
+            {}
+          ],
+          [
+            "https://a.b/",
+            "",
+            {},
+            {}
+          ],
+          [
+            "https://a.b/root//",
+            "//deep/",
+            {},
+            {}
+          ]
+        ]
+      ],
+      "expected": [
+        "https://a.b",
+        "https://a.b/",
+        "https://a.b/root/deep/"
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            "https://a.b/api",
+            "/q",
+            {},
+            {
+              "n": 0,
+              "f": false,
+              "e": "",
+              "u": null,
+              "arr": [
+                1,
+                null,
+                2
+              ],
+              "emptyArr": []
+            }
+          ]
+        ]
+      ],
+      "expected": [
+        "https://a.b/api/q?n=0&f=false&e=&arr=1&arr=2"
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            "https://a.b/api?x=1&x=2&y=3",
+            "/q",
+            {},
+            {
+              "x": "new"
+            }
+          ],
+          [
+            "https://a.b/api?a%20b=1",
+            "/q",
+            {},
+            {
+              "a b": 2
+            }
+          ]
+        ]
+      ],
+      "expected": [
+        "https://a.b/api/q?y=3&x=new",
+        "https://a.b/api/q?a%20b=2"
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            "https://a.b",
+            "/{a}/{b}/:c",
+            {
+              "a": "é",
+              "b": "1/2",
+              "c": "?&="
+            },
+            {
+              "ü": "ß"
+            }
+          ]
+        ]
+      ],
+      "expected": [
+        "https://a.b/%C3%A9/1%2F2/%3F%26%3D?%C3%BC=%C3%9F"
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            "https://a.b",
+            "/:id",
+            {
+              "id": null
+            },
+            {}
+          ],
+          [
+            "https://a.b",
+            "/:id",
+            {
+              "id": 0
+            },
+            {}
+          ],
+          [
+            "https://a.b",
+            "/x",
+            {},
+            {
+              "obj": {
+                "k": 1
+              }
+            }
+          ]
+        ]
+      ],
+      "expected": [
+        "Error: missing path param id",
+        "https://a.b/0",
+        "TypeError: unsupported query value for obj"
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            "https://a.b/v1#frag",
+            "/:user_name/files/{file1}",
+            {
+              "user_name": "jo",
+              "file1": "r.pdf",
+              "extra": "ignored"
+            },
+            {
+              "download": true
+            }
+          ]
+        ]
+      ],
+      "expected": [
+        "https://a.b/v1/jo/files/r.pdf?download=true#frag"
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            "https://h.example/p?keep=yes#h",
+            "",
+            {},
+            {}
+          ],
+          [
+            "https://h.example/p?keep=yes",
+            "/sub",
+            {},
+            {
+              "keep": null
+            }
+          ]
+        ]
+      ],
+      "expected": [
+        "https://h.example/p?keep=yes#h",
+        "https://h.example/p/sub?keep=yes"
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            "https://a.b/base/",
+            "/list",
+            {},
+            {
+              "id": [
+                0,
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15,
+                16,
+                17,
+                18,
+                19,
+                20,
+                21,
+                22,
+                23,
+                24,
+                25,
+                26,
+                27,
+                28,
+                29
+              ]
+            }
+          ]
+        ]
+      ],
+      "expected": [
+        "https://a.b/base/list?id=0&id=1&id=2&id=3&id=4&id=5&id=6&id=7&id=8&id=9&id=10&id=11&id=12&id=13&id=14&id=15&id=16&id=17&id=18&id=19&id=20&id=21&id=22&id=23&id=24&id=25&id=26&id=27&id=28&id=29"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(length of the URL)",
+  "reference_space_complexity": "O(length of the URL)",
+  "optimal_approach": "Split the base into origin+path, query and fragment with indexOf on '#' and '?' (or the URL class for the origin). Replace placeholders with one regex /:([A-Za-z_]\\w*)|\\{([A-Za-z_]\\w*)\\}/g, validating each value. Join paths after trimming slashes, filter the base query pairs whose decoded key is overridden, append the new pairs with encodeURIComponent and reassemble with the fragment.",
+  "common_mistakes": [
+    "Using URLSearchParams, which encodes spaces as '+' instead of %20.",
+    "Double slashes when joining base and template paths.",
+    "Dropping the base query or fragment.",
+    "Encoding path params with encodeURI (leaves '/' and '?' unescaped, enabling path injection).",
+    "Treating 0 or false as missing values."
+  ],
+  "hints": [
+    "Handle the fragment first: everything after the first '#' belongs to it."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "js_url_builder"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "REST API"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "drivers": {
+    "javascript": "function runUrlCases(cases) {\n  return cases.map(([base, template, params, query]) => {\n    try {\n      return buildUrl(base, template, params, query);\n    } catch (e) {\n      return (e && e.name) + \": \" + (e && e.message);\n    }\n  });\n}\n",
+    "typescript": "function runUrlCases(cases) {\n  return cases.map(([base, template, params, query]) => {\n    try {\n      return buildUrl(base, template, params, query);\n    } catch (e) {\n      return (e && e.name) + \": \" + (e && e.message);\n    }\n  });\n}\n"
+  },
+  "starter_overrides": {
+    "javascript": "/**\n * @param {string} base\n * @param {string} template e.g. \"/users/:id/posts/{postId}\"\n * @param {Record<string, unknown>} pathParams\n * @param {Record<string, unknown>} query\n * @returns {string}\n */\nfunction buildUrl(base, template, pathParams, query) {\n  // TODO\n  return base;\n}\n",
+    "typescript": "function buildUrl(base: string, template: string, pathParams: Record<string, unknown>, query: Record<string, unknown>): string {\n  // TODO\n  return base;\n}\n"
+  }
+}

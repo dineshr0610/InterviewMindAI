@@ -1,0 +1,105 @@
+{
+  "id": "ops_dockerfile_lint",
+  "title": "Lint a Dockerfile",
+  "kind": "function",
+  "statement": "Implement a small Dockerfile linter.\n\n**Instructions.** Skip blank lines and lines whose first non-space character is `#`. A line ending with `\\` (ignoring trailing whitespace) continues on the next line (comment lines inside a continuation are skipped); the instruction is the joined text with the backslashes removed, whitespace runs collapsed to one space, and its line number is that of its first line (1-based). A blank line also ends a continuation. The first word is the keyword; the rest are the arguments, split on spaces into tokens.\n\n**Case.** Only keywords and stage names (`AS name` and references to it) are case-insensitive. Everything else is compared exactly as written: `latest`, `scratch`, `root`, the flags and the `apt-get install` / `rm -rf /var/lib/apt/lists` texts must appear in lower case to match, so `ubuntu:Latest` has the tag `Latest` (not reported) and `USER ROOT` is not `root`.\n\n**Rules.**\n- `DL001` FROM: ignore tokens starting with `--`; the first remaining token is the image. Unless the image is `scratch`, contains `@`, or (case-insensitively) names an earlier stage declared with `FROM ... AS name`, report it when it has no tag or the tag is `latest`. The tag is the text after the last `:` only if that `:` comes after the last `/`.\n- `DL002` RUN whose arguments contain `apt-get install` but no token that is `--yes`, `--assume-yes`, or starts with a single `-` and contains `y` after it (e.g. `-y`, `-qy`).\n- `DL003` RUN whose arguments contain `apt-get install` but not `rm -rf /var/lib/apt/lists`.\n- `DL004` ADD where (ignoring `--` tokens and the last token, the destination) some source does not start with `http://` or `https://` and does not end with `.tar`, `.tar.gz`, `.tgz`, `.tar.bz2` or `.tar.xz` (report once per instruction).\n- `DL005` After the last FROM there is no USER instruction (report at that FROM's line), or the last USER's user name (the part before any `:`) is `root` or `0` (report at that USER's line).\n- `DL006` MAINTAINER is used.\n\nReturn findings as `\"<line>:<code>\"` sorted by line number, then code.",
+  "description": null,
+  "input_format": "lines: list of strings (the Dockerfile)",
+  "output_format": "list of strings",
+  "constraints": "1 <= len(lines) <= 5000; ASCII; at least one FROM instruction",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 40,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "containers",
+  "topics": ["containers", "text_processing", "automation_scripting"],
+  "signature": {
+    "function": "lint_dockerfile",
+    "params": [
+      {
+        "name": "lines",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [["FROM ubuntu", "RUN apt-get update && \\", "    apt-get install curl", "ADD app.py /app/", "CMD [\"python3\", \"/app/app.py\"]"]],
+      "expected": ["1:DL001", "1:DL005", "2:DL002", "2:DL003", "4:DL004"],
+      "explanation": "`ubuntu` has no tag (1:DL001). The RUN starting on line 2 installs without `-y` and without cleaning the apt lists. ADD copies a local file (4:DL004). No USER follows the only FROM (1:DL005)."
+    },
+    {
+      "args": [["FROM golang:1.22 AS build", "RUN go build -o /out/app .", "FROM build AS test", "FROM gcr.io/distroless/base@sha256:abc123", "COPY --from=build /out/app /app", "USER root"]],
+      "expected": ["6:DL005"],
+      "explanation": "`build` refers to an earlier stage and the distroless image is pinned by digest. The last USER is root (6:DL005)."
+    }
+  ],
+  "tests": [
+    {
+      "args": [["FROM alpine:3.19", "USER app"]],
+      "expected": []
+    },
+    {
+      "args": [["FROM node:latest", "USER 0:0"]],
+      "expected": ["1:DL001", "2:DL005"]
+    },
+    {
+      "args": [["# syntax=docker/dockerfile:1", "", "FROM --platform=linux/amd64 localhost:5000/app", "USER app:app"]],
+      "expected": ["3:DL001"]
+    },
+    {
+      "args": [["FROM python:3.12-slim", "RUN apt-get update \\", "  # install tools", "  && apt-get install -qy git \\", "  && rm -rf /var/lib/apt/lists/*", "MAINTAINER someone", "USER 1000"]],
+      "expected": ["6:DL006"]
+    },
+    {
+      "args": [["FROM debian:12", "RUN apt-get install --no-install-recommends --yes make", "ADD https://example.com/x.tgz /tmp/", "ADD --chown=app vendor.tar.gz /opt/", "ADD a.tar.gz b.txt /opt/", "USER nobody", "USER root"]],
+      "expected": ["2:DL003", "5:DL004", "7:DL005"]
+    },
+    {
+      "args": [["FROM scratch", "COPY app /app"]],
+      "expected": ["1:DL005"]
+    },
+    {
+      "args": [["from Ubuntu:Latest AS Base", "from base", "user app"]],
+      "expected": []
+    },
+    {
+      "args": [["FROM busybox:1.36", "USER app", "FROM busybox:1.36", "RUN echo apt-get install x -y"]],
+      "expected": ["3:DL005", "4:DL003"]
+    },
+    {
+      "args": [["FROM registry.example.com:443/team/app", "FROM registry.example.com:443/team/app:2.1", "USER svc"]],
+      "expected": ["1:DL001"]
+    },
+    {
+      "args": [["FROM node:LATEST", "RUN apt-get install -Y curl \\", "", "USER ROOT", "from Scratch", "add ./src.TAR /x", "User root"]],
+      "expected": ["2:DL002", "2:DL003", "5:DL001", "6:DL004", "7:DL005"]
+    },
+    {
+      "args": [["FROM alpine:3.20 as Builder", "RUN echo hi \\", "   # comment", "   && echo there \\", "", "FROM BUILDER", "USER app"]],
+      "expected": []
+    }
+  ],
+  "reference_time_complexity": "O(total characters)",
+  "reference_space_complexity": "O(total characters)",
+  "optimal_approach": "First turn raw lines into logical instructions (handling comments, continuations and whitespace collapsing while remembering the starting line). Then make one pass over the instructions with a little state: the set of stage aliases, the line of the last FROM and the last USER seen after it. Each rule is a small predicate on one instruction except DL005, which is decided after the pass. Collect (line, code) pairs and sort them.",
+  "common_mistakes": ["Reporting line numbers of continuation lines instead of the instruction's first line.", "Treating the registry port in `host:5000/image` as a tag.", "Flagging `FROM build` when `build` is an earlier stage alias.", "Checking USER across all stages instead of only after the last FROM.", "Matching keywords case-sensitively."],
+  "hints": ["Separate the line-joining step from the rule checks; most bugs come from mixing them."],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "ops_dockerfile_lint"
+  },
+  "version": "1.1.0",
+  "skills": ["Docker"],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

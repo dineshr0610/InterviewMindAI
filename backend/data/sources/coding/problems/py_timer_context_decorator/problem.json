@@ -1,0 +1,363 @@
+{
+  "id": "py_timer_context_decorator",
+  "title": "Re-entrant Timer: Context Manager and Decorator",
+  "kind": "function",
+  "statement": "Implement a class `Timer(label, clock, sink)` used to measure sections of a service:\n\n- `clock` is a zero-argument callable returning the current time as a number (the checker passes a fake clock).\n- `sink` is a list; every finished measurement appends a tuple `(full_label, elapsed, status)` where `elapsed` is\n  `clock()` at exit minus `clock()` at entry and `status` is `\"ok\"` or the **class name** of the exception that ended the block.\n- **Context manager**: `with Timer(...) as t:` — `__enter__` returns the timer; exceptions are recorded and then\n  **propagate** (never suppressed). After each exit `t.elapsed` holds the latest measurement.\n- **Decorator**: `@Timer(\"job\", clock, sink)` times every call of the decorated function separately, returns its result,\n  and keeps the function's `__name__`.\n- **Nesting**: `full_label` is the labels of all timers currently running (entered and not yet exited, across all\n  `Timer` instances), outermost first, joined by `/`, ending with this timer's label — e.g. `\"request/db\"`.\n- **Re-entrancy**: the same instance may be active several times at once (a decorated recursive function); each\n  activation is measured independently, so start times cannot live in a single attribute.\n\nHint: `contextlib.ContextDecorator` turns a context manager class into a decorator.\n\nThe hidden checker runs a named scenario with parameter `n` using a fake clock that only advances when the scenario calls\n`tick(k)`. Scenarios: `basic`, `nested`, `error`, `decorator`, `recursive`, `reuse`, `mixed`. The examples show two.\n",
+  "description": null,
+  "input_format": "scenario: scenario name; n: integer parameter of the scenario",
+  "output_format": "object {\"sink\": list of [label, elapsed, status], \"extra\": list of scenario-specific observations}",
+  "constraints": "0 <= n <= 50",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "python",
+  "topics": [
+    "python",
+    "functional",
+    "stacks"
+  ],
+  "signature": {
+    "function": "run_scenario",
+    "params": [
+      {
+        "name": "scenario",
+        "type": "string"
+      },
+      {
+        "name": "n",
+        "type": "int"
+      }
+    ],
+    "returns": "json"
+  },
+  "languages": [
+    "python"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "nested",
+        5
+      ],
+      "expected": {
+        "sink": [
+          [
+            "request/db",
+            5,
+            "ok"
+          ],
+          [
+            "request/render",
+            2,
+            "ok"
+          ],
+          [
+            "request",
+            8,
+            "ok"
+          ]
+        ],
+        "extra": []
+      },
+      "explanation": "request contains db (5 ticks) and render (2 ticks); inner timers finish first. request covers 1 + 5 + 2 = 8 ticks."
+    },
+    {
+      "args": [
+        "recursive",
+        3
+      ],
+      "expected": {
+        "sink": [
+          [
+            "fact/fact/fact",
+            1,
+            "ok"
+          ],
+          [
+            "fact/fact",
+            2,
+            "ok"
+          ],
+          [
+            "fact",
+            3,
+            "ok"
+          ]
+        ],
+        "extra": [
+          6
+        ]
+      },
+      "explanation": "fact(3) calls fact(2) and fact(1) through the same Timer instance; each activation is measured separately and labelled by the active stack: fact/fact/fact takes 1 tick, fact/fact 2, fact 3."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "basic",
+        0
+      ],
+      "expected": {
+        "sink": [
+          [
+            "a",
+            0,
+            "ok"
+          ]
+        ],
+        "extra": [
+          0
+        ]
+      }
+    },
+    {
+      "args": [
+        "basic",
+        7
+      ],
+      "expected": {
+        "sink": [
+          [
+            "a",
+            7,
+            "ok"
+          ]
+        ],
+        "extra": [
+          7
+        ]
+      }
+    },
+    {
+      "args": [
+        "error",
+        4
+      ],
+      "expected": {
+        "sink": [
+          [
+            "parse",
+            4,
+            "KeyError"
+          ],
+          [
+            "after",
+            1,
+            "ok"
+          ]
+        ],
+        "extra": [
+          "propagated"
+        ]
+      }
+    },
+    {
+      "args": [
+        "decorator",
+        3
+      ],
+      "expected": {
+        "sink": [
+          [
+            "job",
+            3,
+            "ok"
+          ],
+          [
+            "job",
+            1,
+            "ok"
+          ]
+        ],
+        "extra": [
+          6,
+          2,
+          "work"
+        ]
+      }
+    },
+    {
+      "args": [
+        "recursive",
+        1
+      ],
+      "expected": {
+        "sink": [
+          [
+            "fact",
+            1,
+            "ok"
+          ]
+        ],
+        "extra": [
+          1
+        ]
+      }
+    },
+    {
+      "args": [
+        "reuse",
+        6
+      ],
+      "expected": {
+        "sink": [
+          [
+            "x",
+            6,
+            "ok"
+          ],
+          [
+            "x",
+            1,
+            "ok"
+          ]
+        ],
+        "extra": [
+          6,
+          1
+        ]
+      }
+    },
+    {
+      "args": [
+        "mixed",
+        2
+      ],
+      "expected": {
+        "sink": [
+          [
+            "batch/step",
+            2,
+            "ok"
+          ],
+          [
+            "batch/step",
+            1,
+            "ok"
+          ],
+          [
+            "batch/step",
+            0,
+            "ZeroDivisionError"
+          ],
+          [
+            "batch",
+            3,
+            "ok"
+          ]
+        ],
+        "extra": [
+          2,
+          1,
+          "zero"
+        ]
+      }
+    },
+    {
+      "args": [
+        "nested",
+        0
+      ],
+      "expected": {
+        "sink": [
+          [
+            "request/db",
+            0,
+            "ok"
+          ],
+          [
+            "request/render",
+            2,
+            "ok"
+          ],
+          [
+            "request",
+            3,
+            "ok"
+          ]
+        ],
+        "extra": []
+      }
+    },
+    {
+      "args": [
+        "recursive",
+        6
+      ],
+      "expected": {
+        "sink": [
+          [
+            "fact/fact/fact/fact/fact/fact",
+            1,
+            "ok"
+          ],
+          [
+            "fact/fact/fact/fact/fact",
+            2,
+            "ok"
+          ],
+          [
+            "fact/fact/fact/fact",
+            3,
+            "ok"
+          ],
+          [
+            "fact/fact/fact",
+            4,
+            "ok"
+          ],
+          [
+            "fact/fact",
+            5,
+            "ok"
+          ],
+          [
+            "fact",
+            6,
+            "ok"
+          ]
+        ],
+        "extra": [
+          720
+        ]
+      }
+    }
+  ],
+  "reference_time_complexity": "O(depth) per exit to build the label",
+  "reference_space_complexity": "O(depth)",
+  "optimal_approach": "Subclass contextlib.ContextDecorator (or write __call__ with functools.wraps that wraps the call in `with self`). Keep a class-level stack of active labels and a per-instance stack of start times: __enter__ pushes the label and clock(); __exit__ pops both, computes elapsed, builds the label from the stack before popping, appends to the sink, stores self.elapsed and returns False so exceptions propagate.",
+  "common_mistakes": [
+    "Storing the start time in self.start, which recursive activations overwrite.",
+    "Returning True from __exit__ and swallowing exceptions.",
+    "Recording the exception instance or its message instead of the class name.",
+    "Building the label after popping the stack (missing this timer) or with only the parent label.",
+    "Measuring the decorated function once at decoration time instead of on every call."
+  ],
+  "hints": [
+    "Use a list as a stack for start times on the instance, and another list shared by all timers for labels."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "py_timer_context_decorator"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Python"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "python": "import contextlib\nimport functools\n\n\nclass Timer(contextlib.ContextDecorator):\n    def __init__(self, label, clock, sink):\n        pass\n\n    def __enter__(self):\n        pass\n\n    def __exit__(self, exc_type, exc, tb):\n        pass\n"
+  },
+  "drivers": {
+    "python": "def run_scenario(scenario, n):\n    now = [0]\n    clock = lambda: now[0]\n\n    def tick(k):\n        now[0] += k\n\n    sink, extra = [], []\n    if scenario == \"basic\":\n        with Timer(\"a\", clock, sink) as t:\n            tick(n)\n        extra.append(t.elapsed)\n    elif scenario == \"nested\":\n        with Timer(\"request\", clock, sink):\n            tick(1)\n            with Timer(\"db\", clock, sink):\n                tick(n)\n            with Timer(\"render\", clock, sink):\n                tick(2)\n    elif scenario == \"error\":\n        try:\n            with Timer(\"parse\", clock, sink):\n                tick(n)\n                raise KeyError(\"missing\")\n        except KeyError:\n            extra.append(\"propagated\")\n        with Timer(\"after\", clock, sink):\n            tick(1)\n    elif scenario == \"decorator\":\n        @Timer(\"job\", clock, sink)\n        def work(k):\n            tick(k)\n            return k * 2\n        extra += [work(n), work(1), work.__name__]\n    elif scenario == \"recursive\":\n        @Timer(\"fact\", clock, sink)\n        def fact(k):\n            tick(1)\n            return 1 if k <= 1 else k * fact(k - 1)\n        extra.append(fact(n))\n    elif scenario == \"reuse\":\n        t = Timer(\"x\", clock, sink)\n        with t:\n            tick(n)\n        extra.append(t.elapsed)\n        with t:\n            tick(1)\n        extra.append(t.elapsed)\n    elif scenario == \"mixed\":\n        @Timer(\"step\", clock, sink)\n        def step(k):\n            tick(k)\n            if k == 0:\n                raise ZeroDivisionError(\"zero\")\n            return k\n        with Timer(\"batch\", clock, sink):\n            for k in range(n, -1, -1):\n                try:\n                    extra.append(step(k))\n                except ZeroDivisionError:\n                    extra.append(\"zero\")\n    return {\"sink\": [list(x) for x in sink], \"extra\": extra}\n"
+  }
+}

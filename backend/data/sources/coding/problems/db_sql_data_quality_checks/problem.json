@@ -1,0 +1,145 @@
+{
+  "id": "db_sql_data_quality_checks",
+  "title": "Data Quality Check Summary",
+  "kind": "sql",
+  "statement": "Before a nightly ETL load, a data-quality job counts the rows that violate each rule. The source tables have no enforced constraints. Write one query (SQLite dialect) that returns **exactly six rows**, in this order, with columns `check_name` and `failing_rows`:\n\n1. `'missing_email'`: customers whose `email` is NULL or empty after trimming spaces\n2. `'duplicate_email'`: customers with a non-missing e-mail that another customer also uses (compare trimmed, case-insensitive); count every such customer row\n3. `'orphan_order'`: orders with a non-NULL `customer_id` that matches no customer\n4. `'missing_customer'`: orders whose `customer_id` is NULL\n5. `'invalid_total'`: orders whose `total` is NULL or negative\n6. `'ship_before_order'`: orders whose `ship_date` is earlier than `order_date` (orders not yet shipped never fail)\n\nEvery check is listed even when it finds 0 rows.",
+  "description": null,
+  "input_format": "Tables `customers(customer_id, email, country)` and `orders(order_id, customer_id, order_date, ship_date, total)`.",
+  "output_format": "Columns: check_name, failing_rows; exactly 6 rows in the order given.",
+  "constraints": "At most 1000000 customers and 10000000 orders. Dates are ISO 'YYYY-MM-DD' text.",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 25,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "sql_subqueries",
+  "topics": ["sql_subqueries", "data_cleaning", "data_pipelines"],
+  "sql": {
+    "schema": "CREATE TABLE customers (\n  customer_id INTEGER PRIMARY KEY,\n  email TEXT,\n  country TEXT\n);\nCREATE TABLE orders (\n  order_id INTEGER PRIMARY KEY,\n  customer_id INTEGER,          -- should reference customers, but no FK is enforced\n  order_date TEXT NOT NULL,     -- 'YYYY-MM-DD'\n  ship_date TEXT,               -- NULL until shipped\n  total REAL\n);"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "sql_rows",
+    "order_matters": true
+  },
+  "examples": [
+    {
+      "data": "INSERT INTO customers (customer_id, email, country) VALUES\n  (1, 'a@shop.test', 'IN'),\n  (2, 'A@Shop.test ', 'IN'),\n  (3, NULL, 'DE'),\n  (4, '  ', 'US'),\n  (5, 'e@shop.test', NULL);\nINSERT INTO orders (order_id, customer_id, order_date, ship_date, total) VALUES\n  (1, 1, '2026-01-10', '2026-01-12', 50.0),\n  (2, 9, '2026-01-11', NULL, 20.0),\n  (3, NULL, '2026-01-12', '2026-01-11', -5.0),\n  (4, 5, '2026-01-13', '2026-01-13', NULL),\n  (5, 2, '2026-01-14', '2026-01-15', 0.0);",
+      "expected": {
+        "columns": ["check_name", "failing_rows"],
+        "rows": [
+          ["missing_email", 2],
+          ["duplicate_email", 2],
+          ["orphan_order", 1],
+          ["missing_customer", 1],
+          ["invalid_total", 2],
+          ["ship_before_order", 1]
+        ]
+      },
+      "explanation": "Customers 3 (NULL) and 4 (blank) miss an e-mail; 1 and 2 share an address once trimmed and lower-cased (2 rows). Order 2 points to a missing customer 9, order 3 has no customer, a negative total and ships before it was ordered; order 4 has a NULL total. A zero total is valid and same-day shipping is fine."
+    },
+    {
+      "data": "INSERT INTO customers (customer_id, email, country) VALUES\n  (1, 'x@y.test', 'IN');\nINSERT INTO orders (order_id, customer_id, order_date, ship_date, total) VALUES\n  (1, 1, '2026-02-01', NULL, 10.0);",
+      "expected": {
+        "columns": ["check_name", "failing_rows"],
+        "rows": [
+          ["missing_email", 0],
+          ["duplicate_email", 0],
+          ["orphan_order", 0],
+          ["missing_customer", 0],
+          ["invalid_total", 0],
+          ["ship_before_order", 0]
+        ]
+      },
+      "explanation": "A clean dataset: all six checks report 0 failing rows, and every check is still listed."
+    }
+  ],
+  "tests": [
+    {
+      "data": "",
+      "expected": {
+        "columns": ["check_name", "failing_rows"],
+        "rows": [
+          ["missing_email", 0],
+          ["duplicate_email", 0],
+          ["orphan_order", 0],
+          ["missing_customer", 0],
+          ["invalid_total", 0],
+          ["ship_before_order", 0]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO orders (order_id, customer_id, order_date, ship_date, total) VALUES\n  (1, 1, '2026-01-01', '2025-12-31', 1.0),\n  (2, 2, '2026-01-01', NULL, 2.0);",
+      "expected": {
+        "columns": ["check_name", "failing_rows"],
+        "rows": [
+          ["missing_email", 0],
+          ["duplicate_email", 0],
+          ["orphan_order", 2],
+          ["missing_customer", 0],
+          ["invalid_total", 0],
+          ["ship_before_order", 1]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO customers (customer_id, email, country) VALUES\n  (1, 'user1@x.test', 'IN'),\n  (2, 'user2@x.test', 'IN'),\n  (3, 'user3@x.test', 'IN'),\n  (4, 'user4@x.test', 'IN'),\n  (5, 'user0@x.test', 'IN'),\n  (6, 'user1@x.test', 'IN'),\n  (7, NULL, 'IN'),\n  (8, 'user3@x.test', 'IN'),\n  (9, 'user4@x.test', 'IN'),\n  (10, 'user0@x.test', 'IN'),\n  (11, 'user1@x.test', 'IN'),\n  (12, 'user2@x.test', 'IN'),\n  (13, 'user3@x.test', 'IN'),\n  (14, NULL, 'IN'),\n  (15, 'user0@x.test', 'IN'),\n  (16, 'user1@x.test', 'IN'),\n  (17, 'user2@x.test', 'IN'),\n  (18, 'user3@x.test', 'IN'),\n  (19, 'user4@x.test', 'IN'),\n  (20, 'user0@x.test', 'IN');\nINSERT INTO orders (order_id, customer_id, order_date, ship_date, total) VALUES\n  (1, 1, '2026-03-02', '2026-03-06', 0.0),\n  (2, 2, '2026-03-03', '2026-03-11', 1.0),\n  (3, 3, '2026-03-04', '2026-03-16', 2.0),\n  (4, 4, '2026-03-05', NULL, 3.0),\n  (5, 5, '2026-03-06', '2026-03-26', 4.0),\n  (6, 6, '2026-03-07', '2026-03-04', -1.0),\n  (7, 7, '2026-03-08', '2026-03-09', 0.0),\n  (8, 8, '2026-03-09', NULL, 1.0),\n  (9, NULL, '2026-03-10', '2026-03-19', 2.0),\n  (10, 10, '2026-03-11', '2026-03-24', 3.0),\n  (11, 11, '2026-03-12', '2026-03-02', NULL),\n  (12, 12, '2026-03-13', NULL, -1.0),\n  (13, 13, '2026-03-14', '2026-03-12', 0.0),\n  (14, 14, '2026-03-15', '2026-03-17', 1.0),\n  (15, 15, '2026-03-16', '2026-03-22', 2.0),\n  (16, 16, '2026-03-17', NULL, 3.0),\n  (17, 17, '2026-03-18', '2026-03-05', 4.0),\n  (18, NULL, '2026-03-19', '2026-03-10', -1.0),\n  (19, 19, '2026-03-20', '2026-03-15', 0.0),\n  (20, 20, '2026-03-21', NULL, 1.0),\n  (21, 21, '2026-03-22', '2026-03-25', 2.0),\n  (22, 22, '2026-03-23', '2026-03-03', NULL),\n  (23, 23, '2026-03-24', '2026-03-08', 4.0),\n  (24, 24, '2026-03-25', NULL, -1.0),\n  (25, 0, '2026-03-26', '2026-03-18', 0.0),\n  (26, 1, '2026-03-27', '2026-03-23', 1.0),\n  (27, NULL, '2026-03-01', '2026-03-01', 2.0),\n  (28, 3, '2026-03-02', NULL, 3.0),\n  (29, 4, '2026-03-03', '2026-03-11', 4.0),\n  (30, 5, '2026-03-04', '2026-03-16', -1.0),\n  (31, 6, '2026-03-05', '2026-03-21', 0.0),\n  (32, 7, '2026-03-06', NULL, 1.0),\n  (33, 8, '2026-03-07', '2026-03-04', NULL),\n  (34, 9, '2026-03-08', '2026-03-09', 3.0),\n  (35, 10, '2026-03-09', '2026-03-14', 4.0),\n  (36, NULL, '2026-03-10', NULL, -1.0),\n  (37, 12, '2026-03-11', '2026-03-24', 0.0),\n  (38, 13, '2026-03-12', '2026-03-02', 1.0),\n  (39, 14, '2026-03-13', '2026-03-07', 2.0);",
+      "expected": {
+        "columns": ["check_name", "failing_rows"],
+        "rows": [
+          ["missing_email", 2],
+          ["duplicate_email", 18],
+          ["orphan_order", 5],
+          ["missing_customer", 4],
+          ["invalid_total", 9],
+          ["ship_before_order", 13]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO customers (customer_id, email, country) VALUES\n  (1, 'same@x.test', 'IN'),\n  (2, 'same@x.test', 'IN'),\n  (3, 'same@x.test', 'IN'),\n  (4, 'other@x.test', 'IN');",
+      "expected": {
+        "columns": ["check_name", "failing_rows"],
+        "rows": [
+          ["missing_email", 0],
+          ["duplicate_email", 3],
+          ["orphan_order", 0],
+          ["missing_customer", 0],
+          ["invalid_total", 0],
+          ["ship_before_order", 0]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO customers (customer_id, email, country) VALUES\n  (1, 'p@q.test', 'IN');\nINSERT INTO orders (order_id, customer_id, order_date, ship_date, total) VALUES\n  (1, NULL, '2026-01-01', NULL, NULL),\n  (2, NULL, '2026-01-01', '2026-01-01', -0.01);",
+      "expected": {
+        "columns": ["check_name", "failing_rows"],
+        "rows": [
+          ["missing_email", 0],
+          ["duplicate_email", 0],
+          ["orphan_order", 0],
+          ["missing_customer", 2],
+          ["invalid_total", 2],
+          ["ship_before_order", 0]
+        ]
+      }
+    }
+  ],
+  "reference_time_complexity": "O(c log c + o)",
+  "reference_space_complexity": "O(c)",
+  "optimal_approach": "Write each rule as a scalar COUNT subquery and stack them with UNION ALL in the required order, so every check produces a row even when it counts 0. Orphans use NOT EXISTS (NULL customer ids are a separate rule), duplicates use EXISTS on another customer with the same normalised e-mail, and the date check relies on ISO dates comparing correctly as text; a NULL ship_date makes the comparison NULL, which is not counted.",
+  "common_mistakes": ["Counting NULL customer_id orders as orphans (and again as missing).", "Counting duplicate e-mail groups instead of customer rows, or only the extra copies.", "Treating `total < 0` as covering NULL totals.", "Using GROUP BY over a union of failing rows, which drops checks with 0 failures."],
+  "hints": ["A scalar subquery always returns exactly one value, even over an empty table."],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "db_sql_data_quality_checks"
+  },
+  "version": "1.0.0",
+  "skills": ["SQL", "Data Cleaning"],
+  "exercise_type": "sql",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

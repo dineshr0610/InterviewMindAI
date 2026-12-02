@@ -1,0 +1,200 @@
+{
+  "id": "js_redux_store",
+  "title": "Redux-Style Store With Middleware",
+  "kind": "function",
+  "statement": "Implement the core of a Redux-style state container: `createStore`, `combineReducers` and `applyMiddleware` (no libraries).\n\n**`createStore(reducer, preloadedState, enhancer)`**\n- If `preloadedState` is a function and `enhancer` is undefined, treat it as the enhancer. If an enhancer is given, return `enhancer(createStore)(reducer, preloadedState)`.\n- The store dispatches `{ type: \"@@INIT\" }` once when it is created.\n- `getState()` returns the current state.\n- `dispatch(action)`: throw `Error(\"Actions must be plain objects\")` unless the action's prototype is `Object.prototype` or `null`; throw `Error(\"Actions may not have an undefined type\")` if `action.type === undefined`; throw `Error(\"Reducers may not dispatch actions\")` if called while a reducer is running. Otherwise compute the new state with the reducer, call every subscriber, and return the action.\n- `subscribe(listener)` returns an `unsubscribe` function (calling it twice is harmless). The listener list is **snapshotted before each dispatch notifies**: subscribing or unsubscribing during notifications only affects the next dispatch (an unsubscribed listener is still called in the current round).\n\n**`combineReducers(reducers)`** returns a reducer for an object state with exactly those keys. Each slice reducer gets its slice and the action. If a slice reducer returns `undefined`, throw `Error('Reducer \"<key>\" returned undefined')`. If no slice changed (by `===`) and the state already had exactly these keys, return the **previous state object** itself.\n\n**`applyMiddleware(...middlewares)`** returns an enhancer. Each middleware has the shape `api => next => action => ...`, where `api = { getState, dispatch }` and `api.dispatch` always goes through the whole middleware chain. Calling `api.dispatch` while the middlewares are being set up throws `Error(\"Dispatching while constructing your middleware is not allowed\")`. The first middleware in the list is the outermost.\n\nThe hidden driver builds stores with counter/todo reducers, a logger, a thunk-style middleware and a middleware that blocks some actions, and reports states, subscriber calls and errors.",
+  "description": null,
+  "input_format": "scenario: the name of a hidden driver scenario",
+  "output_format": "list of observation strings",
+  "constraints": "at most 10^4 dispatches per scenario",
+  "difficulty": "hard",
+  "interview_level": "advanced",
+  "estimated_minutes": 50,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "state_management",
+  "topics": [
+    "state_management",
+    "functional",
+    "javascript"
+  ],
+  "signature": {
+    "function": "drive_store",
+    "params": [
+      {
+        "name": "scenario",
+        "type": "string"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "javascript",
+    "typescript"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "counter"
+      ],
+      "expected": [
+        "initial 0",
+        "state 4",
+        "returned {\"type\":\"inc\",\"by\":5}",
+        "listener calls 3"
+      ],
+      "explanation": "A plain counter store: `@@INIT` creates the initial state, each dispatch notifies the subscriber and returns the action."
+    },
+    {
+      "args": [
+        "middleware_order"
+      ],
+      "expected": [
+        "thunk result 11",
+        "log fn",
+        "log inc before=0",
+        "log inc after=1",
+        "log inc before=1",
+        "log inc after=11",
+        "final 11"
+      ],
+      "explanation": "Logger (outer) sees every action first; the thunk dispatches through the whole chain again, so the logger also sees the inner actions."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "validation"
+      ],
+      "expected": [
+        "error: Actions must be plain objects",
+        "error: Actions must be plain objects",
+        "error: Actions may not have an undefined type",
+        "ok {\"type\":\"inc\"}",
+        "ok {\"type\":null}",
+        "state 1"
+      ]
+    },
+    {
+      "args": [
+        "subscribe_snapshot"
+      ],
+      "expected": [
+        "A1 B1 S1 A2 S2 C2 A3 S3 C3"
+      ]
+    },
+    {
+      "args": [
+        "combine_identity"
+      ],
+      "expected": [
+        "{\"count\":0,\"todos\":[]}",
+        "same after noop true",
+        "{\"count\":0,\"todos\":[\"milk\"]}",
+        "changed true",
+        "count slice kept true",
+        "extra key dropped {\"count\":3,\"todos\":[\"x\"]}"
+      ]
+    },
+    {
+      "args": [
+        "combine_undefined"
+      ],
+      "expected": [
+        "{\"fine\":0,\"bad\":\"ok\"}",
+        "error: Reducer \"bad\" returned undefined",
+        "{\"fine\":0,\"bad\":\"ok\"}",
+        "error: Reducer \"broken\" returned undefined"
+      ]
+    },
+    {
+      "args": [
+        "preloaded_and_enhancer_shift"
+      ],
+      "expected": [
+        "preloaded 42",
+        "enhancer as 2nd arg tagged=true state=0",
+        "enhancer as 3rd arg tagged=true state=7"
+      ]
+    },
+    {
+      "args": [
+        "construct_dispatch"
+      ],
+      "expected": [
+        "error: Dispatching while constructing your middleware is not allowed",
+        "lazy ok 1"
+      ]
+    },
+    {
+      "args": [
+        "blocking_middleware"
+      ],
+      "expected": [
+        "r1 \"blocked\"",
+        "r2 {\"type\":\"inc\",\"by\":2,\"doubled\":true}",
+        "state 4",
+        "notifications 2"
+      ]
+    },
+    {
+      "args": [
+        "reducer_dispatch"
+      ],
+      "expected": [
+        "error: Reducers may not dispatch actions",
+        "ok {\"type\":\"inc\"}",
+        "state 1",
+        "listener may dispatch: 3"
+      ]
+    },
+    {
+      "args": [
+        "many_dispatches"
+      ],
+      "expected": [
+        "{\"a\":1000,\"b\":1000}",
+        "listener calls 250000"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(r + l) per dispatch for r reducer work and l listeners",
+  "reference_space_complexity": "O(l) for listeners",
+  "optimal_approach": "Keep state, the reducer, an isDispatching flag and two listener arrays (current and next, copied on write) so a dispatch notifies a stable snapshot. combineReducers loops over the keys, tracks hasChanged and returns the old object when nothing changed. applyMiddleware creates the base store, temporarily sets dispatch to a function that throws, builds the chain with api.dispatch = (...args) => dispatch(...args), composes the chain right-to-left around store.dispatch and then assigns the composed function to dispatch.",
+  "common_mistakes": [
+    "Iterating the live listener array, so unsubscribing during notification skips a listener.",
+    "Not guarding against dispatch from inside a reducer.",
+    "combineReducers always returning a new object, which breaks change detection in UI bindings.",
+    "Giving middlewares the raw store.dispatch, so thunks that dispatch skip the other middlewares.",
+    "Composing middlewares in the wrong order (the first one must see the action first)."
+  ],
+  "hints": [
+    "compose(f, g, h)(x) = f(g(h(x))).",
+    "Use `(...args) => dispatch(...args)` so the API sees the final dispatch even though it is assigned later."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "js_redux_store"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "State Management",
+    "Redux"
+  ],
+  "exercise_type": "framework",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "drivers": {
+    "javascript": "function driveStore(scenario) {\n  const counter = (state = 0, action) => {\n    if (action.type === \"inc\") return state + (action.by || 1);\n    if (action.type === \"dec\") return state - 1;\n    return state;\n  };\n  const todos = (state = [], action) => (action.type === \"add\" ? [...state, action.text] : state);\n  const err = (f) => { try { const r = f(); return \"ok \" + JSON.stringify(r); } catch (e) { return \"error: \" + e.message; } };\n  const out = [];\n  if (scenario === \"counter\") {\n    const store = createStore(counter);\n    let calls = 0;\n    store.subscribe(() => { calls++; });\n    out.push(\"initial \" + store.getState());\n    const r = store.dispatch({ type: \"inc\", by: 5 });\n    store.dispatch({ type: \"dec\" });\n    store.dispatch({ type: \"noop\" });\n    out.push(\"state \" + store.getState(), \"returned \" + JSON.stringify(r), \"listener calls \" + calls);\n  } else if (scenario === \"middleware_order\") {\n    const seen = [];\n    const logger = (api) => (next) => (action) => {\n      if (typeof action === \"function\") { seen.push(\"log fn\"); return next(action); }\n      seen.push(\"log \" + action.type + \" before=\" + api.getState());\n      const res = next(action);\n      seen.push(\"log \" + action.type + \" after=\" + api.getState());\n      return res;\n    };\n    const thunk = (api) => (next) => (action) => (typeof action === \"function\" ? action(api.dispatch, api.getState) : next(action));\n    const store = createStore(counter, applyMiddleware(logger, thunk));\n    const ret = store.dispatch((dispatch, getState) => { dispatch({ type: \"inc\" }); dispatch({ type: \"inc\", by: 10 }); return \"thunk result \" + getState(); });\n    out.push(ret, ...seen, \"final \" + store.getState());\n  } else if (scenario === \"validation\") {\n    const store = createStore(counter);\n    class Act { constructor() { this.type = \"inc\"; } }\n    out.push(err(() => store.dispatch(new Act())), err(() => store.dispatch(\"inc\")), err(() => store.dispatch({})), err(() => store.dispatch(Object.assign(Object.create(null), { type: \"inc\" }))), err(() => store.dispatch({ type: null })), \"state \" + store.getState());\n  } else if (scenario === \"subscribe_snapshot\") {\n    const store = createStore(counter);\n    const log = [];\n    let unsubB = null;\n    const c = () => log.push(\"C\" + store.getState());\n    const a = () => { log.push(\"A\" + store.getState()); if (unsubB) { unsubB(); unsubB = null; } };\n    store.subscribe(a);\n    unsubB = store.subscribe(() => log.push(\"B\" + store.getState()));\n    store.subscribe(() => { log.push(\"S\" + store.getState()); if (store.getState() === 1) store.subscribe(c); });\n    store.dispatch({ type: \"inc\" });\n    store.dispatch({ type: \"inc\" });\n    const un = store.subscribe(() => log.push(\"D\"));\n    un(); un();\n    store.dispatch({ type: \"inc\" });\n    out.push(log.join(\" \"));\n  } else if (scenario === \"combine_identity\") {\n    const root = combineReducers({ count: counter, todos });\n    const store = createStore(root);\n    const s1 = store.getState();\n    store.dispatch({ type: \"unknown\" });\n    const s2 = store.getState();\n    store.dispatch({ type: \"add\", text: \"milk\" });\n    const s3 = store.getState();\n    out.push(JSON.stringify(s1), \"same after noop \" + (s1 === s2), JSON.stringify(s3), \"changed \" + (s3 !== s2), \"count slice kept \" + (s3.count === s2.count));\n    const pre = createStore(root, { count: 3, todos: [\"x\"], stale: true });\n    out.push(\"extra key dropped \" + JSON.stringify(pre.getState()));\n  } else if (scenario === \"combine_undefined\") {\n    const bad = (state, action) => (action.type === \"boom\" ? undefined : state === undefined ? \"ok\" : state);\n    const root = combineReducers({ fine: counter, bad });\n    const store = createStore(root);\n    out.push(JSON.stringify(store.getState()), err(() => store.dispatch({ type: \"boom\" })), JSON.stringify(store.getState()));\n    out.push(err(() => createStore(combineReducers({ broken: (s) => s }))));\n  } else if (scenario === \"preloaded_and_enhancer_shift\") {\n    const s1 = createStore(counter, 41);\n    s1.dispatch({ type: \"inc\" });\n    const tag = (createStoreFn) => (reducer, pre) => { const st = createStoreFn(reducer, pre); return { ...st, tagged: true }; };\n    const s2 = createStore(counter, tag);\n    const s3 = createStore(counter, 7, tag);\n    out.push(\"preloaded \" + s1.getState(), \"enhancer as 2nd arg tagged=\" + s2.tagged + \" state=\" + s2.getState(), \"enhancer as 3rd arg tagged=\" + s3.tagged + \" state=\" + s3.getState());\n  } else if (scenario === \"construct_dispatch\") {\n    const eager = (api) => { api.dispatch({ type: \"inc\" }); return (next) => (action) => next(action); };\n    out.push(err(() => createStore(counter, applyMiddleware(eager)).getState()));\n    const lazy = (api) => (next) => (action) => next(action);\n    const st = createStore(counter, applyMiddleware(lazy));\n    st.dispatch({ type: \"inc\" });\n    out.push(\"lazy ok \" + st.getState());\n  } else if (scenario === \"blocking_middleware\") {\n    const block = () => (next) => (action) => (action.type === \"dec\" ? \"blocked\" : next(action));\n    const double = (api) => (next) => (action) => (action.type === \"inc\" && !action.doubled ? (api.dispatch({ ...action, doubled: true }), next({ ...action, doubled: true })) : next(action));\n    const store = createStore(counter, applyMiddleware(block, double));\n    let notes = 0;\n    store.subscribe(() => notes++);\n    const r1 = store.dispatch({ type: \"dec\" });\n    const r2 = store.dispatch({ type: \"inc\", by: 2 });\n    out.push(\"r1 \" + JSON.stringify(r1), \"r2 \" + JSON.stringify(r2), \"state \" + store.getState(), \"notifications \" + notes);\n  } else if (scenario === \"reducer_dispatch\") {\n    let store;\n    const nasty = (state = 0, action) => {\n      if (action.type === \"nested\") store.dispatch({ type: \"inc\" });\n      return action.type === \"inc\" ? state + 1 : state;\n    };\n    store = createStore(nasty);\n    out.push(err(() => store.dispatch({ type: \"nested\" })), err(() => store.dispatch({ type: \"inc\" })), \"state \" + store.getState());\n    let s2;\n    s2 = createStore(counter);\n    s2.subscribe(() => { if (s2.getState() < 3) s2.dispatch({ type: \"inc\" }); });\n    s2.dispatch({ type: \"inc\" });\n    out.push(\"listener may dispatch: \" + s2.getState());\n  } else if (scenario === \"many_dispatches\") {\n    const root = combineReducers({ a: counter, b: counter });\n    const store = createStore(root);\n    let n = 0;\n    const unsubs = [];\n    for (let i = 0; i < 100; i++) unsubs.push(store.subscribe(() => n++));\n    for (let i = 0; i < 2000; i++) store.dispatch({ type: \"inc\" });\n    unsubs.slice(0, 50).forEach((u) => u());\n    for (let i = 0; i < 1000; i++) store.dispatch({ type: \"dec\" });\n    out.push(JSON.stringify(store.getState()), \"listener calls \" + n);\n  } else {\n    return [\"unknown\"];\n  }\n  return out;\n}\n",
+    "typescript": "function driveStore(scenario) {\n  const counter = (state = 0, action) => {\n    if (action.type === \"inc\") return state + (action.by || 1);\n    if (action.type === \"dec\") return state - 1;\n    return state;\n  };\n  const todos = (state = [], action) => (action.type === \"add\" ? [...state, action.text] : state);\n  const err = (f) => { try { const r = f(); return \"ok \" + JSON.stringify(r); } catch (e) { return \"error: \" + e.message; } };\n  const out = [];\n  if (scenario === \"counter\") {\n    const store = createStore(counter);\n    let calls = 0;\n    store.subscribe(() => { calls++; });\n    out.push(\"initial \" + store.getState());\n    const r = store.dispatch({ type: \"inc\", by: 5 });\n    store.dispatch({ type: \"dec\" });\n    store.dispatch({ type: \"noop\" });\n    out.push(\"state \" + store.getState(), \"returned \" + JSON.stringify(r), \"listener calls \" + calls);\n  } else if (scenario === \"middleware_order\") {\n    const seen = [];\n    const logger = (api) => (next) => (action) => {\n      if (typeof action === \"function\") { seen.push(\"log fn\"); return next(action); }\n      seen.push(\"log \" + action.type + \" before=\" + api.getState());\n      const res = next(action);\n      seen.push(\"log \" + action.type + \" after=\" + api.getState());\n      return res;\n    };\n    const thunk = (api) => (next) => (action) => (typeof action === \"function\" ? action(api.dispatch, api.getState) : next(action));\n    const store = createStore(counter, applyMiddleware(logger, thunk));\n    const ret = store.dispatch((dispatch, getState) => { dispatch({ type: \"inc\" }); dispatch({ type: \"inc\", by: 10 }); return \"thunk result \" + getState(); });\n    out.push(ret, ...seen, \"final \" + store.getState());\n  } else if (scenario === \"validation\") {\n    const store = createStore(counter);\n    class Act { constructor() { this.type = \"inc\"; } }\n    out.push(err(() => store.dispatch(new Act())), err(() => store.dispatch(\"inc\")), err(() => store.dispatch({})), err(() => store.dispatch(Object.assign(Object.create(null), { type: \"inc\" }))), err(() => store.dispatch({ type: null })), \"state \" + store.getState());\n  } else if (scenario === \"subscribe_snapshot\") {\n    const store = createStore(counter);\n    const log = [];\n    let unsubB = null;\n    const c = () => log.push(\"C\" + store.getState());\n    const a = () => { log.push(\"A\" + store.getState()); if (unsubB) { unsubB(); unsubB = null; } };\n    store.subscribe(a);\n    unsubB = store.subscribe(() => log.push(\"B\" + store.getState()));\n    store.subscribe(() => { log.push(\"S\" + store.getState()); if (store.getState() === 1) store.subscribe(c); });\n    store.dispatch({ type: \"inc\" });\n    store.dispatch({ type: \"inc\" });\n    const un = store.subscribe(() => log.push(\"D\"));\n    un(); un();\n    store.dispatch({ type: \"inc\" });\n    out.push(log.join(\" \"));\n  } else if (scenario === \"combine_identity\") {\n    const root = combineReducers({ count: counter, todos });\n    const store = createStore(root);\n    const s1 = store.getState();\n    store.dispatch({ type: \"unknown\" });\n    const s2 = store.getState();\n    store.dispatch({ type: \"add\", text: \"milk\" });\n    const s3 = store.getState();\n    out.push(JSON.stringify(s1), \"same after noop \" + (s1 === s2), JSON.stringify(s3), \"changed \" + (s3 !== s2), \"count slice kept \" + (s3.count === s2.count));\n    const pre = createStore(root, { count: 3, todos: [\"x\"], stale: true });\n    out.push(\"extra key dropped \" + JSON.stringify(pre.getState()));\n  } else if (scenario === \"combine_undefined\") {\n    const bad = (state, action) => (action.type === \"boom\" ? undefined : state === undefined ? \"ok\" : state);\n    const root = combineReducers({ fine: counter, bad });\n    const store = createStore(root);\n    out.push(JSON.stringify(store.getState()), err(() => store.dispatch({ type: \"boom\" })), JSON.stringify(store.getState()));\n    out.push(err(() => createStore(combineReducers({ broken: (s) => s }))));\n  } else if (scenario === \"preloaded_and_enhancer_shift\") {\n    const s1 = createStore(counter, 41);\n    s1.dispatch({ type: \"inc\" });\n    const tag = (createStoreFn) => (reducer, pre) => { const st = createStoreFn(reducer, pre); return { ...st, tagged: true }; };\n    const s2 = createStore(counter, tag);\n    const s3 = createStore(counter, 7, tag);\n    out.push(\"preloaded \" + s1.getState(), \"enhancer as 2nd arg tagged=\" + s2.tagged + \" state=\" + s2.getState(), \"enhancer as 3rd arg tagged=\" + s3.tagged + \" state=\" + s3.getState());\n  } else if (scenario === \"construct_dispatch\") {\n    const eager = (api) => { api.dispatch({ type: \"inc\" }); return (next) => (action) => next(action); };\n    out.push(err(() => createStore(counter, applyMiddleware(eager)).getState()));\n    const lazy = (api) => (next) => (action) => next(action);\n    const st = createStore(counter, applyMiddleware(lazy));\n    st.dispatch({ type: \"inc\" });\n    out.push(\"lazy ok \" + st.getState());\n  } else if (scenario === \"blocking_middleware\") {\n    const block = () => (next) => (action) => (action.type === \"dec\" ? \"blocked\" : next(action));\n    const double = (api) => (next) => (action) => (action.type === \"inc\" && !action.doubled ? (api.dispatch({ ...action, doubled: true }), next({ ...action, doubled: true })) : next(action));\n    const store = createStore(counter, applyMiddleware(block, double));\n    let notes = 0;\n    store.subscribe(() => notes++);\n    const r1 = store.dispatch({ type: \"dec\" });\n    const r2 = store.dispatch({ type: \"inc\", by: 2 });\n    out.push(\"r1 \" + JSON.stringify(r1), \"r2 \" + JSON.stringify(r2), \"state \" + store.getState(), \"notifications \" + notes);\n  } else if (scenario === \"reducer_dispatch\") {\n    let store;\n    const nasty = (state = 0, action) => {\n      if (action.type === \"nested\") store.dispatch({ type: \"inc\" });\n      return action.type === \"inc\" ? state + 1 : state;\n    };\n    store = createStore(nasty);\n    out.push(err(() => store.dispatch({ type: \"nested\" })), err(() => store.dispatch({ type: \"inc\" })), \"state \" + store.getState());\n    let s2;\n    s2 = createStore(counter);\n    s2.subscribe(() => { if (s2.getState() < 3) s2.dispatch({ type: \"inc\" }); });\n    s2.dispatch({ type: \"inc\" });\n    out.push(\"listener may dispatch: \" + s2.getState());\n  } else if (scenario === \"many_dispatches\") {\n    const root = combineReducers({ a: counter, b: counter });\n    const store = createStore(root);\n    let n = 0;\n    const unsubs = [];\n    for (let i = 0; i < 100; i++) unsubs.push(store.subscribe(() => n++));\n    for (let i = 0; i < 2000; i++) store.dispatch({ type: \"inc\" });\n    unsubs.slice(0, 50).forEach((u) => u());\n    for (let i = 0; i < 1000; i++) store.dispatch({ type: \"dec\" });\n    out.push(JSON.stringify(store.getState()), \"listener calls \" + n);\n  } else {\n    return [\"unknown\"];\n  }\n  return out;\n}\n"
+  },
+  "starter_overrides": {
+    "javascript": "function createStore(reducer, preloadedState, enhancer) {\n  // TODO\n  return {\n    getState() {},\n    dispatch(action) {},\n    subscribe(listener) { return () => {}; },\n  };\n}\n\nfunction combineReducers(reducers) {\n  // TODO\n  return (state = {}, action) => state;\n}\n\nfunction applyMiddleware(...middlewares) {\n  // TODO\n  return (createStoreFn) => (reducer, preloadedState) => createStoreFn(reducer, preloadedState);\n}\n",
+    "typescript": "type Action = { type: unknown; [key: string]: unknown };\ntype Reducer<S = any> = (state: S | undefined, action: Action) => S;\ntype Listener = () => void;\ninterface Store<S = any> {\n  getState(): S;\n  dispatch(action: any): any;\n  subscribe(listener: Listener): () => void;\n}\ntype StoreCreator = (reducer: Reducer, preloadedState?: any) => Store;\ntype Enhancer = (createStore: StoreCreator) => StoreCreator;\ntype MiddlewareAPI = { getState(): any; dispatch(action: any): any };\ntype Middleware = (api: MiddlewareAPI) => (next: (action: any) => any) => (action: any) => any;\n\nfunction createStore(reducer: Reducer, preloadedState?: any, enhancer?: Enhancer): Store {\n  // TODO\n  throw new Error(\"not implemented\");\n}\n\nfunction combineReducers(reducers: Record<string, Reducer>): Reducer<Record<string, any>> {\n  // TODO\n  return (state = {}) => state;\n}\n\nfunction applyMiddleware(...middlewares: Middleware[]): Enhancer {\n  // TODO\n  return (create) => create;\n}\n"
+  }
+}

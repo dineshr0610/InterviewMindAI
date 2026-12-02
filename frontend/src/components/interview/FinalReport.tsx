@@ -12,6 +12,31 @@ const STAGE_LABELS: Record<string, string> = {
   coding: 'Coding',
 }
 
+/** How the overall score was computed: weighted average over the measured stages only (weights re-normalised). */
+function OverallCalculation({ stages, weights }: { stages: Record<string, { score: number | null; measured: boolean }>; weights?: Record<string, number> }) {
+  if (!weights) return null
+  const measured = Object.entries(stages).filter(([k, s]) => s.measured && s.score != null && weights[k] != null)
+  const skipped = Object.entries(stages).filter(([k, s]) => !(s.measured && s.score != null) && weights[k] != null)
+  const total = measured.reduce((sum, [k]) => sum + weights[k], 0)
+  if (!measured.length || total <= 0) return null
+  return (
+    <details className="rounded-lg border border-border p-3 text-sm text-text-secondary">
+      <summary className="cursor-pointer font-medium text-text">How the overall score is calculated</summary>
+      <p className="mt-2">Weighted average of the measured stages. Weights are re-normalised over the stages that were measured.</p>
+      <ul className="mt-2 space-y-1">
+        {measured.map(([k, s]) => (
+          <li key={k}>
+            {STAGE_LABELS[k] ?? k}: {s.score}/100 × {Math.round((weights[k] / total) * 1000) / 10}%
+          </li>
+        ))}
+      </ul>
+      {skipped.length > 0 && (
+        <p className="mt-2">Not measured, so excluded (not counted as zero): {skipped.map(([k]) => STAGE_LABELS[k] ?? k).join(', ')}.</p>
+      )}
+    </details>
+  )
+}
+
 /** Stage 4: per-stage scores, gaps and the personalised training plan, from the backend assessment. */
 export function FinalReport({ assessment, interviewId }: { assessment: FinalAssessment; interviewId?: string }) {
   const stages = assessment.stage_scores?.stages ?? {}
@@ -43,6 +68,7 @@ export function FinalReport({ assessment, interviewId }: { assessment: FinalAsse
             No stage scores were recorded for this attempt.
           </p>
         )}
+        {overall != null && <OverallCalculation stages={stages} weights={assessment.stage_scores?.weights} />}
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {Object.entries(stages).map(([key, stage]) => (
             <div key={key} className="rounded-lg border border-border bg-surface-light/30 p-3">
@@ -82,6 +108,7 @@ export function FinalReport({ assessment, interviewId }: { assessment: FinalAsse
                   <li key={i} className="rounded-lg border border-border p-4">
                     <h4 className="font-semibold text-text">{area.focus}</h4>
                     <p className="text-xs text-text-secondary">Why: {area.reason}</p>
+                    {area.target && <p className="mt-1 text-xs font-medium text-accent">Target: {area.target}</p>}
                     {area.practice.length > 0 && (
                       <ul className="mt-2 list-disc pl-5 text-sm text-text-secondary">
                         {area.practice.map((p, j) => <li key={j}>{p}</li>)}

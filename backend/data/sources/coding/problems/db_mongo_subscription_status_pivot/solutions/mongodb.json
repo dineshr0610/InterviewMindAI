@@ -1,0 +1,82 @@
+{
+  "collection": "subscriptions",
+  "aggregate": [
+    {
+      "$group": {
+        "_id": "$country",
+        "active": {
+          "$sum": {
+            "$cond": [
+              {
+                "$eq": [
+                  "$status",
+                  "active"
+                ]
+              },
+              1,
+              0
+            ]
+          }
+        },
+        "trialing": {
+          "$sum": {
+            "$cond": [
+              {
+                "$eq": [
+                  "$status",
+                  "trialing"
+                ]
+              },
+              1,
+              0
+            ]
+          }
+        },
+        "canceled": {
+          "$sum": {
+            "$cond": [
+              {
+                "$eq": [
+                  "$status",
+                  "canceled"
+                ]
+              },
+              1,
+              0
+            ]
+          }
+        },
+        "active_mrr": {
+          "$sum": {
+            "$cond": [
+              {
+                "$eq": [
+                  "$status",
+                  "active"
+                ]
+              },
+              "$mrr",
+              0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "$project": {
+        "_id": 0,
+        "country": "$_id",
+        "active": 1,
+        "trialing": 1,
+        "canceled": 1,
+        "active_mrr": 1
+      }
+    },
+    {
+      "$sort": {
+        "active": -1,
+        "country": 1
+      }
+    }
+  ]
+}

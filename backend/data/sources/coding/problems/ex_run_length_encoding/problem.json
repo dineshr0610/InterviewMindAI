@@ -1,0 +1,152 @@
+{
+  "id": "ex_run_length_encoding",
+  "title": "Run-Length Encoding",
+  "kind": "function",
+  "statement": "Implement run-length encoding and decoding of strings that contain only letters (A-Z, a-z) and spaces.\n\n- `mode = \"encode\"`: replace every run of 2 or more identical consecutive characters by the run length followed by the\n  character; single characters are written as-is. `\"WWWWWWWWWWWWBWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWB\"` becomes\n  `\"12WB12W3B24WB\"`.\n- `mode = \"decode\"`: the reverse. A character with no count in front of it appears once; counts may have several digits.\n\nEncoding is case-sensitive (`\"aA\"` has two runs of length 1) and spaces are characters like any other.",
+  "input_format": "mode: string (\"encode\" or \"decode\"), text: string",
+  "output_format": "string",
+  "constraints": "0 <= length of text <= 10^5; decoded output length <= 10^5",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 15,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "strings",
+  "topics": [
+    "strings",
+    "two_pointers"
+  ],
+  "signature": {
+    "function": "run_length",
+    "params": [
+      {
+        "name": "mode",
+        "type": "string"
+      },
+      {
+        "name": "text",
+        "type": "string"
+      }
+    ],
+    "returns": "string"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "encode",
+        ""
+      ],
+      "expected": "",
+      "explanation": "Empty string."
+    },
+    {
+      "args": [
+        "encode",
+        "XYZ"
+      ],
+      "expected": "XYZ",
+      "explanation": "Single characters only are encoded without count."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "encode",
+        "AABBBCCCC"
+      ],
+      "expected": "2A3B4C"
+    },
+    {
+      "args": [
+        "encode",
+        "WWWWWWWWWWWWBWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWB"
+      ],
+      "expected": "12WB12W3B24WB"
+    },
+    {
+      "args": [
+        "encode",
+        "  hsqq qww  "
+      ],
+      "expected": "2 hs2q q2w2 "
+    },
+    {
+      "args": [
+        "encode",
+        "aabbbcccc"
+      ],
+      "expected": "2a3b4c"
+    },
+    {
+      "args": [
+        "decode",
+        ""
+      ],
+      "expected": ""
+    },
+    {
+      "args": [
+        "decode",
+        "XYZ"
+      ],
+      "expected": "XYZ"
+    },
+    {
+      "args": [
+        "decode",
+        "2A3B4C"
+      ],
+      "expected": "AABBBCCCC"
+    },
+    {
+      "args": [
+        "decode",
+        "12WB12W3B24WB"
+      ],
+      "expected": "WWWWWWWWWWWWBWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWB"
+    },
+    {
+      "args": [
+        "decode",
+        "2 hs2q q2w2 "
+      ],
+      "expected": "  hsqq qww  "
+    },
+    {
+      "args": [
+        "decode",
+        "2a3b4c"
+      ],
+      "expected": "aabbbcccc"
+    }
+  ],
+  "reference_time_complexity": "O(n)",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Encode with a single scan that tracks the start of the current run and emits count+char when the character changes (omitting a count of 1). Decode by accumulating digits into a number and emitting the next character that many times (once if no digits were seen). Use a list/StringBuilder to avoid quadratic string concatenation.",
+  "common_mistakes": [
+    "Writing '1A' for single characters",
+    "Reading only one digit of a multi-digit count when decoding",
+    "Losing the last run at the end of the string",
+    "Treating spaces as separators instead of characters"
+  ],
+  "hints": [
+    "Compare each character with the previous one; flush the run when they differ."
+  ],
+  "source": {
+    "id": "exercism_problem_specifications",
+    "url": "https://github.com/exercism/problem-specifications/tree/58a752d5d7678acddf1e8b11009319eaec364520/exercises/run-length-encoding",
+    "attribution": "Adapted from exercism/problem-specifications (run-length-encoding), Copyright (c) Exercism, MIT License.",
+    "original_id": "problem-specifications/run-length-encoding@58a752d5d7678acddf1e8b11009319eaec364520",
+    "license_url": "https://github.com/exercism/problem-specifications/blob/58a752d5d7678acddf1e8b11009319eaec364520/LICENSE"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Algorithms"
+  ],
+  "exercise_type": "dsa",
+  "content_type": "external",
+  "collected_on": "2026-12-01"
+}

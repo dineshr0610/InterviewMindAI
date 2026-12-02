@@ -1,0 +1,223 @@
+{
+  "id": "js_deep_clone_graph",
+  "title": "Deep Clone With Cycles, Maps and Sets",
+  "kind": "function",
+  "statement": "Implement `deepClone(value)` that copies an object graph (without using `structuredClone`, which is disabled during the tests).\n\nRules:\n- Primitives (including `null`, `undefined`, symbols and bigints) and **functions** are returned as they are.\n- `Date` -> a new `Date` with the same time. `RegExp` -> a new `RegExp` with the same `source` and `flags` (its `lastIndex` starts at 0).\n- `Map` -> a new `Map` whose keys **and** values are deep-cloned, in the same order. `Set` -> a new `Set` with deep-cloned members, in the same order.\n- Arrays -> new arrays of the same length with cloned elements (holes may become `undefined`).\n- Any other object (plain objects and class instances) -> a new object with the **same prototype** whose own enumerable string-keyed properties are deep-cloned (getters are read and copied as plain values).\n- The **shape of the graph is preserved**: if the same object is reachable several times, its clone is shared the same number of ways, and cycles produce cycles in the clone (no infinite recursion). Use a `WeakMap` or `Map` from original to clone.\n- The input must never be modified.\n\nThe hidden driver builds graphs (nested data, class instances, cycles, shared references, Map/Set keyed by objects, a 5 000-level deep chain to make sure the result is right on a long list), clones them, mutates clones and originals, and reports identity and equality checks.",
+  "description": null,
+  "input_format": "scenario: the name of a hidden driver scenario",
+  "output_format": "list of observation strings",
+  "constraints": "graphs have at most 10^5 nodes; linked chains are at most 5 000 deep",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 35,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "javascript",
+  "topics": [
+    "javascript",
+    "recursion",
+    "hashing"
+  ],
+  "signature": {
+    "function": "run_clone",
+    "params": [
+      {
+        "name": "scenario",
+        "type": "string"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "javascript",
+    "typescript"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "nested"
+      ],
+      "expected": [
+        "{\"user\":{\"name\":\"Ann\",\"tags\":[\"a\",\"b\"],\"meta\":{\"when\":\"2024-02-29T12:00:00.000Z\"}},\"list\":[1,[2,[3]]],\"nothing\":null}",
+        "{\"user\":{\"name\":\"Ann\",\"tags\":[\"a\",\"b\",\"c\"],\"meta\":{\"when\":\"2000-02-29T12:00:00.000Z\"}},\"list\":[1,[2,[3,4]]],\"nothing\":null}",
+        "true",
+        "true",
+        "true",
+        "2024-02-29T12:00:00.000Z",
+        "true"
+      ],
+      "explanation": "Nested objects and arrays are copied: changing the clone leaves the original unchanged, and the Date is a new Date with the same time."
+    },
+    {
+      "args": [
+        "cycle"
+      ],
+      "expected": [
+        "true",
+        "true",
+        "true",
+        "true",
+        "kid",
+        "true"
+      ],
+      "explanation": "`a.self === a` and `a.child.parent === a`; in the clone the same relations point to the clone, never back to the original."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "shared"
+      ],
+      "expected": [
+        "true",
+        "true",
+        "true",
+        "true",
+        "1",
+        "99"
+      ]
+    },
+    {
+      "args": [
+        "map_set"
+      ],
+      "expected": [
+        "true",
+        "true",
+        "true",
+        "true",
+        "true",
+        "true",
+        "true",
+        "true",
+        "s",
+        "2/3",
+        "2/3"
+      ]
+    },
+    {
+      "args": [
+        "class_instance"
+      ],
+      "expected": [
+        "true",
+        "true",
+        "16",
+        "9",
+        "25",
+        "true"
+      ]
+    },
+    {
+      "args": [
+        "primitives"
+      ],
+      "expected": [
+        "5",
+        "s",
+        "true",
+        "true",
+        "true",
+        "true",
+        "true",
+        "true",
+        "true"
+      ]
+    },
+    {
+      "args": [
+        "regexp"
+      ],
+      "expected": [
+        "true",
+        "true",
+        "ab+c",
+        "gi",
+        "0",
+        "7"
+      ]
+    },
+    {
+      "args": [
+        "getters"
+      ],
+      "expected": [
+        "{\"computed\":{\"total\":7},\"plain\":1}",
+        "false",
+        "undefined",
+        "7",
+        "1"
+      ]
+    },
+    {
+      "args": [
+        "deep_chain"
+      ],
+      "expected": [
+        "5000",
+        "4999",
+        "true"
+      ]
+    },
+    {
+      "args": [
+        "no_structured_clone"
+      ],
+      "expected": [
+        "0",
+        "1,2",
+        "1",
+        "true"
+      ]
+    },
+    {
+      "args": [
+        "array_cycle"
+      ],
+      "expected": [
+        "true",
+        "4",
+        "true",
+        "true",
+        "true"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(n + e) for n objects and e references",
+  "reference_space_complexity": "O(n) for the original-to-clone map",
+  "optimal_approach": "Recurse (or use an explicit stack) with a WeakMap from each original object to its clone. Create the empty clone and record it in the map before cloning children, so a cycle back to it finds the entry instead of recursing forever. Dispatch on the object type: Date, RegExp, Map, Set, Array, then generic objects created with Object.create(Object.getPrototypeOf(v)).",
+  "common_mistakes": [
+    "JSON.parse(JSON.stringify(x)): loses Dates, Maps, Sets, undefined, prototypes and throws on cycles.",
+    "Registering the clone in the map after cloning the children, so cycles still recurse forever.",
+    "Cloning Map values but reusing the original object keys.",
+    "Creating plain {} for class instances, losing their methods.",
+    "Copying a RegExp's lastIndex or losing its flags."
+  ],
+  "hints": [
+    "Put the new clone into the WeakMap before you recurse into the children."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "js_deep_clone_graph"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "JavaScript"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "drivers": {
+    "javascript": "function runClone(scenario) {\n  const saved = globalThis.structuredClone;\n  globalThis.structuredClone = function () { throw new Error(\"structuredClone is disabled\"); };\n  try {\n    return cloneScenario(scenario).map(String);\n  } finally {\n    globalThis.structuredClone = saved;\n  }\n}\nfunction cloneScenario(s) {\n  if (s === \"nested\") {\n    const when = new Date(Date.UTC(2024, 1, 29, 12, 0, 0));\n    const src = { user: { name: \"Ann\", tags: [\"a\", \"b\"], meta: { when } }, list: [1, [2, [3]]], nothing: null, undef: undefined };\n    const c = deepClone(src);\n    c.user.tags.push(\"c\");\n    c.list[1][1].push(4);\n    c.user.meta.when.setUTCFullYear(2000);\n    return [JSON.stringify(src), JSON.stringify(c), c !== src, c.user !== src.user, \"undef\" in c, src.user.meta.when.toISOString(), c.user.meta.when instanceof Date];\n  }\n  if (s === \"cycle\") {\n    const a = { name: \"root\" };\n    a.self = a;\n    a.child = { parent: a, name: \"kid\" };\n    const c = deepClone(a);\n    return [c !== a, c.self === c, c.child.parent === c, c.child !== a.child, c.child.name, a.child.parent === a];\n  }\n  if (s === \"shared\") {\n    const shared = { v: 1 };\n    const src = { x: shared, y: shared, arr: [shared, { z: shared }] };\n    const c = deepClone(src);\n    c.x.v = 99;\n    return [c.x === c.y, c.arr[0] === c.x, c.arr[1].z === c.x, c.x !== shared, shared.v, c.y.v];\n  }\n  if (s === \"map_set\") {\n    const k1 = { id: 1 };\n    const val = { n: 5 };\n    const m = new Map([[k1, val], [\"s\", [val]]]);\n    const set = new Set([k1, \"z\", val]);\n    const src = { m, set, k1 };\n    const c = deepClone(src);\n    const keys = [...c.m.keys()];\n    const members = [...c.set];\n    return [c.m instanceof Map, c.set instanceof Set, keys[0] === c.k1, keys[0] !== k1, c.m.get(keys[0]) === c.m.get(\"s\")[0], c.m.get(keys[0]) !== val, members[0] === c.k1, members[2] === c.m.get(\"s\")[0], keys[1], c.m.size + \"/\" + c.set.size, m.size + \"/\" + set.size];\n  }\n  if (s === \"class_instance\") {\n    class Vec { constructor(x, y) { this.x = x; this.y = y; } len2() { return this.x * this.x + this.y * this.y; } }\n    class Vec3 extends Vec { constructor(x, y, z) { super(x, y); this.z = z; } len2() { return super.len2() + this.z * this.z; } }\n    const src = { a: new Vec(3, 4), b: new Vec3(1, 2, 2) };\n    const c = deepClone(src);\n    c.a.x = 0;\n    return [c.a instanceof Vec, c.b instanceof Vec3, c.a.len2(), c.b.len2(), src.a.len2(), Object.getPrototypeOf(c.b) === Vec3.prototype];\n  }\n  if (s === \"primitives\") {\n    const sym = Symbol(\"k\");\n    const fn = function () { return 1; };\n    const big = 10n ** 20n;\n    return [deepClone(5), deepClone(\"s\"), deepClone(null) === null, deepClone(undefined) === undefined, deepClone(sym) === sym, deepClone(fn) === fn, deepClone(big) === big, deepClone(NaN) !== deepClone(NaN), JSON.stringify(deepClone({ f: fn }).f === fn)];\n  }\n  if (s === \"regexp\") {\n    const re = /ab+c/gi;\n    re.test(\"xxabbbc\");\n    const c = deepClone({ re });\n    return [c.re !== re, c.re instanceof RegExp, c.re.source, c.re.flags, c.re.lastIndex, re.lastIndex];\n  }\n  if (s === \"getters\") {\n    let reads = 0;\n    const src = { get computed() { reads++; return { total: 7 }; }, plain: 1 };\n    Object.defineProperty(src, \"hidden\", { value: 42, enumerable: false });\n    const c = deepClone(src);\n    const d = Object.getOwnPropertyDescriptor(c, \"computed\");\n    return [JSON.stringify(c), \"hidden\" in c, typeof d.get, d.value.total, reads];\n  }\n  if (s === \"deep_chain\") {\n    let head = null;\n    for (let i = 0; i < 5000; i++) head = { i, next: head };\n    const c = deepClone(head);\n    let n = 0, p = c, q = head, distinct = true;\n    while (p) { if (p === q) distinct = false; n++; p = p.next; q = q.next; }\n    return [n, c.i, distinct];\n  }\n  if (s === \"no_structured_clone\") {\n    const src = { d: new Date(0), s: new Set([1, 2]), m: new Map([[1, { a: 1 }]]) };\n    const c = deepClone(src);\n    return [c.d.getTime(), [...c.s].join(\",\"), c.m.get(1).a, c.m.get(1) !== src.m.get(1)];\n  }\n  if (s === \"array_cycle\") {\n    const arr = [1, 2];\n    arr.push(arr);\n    arr.push({ back: arr });\n    const c = deepClone(arr);\n    return [Array.isArray(c), c.length, c[2] === c, c[3].back === c, c !== arr];\n  }\n  return [\"unknown\"];\n}\n",
+    "typescript": "function runClone(scenario) {\n  const saved = globalThis.structuredClone;\n  globalThis.structuredClone = function () { throw new Error(\"structuredClone is disabled\"); };\n  try {\n    return cloneScenario(scenario).map(String);\n  } finally {\n    globalThis.structuredClone = saved;\n  }\n}\nfunction cloneScenario(s) {\n  if (s === \"nested\") {\n    const when = new Date(Date.UTC(2024, 1, 29, 12, 0, 0));\n    const src = { user: { name: \"Ann\", tags: [\"a\", \"b\"], meta: { when } }, list: [1, [2, [3]]], nothing: null, undef: undefined };\n    const c = deepClone(src);\n    c.user.tags.push(\"c\");\n    c.list[1][1].push(4);\n    c.user.meta.when.setUTCFullYear(2000);\n    return [JSON.stringify(src), JSON.stringify(c), c !== src, c.user !== src.user, \"undef\" in c, src.user.meta.when.toISOString(), c.user.meta.when instanceof Date];\n  }\n  if (s === \"cycle\") {\n    const a = { name: \"root\" };\n    a.self = a;\n    a.child = { parent: a, name: \"kid\" };\n    const c = deepClone(a);\n    return [c !== a, c.self === c, c.child.parent === c, c.child !== a.child, c.child.name, a.child.parent === a];\n  }\n  if (s === \"shared\") {\n    const shared = { v: 1 };\n    const src = { x: shared, y: shared, arr: [shared, { z: shared }] };\n    const c = deepClone(src);\n    c.x.v = 99;\n    return [c.x === c.y, c.arr[0] === c.x, c.arr[1].z === c.x, c.x !== shared, shared.v, c.y.v];\n  }\n  if (s === \"map_set\") {\n    const k1 = { id: 1 };\n    const val = { n: 5 };\n    const m = new Map([[k1, val], [\"s\", [val]]]);\n    const set = new Set([k1, \"z\", val]);\n    const src = { m, set, k1 };\n    const c = deepClone(src);\n    const keys = [...c.m.keys()];\n    const members = [...c.set];\n    return [c.m instanceof Map, c.set instanceof Set, keys[0] === c.k1, keys[0] !== k1, c.m.get(keys[0]) === c.m.get(\"s\")[0], c.m.get(keys[0]) !== val, members[0] === c.k1, members[2] === c.m.get(\"s\")[0], keys[1], c.m.size + \"/\" + c.set.size, m.size + \"/\" + set.size];\n  }\n  if (s === \"class_instance\") {\n    class Vec { constructor(x, y) { this.x = x; this.y = y; } len2() { return this.x * this.x + this.y * this.y; } }\n    class Vec3 extends Vec { constructor(x, y, z) { super(x, y); this.z = z; } len2() { return super.len2() + this.z * this.z; } }\n    const src = { a: new Vec(3, 4), b: new Vec3(1, 2, 2) };\n    const c = deepClone(src);\n    c.a.x = 0;\n    return [c.a instanceof Vec, c.b instanceof Vec3, c.a.len2(), c.b.len2(), src.a.len2(), Object.getPrototypeOf(c.b) === Vec3.prototype];\n  }\n  if (s === \"primitives\") {\n    const sym = Symbol(\"k\");\n    const fn = function () { return 1; };\n    const big = 10n ** 20n;\n    return [deepClone(5), deepClone(\"s\"), deepClone(null) === null, deepClone(undefined) === undefined, deepClone(sym) === sym, deepClone(fn) === fn, deepClone(big) === big, deepClone(NaN) !== deepClone(NaN), JSON.stringify(deepClone({ f: fn }).f === fn)];\n  }\n  if (s === \"regexp\") {\n    const re = /ab+c/gi;\n    re.test(\"xxabbbc\");\n    const c = deepClone({ re });\n    return [c.re !== re, c.re instanceof RegExp, c.re.source, c.re.flags, c.re.lastIndex, re.lastIndex];\n  }\n  if (s === \"getters\") {\n    let reads = 0;\n    const src = { get computed() { reads++; return { total: 7 }; }, plain: 1 };\n    Object.defineProperty(src, \"hidden\", { value: 42, enumerable: false });\n    const c = deepClone(src);\n    const d = Object.getOwnPropertyDescriptor(c, \"computed\");\n    return [JSON.stringify(c), \"hidden\" in c, typeof d.get, d.value.total, reads];\n  }\n  if (s === \"deep_chain\") {\n    let head = null;\n    for (let i = 0; i < 5000; i++) head = { i, next: head };\n    const c = deepClone(head);\n    let n = 0, p = c, q = head, distinct = true;\n    while (p) { if (p === q) distinct = false; n++; p = p.next; q = q.next; }\n    return [n, c.i, distinct];\n  }\n  if (s === \"no_structured_clone\") {\n    const src = { d: new Date(0), s: new Set([1, 2]), m: new Map([[1, { a: 1 }]]) };\n    const c = deepClone(src);\n    return [c.d.getTime(), [...c.s].join(\",\"), c.m.get(1).a, c.m.get(1) !== src.m.get(1)];\n  }\n  if (s === \"array_cycle\") {\n    const arr = [1, 2];\n    arr.push(arr);\n    arr.push({ back: arr });\n    const c = deepClone(arr);\n    return [Array.isArray(c), c.length, c[2] === c, c[3].back === c, c !== arr];\n  }\n  return [\"unknown\"];\n}\n"
+  },
+  "starter_overrides": {
+    "javascript": "/**\n * Deep-copy a value, preserving cycles and shared references.\n * @template T\n * @param {T} value\n * @returns {T}\n */\nfunction deepClone(value) {\n  // TODO (structuredClone is disabled during the tests)\n}\n",
+    "typescript": "function deepClone<T>(value: T): T {\n  // TODO (structuredClone is disabled during the tests)\n  return value;\n}\n"
+  }
+}

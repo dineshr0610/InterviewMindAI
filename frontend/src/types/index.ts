@@ -157,6 +157,8 @@ export interface TrainingFocusArea {
   topic_id: string | null
   resources: { title: string; url: string; type?: string }[]
   practice: string[]
+  /** Measurable goal for the next attempt (absent in reports generated before targets existed). */
+  target?: string | null
 }
 
 export interface FinalAssessment {
@@ -186,6 +188,7 @@ export interface FinalAssessment {
     stages: Record<string, StageScore>
     overall_score: number | null
     overall_basis: string[]
+    weights?: Record<string, number>
     complete: boolean
   }
   training_plan?: {

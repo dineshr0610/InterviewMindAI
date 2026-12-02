@@ -1,0 +1,591 @@
+{
+  "id": "js_ts_schema_parser",
+  "title": "Typed Runtime Schema Validator",
+  "kind": "function",
+  "statement": "Libraries like zod let TypeScript code declare a schema once and get both runtime validation and a static type (`Infer<typeof schema>`). Implement the runtime part of such a library as an object `s` plus the class `SchemaError`. (Types are stripped when the judge runs your code; only runtime behaviour is tested, but write it so the static types could be inferred.)\n\nBuilders: `s.string()`, `s.number()`, `s.boolean()`, `s.literal(value)`, `s.array(item)`, `s.object(shape)`, `s.union([a, b, ...])`.\nChainable methods (each returns a **new** schema; the original is unchanged): `optional()`, `nullable()`, `default(value)`, and checks `min(n)`/`max(n)` (string length, number value, array length), `int()` (numbers), `regex(pattern: string)` (strings, `new RegExp(pattern)`), `trim()` (strings: trims before the checks).\n\n`schema.parse(x)` returns the parsed value or throws `SchemaError` (`name === \"SchemaError\"`, `issues: { path: (string | number)[]; message: string }[]`) listing **all** issues; `schema.safeParse(x)` returns `{ success: true, data }` or `{ success: false, issues }`.\n\nSemantics:\n- `undefined` input: if the schema has a default, the default value is returned as is; else if optional, `undefined` is returned; else issue `Required`. `null` input: returned if nullable, else a type issue.\n- Type issue message: `Expected <string|number|boolean|array|object>, received <kind>` where kind is `null`, `array`, `nan` (for NaN) or `typeof x`.\n- Literal mismatch: `Expected literal <JSON.stringify(value)>`.\n- Checks run in the order they were added and **every** failing check is reported: strings `Must be at least <n> characters` / `Must be at most <n> characters` / `Invalid format`; numbers `Must be >= <n>` / `Must be <= <n>` / `Expected integer`; arrays `Must contain at least <n> items` / `Must contain at most <n> items` (array checks are evaluated before the items are validated).\n- Arrays parse each item (path gets the index). Objects require a non-null, non-array object, parse each shape key in shape order (path gets the key), drop unknown keys and omit keys whose parsed value is `undefined`.\n- Union: the first member that parses successfully wins; if none does, one issue `No union member matched` at the union's path.\n- Issues are ordered depth-first in key / index order.",
+  "description": null,
+  "input_format": "scenario: a hidden driver scenario name; inputs: values to validate against that scenario's schema",
+  "output_format": "list of strings: `ok <JSON>` or the issues as `path: message` joined with ` | `",
+  "constraints": "at most 200 inputs, nesting depth at most 20",
+  "difficulty": "hard",
+  "interview_level": "advanced",
+  "estimated_minutes": 60,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "typescript",
+  "topics": [
+    "typescript",
+    "oop",
+    "input_validation"
+  ],
+  "signature": {
+    "function": "drive_schema",
+    "params": [
+      {
+        "name": "scenario",
+        "type": "string"
+      },
+      {
+        "name": "inputs",
+        "type": "json"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "typescript"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "user",
+        [
+          {
+            "name": "  Ann  ",
+            "age": 30,
+            "email": "ann@x.io",
+            "tags": [
+              "a"
+            ],
+            "role": "admin",
+            "extra": 1
+          },
+          {
+            "name": "",
+            "age": 12.5,
+            "tags": [
+              "ok",
+              5
+            ]
+          }
+        ]
+      ],
+      "expected": [
+        "ok {\"name\":\"Ann\",\"age\":30,\"email\":\"ann@x.io\",\"tags\":[\"a\"],\"role\":\"admin\"}",
+        "/name: Must be at least 1 characters | /age: Expected integer | /age: Must be >= 13 | /tags/1: Expected string, received number",
+        "parse threw SchemaError (true) issues=4"
+      ],
+      "explanation": "Valid input is normalised (trimmed name, unknown key dropped, default role). The second input reports every issue with its path."
+    },
+    {
+      "args": [
+        "reuse",
+        [
+          5,
+          50,
+          null
+        ]
+      ],
+      "expected": [
+        "base ok 5 || atLeast /: Must be >= 10",
+        "base ok 50 || atLeast ok 50",
+        "base /: Expected number, received null || atLeast /: Expected number, received null",
+        "/: Must be >= 10",
+        "/: Must be <= 20",
+        "/: Expected number, received null",
+        "parse threw SchemaError (true) issues=1"
+      ],
+      "explanation": "`base.min(10)` and `base.max(20)` derive new schemas; the base keeps accepting 5 and 50."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "user",
+        [
+          null,
+          [],
+          "x",
+          {},
+          {
+            "name": "Bo",
+            "age": "30",
+            "tags": [],
+            "role": "root"
+          }
+        ]
+      ],
+      "expected": [
+        "/: Expected object, received null",
+        "/: Expected object, received array",
+        "/: Expected object, received string",
+        "/name: Required | /age: Required | /tags: Required",
+        "/age: Expected number, received string | /role: No union member matched",
+        "parse threw SchemaError (true) issues=2"
+      ]
+    },
+    {
+      "args": [
+        "user",
+        [
+          {
+            "name": "Cy",
+            "age": null,
+            "tags": null,
+            "email": "no-at"
+          },
+          {
+            "name": "Di",
+            "age": 101,
+            "tags": [
+              "a",
+              "b",
+              "c",
+              "d"
+            ],
+            "role": "user",
+            "email": null
+          }
+        ]
+      ],
+      "expected": [
+        "/email: Invalid format | /tags: Expected array, received null",
+        "/email: Expected string, received null | /tags: Must contain at most 3 items",
+        "parse threw SchemaError (true) issues=2"
+      ]
+    },
+    {
+      "args": [
+        "union",
+        [
+          "text",
+          3,
+          true,
+          null,
+          [
+            1,
+            2
+          ],
+          {
+            "kind": "circle",
+            "r": 2
+          },
+          {
+            "kind": "square",
+            "side": -1
+          },
+          {
+            "kind": "tri"
+          }
+        ]
+      ],
+      "expected": [
+        "ok \"text\"",
+        "/: No union member matched",
+        "ok true",
+        "/: No union member matched",
+        "/: No union member matched",
+        "ok {\"kind\":\"circle\",\"r\":2}",
+        "/: No union member matched",
+        "/: No union member matched",
+        "parse threw SchemaError (true) issues=1"
+      ]
+    },
+    {
+      "args": [
+        "nested",
+        [
+          {
+            "items": [
+              {
+                "sku": "A",
+                "qty": 1
+              },
+              {
+                "sku": "",
+                "qty": 0
+              },
+              {
+                "qty": 2.5
+              },
+              "bad"
+            ]
+          },
+          {
+            "items": []
+          },
+          {
+            "items": [
+              {
+                "sku": "B",
+                "qty": 3,
+                "note": null
+              }
+            ]
+          }
+        ]
+      ],
+      "expected": [
+        "/items/1/sku: Must be at least 1 characters | /items/1/qty: Must be >= 1 | /items/2/sku: Required | /items/2/qty: Expected integer | /items/3: Expected object, received string",
+        "/items: Must contain at least 1 items",
+        "ok {\"items\":[{\"sku\":\"B\",\"qty\":3,\"note\":null}]}",
+        "parse did not throw"
+      ]
+    },
+    {
+      "args": [
+        "numbers",
+        [
+          0,
+          -1,
+          1.5,
+          1e+308,
+          "7",
+          true
+        ]
+      ],
+      "expected": [
+        "NaN -> /: Expected number, received nan",
+        "ok 0",
+        "/: Must be >= 0",
+        "/: Expected integer",
+        "ok 1e+308",
+        "/: Expected number, received string",
+        "/: Expected number, received boolean",
+        "parse threw SchemaError (true) issues=1"
+      ]
+    },
+    {
+      "args": [
+        "reuse",
+        [
+          10,
+          20,
+          9,
+          21,
+          null
+        ]
+      ],
+      "expected": [
+        "base ok 10 || atLeast ok 10",
+        "base ok 20 || atLeast ok 20",
+        "base ok 9 || atLeast /: Must be >= 10",
+        "base ok 21 || atLeast ok 21",
+        "base /: Expected number, received null || atLeast /: Expected number, received null",
+        "ok 10",
+        "ok 20",
+        "/: Must be >= 10",
+        "/: Must be <= 20",
+        "/: Expected number, received null",
+        "parse threw SchemaError (true) issues=1"
+      ]
+    },
+    {
+      "args": [
+        "defaults",
+        [
+          {},
+          {
+            "page": 3,
+            "size": null
+          },
+          {
+            "page": null
+          },
+          {
+            "filters": {
+              "q": " hi "
+            }
+          }
+        ]
+      ],
+      "expected": [
+        "ok {\"page\":1,\"size\":20}",
+        "ok {\"page\":3,\"size\":null}",
+        "/page: Expected number, received null",
+        "ok {\"page\":1,\"size\":20,\"filters\":{\"q\":\"hi\"}}",
+        "parse did not throw"
+      ]
+    },
+    {
+      "args": [
+        "user",
+        [
+          {
+            "name": "User 0",
+            "age": 0,
+            "tags": [],
+            "email": "bad0"
+          },
+          {
+            "name": "User 1",
+            "age": 1,
+            "tags": [
+              "t"
+            ],
+            "email": "u1@ex.com"
+          },
+          {
+            "name": "User 2",
+            "age": 2,
+            "tags": [
+              "t",
+              "t"
+            ],
+            "email": "bad2"
+          },
+          {
+            "name": "User 3",
+            "age": 3,
+            "tags": [
+              "t",
+              "t",
+              "t"
+            ],
+            "email": "u3@ex.com"
+          },
+          {
+            "name": "User 4",
+            "age": 4,
+            "tags": [
+              "t",
+              "t",
+              "t",
+              "t"
+            ],
+            "email": "bad4"
+          },
+          {
+            "name": "User 5",
+            "age": 5,
+            "tags": [],
+            "email": "u5@ex.com"
+          },
+          {
+            "name": "User 6",
+            "age": 6,
+            "tags": [
+              "t"
+            ],
+            "email": "bad6"
+          },
+          {
+            "name": "User 7",
+            "age": 7,
+            "tags": [
+              "t",
+              "t"
+            ],
+            "email": "u7@ex.com"
+          },
+          {
+            "name": "User 8",
+            "age": 8,
+            "tags": [
+              "t",
+              "t",
+              "t"
+            ],
+            "email": "bad8"
+          },
+          {
+            "name": "User 9",
+            "age": 9,
+            "tags": [
+              "t",
+              "t",
+              "t",
+              "t"
+            ],
+            "email": "u9@ex.com"
+          },
+          {
+            "name": "User 10",
+            "age": 10,
+            "tags": [],
+            "email": "bad10"
+          },
+          {
+            "name": "User 11",
+            "age": 11,
+            "tags": [
+              "t"
+            ],
+            "email": "u11@ex.com"
+          },
+          {
+            "name": "User 12",
+            "age": 12,
+            "tags": [
+              "t",
+              "t"
+            ],
+            "email": "bad12"
+          },
+          {
+            "name": "User 13",
+            "age": 13,
+            "tags": [
+              "t",
+              "t",
+              "t"
+            ],
+            "email": "u13@ex.com"
+          },
+          {
+            "name": "User 14",
+            "age": 14,
+            "tags": [
+              "t",
+              "t",
+              "t",
+              "t"
+            ],
+            "email": "bad14"
+          },
+          {
+            "name": "User 15",
+            "age": 15,
+            "tags": [],
+            "email": "u15@ex.com"
+          },
+          {
+            "name": "User 16",
+            "age": 16,
+            "tags": [
+              "t"
+            ],
+            "email": "bad16"
+          },
+          {
+            "name": "User 17",
+            "age": 17,
+            "tags": [
+              "t",
+              "t"
+            ],
+            "email": "u17@ex.com"
+          },
+          {
+            "name": "User 18",
+            "age": 18,
+            "tags": [
+              "t",
+              "t",
+              "t"
+            ],
+            "email": "bad18"
+          },
+          {
+            "name": "User 19",
+            "age": 19,
+            "tags": [
+              "t",
+              "t",
+              "t",
+              "t"
+            ],
+            "email": "u19@ex.com"
+          },
+          {
+            "name": "User 20",
+            "age": 20,
+            "tags": [],
+            "email": "bad20"
+          },
+          {
+            "name": "User 21",
+            "age": 21,
+            "tags": [
+              "t"
+            ],
+            "email": "u21@ex.com"
+          },
+          {
+            "name": "User 22",
+            "age": 22,
+            "tags": [
+              "t",
+              "t"
+            ],
+            "email": "bad22"
+          },
+          {
+            "name": "User 23",
+            "age": 23,
+            "tags": [
+              "t",
+              "t",
+              "t"
+            ],
+            "email": "u23@ex.com"
+          },
+          {
+            "name": "User 24",
+            "age": 24,
+            "tags": [
+              "t",
+              "t",
+              "t",
+              "t"
+            ],
+            "email": "bad24"
+          }
+        ]
+      ],
+      "expected": [
+        "/age: Must be >= 13 | /email: Invalid format",
+        "/age: Must be >= 13",
+        "/age: Must be >= 13 | /email: Invalid format",
+        "/age: Must be >= 13",
+        "/age: Must be >= 13 | /email: Invalid format | /tags: Must contain at most 3 items",
+        "/age: Must be >= 13",
+        "/age: Must be >= 13 | /email: Invalid format",
+        "/age: Must be >= 13",
+        "/age: Must be >= 13 | /email: Invalid format",
+        "/age: Must be >= 13 | /tags: Must contain at most 3 items",
+        "/age: Must be >= 13 | /email: Invalid format",
+        "/age: Must be >= 13",
+        "/age: Must be >= 13 | /email: Invalid format",
+        "ok {\"name\":\"User 13\",\"age\":13,\"email\":\"u13@ex.com\",\"tags\":[\"t\",\"t\",\"t\"],\"role\":\"user\"}",
+        "/email: Invalid format | /tags: Must contain at most 3 items",
+        "ok {\"name\":\"User 15\",\"age\":15,\"email\":\"u15@ex.com\",\"tags\":[],\"role\":\"user\"}",
+        "/email: Invalid format",
+        "ok {\"name\":\"User 17\",\"age\":17,\"email\":\"u17@ex.com\",\"tags\":[\"t\",\"t\"],\"role\":\"user\"}",
+        "/email: Invalid format",
+        "/tags: Must contain at most 3 items",
+        "/email: Invalid format",
+        "ok {\"name\":\"User 21\",\"age\":21,\"email\":\"u21@ex.com\",\"tags\":[\"t\"],\"role\":\"user\"}",
+        "/email: Invalid format",
+        "ok {\"name\":\"User 23\",\"age\":23,\"email\":\"u23@ex.com\",\"tags\":[\"t\",\"t\",\"t\"],\"role\":\"user\"}",
+        "/email: Invalid format | /tags: Must contain at most 3 items",
+        "parse threw SchemaError (true) issues=2"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(size of the input)",
+  "reference_space_complexity": "O(depth + issues)",
+  "optimal_approach": "Represent a schema as an immutable object {kind, flags (optional/nullable/default), checks[], children} with a private _parse(value, path, issues) that pushes issues instead of throwing. Chain methods clone the descriptor with one field changed. parse calls _parse with an empty issue list and throws SchemaError if it is non-empty. For unions, run each member against a scratch issue list and keep the first clean result.",
+  "common_mistakes": [
+    "Stopping at the first issue instead of collecting all of them.",
+    "Mutating the schema in min()/optional(), so reusing a base schema leaks constraints.",
+    "Letting union members' issues leak into the result.",
+    "Keeping unknown object keys, or emitting `key: undefined` for missing optional keys.",
+    "Treating NaN as a valid number or arrays as objects."
+  ],
+  "hints": [
+    "Give every schema an internal parse that receives the current path and an issues array."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "js_ts_schema_parser"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "TypeScript"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "drivers": {
+    "typescript": "function driveSchema(scenario, inputs) {\n  const show = (r) => {\n    if (r.success) return \"ok \" + JSON.stringify(r.data === undefined ? \"<undefined>\" : r.data);\n    return r.issues.map((i) => \"/\" + i.path.join(\"/\") + \": \" + i.message).join(\" | \");\n  };\n  let schema;\n  const extra = [];\n  if (scenario === \"user\") {\n    schema = s.object({\n      name: s.string().trim().min(1).max(20),\n      age: s.number().int().min(13).max(120).nullable(),\n      email: s.string().regex(\"^[^@\\\\s]+@[^@\\\\s]+$\").optional(),\n      tags: s.array(s.string()).max(3),\n      role: s.union([s.literal(\"admin\"), s.literal(\"user\")]).default(\"user\"),\n    });\n  } else if (scenario === \"reuse\") {\n    const base = s.number();\n    const atLeast = base.min(10);\n    const between = atLeast.max(20);\n    for (const x of inputs) extra.push(\"base \" + show(base.safeParse(x)) + \" || atLeast \" + show(atLeast.safeParse(x)));\n    schema = between;\n  } else if (scenario === \"union\") {\n    schema = s.union([\n      s.string(),\n      s.boolean(),\n      s.object({ kind: s.literal(\"circle\"), r: s.number().min(0) }),\n      s.object({ kind: s.literal(\"square\"), side: s.number().min(0) }),\n    ]);\n  } else if (scenario === \"nested\") {\n    schema = s.object({ items: s.array(s.object({ sku: s.string().min(1), qty: s.number().int().min(1), note: s.string().nullable().optional() })).min(1) });\n  } else if (scenario === \"numbers\") {\n    schema = s.number().min(0).int();\n    const nan = schema.safeParse(NaN);\n    extra.push(\"NaN -> \" + show(nan));\n  } else if (scenario === \"defaults\") {\n    schema = s.object({ page: s.number().int().min(1).default(1), size: s.number().default(20).nullable(), filters: s.object({ q: s.string().trim().optional() }).optional() });\n  }\n  const out = inputs.map((x) => show(schema.safeParse(x)));\n  try {\n    schema.parse(inputs.length ? inputs[inputs.length - 1] : undefined);\n    out.push(\"parse did not throw\");\n  } catch (e) {\n    out.push(\"parse threw \" + e.name + \" (\" + (e instanceof SchemaError) + \") issues=\" + (e.issues ? e.issues.length : \"none\"));\n  }\n  return [...extra, ...out];\n}\n"
+  },
+  "starter_overrides": {
+    "typescript": "type Issue = { path: (string | number)[]; message: string };\ntype SafeResult<T> = { success: true; data: T } | { success: false; issues: Issue[] };\n\nclass SchemaError extends Error {\n  issues: Issue[];\n  constructor(issues: Issue[]) {\n    super(issues.map((i) => `${i.path.join(\".\")}: ${i.message}`).join(\"; \"));\n    this.name = \"SchemaError\";\n    this.issues = issues;\n  }\n}\n\ninterface Schema<T> {\n  parse(x: unknown): T;\n  safeParse(x: unknown): SafeResult<T>;\n  optional(): Schema<T | undefined>;\n  nullable(): Schema<T | null>;\n  default(value: T): Schema<T>;\n  min(n: number): Schema<T>;\n  max(n: number): Schema<T>;\n  int(): Schema<T>;\n  regex(pattern: string): Schema<T>;\n  trim(): Schema<T>;\n}\n\nconst s = {\n  string(): Schema<string> { throw new Error(\"TODO\"); },\n  number(): Schema<number> { throw new Error(\"TODO\"); },\n  boolean(): Schema<boolean> { throw new Error(\"TODO\"); },\n  literal<V extends string | number | boolean>(value: V): Schema<V> { throw new Error(\"TODO\"); },\n  array<T>(item: Schema<T>): Schema<T[]> { throw new Error(\"TODO\"); },\n  object<Shape extends Record<string, Schema<any>>>(shape: Shape): Schema<{ [K in keyof Shape]: any }> { throw new Error(\"TODO\"); },\n  union<T>(members: Schema<T>[]): Schema<T> { throw new Error(\"TODO\"); },\n};\n"
+  }
+}

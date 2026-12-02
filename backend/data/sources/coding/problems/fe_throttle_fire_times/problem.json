@@ -1,0 +1,416 @@
+{
+  "id": "fe_throttle_fire_times",
+  "title": "Throttled Handler Fire Times",
+  "kind": "function",
+  "statement": "A scroll handler is wrapped in a throttle with leading and trailing calls and a window length of `interval` ms. Given the times (ms, non-decreasing) at which the raw event fires, return the times at which the wrapped handler actually runs.\n\nRules:\n- If no throttle window is open when an event arrives at time `t`, the handler runs immediately at `t` (leading call) and a window `[t, t + interval)` opens.\n- An event that arrives while a window is open does not run the handler; it only marks a trailing call as pending.\n- When a window ends at time `w` and a trailing call is pending, the handler runs at `w`, the pending flag is cleared and a new window `[w, w + interval)` opens. If nothing is pending, the window simply closes.\n- A window that ends at time `w` is processed before an event that arrives at exactly `w`.\n\nReturn the run times in increasing order.",
+  "description": null,
+  "input_format": "events: list of non-decreasing integers (ms); interval: positive integer (ms)",
+  "output_format": "list of integers: the times at which the handler runs, in order",
+  "constraints": "0 <= len(events) <= 10^5; 0 <= events[i] <= 10^9; 1 <= interval <= 10^6",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 25,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "async_programming",
+  "topics": [
+    "async_programming",
+    "ui_logic",
+    "javascript"
+  ],
+  "signature": {
+    "function": "throttle_fire_times",
+    "params": [
+      {
+        "name": "events",
+        "type": "int[]"
+      },
+      {
+        "name": "interval",
+        "type": "int"
+      }
+    ],
+    "returns": "int[]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          0,
+          50,
+          120,
+          130,
+          400
+        ],
+        100
+      ],
+      "expected": [
+        0,
+        100,
+        200,
+        400
+      ],
+      "explanation": "0 runs immediately (window to 100). 50 is pending, so the handler runs at 100 and a window to 200 opens. 120 and 130 mark a pending call, which runs at 200 (window to 300). 400 arrives after that window closed, so it runs immediately."
+    },
+    {
+      "args": [
+        [
+          10,
+          20,
+          30
+        ],
+        1000
+      ],
+      "expected": [
+        10,
+        1010
+      ],
+      "explanation": "10 runs immediately; 20 and 30 collapse into one trailing call at 10 + 1000 = 1010."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [],
+        100
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        [
+          5
+        ],
+        100
+      ],
+      "expected": [
+        5
+      ]
+    },
+    {
+      "args": [
+        [
+          0,
+          0,
+          0
+        ],
+        50
+      ],
+      "expected": [
+        0,
+        50
+      ]
+    },
+    {
+      "args": [
+        [
+          0,
+          100,
+          200
+        ],
+        100
+      ],
+      "expected": [
+        0,
+        100,
+        200
+      ]
+    },
+    {
+      "args": [
+        [
+          0,
+          99,
+          100,
+          150,
+          199,
+          200,
+          500
+        ],
+        100
+      ],
+      "expected": [
+        0,
+        100,
+        200,
+        300,
+        500
+      ]
+    },
+    {
+      "args": [
+        [
+          0,
+          10,
+          20,
+          30,
+          40,
+          50,
+          60,
+          70,
+          80,
+          90,
+          100,
+          110
+        ],
+        25
+      ],
+      "expected": [
+        0,
+        25,
+        50,
+        75,
+        100,
+        125
+      ]
+    },
+    {
+      "args": [
+        [
+          0,
+          7,
+          14,
+          21,
+          28,
+          35,
+          42,
+          49,
+          56,
+          63,
+          70,
+          77,
+          84,
+          91,
+          98,
+          105,
+          112,
+          119,
+          126,
+          133,
+          140,
+          147,
+          154,
+          161,
+          168,
+          175,
+          182,
+          189,
+          196,
+          203,
+          210,
+          217,
+          224,
+          231,
+          238,
+          245,
+          252,
+          259,
+          266,
+          273,
+          280,
+          287,
+          294,
+          301,
+          308,
+          315,
+          322,
+          329,
+          336,
+          343,
+          350,
+          357,
+          364,
+          371,
+          378,
+          385,
+          392,
+          399,
+          406,
+          413,
+          420,
+          427,
+          434,
+          441,
+          448,
+          455,
+          462,
+          469,
+          476,
+          483,
+          490,
+          497,
+          504,
+          511,
+          518,
+          525,
+          532,
+          539,
+          546,
+          553,
+          560,
+          567,
+          574,
+          581,
+          588,
+          595,
+          602,
+          609,
+          616,
+          623,
+          630,
+          637,
+          644,
+          651,
+          658,
+          665,
+          672,
+          679,
+          686,
+          693,
+          700,
+          707,
+          714,
+          721,
+          728,
+          735,
+          742,
+          749,
+          756,
+          763,
+          770,
+          777,
+          784,
+          791,
+          798,
+          805,
+          812,
+          819,
+          826,
+          833,
+          840,
+          847,
+          854,
+          861,
+          868,
+          875,
+          882,
+          889,
+          896,
+          903,
+          910,
+          917,
+          924,
+          931,
+          938,
+          945,
+          952,
+          959,
+          966,
+          973,
+          980,
+          987,
+          994
+        ],
+        40
+      ],
+      "expected": [
+        0,
+        40,
+        80,
+        120,
+        160,
+        200,
+        240,
+        280,
+        320,
+        360,
+        400,
+        440,
+        480,
+        520,
+        560,
+        600,
+        640,
+        680,
+        720,
+        760,
+        800,
+        840,
+        880,
+        920,
+        960,
+        1000
+      ]
+    },
+    {
+      "args": [
+        [
+          1000000000,
+          1000000001,
+          1000500000
+        ],
+        1000000
+      ],
+      "expected": [
+        1000000000,
+        1001000000
+      ]
+    },
+    {
+      "args": [
+        [
+          3,
+          3,
+          4,
+          50,
+          51,
+          52,
+          53,
+          1000
+        ],
+        1
+      ],
+      "expected": [
+        3,
+        4,
+        5,
+        50,
+        51,
+        52,
+        53,
+        1000
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(n)",
+  "reference_space_complexity": "O(1) extra (O(k) for the output)",
+  "optimal_approach": "Scan the events once while keeping two pieces of state: the end of the current window and whether a trailing call is pending. Before handling an event, if a call is pending and the window has ended, emit the trailing call at the window end and open a new window from there. Then either emit a leading call (window closed) or mark the call as pending. After the scan, flush a remaining pending call.",
+  "common_mistakes": [
+    "Emitting the trailing call at the time of the last suppressed event instead of at the window end.",
+    "Forgetting that a trailing call opens a new window, so an event shortly after it is suppressed.",
+    "Emitting a trailing call when no event was suppressed in the window.",
+    "Handling an event that arrives exactly at the window end before the window is closed.",
+    "Dropping the final pending call after the loop."
+  ],
+  "hints": [
+    "Track `window_end` and a `pending` flag; nothing else is needed.",
+    "Process the window boundary before the event that arrives at or after it."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "fe_throttle_fire_times"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Asynchronous JavaScript"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

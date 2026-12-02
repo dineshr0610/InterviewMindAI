@@ -1,0 +1,213 @@
+{
+  "id": "ex_two_bucket",
+  "title": "Two Bucket Measuring",
+  "kind": "function",
+  "statement": "You have two buckets of capacities `bucket_one` and `bucket_two` litres and must measure exactly `goal` litres in one of\nthem. Each **action** is one of: fill a bucket completely, empty a bucket, or pour one bucket into the other until the\nsource is empty or the target is full.\n\nThe first action is always to fill `start_bucket` (`\"one\"` or `\"two\"`). After any action you may **never** be in the\nstate where the starting bucket is empty and the other bucket is full.\n\nReturn `[moves, goal_bucket, other]` for the shortest sequence of actions (counting the first fill): `moves` is the\nnumber of actions, `goal_bucket` is 1 or 2 (the bucket that holds `goal` litres) and `other` the litres in the other\nbucket at that moment. If the goal cannot be reached, return an empty list.",
+  "input_format": "bucket_one: int, bucket_two: int, goal: int, start_bucket: string (\"one\" or \"two\")",
+  "output_format": "int[]: [moves, goal_bucket, other] or []",
+  "constraints": "1 <= bucket_one, bucket_two <= 1000; 1 <= goal <= 2000",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "graphs",
+  "topics": [
+    "graphs",
+    "simulation",
+    "math"
+  ],
+  "signature": {
+    "function": "measure",
+    "params": [
+      {
+        "name": "bucket_one",
+        "type": "int"
+      },
+      {
+        "name": "bucket_two",
+        "type": "int"
+      },
+      {
+        "name": "goal",
+        "type": "int"
+      },
+      {
+        "name": "start_bucket",
+        "type": "string"
+      }
+    ],
+    "returns": "int[]"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        3,
+        5,
+        1,
+        "one"
+      ],
+      "expected": [
+        4,
+        1,
+        5
+      ],
+      "explanation": "Measure using bucket one of size 3 and bucket two of size 5 - start with bucket one."
+    },
+    {
+      "args": [
+        3,
+        5,
+        1,
+        "two"
+      ],
+      "expected": [
+        8,
+        2,
+        3
+      ],
+      "explanation": "Measure using bucket one of size 3 and bucket two of size 5 - start with bucket two."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        7,
+        11,
+        2,
+        "one"
+      ],
+      "expected": [
+        14,
+        1,
+        11
+      ]
+    },
+    {
+      "args": [
+        7,
+        11,
+        2,
+        "two"
+      ],
+      "expected": [
+        18,
+        2,
+        7
+      ]
+    },
+    {
+      "args": [
+        1,
+        3,
+        3,
+        "two"
+      ],
+      "expected": [
+        1,
+        2,
+        0
+      ]
+    },
+    {
+      "args": [
+        2,
+        3,
+        3,
+        "one"
+      ],
+      "expected": [
+        2,
+        2,
+        2
+      ]
+    },
+    {
+      "args": [
+        5,
+        1,
+        2,
+        "one"
+      ],
+      "expected": [
+        6,
+        1,
+        1
+      ]
+    },
+    {
+      "args": [
+        3,
+        15,
+        9,
+        "one"
+      ],
+      "expected": [
+        6,
+        2,
+        0
+      ]
+    },
+    {
+      "args": [
+        6,
+        15,
+        5,
+        "one"
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        6,
+        15,
+        9,
+        "one"
+      ],
+      "expected": [
+        10,
+        2,
+        0
+      ]
+    },
+    {
+      "args": [
+        5,
+        7,
+        8,
+        "one"
+      ],
+      "expected": []
+    }
+  ],
+  "reference_time_complexity": "O(A * B) states",
+  "reference_space_complexity": "O(A * B)",
+  "optimal_approach": "Breadth-first search over states (litres in bucket one, litres in bucket two), starting from the state after the first fill with distance 1. Generate the six possible actions from each state, discard the forbidden state (start bucket empty, other full) and visited states. The first dequeued state where either bucket holds the goal gives the minimal number of moves.",
+  "common_mistakes": [
+    "Not counting the initial fill as an action",
+    "Allowing the forbidden state, which produces shorter but invalid answers",
+    "Running DFS and returning the first (not shortest) solution",
+    "Looping forever without a visited set when the goal is unreachable"
+  ],
+  "hints": [
+    "Model it as a shortest path in a graph whose nodes are (a, b) pairs.",
+    "A goal larger than both buckets is unreachable."
+  ],
+  "source": {
+    "id": "exercism_problem_specifications",
+    "url": "https://github.com/exercism/problem-specifications/tree/58a752d5d7678acddf1e8b11009319eaec364520/exercises/two-bucket",
+    "attribution": "Adapted from exercism/problem-specifications (two-bucket), Copyright (c) Exercism, MIT License.",
+    "original_id": "problem-specifications/two-bucket@58a752d5d7678acddf1e8b11009319eaec364520",
+    "license_url": "https://github.com/exercism/problem-specifications/blob/58a752d5d7678acddf1e8b11009319eaec364520/LICENSE"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Algorithms"
+  ],
+  "exercise_type": "dsa",
+  "content_type": "external",
+  "collected_on": "2026-12-01"
+}

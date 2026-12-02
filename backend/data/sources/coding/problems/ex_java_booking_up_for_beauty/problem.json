@@ -1,0 +1,347 @@
+{
+  "id": "ex_java_booking_up_for_beauty",
+  "title": "Java Date-Time: Salon Appointments",
+  "kind": "function",
+  "statement": "Build a salon's appointment helper with the `java.time` API. Implement class `AppointmentScheduler` with:\n\n1. `LocalDateTime schedule(String appointmentDateDescription)` - parse a description like `\"07/25/2019 13:45:00\"`\n   (month/day/year hour:minute:second, 24-hour clock).\n2. `boolean hasPassed(LocalDateTime appointmentDate)` - whether the appointment is before the current date and time.\n3. `boolean isAfternoonAppointment(LocalDateTime appointmentDate)` - whether it starts at or after 12:00 and before\n   18:00.\n4. `String getDescription(LocalDateTime appointmentDate)` - return e.g.\n   `\"You have an appointment on Friday, March 29, 2019, at 3:00 PM.\"` (English day and month names, 12-hour clock\n   without a leading zero; use `Locale.ENGLISH` so the output does not depend on the machine locale).\n5. `LocalDate getAnniversaryDate()` - the salon opened on 15 September; return that date in the current year.",
+  "input_format": "Implement the classes/methods described above in Java 17 (top-level types must not be public). A hidden test driver (class Driver) calls them; all observations are returned to the judge as strings.",
+  "output_format": "Behave as described; the driver checks return values, thrown exception types/messages and type relationships.",
+  "constraints": "Dates are between the years 1900 and 2100.",
+  "difficulty": "easy",
+  "interview_level": "intermediate",
+  "estimated_minutes": 20,
+  "time_limit_ms": 3000,
+  "memory_limit_mb": 256,
+  "primary_topic": "java",
+  "topics": [
+    "java",
+    "strings"
+  ],
+  "signature": {
+    "function": "run_case",
+    "params": [
+      {
+        "name": "task",
+        "type": "string"
+      },
+      {
+        "name": "args",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "java"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "schedule",
+        [
+          "07/25/2019 13:45:00"
+        ]
+      ],
+      "expected": [
+        "2019-07-25T13:45"
+      ],
+      "explanation": "The description is parsed with the pattern MM/dd/yyyy HH:mm:ss."
+    },
+    {
+      "args": [
+        "description",
+        [
+          "2019-03-29T15:00:00"
+        ]
+      ],
+      "expected": [
+        "You have an appointment on Friday, March 29, 2019, at 3:00 PM."
+      ],
+      "explanation": "Weekday, month name, day, year and 12-hour time in English."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "has_passed",
+        [
+          "years",
+          "-1",
+          "hours",
+          "2"
+        ]
+      ],
+      "expected": [
+        "true"
+      ]
+    },
+    {
+      "args": [
+        "has_passed",
+        [
+          "months",
+          "-8"
+        ]
+      ],
+      "expected": [
+        "true"
+      ]
+    },
+    {
+      "args": [
+        "has_passed",
+        [
+          "days",
+          "-23"
+        ]
+      ],
+      "expected": [
+        "true"
+      ]
+    },
+    {
+      "args": [
+        "has_passed",
+        [
+          "hours",
+          "-12"
+        ]
+      ],
+      "expected": [
+        "true"
+      ]
+    },
+    {
+      "args": [
+        "has_passed",
+        [
+          "minutes",
+          "-55"
+        ]
+      ],
+      "expected": [
+        "true"
+      ]
+    },
+    {
+      "args": [
+        "has_passed",
+        [
+          "minutes",
+          "-1"
+        ]
+      ],
+      "expected": [
+        "true"
+      ]
+    },
+    {
+      "args": [
+        "has_passed",
+        [
+          "minutes",
+          "5"
+        ]
+      ],
+      "expected": [
+        "false"
+      ]
+    },
+    {
+      "args": [
+        "has_passed",
+        [
+          "hours",
+          "3"
+        ]
+      ],
+      "expected": [
+        "false"
+      ]
+    },
+    {
+      "args": [
+        "has_passed",
+        [
+          "days",
+          "19"
+        ]
+      ],
+      "expected": [
+        "false"
+      ]
+    },
+    {
+      "args": [
+        "has_passed",
+        [
+          "months",
+          "10"
+        ]
+      ],
+      "expected": [
+        "false"
+      ]
+    },
+    {
+      "args": [
+        "has_passed",
+        [
+          "years",
+          "2",
+          "months",
+          "3",
+          "days",
+          "6"
+        ]
+      ],
+      "expected": [
+        "false"
+      ]
+    },
+    {
+      "args": [
+        "afternoon",
+        [
+          "2019-06-17T08:15:00"
+        ]
+      ],
+      "expected": [
+        "false"
+      ]
+    },
+    {
+      "args": [
+        "afternoon",
+        [
+          "2019-02-23T11:59:59"
+        ]
+      ],
+      "expected": [
+        "false"
+      ]
+    },
+    {
+      "args": [
+        "afternoon",
+        [
+          "2019-08-09T12:00:00"
+        ]
+      ],
+      "expected": [
+        "true"
+      ]
+    },
+    {
+      "args": [
+        "afternoon",
+        [
+          "2019-08-09T12:00:01"
+        ]
+      ],
+      "expected": [
+        "true"
+      ]
+    },
+    {
+      "args": [
+        "afternoon",
+        [
+          "2019-09-01T17:59:59"
+        ]
+      ],
+      "expected": [
+        "true"
+      ]
+    },
+    {
+      "args": [
+        "afternoon",
+        [
+          "2019-09-01T18:00:00"
+        ]
+      ],
+      "expected": [
+        "false"
+      ]
+    },
+    {
+      "args": [
+        "afternoon",
+        [
+          "2019-09-01T23:59:59"
+        ]
+      ],
+      "expected": [
+        "false"
+      ]
+    },
+    {
+      "args": [
+        "description",
+        [
+          "2019-07-25T13:45:00"
+        ]
+      ],
+      "expected": [
+        "You have an appointment on Thursday, July 25, 2019, at 1:45 PM."
+      ]
+    },
+    {
+      "args": [
+        "description",
+        [
+          "2020-09-09T09:09:09"
+        ]
+      ],
+      "expected": [
+        "You have an appointment on Wednesday, September 9, 2020, at 9:09 AM."
+      ]
+    },
+    {
+      "args": [
+        "anniversary",
+        []
+      ],
+      "expected": [
+        "true",
+        "SEPTEMBER",
+        "15"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(1)",
+  "reference_space_complexity": "O(1)",
+  "optimal_approach": "Use DateTimeFormatter.ofPattern(\"MM/dd/yyyy HH:mm:ss\") with LocalDateTime.parse, compare with LocalDateTime.now() via isBefore, compare the hour (12 <= hour < 18), and format with the pattern \"EEEE, MMMM d, yyyy, 'at' h:mm a\" and Locale.ENGLISH. The anniversary is LocalDate.of(LocalDate.now().getYear(), Month.SEPTEMBER, 15).",
+  "common_mistakes": [
+    "Using hh (12-hour) when parsing a 24-hour time",
+    "Treating 18:00 as afternoon or 12:00 as morning",
+    "Relying on the default locale for day/month names",
+    "Printing hours with a leading zero (03:00 PM)"
+  ],
+  "hints": [
+    "DateTimeFormatter.ofPattern(pattern, Locale.ENGLISH)"
+  ],
+  "source": {
+    "id": "exercism_java",
+    "url": "https://github.com/exercism/java/tree/e3b3258aae5cad75345f47f39d4c4840b6936170/exercises/concept/booking-up-for-beauty",
+    "attribution": "Adapted from exercism/java (booking-up-for-beauty), Copyright (c) Exercism, MIT License.",
+    "original_id": "java/booking-up-for-beauty@e3b3258aae5cad75345f47f39d4c4840b6936170",
+    "license_url": "https://github.com/exercism/java/blob/e3b3258aae5cad75345f47f39d4c4840b6936170/LICENSE"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Java"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "external",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "java": "import java.time.LocalDate;\nimport java.time.LocalDateTime;\n\nclass AppointmentScheduler {\n    LocalDateTime schedule(String appointmentDateDescription) {\n        throw new UnsupportedOperationException(\"Please implement the AppointmentScheduler.schedule() method\");\n    }\n\n    boolean hasPassed(LocalDateTime appointmentDate) {\n        throw new UnsupportedOperationException(\"Please implement the AppointmentScheduler.hasPassed() method\");\n    }\n\n    boolean isAfternoonAppointment(LocalDateTime appointmentDate) {\n        throw new UnsupportedOperationException(\"Please implement the AppointmentScheduler.isAfternoonAppointment() method\");\n    }\n\n    String getDescription(LocalDateTime appointmentDate) {\n        throw new UnsupportedOperationException(\"Please implement the AppointmentScheduler.getDescription() method\");\n    }\n\n    LocalDate getAnniversaryDate() {\n        throw new UnsupportedOperationException(\"Please implement the AppointmentScheduler.getAnniversaryDate() method\");\n    }\n}\n"
+  },
+  "drivers": {
+    "java": "class Driver {\n    static String[] runCase(String task, String[] args) {\n        AppointmentScheduler s = new AppointmentScheduler();\n        switch (task) {\n            case \"schedule\":\n                return new String[] {String.valueOf(s.schedule(args[0]))};\n            case \"has_passed\": {\n                java.time.LocalDateTime t = java.time.LocalDateTime.now();\n                for (int i = 0; i < args.length; i += 2) {\n                    long n = Long.parseLong(args[i + 1]);\n                    switch (args[i]) {\n                        case \"years\": t = t.plusYears(n); break;\n                        case \"months\": t = t.plusMonths(n); break;\n                        case \"days\": t = t.plusDays(n); break;\n                        case \"hours\": t = t.plusHours(n); break;\n                        default: t = t.plusMinutes(n);\n                    }\n                }\n                return new String[] {String.valueOf(s.hasPassed(t))};\n            }\n            case \"afternoon\":\n                return new String[] {String.valueOf(s.isAfternoonAppointment(java.time.LocalDateTime.parse(args[0])))};\n            case \"description\":\n                return new String[] {s.getDescription(java.time.LocalDateTime.parse(args[0]))};\n            case \"anniversary\": {\n                java.time.LocalDate d = s.getAnniversaryDate();\n                java.time.LocalDate expected = java.time.LocalDate.of(java.time.LocalDate.now().getYear(), java.time.Month.SEPTEMBER, 15);\n                return new String[] {String.valueOf(expected.equals(d)), String.valueOf(d.getMonth()), String.valueOf(d.getDayOfMonth())};\n            }\n        }\n        throw new IllegalArgumentException(task);\n    }\n}\n"
+  }
+}

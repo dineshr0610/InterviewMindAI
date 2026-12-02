@@ -1,0 +1,91 @@
+{
+  "id": "dv_sh_rotate_decide",
+  "title": "logrotate Trigger Decisions",
+  "kind": "stdio",
+  "statement": "Before enabling a new logrotate policy you want a dry run that says which log files would be rotated and why. Write it as a script over a captured file listing (no files are touched).\n\nThe first line holds space-separated policy tokens in any order: `now=<epoch seconds>` (always present), and optionally `interval=<days>`, `minsize=<size>`, `maxsize=<size>` and the flag `notifempty`. A size is digits optionally followed by one unit letter: `k` or `K` (x1024), `M` (x1024^2), `G` (x1024^3); no unit means bytes.\n\nEvery following line with exactly three fields is `<file> <size_bytes> <last_rotated>`, where `<last_rotated>` is an epoch in seconds or `-` (never rotated). Other lines are ignored. The file's age in days is `floor((now - last_rotated) / 86400)`.\n\nDecide each file with the first matching rule (this mirrors how logrotate combines the options):\n\n1. `notifempty` is set and the size is 0 -> `SKIP empty`;\n2. `maxsize` is set and size > maxsize -> `ROTATE maxsize` (regardless of the interval);\n3. `interval` is set, the file was never rotated or its age is >= interval, and size >= minsize (minsize defaults to 0) -> `ROTATE interval`;\n4. otherwise `KEEP`.\n\nPrint `<file> <decision>` for every file in input order, then `rotate=<r> skip=<s> keep=<k>`.",
+  "input_format": "Line 1: policy tokens. Then `<file> <size_bytes> <last_rotated>` lines.",
+  "output_format": "One decision line per file, then the counts line.",
+  "constraints": "At most 10^4 files; sizes up to 2^40 bytes; epochs are non-negative and below 2^31; last_rotated never exceeds now; interval is in [0, 3650].",
+  "difficulty": "easy",
+  "interview_level": "intermediate",
+  "estimated_minutes": 20,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "automation_scripting",
+  "topics": [
+    "automation_scripting",
+    "config_processing",
+    "text_processing",
+    "simulation"
+  ],
+  "languages": [
+    "bash"
+  ],
+  "comparison": {
+    "mode": "text"
+  },
+  "examples": [
+    {
+      "stdin": "now=1700000000 interval=7 minsize=1M maxsize=100M notifempty\napp.log 5242880 1699000000\nerror.log 0 -\naccess.log 209715200 1699990000\ndebug.log 1048575 1690000000\n",
+      "expected": "app.log ROTATE interval\nerror.log SKIP empty\naccess.log ROTATE maxsize\ndebug.log KEEP\nrotate=2 skip=1 keep=1\n",
+      "explanation": "app.log is 11 days old and 5 MiB >= 1 MiB. error.log is empty. access.log exceeds 100 MiB. debug.log is old but 1 byte under minsize."
+    },
+    {
+      "stdin": "now=864000 interval=3\na.log 10 -\nb.log 10 604800\nc.log 0 0\n",
+      "expected": "a.log ROTATE interval\nb.log ROTATE interval\nc.log ROTATE interval\nrotate=3 skip=0 keep=0\n",
+      "explanation": "a.log was never rotated. b.log is exactly 3 days old (age >= interval). c.log is 10 days old; without `notifempty` the empty file is rotated too."
+    }
+  ],
+  "tests": [
+    {
+      "stdin": "now=100\n",
+      "expected": "rotate=0 skip=0 keep=0\n"
+    },
+    {
+      "stdin": "now=100 notifempty\nx 0 -\ny 5 -\n",
+      "expected": "x SKIP empty\ny KEEP\nrotate=0 skip=1 keep=1\n"
+    },
+    {
+      "stdin": "now=1000000 maxsize=1k\nexact 1024 -\nover 1025 999999\nunder 1023 -\n",
+      "expected": "exact KEEP\nover ROTATE maxsize\nunder KEEP\nrotate=1 skip=0 keep=2\n"
+    },
+    {
+      "stdin": "maxsize=2G now=200000 interval=1 minsize=10K\nbig 2147483649 199999\nsmall 10239 0\nmin 10240 113600\nyoung 99999 113601\n",
+      "expected": "big ROTATE maxsize\nsmall KEEP\nmin ROTATE interval\nyoung KEEP\nrotate=2 skip=0 keep=2\n"
+    },
+    {
+      "stdin": "now=86400 interval=0\na 0 86400\nb 1 86399\nignored line\nc 7 -\n",
+      "expected": "a ROTATE interval\nb ROTATE interval\nc ROTATE interval\nrotate=3 skip=0 keep=0\n"
+    },
+    {
+      "stdin": "now=500000 interval=2 maxsize=5M minsize=5M\nf1 5242880 400000\nf2 5242881 499999\nf3 5242880 327200\nf4 1099511627776 -\n",
+      "expected": "f1 KEEP\nf2 ROTATE maxsize\nf3 ROTATE interval\nf4 ROTATE maxsize\nrotate=3 skip=0 keep=1\n"
+    }
+  ],
+  "reference_time_complexity": "O(n)",
+  "reference_space_complexity": "O(1)",
+  "optimal_approach": "Parse the policy line into variables (a small function converts k/K/M/G suffixes with powers of 1024), then evaluate the rules in order for every file with awk, using integer division by 86400 for the age and remembering whether each option was given at all. Count decisions by their first word and print the totals in `END`.",
+  "common_mistakes": [
+    "Using powers of 1000 for size suffixes (logrotate uses 1024).",
+    "Rotating at size == maxsize (the rule is strictly greater).",
+    "Letting `minsize` block a `maxsize` rotation, or applying the interval rule when no interval was given.",
+    "Treating a never-rotated file (`-`) as not due.",
+    "Rounding the age up instead of flooring it."
+  ],
+  "hints": [
+    "Track whether interval and maxsize were present; absent is different from 0."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "dv_sh_rotate_decide"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Bash"
+  ],
+  "exercise_type": "scripting",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

@@ -1,0 +1,293 @@
+{
+  "id": "py_undo_command_editor",
+  "title": "Undo/Redo Text Editor With the Command Pattern",
+  "kind": "function",
+  "statement": "Implement the editing core of a collaborative note app with the **Command** pattern.\n\nCommands (each with `execute(text) -> text` and `undo(text) -> text`; a command remembers whatever it needs to undo\nitself exactly):\n\n- `Insert(pos, s)` inserts `s` before index `pos` (`0 <= pos <= len(text)`).\n- `Delete(pos, n)` removes `n >= 1` characters starting at `pos` (`pos + n <= len(text)`).\n- `Replace(pos, n, s)` replaces `n >= 0` characters at `pos` with `s`.\n- `Macro(commands)` executes its commands in order and undoes them in reverse order; it is a single undo step. If any\n  inner command is invalid, the text must be left exactly as it was before the macro.\n\nInvalid positions/lengths raise `IndexError` from `execute` and leave nothing recorded.\n\n`Editor(text=\"\", max_history=None)`:\n\n- `run(command)` executes it, pushes it on the undo history and **clears the redo stack**. If `max_history` is set and the\n  history grows beyond it, the oldest step is forgotten.\n- `undo()` / `redo()` return `True` if a step was undone/redone, `False` if there was nothing to do.\n- `text` is the current document.\n\nThe hidden checker runs operations `\"ins P S\"`, `\"del P N\"`, `\"rep P N S\"` (S may be empty for `rep`; `_` in S stands\nfor a space), `\"macro OP|OP|...\"` (inner ops in the same syntax), `\"undo\"` and `\"redo\"`, recording the text after each\noperation (or `IndexError` / `False` results).\n",
+  "description": null,
+  "input_format": "text: initial document; max_history: integer (0 = unlimited); ops: list of operation strings",
+  "output_format": "list of strings: the document after each op, \"IndexError\" for a rejected command, or \"nothing\" when undo/redo returns False",
+  "constraints": "document length <= 10^4; 0 <= len(ops) <= 500; 0 <= max_history <= 100",
+  "difficulty": "medium",
+  "interview_level": "advanced",
+  "estimated_minutes": 45,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "oop",
+  "topics": [
+    "oop",
+    "python",
+    "stacks"
+  ],
+  "signature": {
+    "function": "run_editor",
+    "params": [
+      {
+        "name": "text",
+        "type": "string"
+      },
+      {
+        "name": "max_history",
+        "type": "int"
+      },
+      {
+        "name": "ops",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "python"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "hello",
+        0,
+        [
+          "ins 5 _world",
+          "rep 0 1 H",
+          "undo",
+          "undo",
+          "redo",
+          "del 0 2",
+          "redo",
+          "undo",
+          "undo",
+          "undo"
+        ]
+      ],
+      "expected": [
+        "hello world",
+        "Hello world",
+        "hello world",
+        "hello",
+        "hello world",
+        "llo world",
+        "nothing",
+        "hello world",
+        "hello",
+        "nothing"
+      ],
+      "explanation": "Two edits, two undos back to 'hello', redo re-inserts ' world'. Running Delete clears the redo stack, so the next redo does nothing. Undo then steps back through Delete and Insert; the third undo finds nothing."
+    },
+    {
+      "args": [
+        "abc",
+        0,
+        [
+          "macro ins 3 d|rep 0 1 A|del 1 1",
+          "undo",
+          "redo",
+          "macro ins 0 x|del 9 1",
+          "undo"
+        ]
+      ],
+      "expected": [
+        "Acd",
+        "abc",
+        "Acd",
+        "IndexError",
+        "abc"
+      ],
+      "explanation": "The macro is one undo step: 'abcd' -> 'Abcd' -> 'Acd'. A macro with an invalid inner command fails as a whole and leaves the text unchanged and unrecorded; the following undo reverts the first macro."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "",
+        0,
+        [
+          "undo",
+          "redo",
+          "del 0 1",
+          "ins 1 x",
+          "ins 0 x",
+          "ins -1 y"
+        ]
+      ],
+      "expected": [
+        "nothing",
+        "nothing",
+        "IndexError",
+        "IndexError",
+        "x",
+        "IndexError"
+      ]
+    },
+    {
+      "args": [
+        "abcdef",
+        2,
+        [
+          "del 0 1",
+          "del 0 1",
+          "del 0 1",
+          "undo",
+          "undo",
+          "undo",
+          "redo",
+          "redo",
+          "redo"
+        ]
+      ],
+      "expected": [
+        "bcdef",
+        "cdef",
+        "def",
+        "cdef",
+        "bcdef",
+        "nothing",
+        "cdef",
+        "def",
+        "nothing"
+      ]
+    },
+    {
+      "args": [
+        "one two",
+        0,
+        [
+          "rep 4 3 2",
+          "rep 0 3",
+          "rep 0 0 zero_",
+          "undo",
+          "undo",
+          "undo",
+          "undo"
+        ]
+      ],
+      "expected": [
+        "one 2",
+        " 2",
+        "zero  2",
+        " 2",
+        "one 2",
+        "one two",
+        "nothing"
+      ]
+    },
+    {
+      "args": [
+        "xyz",
+        0,
+        [
+          "del 1 0",
+          "rep 1 5 q",
+          "rep 3 0 !",
+          "del 2 1",
+          "undo",
+          "undo",
+          "redo",
+          "redo",
+          "redo"
+        ]
+      ],
+      "expected": [
+        "IndexError",
+        "IndexError",
+        "xyz!",
+        "xy!",
+        "xyz!",
+        "xyz",
+        "xyz!",
+        "xy!",
+        "nothing"
+      ]
+    },
+    {
+      "args": [
+        "aaaa",
+        0,
+        [
+          "macro del 0 1|del 0 1|ins 0 b",
+          "macro rep 0 1 c|rep 1 1 d",
+          "undo",
+          "undo",
+          "redo",
+          "redo"
+        ]
+      ],
+      "expected": [
+        "baa",
+        "cda",
+        "baa",
+        "aaaa",
+        "baa",
+        "cda"
+      ]
+    },
+    {
+      "args": [
+        "été",
+        1,
+        [
+          "ins 1 _",
+          "del 0 1",
+          "undo",
+          "undo",
+          "redo"
+        ]
+      ],
+      "expected": [
+        "é té",
+        " té",
+        "é té",
+        "nothing",
+        " té"
+      ]
+    },
+    {
+      "args": [
+        "0123456789",
+        0,
+        [
+          "macro del 0 2|ins 8 ab|rep 3 2 XYZ",
+          "macro del 0 1|del 0 1|del 0 1|del 40 1",
+          "undo"
+        ]
+      ],
+      "expected": [
+        "234XYZ789ab",
+        "IndexError",
+        "0123456789"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(L) per command for document length L (string slicing)",
+  "reference_space_complexity": "O(total edited characters) for the history",
+  "optimal_approach": "Each command validates its range in execute, captures the removed text (Delete/Replace) and returns the new string built by slicing; undo slices the inserted text back out and restores the removed text at the same position. Macro executes inner commands one by one; if one raises, it undoes the already-executed ones in reverse before re-raising, and its undo runs inner undos in reverse. Editor keeps two lists (undo and redo stacks); run clears redo and trims the oldest undo entry beyond max_history.",
+  "common_mistakes": [
+    "Forgetting to clear the redo stack when a new command runs.",
+    "Undoing macro steps in forward order, which corrupts positions.",
+    "Recording a command in the history even though execute raised.",
+    "Storing only positions for Delete/Replace, so undo cannot restore the removed text."
+  ],
+  "hints": [
+    "Undo of Replace(pos, n, s) is a replace of len(s) characters at pos with the original text."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "py_undo_command_editor"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Design Patterns",
+    "Object Oriented Programming"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "python": "class Insert:\n    def __init__(self, pos, s):\n        pass\n\n    def execute(self, text):\n        pass\n\n    def undo(self, text):\n        pass\n\n\nclass Delete:\n    def __init__(self, pos, n):\n        pass\n\n\nclass Replace:\n    def __init__(self, pos, n, s):\n        pass\n\n\nclass Macro:\n    def __init__(self, commands):\n        pass\n\n\nclass Editor:\n    def __init__(self, text=\"\", max_history=None):\n        self.text = text\n\n    def run(self, command):\n        pass\n\n    def undo(self):\n        pass\n\n    def redo(self):\n        pass\n"
+  },
+  "drivers": {
+    "python": "def _parse(op):\n    p = op.split(\" \")\n    if p[0] == \"ins\":\n        return Insert(int(p[1]), p[2].replace(\"_\", \" \"))\n    if p[0] == \"del\":\n        return Delete(int(p[1]), int(p[2]))\n    if p[0] == \"rep\":\n        return Replace(int(p[1]), int(p[2]), p[3].replace(\"_\", \" \") if len(p) > 3 else \"\")\n    if p[0] == \"macro\":\n        return Macro([_parse(x) for x in op[6:].split(\"|\")])\n    raise ValueError(op)\n\n\ndef run_editor(text, max_history, ops):\n    ed = Editor(text, max_history or None)\n    out = []\n    for op in ops:\n        if op in (\"undo\", \"redo\"):\n            ok = ed.undo() if op == \"undo\" else ed.redo()\n            out.append(ed.text if ok else \"nothing\")\n            continue\n        try:\n            ed.run(_parse(op))\n            out.append(ed.text)\n        except IndexError:\n            out.append(\"IndexError\")\n    return out\n"
+  }
+}

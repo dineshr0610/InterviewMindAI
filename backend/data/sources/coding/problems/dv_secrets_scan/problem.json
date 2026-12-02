@@ -1,0 +1,91 @@
+{
+  "id": "dv_secrets_scan",
+  "title": "Pre-Commit Secret Leak Scanner",
+  "kind": "function",
+  "statement": "A pre-commit hook must stop configuration files that contain credentials from being pushed. Implement `scan_secrets(text)` which scans a config file (INI, YAML, `.env`, shell or properties - the rules are format-agnostic) and returns its findings.\n\nSplit `text` on `\\n` into lines numbered from 1. A line containing the marker `scan:ignore` anywhere is skipped entirely (an explicit allow-list comment). On every other line evaluate these rules (each rule reports a line at most once):\n\n- `aws-access-key`: `AKIA` or `ASIA` followed by exactly 16 characters from `A-Z0-9`, not preceded and not followed by an ASCII letter or digit.\n- `github-token`: `ghp_` followed by exactly 36 ASCII letters/digits, not preceded by a letter, digit or `_` and not followed by a letter or digit.\n- `private-key`: a PEM header `-----BEGIN ` + zero or more upper-case words each followed by one space + `PRIVATE KEY-----` (e.g. `-----BEGIN RSA PRIVATE KEY-----`, `-----BEGIN PRIVATE KEY-----`).\n- `credential-assignment`: the whole line has the form `[spaces][export ]key[spaces](= or :)[spaces]value`, where `key` is made of ASCII letters, digits, `_`, `.`, `-` and may be wrapped in matching single or double quotes; the key, lower-cased, ends with `password`, `passwd`, `secret`, `token`, `api_key`, `apikey` or `private_key`; and the value (trimmed, with one pair of matching surrounding quotes removed) is not a placeholder.\n- `url-credentials`: a URL `scheme://user:password@` where scheme is a lower-case letter followed by `[a-z0-9+.-]*`, user is one or more characters other than `/`, `:`, `@` and whitespace, and password is one or more characters other than `/`, `@` and whitespace and is not a placeholder (any such URL on the line counts).\n\nA value is a **placeholder** if it is empty, `null`, `~`, consists only of `*` characters, or looks like a template reference: starts with `${` and ends with `}`, starts with `{{` and ends with `}}`, or starts with `<` and ends with `>`.\n\nReturn strings `\"<line> <rule>\"` ordered by line number, and by rule name (ascending) within a line.",
+  "input_format": "text: the file content (string).",
+  "output_format": "list of strings `<line> <rule>`.",
+  "constraints": "len(text) <= 10^5; lines contain printable ASCII and spaces/tabs.",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "secure_coding",
+  "topics": ["secure_coding", "strings", "input_validation", "text_processing"],
+  "signature": {
+    "function": "scan_secrets",
+    "params": [
+      {
+        "name": "text",
+        "type": "string"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": ["[database]\nhost = db.internal\npassword = \"S3cr3t!\"\nuser_password = ${DB_PASSWORD}\nurl: postgres://app:hunter2@db.internal:5432/app\naws_access_key_id=AKIAQ3EXAMPLE7KEY12A\n-----BEGIN OPENSSH PRIVATE KEY-----"],
+      "expected": ["3 credential-assignment", "5 url-credentials", "6 aws-access-key", "7 private-key"],
+      "explanation": "Line 3 assigns a literal password; line 4 is a template reference. Line 5 embeds credentials in a URL. Line 6 is an AWS key id (the key name `aws_access_key_id` does not end with a sensitive suffix). Line 7 is a private key header."
+    },
+    {
+      "args": ["API_TOKEN: '<set-me>'\nexport GITHUB_TOKEN=ghp_a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8  # scan:ignore\nclient_secret: \"\"\nredis: redis://:pass@cache:6379"],
+      "expected": [],
+      "explanation": "`<set-me>` and `\"\"` are placeholders. Line 2 is allow-listed. The redis URL has an empty user, which does not match `user:password@`."
+    }
+  ],
+  "tests": [
+    {
+      "args": [""],
+      "expected": []
+    },
+    {
+      "args": ["# nothing to see\nname = app\nport: 8080\n"],
+      "expected": []
+    },
+    {
+      "args": ["k=AKIAABCDEFGHIJKLMNOP\nk=AKIAABCDEFGHIJKLMNOPQ\nk=xAKIAABCDEFGHIJKLMNOP\nk=AKIAabcdefghijklmnop\nk=ASIA0123456789ABCDEF_x\nk=(ASIA0123456789ABCDEF)"],
+      "expected": ["1 aws-access-key", "5 aws-access-key", "6 aws-access-key"]
+    },
+    {
+      "args": ["Password=ok1\nDB.PASSWD : 'x'\n\"api-token\": \"abc\"\n'my_apikey' = q\nexport  PRIVATE_KEY=k\npassword_hint = first pet\ntoken_url = https://x\nsecret: ***\nsecret: ****x\napi_key: null\napi_key: ~\napi_key: '~'\nTOKEN = {{ .Values.token }}\nTOKEN = {{ broken }\n  nested_secret:   spaced value  "],
+      "expected": ["1 credential-assignment", "2 credential-assignment", "3 credential-assignment", "4 credential-assignment", "5 credential-assignment", "9 credential-assignment", "14 credential-assignment", "15 credential-assignment"]
+    },
+    {
+      "args": ["  -----BEGIN RSA PRIVATE KEY-----\n-----BEGIN PRIVATE KEY-----\n-----BEGIN ENCRYPTED  PRIVATE KEY-----\n-----BEGIN PUBLIC KEY-----\n-----BEGIN Rsa PRIVATE KEY-----\nkey: -----BEGIN EC PRIVATE KEY----- password: x"],
+      "expected": ["1 private-key", "2 private-key", "6 private-key"]
+    },
+    {
+      "args": ["a https://u:p@h b https://u:${P}@h\nhttps://u:${P}@h only\nftp://anonymous:<email>@ftp.example\nGIT+SSH://u:p@h\ngit+ssh://deploy:t0k@git.example/x\nhttps://user@host\nhttps://u:p:q@h"],
+      "expected": ["1 url-credentials", "5 url-credentials", "7 url-credentials"]
+    },
+    {
+      "args": ["t=ghp_a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8\nt=_ghp_a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8\nt=ghp_a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R89\nt=ghp_a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R\nt=-ghp_a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8-"],
+      "expected": ["1 github-token", "5 github-token"]
+    },
+    {
+      "args": ["password = AKIAABCDEFGHIJKLMNOP   # pw\nsecret=https://a:b@c  # scan:ignore\nSECRET=https://a:b@c"],
+      "expected": ["1 aws-access-key", "1 credential-assignment", "3 credential-assignment", "3 url-credentials"]
+    }
+  ],
+  "reference_time_complexity": "O(total length)",
+  "reference_space_complexity": "O(number of findings)",
+  "optimal_approach": "Process line by line. Token rules are anchored regular expressions with look-arounds for the word boundaries (`(?<![A-Za-z0-9])AKIA[A-Z0-9]{16}(?![A-Za-z0-9])`). The assignment rule matches the whole line once to extract the key and value, checks the key suffix case-insensitively, then strips quotes and filters placeholders so templated values (`${DB_PASSWORD}`, `{{ .Values.token }}`) are not reported. Collect rule names per line in a set and emit them sorted.",
+  "common_mistakes": ["Flagging templated values such as `${DB_PASSWORD}` or Helm `{{ ... }}` references (noisy hooks get disabled).", "Matching `AKIA...` inside a longer token or with 17+ characters (missing boundaries).", "Matching the key case-sensitively, so `DB_PASSWORD` is missed.", "Reporting a line twice for the same rule when it contains two URLs.", "Ignoring the `scan:ignore` allow-list marker."],
+  "hints": ["Evaluate the placeholder test on the unquoted, trimmed value.", "Look-behind/look-ahead assertions express 'not preceded/followed by'."],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "dv_secrets_scan"
+  },
+  "version": "1.0.0",
+  "skills": ["Security"],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

@@ -1,0 +1,242 @@
+{
+  "id": "dv_k8s_rolling_update",
+  "title": "Simulate a Kubernetes Rolling Update",
+  "kind": "function",
+  "statement": "Explain to a team how `maxSurge` and `maxUnavailable` shape a Deployment rollout by simulating it in discrete ticks. This is a simplified, deterministic model of the Deployment controller (no cluster is involved).\n\n**Parameters.** `replicas` (N), and `max_surge` / `max_unavailable` as strings: an absolute integer (`\"2\"`) or a percentage of N (`\"25%\"`). As in Kubernetes, a surge percentage is rounded **up** and an unavailable percentage is rounded **down**. If both values are literally zero (`\"0\"` or `\"0%\"`), the spec is invalid: return `[\"ERROR maxUnavailable and maxSurge cannot both be 0\"]`. If they are only zero after rounding, use `unavailable = 1` (Kubernetes does the same so a rollout can progress).\n\n**State.** `old` = pods of the old version (all available), `new` = pods of the new version that exist, `ready` = new pods that are ready. Start with `old = N, new = 0, ready = 0`.\n\n**Each tick** `t = 1, 2, ...`:\n\n1. If `new_pods_become_ready` is true, every new pod that existed at the start of the tick becomes ready: `ready = new`. (If false, new pods never pass readiness and `ready` stays 0.)\n2. Scale down old: at least `N - unavailable` pods must stay available, where available = `old + ready`. Remove `min(old, max(0, old + ready - (N - unavailable)))` old pods.\n3. Scale up new: at most `N + surge` pods may exist in total. Create `max(0, min(N + surge - (old + new), N - new))` new pods.\n4. Record `t<tick> old=<old> new=<new> ready=<ready>`.\n\nStop after recording a tick in which `old == 0` and `ready == N` (no tick is run if that already holds initially). If a tick changes nothing, record it, then append `STALLED` and stop (a real Deployment would hit its progress deadline).\n\nReturn the lines: first `surge=<s> unavailable=<u>` (the resolved values), then the tick lines.",
+  "input_format": "replicas: int; max_surge, max_unavailable: strings; new_pods_become_ready: bool.",
+  "output_format": "list of strings.",
+  "constraints": "0 <= replicas <= 1000; absolute values in [0, 1000]; percentages in [0, 100].",
+  "difficulty": "medium",
+  "interview_level": "advanced",
+  "estimated_minutes": 35,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "simulation",
+  "topics": [
+    "simulation",
+    "containers",
+    "math"
+  ],
+  "signature": {
+    "function": "rolling_update",
+    "params": [
+      {
+        "name": "replicas",
+        "type": "int"
+      },
+      {
+        "name": "max_surge",
+        "type": "string"
+      },
+      {
+        "name": "max_unavailable",
+        "type": "string"
+      },
+      {
+        "name": "new_pods_become_ready",
+        "type": "bool"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        4,
+        "25%",
+        "25%",
+        true
+      ],
+      "expected": [
+        "surge=1 unavailable=1",
+        "t1 old=3 new=2 ready=0",
+        "t2 old=1 new=4 ready=2",
+        "t3 old=0 new=4 ready=4"
+      ],
+      "explanation": "25% of 4 is 1 for both budgets. Each tick removes old pods only while at least 3 are available and never runs more than 5 pods."
+    },
+    {
+      "args": [
+        3,
+        "0",
+        "0%",
+        true
+      ],
+      "expected": [
+        "ERROR maxUnavailable and maxSurge cannot both be 0"
+      ],
+      "explanation": "Both budgets are literally zero, which Kubernetes rejects."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        0,
+        "1",
+        "0",
+        true
+      ],
+      "expected": [
+        "surge=1 unavailable=0"
+      ]
+    },
+    {
+      "args": [
+        1,
+        "0",
+        "1",
+        true
+      ],
+      "expected": [
+        "surge=0 unavailable=1",
+        "t1 old=0 new=1 ready=0",
+        "t2 old=0 new=1 ready=1"
+      ]
+    },
+    {
+      "args": [
+        3,
+        "1",
+        "0",
+        true
+      ],
+      "expected": [
+        "surge=1 unavailable=0",
+        "t1 old=3 new=1 ready=0",
+        "t2 old=2 new=2 ready=1",
+        "t3 old=1 new=3 ready=2",
+        "t4 old=0 new=3 ready=3"
+      ]
+    },
+    {
+      "args": [
+        5,
+        "20%",
+        "10%",
+        true
+      ],
+      "expected": [
+        "surge=1 unavailable=0",
+        "t1 old=5 new=1 ready=0",
+        "t2 old=4 new=2 ready=1",
+        "t3 old=3 new=3 ready=2",
+        "t4 old=2 new=4 ready=3",
+        "t5 old=1 new=5 ready=4",
+        "t6 old=0 new=5 ready=5"
+      ]
+    },
+    {
+      "args": [
+        10,
+        "30%",
+        "0",
+        false
+      ],
+      "expected": [
+        "surge=3 unavailable=0",
+        "t1 old=10 new=3 ready=0",
+        "t2 old=10 new=3 ready=0",
+        "STALLED"
+      ]
+    },
+    {
+      "args": [
+        4,
+        "0",
+        "50%",
+        false
+      ],
+      "expected": [
+        "surge=0 unavailable=2",
+        "t1 old=2 new=2 ready=0",
+        "t2 old=2 new=2 ready=0",
+        "STALLED"
+      ]
+    },
+    {
+      "args": [
+        10,
+        "100%",
+        "0",
+        true
+      ],
+      "expected": [
+        "surge=10 unavailable=0",
+        "t1 old=10 new=10 ready=0",
+        "t2 old=0 new=10 ready=10"
+      ]
+    },
+    {
+      "args": [
+        6,
+        "2",
+        "100%",
+        true
+      ],
+      "expected": [
+        "surge=2 unavailable=6",
+        "t1 old=0 new=6 ready=0",
+        "t2 old=0 new=6 ready=6"
+      ]
+    },
+    {
+      "args": [
+        3,
+        "0%",
+        "10%",
+        true
+      ],
+      "expected": [
+        "surge=0 unavailable=1",
+        "t1 old=2 new=1 ready=0",
+        "t2 old=1 new=2 ready=1",
+        "t3 old=0 new=3 ready=2",
+        "t4 old=0 new=3 ready=3"
+      ]
+    },
+    {
+      "args": [
+        7,
+        "3",
+        "2",
+        true
+      ],
+      "expected": [
+        "surge=3 unavailable=2",
+        "t1 old=5 new=5 ready=0",
+        "t2 old=0 new=7 ready=5",
+        "t3 old=0 new=7 ready=7"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(N / max(1, surge + unavailable)) ticks",
+  "reference_space_complexity": "O(number of ticks)",
+  "optimal_approach": "Resolve the two budgets with integer arithmetic (ceil for surge, floor for unavailable), apply the both-zero validation on the literal values and the fencepost fix after rounding, then run the tick loop exactly as specified: readiness first, then a scale-down bounded by the availability floor, then a scale-up bounded by the total-pod ceiling. Compare the state before and after each tick to detect a stall.",
+  "common_mistakes": [
+    "Rounding maxUnavailable up (it would make the rollout drop below the availability guarantee).",
+    "Counting unready new pods as available when scaling down the old ReplicaSet.",
+    "Rejecting values that only round to zero instead of using unavailable = 1.",
+    "Creating more than N new pods, or forgetting the N + surge ceiling.",
+    "Looping forever when the new version never becomes ready."
+  ],
+  "hints": [
+    "available = old + ready; total = old + new."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "dv_k8s_rolling_update"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Kubernetes",
+    "High Availability"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

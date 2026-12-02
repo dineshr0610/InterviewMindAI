@@ -42,6 +42,12 @@ class Catalog:
     evaluation_cases: List[Dict[str, Any]]
     counts: Dict[str, int] = field(default_factory=dict)
     missing_optional_tables: List[str] = field(default_factory=list)
+    # Stage 3 coding taxonomy (migration 010): topic id -> topic, role id -> {topic id -> weight entry}
+    coding_topics: Dict[str, Dict[str, Any]] = field(default_factory=dict)
+    role_coding_topics: Dict[str, Dict[str, Dict[str, Any]]] = field(default_factory=dict)
+
+    def coding_problem(self, problem_id: str) -> Optional[Dict[str, Any]]:
+        return next((p for p in self.coding_problems if p["id"] == problem_id), None)
 
     def topics_for_skill(self, name: str) -> List[Dict[str, Any]]:
         """Training topics linked to a canonical skill (by name or alias) through training_topic_skills."""
@@ -152,23 +158,15 @@ def _assemble(source: str, version: Optional[str], t: Dict[str, List[Dict[str, A
     p_roles: Dict[str, List[str]] = {}
     for pr in t["coding_problem_roles"]:
         p_roles.setdefault(pr["problem_id"], []).append(pr["role_id"])
+    p_topics: Dict[str, List[Dict[str, Any]]] = {}
+    for pt in t.get("coding_problem_topics", []):
+        p_topics.setdefault(pt["problem_id"], []).append(pt)
     problems = []
     for p in t["coding_problems"]:
         if p.get("status", "active") != "active":
             continue
-        cases = tests.get(p["id"], [])
-        problems.append({
-            "id": p["id"], "title": p["title"], "roles": sorted(p_roles.get(p["id"], [])),
-            "coding_topic": p["coding_topic"], "problem_type": "algorithms", "difficulty": p["difficulty"].capitalize(),
-            "language": p["language"], "function_name": p["function_name"], "starter": p["starter_code"],
-            "statement": p["statement"], "input": p["input_spec"], "output": p["output_spec"],
-            "constraints": p["constraints"], "reference_time_complexity": p["reference_time_complexity"],
-            "reference_space_complexity": p["reference_space_complexity"],
-            "reference_solution_code": p["reference_solution"], "provenance": p["provenance"],
-            "license": p.get("license"), "verification_status": p.get("verification_status"),
-            "examples": [{"args": c["args"], "expected": c["expected"]} for c in cases if c["visibility"] == "example"],
-            "hidden_tests": [{"args": c["args"], "expected": c["expected"]} for c in cases if c["visibility"] == "hidden"],
-        })
+        problems.append(_coding_problem_view(p, tests.get(p["id"], []), p_roles.get(p["id"], []),
+                                             p_topics.get(p["id"], [])))
     resources: Dict[str, List[Dict[str, Any]]] = {}
     for r in t["training_resources"]:
         resources.setdefault(r["topic_id"], []).append(
@@ -191,6 +189,11 @@ def _assemble(source: str, version: Optional[str], t: Dict[str, List[Dict[str, A
         roles=roles, skills=skills, role_skills=role_skills, questions=questions, reference_answers=answers,
         coding_problems=problems, training_topics=topics, evaluation_cases=[dict(e) for e in t["evaluation_cases"]],
     )
+    catalog.coding_topics = {ct["id"]: dict(ct) for ct in t.get("coding_topics", [])}
+    for rct in t.get("role_coding_topics", []):
+        catalog.role_coding_topics.setdefault(rct["role_id"], {})[rct["topic_id"]] = {
+            "weight": float(rct["weight"]), "requirement": rct["requirement"], "proficiency": rct["proficiency"],
+            "source": rct.get("source")}
     catalog.counts = {"roles": len(roles), "skills": len(skills), "questions": len(questions),
                       "reference_answers": len(answers), "coding_problems": len(problems),
                       "training_topics": len(topics), "evaluation_cases": len(catalog.evaluation_cases)}
@@ -216,7 +219,10 @@ async def load_catalog(engine: AsyncEngine, source: str) -> Catalog:
     }
     # Relationship tables added by migration 006. A database migrated only to 005 still loads, and the
     # gap is reported in /api/health (``missing_optional_tables``) instead of being hidden.
-    optional = {"coding_problem_skills": m.CodingProblemSkill, "training_topic_skills": m.TrainingTopicSkill}
+    optional = {"coding_problem_skills": m.CodingProblemSkill, "training_topic_skills": m.TrainingTopicSkill,
+                # Stage 3 (migration 010). Reference solutions are deliberately NOT loaded into memory.
+                "coding_topics": m.CodingTopic, "coding_problem_topics": m.CodingProblemTopic,
+                "role_coding_topics": m.RoleCodingTopic}
     data: Dict[str, List[Dict[str, Any]]] = {}
     missing_optional: List[str] = []
     try:
@@ -259,3 +265,65 @@ def use_source_bundle_for_tools() -> Catalog:
     catalog = catalog_from_bundle(build_bundle())
     set_catalog(catalog)
     return catalog
+
+
+
+def _legacy_signature(p: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """Format-v1 rows (Python-only, untyped): derive a json-typed signature from the starter code."""
+    import ast
+
+    try:
+        fn = next(n for n in ast.parse(p.get("starter_code") or "").body if isinstance(n, ast.FunctionDef))
+    except (SyntaxError, StopIteration):
+        return None
+    return {"function": p["function_name"], "params": [{"name": a.arg, "type": "json"} for a in fn.args.args],
+            "returns": "json"}
+
+
+def _coding_problem_view(p: Dict[str, Any], cases: List[Dict[str, Any]], roles: List[str],
+                         topics: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Runtime shape of a coding problem. Contains hidden tests: never send it to a client as-is
+    (use app.domain.coding_round.public_problem)."""
+    v2 = (p.get("format_version") or 1) >= 2
+    kind = p.get("kind") or "function"
+    signature = p.get("signature") if v2 else _legacy_signature(p)
+    key = {"sql": "data", "mongo": "data", "stdio": "stdin"}.get(kind, "args")
+
+    def case(c: Dict[str, Any]) -> Dict[str, Any]:
+        value = c.get("data_sql") if kind in ("sql", "stdio") else c.get("args")
+        out = {key: value, "expected": c["expected"]}
+        if c.get("explanation"):
+            out["explanation"] = c["explanation"]
+        return out
+
+    topic_ids = sorted(tp["topic_id"] for tp in topics)
+    primary = p.get("primary_topic") or next((tp["topic_id"] for tp in topics if tp.get("is_primary")), None)
+    return {
+        "id": p["id"], "title": p["title"], "roles": sorted(roles), "kind": kind, "format_version": 2 if v2 else 1,
+        "coding_topic": p["coding_topic"], "problem_type": "algorithms", "difficulty": p["difficulty"].capitalize(),
+        "language": p["language"], "function_name": p["function_name"], "starter": p["starter_code"],
+        "statement": p["statement"], "description": p.get("description"), "input": p["input_spec"],
+        "output": p["output_spec"], "constraints": p["constraints"],
+        "reference_time_complexity": p["reference_time_complexity"],
+        "reference_space_complexity": p["reference_space_complexity"],
+        "reference_solution_code": p["reference_solution"], "provenance": p["provenance"],
+        "license": p.get("license"), "verification_status": p.get("verification_status"),
+        "examples": [case(c) for c in cases if c["visibility"] == "example"],
+        "hidden_tests": [case(c) for c in cases if c["visibility"] == "hidden"],
+        # v2 fields (legacy rows get conservative defaults: Python only, exact comparison)
+        "signature": signature, "comparison": p.get("comparison") or {"mode": "exact"},
+        "sql": {"schema": p.get("sql_schema")} if kind == "sql" else None,
+        "languages": p.get("languages") if v2 else ["python"],
+        "interview_level": p.get("interview_level") or {"easy": "beginner", "medium": "intermediate",
+                                                         "hard": "advanced"}.get(p["difficulty"], "intermediate"),
+        "estimated_minutes": p.get("estimated_minutes") or {"easy": 15, "medium": 25, "hard": 40}.get(p["difficulty"], 25),
+        "time_limit_ms": min(int(p.get("time_limit_ms") or 2000), 5000) if v2 else 2000,
+        "memory_limit_mb": int(p.get("memory_limit_mb") or 256),
+        "primary_topic": primary, "topics": topic_ids or ([primary] if primary else []),
+        "optimal_approach": p.get("optimal_approach"), "common_mistakes": p.get("common_mistakes") or [],
+        "hints": p.get("hints") or [], "source_id": p.get("source_id"), "source_url": p.get("source_url"),
+        "attribution": p.get("attribution"), "problem_version": p.get("problem_version"),
+        "exercise_type": p.get("exercise_type"), "content_type": p.get("content_type"),
+        "starter_overrides": p.get("starter_overrides"), "drivers": p.get("drivers"),
+        "runtime_requirements": p.get("runtime_requirements"),
+    }

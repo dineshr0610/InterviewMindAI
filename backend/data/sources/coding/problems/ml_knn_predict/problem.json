@@ -1,0 +1,88 @@
+{
+  "id": "ml_knn_predict",
+  "title": "k-Nearest-Neighbour Classifier With Tie Rules",
+  "kind": "function",
+  "statement": "Implement the prediction step of a k-nearest-neighbour classifier. For each query point:\n\n1. Compute the **squared Euclidean distance** to every training point.\n2. Select the `k` nearest training points, ordering by distance and breaking equal distances by the **smaller\n   training index**. If `k` exceeds the number of training points, use all of them.\n3. Predict the label that occurs most often among the selected neighbours. If several labels tie on count,\n   prefer the one whose selected neighbours have the **smallest sum of squared distances**; if still tied, the\n   lexicographically smallest label.\n\nReturn one predicted label per query, in query order. Labels are compared as exact, case-sensitive strings.",
+  "description": null,
+  "input_format": "train_points: float[][] (n x d); train_labels: string[] (n); queries: float[][] (q x d); k: int.",
+  "output_format": "string[] of length q.",
+  "constraints": "1 <= n <= 1000; 0 <= q <= 100; 1 <= d <= 8; 1 <= k <= 2000; coordinates are integers stored as floats with |value| <= 1000.",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 25,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "ml_algorithms",
+  "topics": [
+    "ml_algorithms",
+    "sorting"
+  ],
+  "signature": {
+    "function": "knn_predict",
+    "params": [
+      {
+        "name": "train_points",
+        "type": "float[][]"
+      },
+      {
+        "name": "train_labels",
+        "type": "string[]"
+      },
+      {
+        "name": "queries",
+        "type": "float[][]"
+      },
+      {
+        "name": "k",
+        "type": "int"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact",
+    "abs_tol": 1e-06
+  },
+  "examples": [
+    {"args":[[[0.0,0.0],[1.0,0.0],[5.0,5.0],[6.0,5.0]],["a","a","b","b"],[[0.5,0.0],[5.0,4.0]],3],"expected":["a","b"],"explanation":"Query 1: nearest are indices 0, 1 (a, a) then 2 -> 'a' wins 2:1. Query 2: nearest are 2, 3 (b, b) then 1 -> 'b'."},
+    {"args":[[[0.0],[2.0]],["y","x"],[[1.0]],2],"expected":["x"],"explanation":"Both neighbours are at distance 1 and the vote ties 1:1 with equal distance sums, so the lexicographically smaller label 'x' wins."}
+  ],
+  "tests": [
+    {"args":[[[0.0],[10.0]],["near","far"],[],1],"expected":[]},
+    {"args":[[[1.0,1.0]],["only"],[[100.0,-100.0]],5],"expected":["only"]},
+    {"args":[[[0.0],[3.0],[-3.0],[4.0]],["a","b","c","b"],[[0.0]],3],"expected":["a"]},
+    {"args":[[[0.0],[1.0],[-1.0],[5.0]],["a","b","c","b"],[[0.0]],3],"expected":["a"]},
+    {"args":[[[1.0],[1.0],[1.0],[2.0]],["Z","a","a","Z"],[[1.0]],2],"expected":["Z"]},
+    {"args":[[[0.0],[2.0],[3.0]],["b","a","a"],[[1.0]],3],"expected":["a"]},
+    {"args":[[[0.0,0.0],[0.0,2.0],[2.0,0.0],[-2.0,0.0]],["p","q","q","p"],[[0.0,1.0],[1.0,0.0],[-1.0,0.0]],2],"expected":["p","p","p"]},
+    {"args":[[[8.0,2.0,7.0],[9.0,5.0,7.0],[8.0,6.0,9.0],[1.0,4.0,5.0],[8.0,3.0,7.0],[2.0,2.0,1.0],[3.0,6.0,1.0],[5.0,4.0,5.0],[2.0,3.0,9.0],[6.0,1.0,5.0],[5.0,0.0,9.0],[8.0,8.0,6.0],[5.0,1.0,0.0],[2.0,3.0,0.0],[5.0,5.0,1.0],[9.0,9.0,9.0],[1.0,0.0,0.0],[2.0,2.0,8.0],[5.0,3.0,2.0],[1.0,8.0,8.0],[6.0,4.0,6.0],[7.0,8.0,0.0],[5.0,6.0,2.0],[9.0,7.0,9.0],[3.0,2.0,7.0],[0.0,0.0,2.0],[9.0,9.0,9.0],[4.0,8.0,9.0],[8.0,3.0,1.0],[1.0,3.0,7.0],[3.0,1.0,6.0],[8.0,6.0,7.0],[6.0,0.0,5.0],[7.0,1.0,6.0],[8.0,2.0,1.0],[4.0,3.0,8.0],[1.0,4.0,1.0],[4.0,8.0,1.0],[5.0,4.0,1.0],[0.0,6.0,9.0],[0.0,6.0,5.0],[1.0,9.0,8.0],[5.0,4.0,5.0],[9.0,0.0,3.0],[3.0,9.0,1.0],[1.0,5.0,9.0],[1.0,4.0,2.0],[2.0,4.0,7.0],[0.0,1.0,0.0],[5.0,9.0,4.0],[8.0,4.0,0.0],[0.0,1.0,7.0],[9.0,2.0,6.0],[3.0,9.0,4.0],[1.0,6.0,0.0],[3.0,8.0,7.0],[1.0,8.0,2.0],[6.0,3.0,1.0],[3.0,8.0,9.0],[6.0,6.0,8.0],[5.0,8.0,7.0],[3.0,1.0,1.0],[7.0,0.0,0.0],[6.0,0.0,9.0],[3.0,4.0,9.0],[7.0,0.0,6.0],[9.0,4.0,2.0],[5.0,2.0,8.0],[9.0,5.0,8.0],[0.0,3.0,8.0],[3.0,2.0,6.0],[7.0,5.0,4.0],[1.0,2.0,0.0],[2.0,7.0,9.0],[7.0,8.0,1.0],[8.0,1.0,1.0],[9.0,7.0,8.0],[3.0,3.0,4.0],[4.0,0.0,9.0],[5.0,2.0,1.0],[0.0,5.0,8.0],[0.0,7.0,4.0],[8.0,8.0,2.0],[8.0,3.0,9.0],[4.0,0.0,2.0],[6.0,1.0,0.0],[6.0,1.0,9.0],[8.0,0.0,2.0],[2.0,8.0,8.0],[9.0,4.0,6.0],[3.0,5.0,8.0],[3.0,8.0,5.0],[0.0,4.0,4.0],[6.0,3.0,4.0],[0.0,5.0,2.0],[7.0,8.0,3.0],[0.0,9.0,9.0],[9.0,9.0,6.0],[2.0,1.0,9.0],[5.0,4.0,4.0],[5.0,4.0,7.0],[8.0,2.0,3.0],[9.0,1.0,6.0],[6.0,2.0,4.0],[9.0,9.0,6.0],[8.0,0.0,6.0],[9.0,7.0,6.0],[1.0,8.0,5.0],[4.0,8.0,2.0],[8.0,7.0,1.0],[6.0,5.0,1.0],[4.0,0.0,9.0],[7.0,7.0,5.0],[3.0,9.0,4.0],[8.0,9.0,1.0],[5.0,4.0,0.0],[6.0,8.0,2.0],[3.0,6.0,7.0],[2.0,8.0,5.0],[4.0,5.0,6.0],[5.0,0.0,0.0],[4.0,5.0,6.0],[1.0,5.0,0.0],[6.0,9.0,8.0],[8.0,6.0,6.0],[8.0,2.0,1.0],[4.0,9.0,0.0],[6.0,4.0,6.0],[3.0,1.0,6.0],[0.0,8.0,4.0],[7.0,3.0,8.0],[8.0,0.0,8.0],[7.0,2.0,1.0],[4.0,2.0,9.0],[1.0,7.0,7.0],[7.0,2.0,9.0],[7.0,0.0,7.0],[4.0,7.0,9.0],[7.0,8.0,2.0],[7.0,9.0,9.0],[8.0,5.0,3.0],[0.0,8.0,2.0],[6.0,6.0,2.0],[8.0,3.0,5.0],[6.0,0.0,2.0],[8.0,0.0,5.0],[5.0,6.0,7.0],[0.0,6.0,1.0],[3.0,8.0,3.0],[6.0,2.0,4.0],[9.0,6.0,3.0],[5.0,2.0,6.0],[3.0,4.0,3.0],[0.0,6.0,1.0],[9.0,2.0,3.0],[8.0,4.0,9.0],[8.0,1.0,9.0],[6.0,6.0,3.0],[2.0,5.0,7.0],[0.0,0.0,6.0],[0.0,7.0,7.0],[7.0,3.0,5.0],[4.0,6.0,9.0],[5.0,0.0,3.0],[2.0,8.0,4.0],[8.0,5.0,1.0],[5.0,1.0,7.0],[3.0,6.0,3.0],[5.0,9.0,5.0],[9.0,3.0,0.0],[2.0,4.0,3.0],[4.0,3.0,5.0],[0.0,3.0,7.0],[2.0,5.0,0.0],[8.0,0.0,3.0],[3.0,7.0,4.0],[3.0,7.0,7.0],[0.0,4.0,0.0],[2.0,2.0,3.0],[1.0,8.0,4.0],[1.0,0.0,5.0],[3.0,6.0,1.0],[7.0,0.0,5.0],[8.0,6.0,5.0],[6.0,9.0,1.0],[3.0,8.0,2.0],[2.0,4.0,1.0],[8.0,5.0,7.0],[2.0,6.0,7.0],[2.0,7.0,4.0],[0.0,8.0,4.0],[4.0,2.0,1.0],[1.0,0.0,6.0],[6.0,4.0,1.0],[2.0,7.0,7.0],[2.0,7.0,2.0],[8.0,7.0,5.0],[0.0,0.0,8.0],[7.0,1.0,5.0],[8.0,3.0,1.0],[3.0,4.0,6.0],[7.0,7.0,2.0],[9.0,3.0,6.0],[0.0,3.0,2.0],[3.0,6.0,1.0],[5.0,2.0,3.0],[9.0,0.0,5.0],[2.0,1.0,5.0],[1.0,5.0,0.0],[8.0,3.0,8.0],[5.0,8.0,3.0],[3.0,6.0,8.0],[4.0,0.0,1.0],[7.0,9.0,8.0],[1.0,1.0,8.0],[9.0,4.0,1.0],[4.0,6.0,7.0],[8.0,1.0,2.0],[8.0,1.0,9.0],[6.0,8.0,6.0],[5.0,2.0,0.0],[4.0,7.0,4.0],[1.0,4.0,5.0],[6.0,3.0,3.0],[8.0,7.0,2.0],[0.0,4.0,1.0],[4.0,9.0,8.0],[8.0,8.0,5.0],[2.0,7.0,8.0],[3.0,2.0,4.0],[8.0,2.0,1.0],[1.0,8.0,6.0],[7.0,8.0,7.0],[5.0,2.0,6.0],[2.0,7.0,3.0],[4.0,3.0,7.0],[3.0,4.0,8.0],[0.0,1.0,1.0],[7.0,6.0,5.0],[6.0,6.0,9.0],[2.0,5.0,6.0],[3.0,2.0,5.0],[2.0,5.0,1.0],[0.0,2.0,1.0],[9.0,7.0,1.0],[0.0,7.0,1.0],[1.0,1.0,4.0],[8.0,3.0,9.0],[3.0,3.0,6.0],[7.0,9.0,8.0],[4.0,5.0,7.0],[5.0,7.0,8.0],[1.0,9.0,8.0],[1.0,6.0,0.0],[7.0,6.0,2.0],[9.0,1.0,2.0],[3.0,5.0,8.0],[7.0,5.0,5.0],[6.0,2.0,5.0],[5.0,8.0,8.0],[3.0,1.0,1.0],[0.0,0.0,6.0],[4.0,4.0,9.0],[3.0,6.0,8.0],[7.0,9.0,8.0],[3.0,3.0,8.0],[2.0,7.0,1.0],[7.0,0.0,3.0],[7.0,1.0,7.0],[3.0,8.0,5.0],[1.0,9.0,9.0],[3.0,1.0,6.0],[8.0,3.0,4.0],[0.0,8.0,1.0],[6.0,3.0,6.0],[7.0,7.0,6.0],[1.0,1.0,9.0],[0.0,3.0,2.0],[5.0,6.0,0.0],[5.0,4.0,0.0],[9.0,5.0,8.0],[3.0,8.0,0.0],[7.0,4.0,3.0],[1.0,6.0,8.0],[9.0,3.0,6.0],[8.0,8.0,1.0],[9.0,1.0,7.0],[1.0,4.0,2.0],[5.0,6.0,4.0],[8.0,5.0,7.0],[4.0,8.0,7.0],[5.0,4.0,1.0],[1.0,0.0,7.0],[9.0,5.0,5.0],[7.0,3.0,6.0],[2.0,3.0,4.0],[8.0,2.0,7.0],[7.0,6.0,4.0],[9.0,9.0,9.0],[1.0,3.0,2.0]],["fox","fox","fox","fox","cat","owl","owl","cat","fox","dog","cat","dog","dog","owl","owl","cat","cat","cat","dog","owl","owl","fox","fox","owl","owl","dog","owl","dog","cat","cat","owl","cat","owl","cat","fox","dog","owl","dog","dog","fox","dog","owl","cat","owl","owl","fox","dog","owl","dog","fox","fox","owl","dog","owl","cat","owl","cat","fox","owl","owl","owl","owl","owl","fox","fox","dog","owl","fox","dog","cat","dog","fox","fox","owl","cat","cat","fox","fox","dog","fox","fox","dog","cat","owl","fox","dog","fox","cat","dog","fox","fox","dog","dog","owl","owl","cat","fox","fox","dog","owl","dog","owl","owl","fox","fox","owl","dog","dog","fox","cat","fox","dog","dog","owl","dog","cat","cat","dog","cat","dog","cat","owl","owl","owl","cat","cat","cat","cat","owl","owl","owl","cat","owl","dog","cat","dog","dog","dog","fox","cat","dog","cat","owl","fox","owl","cat","cat","cat","owl","owl","cat","cat","cat","owl","owl","owl","owl","dog","dog","dog","owl","cat","dog","owl","cat","cat","owl","owl","cat","fox","cat","cat","owl","fox","owl","fox","owl","cat","owl","dog","dog","fox","owl","cat","cat","dog","owl","owl","owl","cat","fox","owl","cat","fox","dog","owl","owl","owl","dog","owl","fox","cat","cat","fox","dog","fox","fox","owl","fox","dog","dog","fox","owl","dog","dog","cat","owl","cat","cat","owl","dog","dog","owl","cat","owl","dog","fox","cat","owl","owl","owl","owl","owl","fox","cat","fox","fox","dog","cat","cat","cat","cat","dog","owl","cat","owl","dog","owl","fox","fox","owl","dog","owl","owl","cat","cat","dog","fox","cat","dog","cat","cat","dog","fox","dog","dog","dog","fox","dog","cat","dog","dog","cat","owl","owl","owl","fox","fox","owl","dog","cat","dog","owl","owl","dog","fox","cat","dog","fox","cat","fox","fox","dog","owl","cat","fox","cat","dog","dog","fox"],[[6.0,6.0,3.0],[9.0,3.0,7.0],[0.0,1.0,2.0],[2.0,5.0,4.0],[0.0,3.0,3.0],[9.0,2.0,2.0],[6.0,6.0,4.0],[2.0,3.0,6.0],[3.0,3.0,4.0],[2.0,3.0,9.0],[0.0,8.0,9.0],[9.0,2.0,3.0],[4.0,3.0,7.0],[2.0,9.0,1.0],[1.0,5.0,3.0],[9.0,9.0,6.0],[3.0,8.0,8.0],[4.0,9.0,9.0],[2.0,3.0,9.0],[9.0,9.0,4.0],[7.0,2.0,2.0],[5.0,1.0,4.0],[9.0,7.0,9.0],[6.0,3.0,9.0],[3.0,8.0,3.0],[8.0,4.0,5.0],[5.0,5.0,5.0],[1.0,6.0,9.0],[3.0,3.0,6.0],[3.0,7.0,8.0],[4.0,2.0,7.0],[1.0,5.0,5.0],[3.0,3.0,1.0],[3.0,3.0,5.0],[5.0,3.0,9.0],[1.0,1.0,5.0],[4.0,6.0,9.0],[2.0,4.0,2.0],[1.0,4.0,4.0],[8.0,3.0,5.0],[6.0,1.0,7.0],[7.0,0.0,6.0],[6.0,3.0,9.0],[0.0,6.0,4.0],[8.0,0.0,2.0],[1.0,8.0,3.0],[0.0,8.0,8.0],[8.0,2.0,8.0],[4.0,4.0,4.0],[6.0,9.0,9.0],[2.0,5.0,6.0],[9.0,4.0,5.0],[7.0,5.0,0.0],[1.0,7.0,5.0],[8.0,4.0,5.0],[9.0,6.0,9.0],[0.0,1.0,8.0],[2.0,4.0,5.0],[5.0,7.0,2.0],[2.0,4.0,6.0]],7],"expected":["fox","dog","dog","cat","fox","cat","dog","fox","cat","fox","owl","owl","dog","dog","dog","fox","owl","dog","fox","cat","owl","owl","fox","owl","owl","fox","owl","owl","fox","owl","fox","dog","owl","fox","dog","dog","dog","dog","dog","cat","dog","owl","owl","dog","cat","cat","owl","cat","cat","dog","dog","fox","fox","dog","fox","fox","owl","fox","dog","fox"]}
+  ],
+  "reference_time_complexity": "O(q * n * (d + log n))",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "For every query build (distance, index) pairs, sort them (or use a partial selection) and keep the first k. Count labels and sum distances per label among those neighbours, then pick the label maximising count, then minimising the distance sum, then minimising the label string.",
+  "common_mistakes": [
+    "Breaking distance ties arbitrarily instead of by training index.",
+    "Taking the square root and introducing floating-point ties that differ.",
+    "Resolving vote ties by first-seen label instead of the stated rules.",
+    "Crashing when k is larger than the training set."
+  ],
+  "hints": [
+    "Sort (distance, index) tuples; Python and Java compare them lexicographically for you."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "ml_knn_predict"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Machine Learning",
+    "Classification",
+    "Supervised Learning"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

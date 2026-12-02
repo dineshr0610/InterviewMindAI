@@ -1,0 +1,667 @@
+{
+  "id": "py_async_timeout_fallback",
+  "title": "Async Lookups With Per-Call Timeouts and Fallbacks",
+  "kind": "function",
+  "statement": "A pricing page calls several slow downstream services. Write\n`async def lookup_all(client, keys, timeout, default)` that:\n\n- calls `await client.lookup(key)` for every key **concurrently** (all calls start before any of them finishes);\n- gives each call at most `timeout` seconds (`asyncio.wait_for` or `asyncio.timeout`). A call that times out yields\n  `default`, and must be **cancelled** (both helpers do that);\n- a call that raises yields the string `\"error:<ExceptionClassName>\"`;\n- returns a dict `{key: value}` with the keys in input order (duplicate keys are looked up once).\n\nThe checker's fake client answers immediately for normal keys (`\"price:<key>\"`), hangs for 30 seconds on keys starting\nwith `slow` (so they must time out), and raises `KeyError` for keys starting with `missing`. It records how many calls\nwere in flight at the peak, which calls had been cancelled by the time `lookup_all` returned, how many were still\nrunning then (must be 0), and the result. The checker always uses `timeout = 0.5`; the\nwhole test must finish well within the time limit, so timeouts must run in parallel, not one after another.\n",
+  "description": null,
+  "input_format": "keys: list of strings; default: any JSON value used for timed-out calls",
+  "output_format": "object {\"result\": list of [key, value] pairs in dict order, \"peak\": int, \"cancelled\": sorted keys cancelled before lookup_all returned, \"still_running\": calls still running at that moment}",
+  "constraints": "0 <= len(keys) <= 50",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 25,
+  "time_limit_ms": 4000,
+  "memory_limit_mb": 256,
+  "primary_topic": "concurrency",
+  "topics": [
+    "concurrency",
+    "python"
+  ],
+  "signature": {
+    "function": "run_lookup",
+    "params": [
+      {
+        "name": "keys",
+        "type": "string[]"
+      },
+      {
+        "name": "default",
+        "type": "json"
+      }
+    ],
+    "returns": "json"
+  },
+  "languages": [
+    "python"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "eur",
+          "slow-fx",
+          "missing-gbp",
+          "usd"
+        ],
+        null
+      ],
+      "expected": {
+        "result": [
+          [
+            "eur",
+            "price:eur"
+          ],
+          [
+            "slow-fx",
+            null
+          ],
+          [
+            "missing-gbp",
+            "error:KeyError"
+          ],
+          [
+            "usd",
+            "price:usd"
+          ]
+        ],
+        "peak": 4,
+        "cancelled": [
+          "slow-fx"
+        ],
+        "still_running": 0
+      },
+      "explanation": "All four calls start together (peak 4). The slow call times out after 0.5 s, is cancelled and falls back to the default; the KeyError becomes an error string; results keep the input order."
+    },
+    {
+      "args": [
+        [
+          "a",
+          "a",
+          "b"
+        ],
+        "n/a"
+      ],
+      "expected": {
+        "result": [
+          [
+            "a",
+            "price:a"
+          ],
+          [
+            "b",
+            "price:b"
+          ]
+        ],
+        "peak": 2,
+        "cancelled": [],
+        "still_running": 0
+      },
+      "explanation": "Duplicate keys are looked up once."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [],
+        0
+      ],
+      "expected": {
+        "result": [],
+        "peak": 0,
+        "cancelled": [],
+        "still_running": 0
+      }
+    },
+    {
+      "args": [
+        [
+          "slow-0",
+          "slow-1",
+          "slow-2",
+          "slow-3",
+          "slow-4",
+          "slow-5",
+          "slow-6",
+          "slow-7",
+          "slow-8",
+          "slow-9",
+          "slow-10",
+          "slow-11",
+          "slow-12",
+          "slow-13",
+          "slow-14",
+          "slow-15",
+          "slow-16",
+          "slow-17",
+          "slow-18",
+          "slow-19"
+        ],
+        {
+          "stale": true
+        }
+      ],
+      "expected": {
+        "result": [
+          [
+            "slow-0",
+            {
+              "stale": true
+            }
+          ],
+          [
+            "slow-1",
+            {
+              "stale": true
+            }
+          ],
+          [
+            "slow-2",
+            {
+              "stale": true
+            }
+          ],
+          [
+            "slow-3",
+            {
+              "stale": true
+            }
+          ],
+          [
+            "slow-4",
+            {
+              "stale": true
+            }
+          ],
+          [
+            "slow-5",
+            {
+              "stale": true
+            }
+          ],
+          [
+            "slow-6",
+            {
+              "stale": true
+            }
+          ],
+          [
+            "slow-7",
+            {
+              "stale": true
+            }
+          ],
+          [
+            "slow-8",
+            {
+              "stale": true
+            }
+          ],
+          [
+            "slow-9",
+            {
+              "stale": true
+            }
+          ],
+          [
+            "slow-10",
+            {
+              "stale": true
+            }
+          ],
+          [
+            "slow-11",
+            {
+              "stale": true
+            }
+          ],
+          [
+            "slow-12",
+            {
+              "stale": true
+            }
+          ],
+          [
+            "slow-13",
+            {
+              "stale": true
+            }
+          ],
+          [
+            "slow-14",
+            {
+              "stale": true
+            }
+          ],
+          [
+            "slow-15",
+            {
+              "stale": true
+            }
+          ],
+          [
+            "slow-16",
+            {
+              "stale": true
+            }
+          ],
+          [
+            "slow-17",
+            {
+              "stale": true
+            }
+          ],
+          [
+            "slow-18",
+            {
+              "stale": true
+            }
+          ],
+          [
+            "slow-19",
+            {
+              "stale": true
+            }
+          ]
+        ],
+        "peak": 20,
+        "cancelled": [
+          "slow-0",
+          "slow-1",
+          "slow-10",
+          "slow-11",
+          "slow-12",
+          "slow-13",
+          "slow-14",
+          "slow-15",
+          "slow-16",
+          "slow-17",
+          "slow-18",
+          "slow-19",
+          "slow-2",
+          "slow-3",
+          "slow-4",
+          "slow-5",
+          "slow-6",
+          "slow-7",
+          "slow-8",
+          "slow-9"
+        ],
+        "still_running": 0
+      }
+    },
+    {
+      "args": [
+        [
+          "missing",
+          "slow",
+          "fast"
+        ],
+        -1
+      ],
+      "expected": {
+        "result": [
+          [
+            "missing",
+            "error:KeyError"
+          ],
+          [
+            "slow",
+            -1
+          ],
+          [
+            "fast",
+            "price:fast"
+          ]
+        ],
+        "peak": 3,
+        "cancelled": [
+          "slow"
+        ],
+        "still_running": 0
+      }
+    },
+    {
+      "args": [
+        [
+          "k0",
+          "k1",
+          "k2",
+          "k3",
+          "k4",
+          "k5",
+          "k6",
+          "k7",
+          "k8",
+          "k9",
+          "k10",
+          "k11",
+          "k12",
+          "k13",
+          "k14",
+          "k15",
+          "k16",
+          "k17",
+          "k18",
+          "k19",
+          "k20",
+          "k21",
+          "k22",
+          "k23",
+          "k24",
+          "k25",
+          "k26",
+          "k27",
+          "k28",
+          "k29",
+          "k30",
+          "k31",
+          "k32",
+          "k33",
+          "k34",
+          "k35",
+          "k36",
+          "k37",
+          "k38",
+          "k39",
+          "k40",
+          "k41",
+          "k42",
+          "k43",
+          "k44",
+          "k45",
+          "k46",
+          "k47",
+          "k48",
+          "k49"
+        ],
+        0
+      ],
+      "expected": {
+        "result": [
+          [
+            "k0",
+            "price:k0"
+          ],
+          [
+            "k1",
+            "price:k1"
+          ],
+          [
+            "k2",
+            "price:k2"
+          ],
+          [
+            "k3",
+            "price:k3"
+          ],
+          [
+            "k4",
+            "price:k4"
+          ],
+          [
+            "k5",
+            "price:k5"
+          ],
+          [
+            "k6",
+            "price:k6"
+          ],
+          [
+            "k7",
+            "price:k7"
+          ],
+          [
+            "k8",
+            "price:k8"
+          ],
+          [
+            "k9",
+            "price:k9"
+          ],
+          [
+            "k10",
+            "price:k10"
+          ],
+          [
+            "k11",
+            "price:k11"
+          ],
+          [
+            "k12",
+            "price:k12"
+          ],
+          [
+            "k13",
+            "price:k13"
+          ],
+          [
+            "k14",
+            "price:k14"
+          ],
+          [
+            "k15",
+            "price:k15"
+          ],
+          [
+            "k16",
+            "price:k16"
+          ],
+          [
+            "k17",
+            "price:k17"
+          ],
+          [
+            "k18",
+            "price:k18"
+          ],
+          [
+            "k19",
+            "price:k19"
+          ],
+          [
+            "k20",
+            "price:k20"
+          ],
+          [
+            "k21",
+            "price:k21"
+          ],
+          [
+            "k22",
+            "price:k22"
+          ],
+          [
+            "k23",
+            "price:k23"
+          ],
+          [
+            "k24",
+            "price:k24"
+          ],
+          [
+            "k25",
+            "price:k25"
+          ],
+          [
+            "k26",
+            "price:k26"
+          ],
+          [
+            "k27",
+            "price:k27"
+          ],
+          [
+            "k28",
+            "price:k28"
+          ],
+          [
+            "k29",
+            "price:k29"
+          ],
+          [
+            "k30",
+            "price:k30"
+          ],
+          [
+            "k31",
+            "price:k31"
+          ],
+          [
+            "k32",
+            "price:k32"
+          ],
+          [
+            "k33",
+            "price:k33"
+          ],
+          [
+            "k34",
+            "price:k34"
+          ],
+          [
+            "k35",
+            "price:k35"
+          ],
+          [
+            "k36",
+            "price:k36"
+          ],
+          [
+            "k37",
+            "price:k37"
+          ],
+          [
+            "k38",
+            "price:k38"
+          ],
+          [
+            "k39",
+            "price:k39"
+          ],
+          [
+            "k40",
+            "price:k40"
+          ],
+          [
+            "k41",
+            "price:k41"
+          ],
+          [
+            "k42",
+            "price:k42"
+          ],
+          [
+            "k43",
+            "price:k43"
+          ],
+          [
+            "k44",
+            "price:k44"
+          ],
+          [
+            "k45",
+            "price:k45"
+          ],
+          [
+            "k46",
+            "price:k46"
+          ],
+          [
+            "k47",
+            "price:k47"
+          ],
+          [
+            "k48",
+            "price:k48"
+          ],
+          [
+            "k49",
+            "price:k49"
+          ]
+        ],
+        "peak": 50,
+        "cancelled": [],
+        "still_running": 0
+      }
+    },
+    {
+      "args": [
+        [
+          "slow-1",
+          "x",
+          "slow-1",
+          "missing-1",
+          "y"
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "expected": {
+        "result": [
+          [
+            "slow-1",
+            [
+              1,
+              2
+            ]
+          ],
+          [
+            "x",
+            "price:x"
+          ],
+          [
+            "missing-1",
+            "error:KeyError"
+          ],
+          [
+            "y",
+            "price:y"
+          ]
+        ],
+        "peak": 4,
+        "cancelled": [
+          "slow-1"
+        ],
+        "still_running": 0
+      }
+    }
+  ],
+  "reference_time_complexity": "O(n) tasks; wall time about one timeout",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Deduplicate keys preserving order. Wrap each lookup in a coroutine that awaits asyncio.wait_for(client.lookup(key), timeout) inside try/except: asyncio.TimeoutError -> default, other Exception -> 'error:' + class name. Run the wrappers with asyncio.gather and zip the results back into a dict in key order. wait_for cancels the inner call when the timeout fires.",
+  "common_mistakes": [
+    "Awaiting lookups sequentially, so n slow keys take n timeouts.",
+    "Using asyncio.wait with a global timeout and leaving the slow calls running (not cancelled).",
+    "Catching asyncio.CancelledError/TimeoutError in the wrong place so errors and timeouts are confused.",
+    "Letting one exception propagate out of gather and lose all other results."
+  ],
+  "hints": [
+    "In Python 3.11+, asyncio.TimeoutError is the built-in TimeoutError."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "py_async_timeout_fallback"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Python",
+    "Asyncio",
+    "Concurrency"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "python": "import asyncio\n\n\nasync def lookup_all(client, keys, timeout, default):\n    \"\"\"Return {key: value} for all keys, in input order.\"\"\"\n    pass\n"
+  },
+  "drivers": {
+    "python": "import asyncio as _asyncio_mod\nimport asyncio.tasks as _asyncio_tasks\n\ntry:\n    # Runner consistency shim: make asyncio's task registry match the C Task implementation even if the\n    # sandbox pre-imported asyncio before its C accelerator (otherwise current_task()/wait_for misbehave).\n    import _asyncio as _asyncio_c\n    for _name in (\"_register_task\", \"_register_eager_task\", \"_unregister_task\", \"_unregister_eager_task\",\n                  \"_enter_task\", \"_leave_task\", \"_swap_current_task\", \"_scheduled_tasks\", \"_eager_tasks\",\n                  \"_current_tasks\", \"current_task\"):\n        if hasattr(_asyncio_c, _name):\n            setattr(_asyncio_tasks, _name, getattr(_asyncio_c, _name))\n    _asyncio_mod.current_task = _asyncio_tasks.current_task\nexcept ImportError:\n    pass\n\nimport asyncio as _asyncio\n\n\nclass _Client:\n    def __init__(self):\n        self.active = 0\n        self.peak = 0\n        self.cancelled = []\n\n    async def lookup(self, key):\n        self.active += 1\n        self.peak = max(self.peak, self.active)\n        try:\n            await _asyncio.sleep(0)\n            if key.startswith(\"slow\"):\n                await _asyncio.sleep(30)\n            if key.startswith(\"missing\"):\n                raise KeyError(key)\n            return \"price:\" + key\n        except _asyncio.CancelledError:\n            self.cancelled.append(key)\n            raise\n        finally:\n            self.active -= 1\n\n\ndef run_lookup(keys, default):\n    client = _Client()\n    async def main():\n        result = await lookup_all(client, keys, 0.5, default)\n        return result, sorted(client.cancelled), client.active\n\n    result, cancelled, still_running = _asyncio.run(main())\n    return {\"result\": [[k, v] for k, v in result.items()], \"peak\": client.peak, \"cancelled\": cancelled,\n            \"still_running\": still_running}\n"
+  }
+}

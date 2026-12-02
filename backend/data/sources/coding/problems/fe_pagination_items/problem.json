@@ -1,0 +1,243 @@
+{
+  "id": "fe_pagination_items",
+  "title": "Pagination Bar Items",
+  "kind": "function",
+  "statement": "Build the list of items shown by a pagination bar.\n\n- Pages are numbered `1..total`. Always show page `1`, page `total`, and every page within `siblings` of `current` (that is `current - siblings .. current + siblings`, clipped to the valid range).\n- Between two consecutive shown pages `a < b`: if exactly one page is hidden (`b - a == 2`), show that page too instead of an ellipsis; if two or more pages are hidden, insert a single `\"...\"` item.\n- Each page is rendered as its number in decimal, except the current page, which is rendered in square brackets (e.g. `\"[5]\"`).\n\nReturn the items from left to right.",
+  "description": null,
+  "input_format": "current: int, total: int, siblings: int",
+  "output_format": "list of strings",
+  "constraints": "1 <= total <= 10^9; 1 <= current <= total; 0 <= siblings <= 1000",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 15,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "ui_logic",
+  "topics": [
+    "ui_logic",
+    "react",
+    "arrays"
+  ],
+  "signature": {
+    "function": "pagination_items",
+    "params": [
+      {
+        "name": "current",
+        "type": "int"
+      },
+      {
+        "name": "total",
+        "type": "int"
+      },
+      {
+        "name": "siblings",
+        "type": "int"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        5,
+        10,
+        1
+      ],
+      "expected": [
+        "1",
+        "...",
+        "4",
+        "[5]",
+        "6",
+        "...",
+        "10"
+      ],
+      "explanation": "Shown pages are 1, 4, 5, 6 and 10; the gaps 1..4 and 6..10 hide two or more pages each."
+    },
+    {
+      "args": [
+        3,
+        7,
+        1
+      ],
+      "expected": [
+        "1",
+        "2",
+        "[3]",
+        "4",
+        "...",
+        "7"
+      ],
+      "explanation": "Pages 1-4 and 7 are shown; pages 5 and 6 are hidden, so one ellipsis is inserted."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        1,
+        1,
+        1
+      ],
+      "expected": [
+        "[1]"
+      ]
+    },
+    {
+      "args": [
+        1,
+        10,
+        1
+      ],
+      "expected": [
+        "[1]",
+        "2",
+        "...",
+        "10"
+      ]
+    },
+    {
+      "args": [
+        10,
+        10,
+        2
+      ],
+      "expected": [
+        "1",
+        "...",
+        "8",
+        "9",
+        "[10]"
+      ]
+    },
+    {
+      "args": [
+        4,
+        7,
+        1
+      ],
+      "expected": [
+        "1",
+        "2",
+        "3",
+        "[4]",
+        "5",
+        "6",
+        "7"
+      ]
+    },
+    {
+      "args": [
+        50,
+        100,
+        0
+      ],
+      "expected": [
+        "1",
+        "...",
+        "[50]",
+        "...",
+        "100"
+      ]
+    },
+    {
+      "args": [
+        2,
+        3,
+        5
+      ],
+      "expected": [
+        "1",
+        "[2]",
+        "3"
+      ]
+    },
+    {
+      "args": [
+        3,
+        5,
+        0
+      ],
+      "expected": [
+        "1",
+        "2",
+        "[3]",
+        "4",
+        "5"
+      ]
+    },
+    {
+      "args": [
+        6,
+        12,
+        2
+      ],
+      "expected": [
+        "1",
+        "...",
+        "4",
+        "5",
+        "[6]",
+        "7",
+        "8",
+        "...",
+        "12"
+      ]
+    },
+    {
+      "args": [
+        500000000,
+        1000000000,
+        1
+      ],
+      "expected": [
+        "1",
+        "...",
+        "499999999",
+        "[500000000]",
+        "500000001",
+        "...",
+        "1000000000"
+      ]
+    },
+    {
+      "args": [
+        2,
+        2,
+        0
+      ],
+      "expected": [
+        "1",
+        "[2]"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(siblings)",
+  "reference_space_complexity": "O(siblings)",
+  "optimal_approach": "Collect the page numbers that must be shown (first, last and the sibling range clipped to 1..total), sort them, and walk adjacent pairs: a gap of exactly two means one hidden page that is cheaper to show than an ellipsis, a larger gap becomes `...`. The work depends only on `siblings`, never on `total`.",
+  "common_mistakes": [
+    "Looping from 1 to total, which is far too slow when total is huge.",
+    "Showing an ellipsis for a single hidden page.",
+    "Duplicating page 1 or the last page when the sibling range touches the edges.",
+    "Forgetting the brackets around the current page, or bracketing the wrong item."
+  ],
+  "hints": [
+    "Use a set for the shown pages, then sort it."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "fe_pagination_items"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Frontend Development"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

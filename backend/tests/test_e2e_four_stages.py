@@ -133,7 +133,7 @@ async def test_complete_four_stage_journey(client):
     submitted = data(await client.post(f"/api/interview/{interview_id}/coding/submit",
                                        json={"problem_id": problem["id"], "source_code": solution}))
     result = submitted["result"]
-    assert result["passed"] == result["total"] and result["coding_score"] >= 8
+    assert result["passed"] == result["total"] and result["coding_score"] >= 8, (problem["id"], internal.get("language"), internal.get("kind"), {k: result.get(k) for k in ("status", "error", "tests")})
 
     # ---- Stage 4: final assessment from stored results ------------------------
     final = data(await client.get(f"/api/interview/{interview_id}/assessment"))["final_assessment"]

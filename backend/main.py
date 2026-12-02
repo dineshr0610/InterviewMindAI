@@ -32,7 +32,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 import asyncpg
 from sqlalchemy.exc import DBAPIError, InterfaceError, OperationalError
 
-from app.api.routes import health_router, interview_router
+from app.api.routes import coding_admin_router, coding_router, health_router, interview_router
 from app.core import database as db_module
 from app.core.config import settings
 from app.core.database import close_db, init_db
@@ -73,6 +73,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     if not await _load_dataset_catalog():
         _ensure_catalog_retry()
     _start_local_ai()
+    _probe_code_execution()
 
     yield
 
@@ -80,6 +81,21 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     logger.info("Shutting down %s...", settings.APP_NAME)
     await close_db()
     logger.info("Shutdown complete.")
+
+
+def _probe_code_execution() -> None:
+    """Probe which coding-round languages really execute (sandbox / provider) in the background."""
+    from app.execution import engine as execution_engine
+
+    async def probe() -> None:
+        try:
+            status = await asyncio.to_thread(execution_engine.language_status)
+            logger.info("Code execution languages: %s",
+                        {e["id"]: (e.get("provider"), e["available"]) for e in status})
+        except Exception as exc:  # reported again on /api/coding/languages; startup must not fail
+            logger.error("Code execution probe failed: %s", type(exc).__name__)
+
+    asyncio.get_running_loop().create_task(probe())
 
 
 async def _load_dataset_catalog() -> bool:
@@ -204,6 +220,8 @@ def create_app() -> FastAPI:
     # Register routers
     app.include_router(health_router)
     app.include_router(interview_router)
+    app.include_router(coding_router)
+    app.include_router(coding_admin_router)
 
     @app.get("/", tags=["Root"])
     async def root():

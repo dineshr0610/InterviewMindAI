@@ -1,0 +1,124 @@
+{
+  "id": "he_humaneval_39_prime_fib",
+  "title": "N-th Prime Fibonacci Number",
+  "kind": "function",
+  "supersedes": [
+    "he_humaneval_39_prime_fib"
+  ],
+  "statement": "Return the `n`-th number (1-indexed) that is both a Fibonacci number and a prime. The Fibonacci sequence starts 0, 1, 1, 2, 3, 5, 8, ... and each value is counted once in increasing order.",
+  "input_format": "n: positive integer",
+  "output_format": "integer: the n-th prime Fibonacci number",
+  "constraints": "1 <= n <= 10 (the answer fits in a signed 32-bit integer)",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 15,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "math",
+  "topics": [
+    "math",
+    "dynamic_programming"
+  ],
+  "signature": {
+    "function": "prime_fib",
+    "params": [
+      {
+        "name": "n",
+        "type": "int"
+      }
+    ],
+    "returns": "int"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        1
+      ],
+      "expected": 2,
+      "explanation": "The Fibonacci numbers 0 and 1 are not prime; 2 is the first prime one."
+    },
+    {
+      "args": [
+        2
+      ],
+      "expected": 3,
+      "explanation": "After 2 the next Fibonacci number is 3, which is prime."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        3
+      ],
+      "expected": 5
+    },
+    {
+      "args": [
+        4
+      ],
+      "expected": 13
+    },
+    {
+      "args": [
+        5
+      ],
+      "expected": 89
+    },
+    {
+      "args": [
+        6
+      ],
+      "expected": 233
+    },
+    {
+      "args": [
+        7
+      ],
+      "expected": 1597
+    },
+    {
+      "args": [
+        8
+      ],
+      "expected": 28657
+    },
+    {
+      "args": [
+        9
+      ],
+      "expected": 514229
+    },
+    {
+      "args": [
+        10
+      ],
+      "expected": 433494437
+    }
+  ],
+  "reference_time_complexity": "O(F * sqrt(F)) where F is the answer (about 40 Fibonacci terms, each tested by trial division)",
+  "reference_space_complexity": "O(1)",
+  "optimal_approach": "Generate Fibonacci numbers iteratively with two variables and test each new value for primality by trial division up to its square root, counting primes until the n-th one is reached. Use 64-bit arithmetic while generating so the intermediate terms cannot overflow.",
+  "common_mistakes": [
+    "Treating 0 or 1 as prime",
+    "Counting the duplicate Fibonacci value 1 twice or starting the count at index 0",
+    "Trial-dividing up to n instead of sqrt(n), which is far too slow for 433494437",
+    "Computing Fibonacci numbers recursively without memoisation"
+  ],
+  "source": {
+    "id": "openai_humaneval",
+    "url": "https://huggingface.co/datasets/openai/openai_humaneval",
+    "attribution": "Adapted from OpenAI HumanEval (MIT License, https://github.com/openai/human-eval).",
+    "original_id": "he_humaneval_39_prime_fib",
+    "license_url": "https://github.com/openai/human-eval/blob/master/LICENSE"
+  },
+  "version": "2.1.0",
+  "skills": [
+    "Algorithms"
+  ],
+  "exercise_type": "dsa",
+  "content_type": "external",
+  "collected_on": "2026-12-01"
+}

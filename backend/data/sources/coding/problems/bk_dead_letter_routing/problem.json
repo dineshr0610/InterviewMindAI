@@ -1,0 +1,141 @@
+{
+  "id": "bk_dead_letter_routing",
+  "title": "Retry Queue With Dead-Letter Routing",
+  "kind": "function",
+  "statement": "A worker consumes a queue and moves messages it cannot process to a **dead-letter queue (DLQ)** so that one poison message cannot block the others. Simulate it.\n\nEach message is `[id, enqueued_at, ttl, outcomes]` where `outcomes` is a comma-separated list of handler results for the 1st, 2nd, ... delivery (the last one repeats if there are more deliveries): `ok`, `retry` (transient error) or `fatal` (the message can never be processed). Messages start in the queue in the given order.\n\nThe worker takes the message at the front of the queue at time `t` (starting at `t = 0`; every dequeue takes one time unit, so the k-th dequeue happens at `t = k - 1`) and:\n1. if `t >= enqueued_at + ttl` (and `ttl > 0`), the message expired: DLQ with reason `expired` (no delivery is made);\n2. otherwise deliver it (delivery number = previous deliveries + 1) and apply the handler result:\n   - `ok`: done;\n   - `fatal`: DLQ with reason `fatal`;\n   - `retry`: if it has now been delivered `max_deliveries` times, DLQ with reason `max_deliveries`; otherwise put it at the **back** of the queue.\n\nReturn one line per dequeue: `\"t=<t> <id> <ok|retry|dlq:<reason>>\"`, then `\"dlq=<ids in DLQ order joined by ,>\"` (or `\"dlq=-\"`).",
+  "description": null,
+  "input_format": "max_deliveries: int; messages: list of [id, enqueued_at, ttl, outcomes]",
+  "output_format": "list of processing lines followed by the DLQ summary",
+  "constraints": "1 <= max_deliveries <= 20; 0 <= len(messages) <= 2000; 0 <= enqueued_at, ttl <= 10^9 (ttl 0 = never expires); ids are unique ASCII strings without spaces or commas",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 20,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "queues",
+  "topics": ["queues", "backend_logic"],
+  "signature": {
+    "function": "process_queue",
+    "params": [
+      {
+        "name": "max_deliveries",
+        "type": "int"
+      },
+      {
+        "name": "messages",
+        "type": "string[][]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        3,
+        [["a", "0", "0", "retry,ok"], ["b", "0", "0", "fatal"], ["c", "0", "0", "retry"]]
+      ],
+      "expected": ["t=0 a retry", "t=1 b dlq:fatal", "t=2 c retry", "t=3 a ok", "t=4 c retry", "t=5 c dlq:max_deliveries", "dlq=b,c"],
+      "explanation": "a fails once and succeeds on its 2nd delivery; b is poison and goes straight to the DLQ; c keeps failing and is dead-lettered after its 3rd delivery."
+    },
+    {
+      "args": [
+        5,
+        [["x", "0", "2", "retry"], ["y", "0", "1", "ok"], ["z", "5", "1", "ok"]]
+      ],
+      "expected": ["t=0 x retry", "t=1 y dlq:expired", "t=2 z ok", "t=3 x dlq:expired", "dlq=y,x"],
+      "explanation": "y has expired by the time it is dequeued at t=1 (0 + 1). x is retried and expires at t=3 >= 0 + 2. z was enqueued at 5 with ttl 1 and is still valid at t=2."
+    }
+  ],
+  "tests": [
+    {
+      "args": [1, []],
+      "expected": ["dlq=-"]
+    },
+    {
+      "args": [
+        1,
+        [["a", "0", "0", "retry"], ["b", "0", "0", "ok"]]
+      ],
+      "expected": ["t=0 a dlq:max_deliveries", "t=1 b ok", "dlq=a"]
+    },
+    {
+      "args": [
+        2,
+        [["a", "0", "0", "retry,retry,ok"], ["b", "0", "0", "retry,fatal"], ["c", "0", "0", "ok,fatal"]]
+      ],
+      "expected": ["t=0 a retry", "t=1 b retry", "t=2 c ok", "t=3 a dlq:max_deliveries", "t=4 b dlq:fatal", "dlq=a,b"]
+    },
+    {
+      "args": [
+        4,
+        [["p", "0", "0", "retry"], ["q", "0", "6", "retry,retry,ok"], ["r", "0", "3", "retry"]]
+      ],
+      "expected": ["t=0 p retry", "t=1 q retry", "t=2 r retry", "t=3 p retry", "t=4 q retry", "t=5 r dlq:expired", "t=6 p retry", "t=7 q dlq:expired", "t=8 p dlq:max_deliveries", "dlq=r,q,p"]
+    },
+    {
+      "args": [
+        20,
+        [
+          ["m0", "0", "0", "fatal"],
+          ["m1", "1", "8", "retry,ok"],
+          ["m2", "2", "9", "retry,retry,ok"],
+          ["m3", "3", "10", "retry,retry,retry,ok"],
+          ["m4", "4", "0", "retry,retry,retry,retry,ok"],
+          ["m5", "5", "7", "retry,retry,retry,retry,retry,fatal"],
+          ["m6", "6", "8", "ok"],
+          ["m7", "7", "9", "retry,ok"],
+          ["m8", "8", "0", "retry,retry,ok"],
+          ["m9", "9", "11", "retry,retry,retry,ok"],
+          ["m10", "10", "7", "retry,retry,retry,retry,fatal"],
+          ["m11", "11", "8", "retry,retry,retry,retry,retry,ok"],
+          ["m12", "12", "0", "ok"],
+          ["m13", "13", "10", "retry,ok"],
+          ["m14", "14", "11", "retry,retry,ok"],
+          ["m15", "15", "7", "retry,retry,retry,fatal"],
+          ["m16", "16", "0", "retry,retry,retry,retry,ok"],
+          ["m17", "17", "9", "retry,retry,retry,retry,retry,ok"],
+          ["m18", "18", "10", "ok"],
+          ["m19", "19", "11", "retry,ok"],
+          ["m20", "20", "0", "retry,retry,fatal"],
+          ["m21", "21", "8", "retry,retry,retry,ok"],
+          ["m22", "22", "9", "retry,retry,retry,retry,ok"],
+          ["m23", "23", "10", "retry,retry,retry,retry,retry,ok"],
+          ["m24", "24", "0", "ok"],
+          ["m25", "25", "7", "retry,fatal"],
+          ["m26", "26", "8", "retry,retry,ok"],
+          ["m27", "27", "9", "retry,retry,retry,ok"],
+          ["m28", "28", "0", "retry,retry,retry,retry,ok"],
+          ["m29", "29", "11", "retry,retry,retry,retry,retry,ok"]
+        ]
+      ],
+      "expected": ["t=0 m0 dlq:fatal", "t=1 m1 retry", "t=2 m2 retry", "t=3 m3 retry", "t=4 m4 retry", "t=5 m5 retry", "t=6 m6 ok", "t=7 m7 retry", "t=8 m8 retry", "t=9 m9 retry", "t=10 m10 retry", "t=11 m11 retry", "t=12 m12 ok", "t=13 m13 retry", "t=14 m14 retry", "t=15 m15 retry", "t=16 m16 retry", "t=17 m17 retry", "t=18 m18 ok", "t=19 m19 retry", "t=20 m20 retry", "t=21 m21 retry", "t=22 m22 retry", "t=23 m23 retry", "t=24 m24 ok", "t=25 m25 retry", "t=26 m26 retry", "t=27 m27 retry", "t=28 m28 retry", "t=29 m29 retry", "t=30 m1 dlq:expired", "t=31 m2 dlq:expired", "t=32 m3 dlq:expired", "t=33 m4 retry", "t=34 m5 dlq:expired", "t=35 m7 dlq:expired", "t=36 m8 retry", "t=37 m9 dlq:expired", "t=38 m10 dlq:expired", "t=39 m11 dlq:expired", "t=40 m13 dlq:expired", "t=41 m14 dlq:expired", "t=42 m15 dlq:expired", "t=43 m16 retry", "t=44 m17 dlq:expired", "t=45 m19 dlq:expired", "t=46 m20 retry", "t=47 m21 dlq:expired", "t=48 m22 dlq:expired", "t=49 m23 dlq:expired", "t=50 m25 dlq:expired", "t=51 m26 dlq:expired", "t=52 m27 dlq:expired", "t=53 m28 retry", "t=54 m29 dlq:expired", "t=55 m4 retry", "t=56 m8 ok", "t=57 m16 retry", "t=58 m20 dlq:fatal", "t=59 m28 retry", "t=60 m4 retry", "t=61 m16 retry", "t=62 m28 retry", "t=63 m4 ok", "t=64 m16 ok", "t=65 m28 ok", "dlq=m0,m1,m2,m3,m5,m7,m9,m10,m11,m13,m14,m15,m17,m19,m21,m22,m23,m25,m26,m27,m29,m20"]
+    },
+    {
+      "args": [
+        3,
+        [["only", "1000000000", "1000000000", "retry,retry,retry,ok"]]
+      ],
+      "expected": ["t=0 only retry", "t=1 only retry", "t=2 only dlq:max_deliveries", "dlq=only"]
+    }
+  ],
+  "reference_time_complexity": "O(n * max_deliveries)",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Use a FIFO queue of (message, deliveries so far). Pop, check expiry, otherwise pick the outcome for this delivery number and either finish, dead-letter, or push back. Every pop advances the clock by one.",
+  "common_mistakes": ["Retrying fatal errors.", "Off-by-one on max_deliveries (a message may be delivered exactly max_deliveries times).", "Re-queueing a retry at the front, which blocks the queue behind a poison message.", "Counting an expired dequeue as a delivery.", "Treating ttl = 0 as already expired."],
+  "hints": [],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "bk_dead_letter_routing"
+  },
+  "version": "1.0.0",
+  "skills": ["Message Queues"],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

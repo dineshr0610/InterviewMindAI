@@ -1,0 +1,77 @@
+{
+  "collection": "events",
+  "aggregate": [
+    {
+      "$group": {
+        "_id": {
+          "user": "$user",
+          "session": "$session"
+        },
+        "start": {
+          "$min": "$ts"
+        },
+        "end": {
+          "$max": "$ts"
+        },
+        "events": {
+          "$sum": 1
+        }
+      }
+    },
+    {
+      "$addFields": {
+        "duration": {
+          "$subtract": [
+            "$end",
+            "$start"
+          ]
+        }
+      }
+    },
+    {
+      "$group": {
+        "_id": "$_id.user",
+        "sessions": {
+          "$sum": 1
+        },
+        "events": {
+          "$sum": "$events"
+        },
+        "avg_duration": {
+          "$avg": "$duration"
+        },
+        "longest": {
+          "$max": "$duration"
+        }
+      }
+    },
+    {
+      "$match": {
+        "sessions": {
+          "$gte": 2
+        }
+      }
+    },
+    {
+      "$project": {
+        "_id": 0,
+        "user": "$_id",
+        "sessions": 1,
+        "events": 1,
+        "avg_duration": {
+          "$round": [
+            "$avg_duration",
+            1
+          ]
+        },
+        "longest": 1
+      }
+    },
+    {
+      "$sort": {
+        "avg_duration": -1,
+        "user": 1
+      }
+    }
+  ]
+}

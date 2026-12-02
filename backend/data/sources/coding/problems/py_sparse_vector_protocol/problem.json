@@ -1,0 +1,215 @@
+{
+  "id": "py_sparse_vector_protocol",
+  "title": "Sparse Vector Implementing the Sequence Protocol",
+  "kind": "function",
+  "statement": "Feature vectors in a recommendation service are mostly zeros. Implement `SparseVector(dim, entries=None)` that stores only\nnon-zero values (`entries` is an optional dict `{index: value}` of ints/floats) and behaves like a fixed-length sequence:\n\n- `len(v)` is `dim` (`dim < 0` raises `ValueError`; an entry index outside `[0, dim)` raises `IndexError`; zero values in\n  `entries` are not stored).\n- `v[i]` returns the value (0 when not stored) and supports negative indices like a list; out of range raises `IndexError`.\n  Non-integer indices raise `TypeError`.\n- `v[i] = x` stores `x`, or removes the entry when `x == 0` (same index rules).\n- `iter(v)` yields all `dim` values in order (lazily — do not build a dense list); `x in v` works through iteration.\n- `v.nnz` (read-only property) is the number of stored entries.\n- `v == w` is true when both are `SparseVector`s with the same `dim` and the same values; comparing with anything else is\n  `False`. Vectors are mutable, so they must be **unhashable** (`hash(v)` raises `TypeError`).\n- `v + w` (same `dim`, else `ValueError`) returns a new vector; `v * k` and `k * v` scale by a number; `v @ w` is the dot\n  product (same `dim`, else `ValueError`), computed by iterating over the **smaller** set of stored entries.\n- `bool(v)` is true when any value is non-zero.\n- `repr(v)` is `SparseVector(<dim>, {i: value, ...})` with indices ascending, e.g. `SparseVector(5, {1: 2, 4: -1})`.\n\nThe hidden checker runs small Python snippets (statements separated by `;`, the last one an expression) and records the\n`repr` of the last expression or `raise <ExceptionName>`.\n",
+  "description": null,
+  "input_format": "snippets: list of Python snippets; each runs in a fresh namespace containing SparseVector, list, len, hash, bool, sum, iter, next, range",
+  "output_format": "list of strings, one per snippet",
+  "constraints": "dim <= 10^8; at most 10^4 stored entries per vector; 1 <= len(snippets) <= 40",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "python",
+  "topics": [
+    "python",
+    "oop",
+    "hashing"
+  ],
+  "signature": {
+    "function": "evaluate",
+    "params": [
+      {
+        "name": "snippets",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "python"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "v = SparseVector(5, {1: 2, 4: -1, 2: 0}); v",
+          "v = SparseVector(5, {1: 2, 4: -1}); list(v)",
+          "v = SparseVector(5, {1: 2}); v[-4]",
+          "v = SparseVector(5); v[5]",
+          "v = SparseVector(3, {0: 1}); hash(v)"
+        ]
+      ],
+      "expected": [
+        "SparseVector(5, {1: 2, 4: -1})",
+        "[0, 2, 0, 0, -1]",
+        "2",
+        "raise IndexError",
+        "raise TypeError"
+      ],
+      "explanation": "The zero at index 2 is not stored. Iteration yields all five values. Index -4 is index 1. Index 5 is out of range. Vectors are mutable and unhashable."
+    },
+    {
+      "args": [
+        [
+          "a = SparseVector(4, {0: 1, 3: 2}); b = SparseVector(4, {3: 5, 1: 7}); a @ b",
+          "a = SparseVector(4, {0: 1, 3: 2}); b = SparseVector(4, {3: -2}); a + b",
+          "a = SparseVector(4, {0: 1}); b = SparseVector(3); a + b"
+        ]
+      ],
+      "expected": [
+        "10",
+        "SparseVector(4, {0: 1})",
+        "raise ValueError"
+      ],
+      "explanation": "Only index 3 is stored in both, so the dot product is 2*5 = 10. Adding cancels index 3, which disappears from the result. Dimensions 4 and 3 differ."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          "SparseVector(-1)",
+          "SparseVector(3, {3: 1})",
+          "SparseVector(0)",
+          "len(SparseVector(1000000))",
+          "v = SparseVector(1000000, {999999: 3}); v[-1]",
+          "v = SparseVector(2); v['0']"
+        ]
+      ],
+      "expected": [
+        "raise ValueError",
+        "raise IndexError",
+        "SparseVector(0, {})",
+        "1000000",
+        "3",
+        "raise TypeError"
+      ]
+    },
+    {
+      "args": [
+        [
+          "v = SparseVector(4); v[2] = 9; v[2] = 0; v[1] = 4; v",
+          "v = SparseVector(4, {1: 1, 2: 2}); v[1] = 0; v.nnz",
+          "v = SparseVector(3); v[-4] = 1; v",
+          "v = SparseVector(3, {0: 1}); v.nnz = 5; v"
+        ]
+      ],
+      "expected": [
+        "SparseVector(4, {1: 4})",
+        "1",
+        "raise IndexError",
+        "raise AttributeError"
+      ]
+    },
+    {
+      "args": [
+        [
+          "SparseVector(3, {1: 2}) == SparseVector(3, {1: 2, 2: 0})",
+          "SparseVector(3) == SparseVector(4)",
+          "SparseVector(3, {1: 2}) == [0, 2, 0]",
+          "SparseVector(3, {1: 2}) != SparseVector(3, {1: 3})",
+          "bool(SparseVector(5))",
+          "bool(SparseVector(5, {4: 0.5}))"
+        ]
+      ],
+      "expected": [
+        "True",
+        "False",
+        "False",
+        "True",
+        "False",
+        "True"
+      ]
+    },
+    {
+      "args": [
+        [
+          "v = SparseVector(4, {1: 3, 2: -1}); v * 2",
+          "v = SparseVector(4, {1: 3}); 0 * v",
+          "v = SparseVector(4, {1: 3}); 0.5 * v",
+          "v = SparseVector(4, {1: 3}); v * v",
+          "v = SparseVector(4, {1: 3}); v @ SparseVector(5)"
+        ]
+      ],
+      "expected": [
+        "SparseVector(4, {1: 6, 2: -2})",
+        "SparseVector(4, {})",
+        "SparseVector(4, {1: 1.5})",
+        "raise TypeError",
+        "raise ValueError"
+      ]
+    },
+    {
+      "args": [
+        [
+          "v = SparseVector(6, {0: 1, 5: 1}); 0 in v",
+          "v = SparseVector(3, {0: 1, 1: 1, 2: 1}); 0 in v",
+          "v = SparseVector(3, {2: 8}); 8 in v",
+          "v = SparseVector(10 ** 8, {3: 1}); it = iter(v); next(it)",
+          "v = SparseVector(4, {3: 2.5, 0: -1}); sum(v)"
+        ]
+      ],
+      "expected": [
+        "True",
+        "False",
+        "True",
+        "0",
+        "1.5"
+      ]
+    },
+    {
+      "args": [
+        [
+          "a = SparseVector(1000000, {i: 1 for i in range(0, 2000, 2)}); b = SparseVector(1000000, {7: 3, 8: 4}); a @ b",
+          "a = SparseVector(3); b = SparseVector(3); a @ b",
+          "a = SparseVector(3, {0: 1}); a + 1"
+        ]
+      ],
+      "expected": [
+        "4",
+        "0",
+        "raise TypeError"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(1) get/set, O(min(nnz_a, nnz_b)) dot, O(nnz) add",
+  "reference_space_complexity": "O(nnz)",
+  "optimal_approach": "Keep a dict index -> value. Normalise indices in one helper (type check, add dim for negatives, range check) used by __getitem__ and __setitem__. __iter__ is a generator over range(dim) using dict.get. __eq__ returns NotImplemented for other types and compares dim plus the dicts; setting __hash__ = None makes instances unhashable. __matmul__ loops over the smaller dict and looks up the other.",
+  "common_mistakes": [
+    "Storing zeros (written via __setitem__ or present in entries), which breaks nnz and equality.",
+    "Defining __eq__ and also __hash__ for a mutable object.",
+    "Forgetting negative index normalisation or the range check, so v[dim] returns 0.",
+    "Building a dense list in __iter__ or __matmul__ (O(dim) memory/time).",
+    "Returning False instead of NotImplemented from __eq__ for foreign types is acceptable, but raising is not."
+  ],
+  "hints": [
+    "Setting `__hash__ = None` in the class body makes instances unhashable."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "py_sparse_vector_protocol"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Python",
+    "Object Oriented Programming",
+    "Data Structures"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "python": "class SparseVector:\n    def __init__(self, dim, entries=None):\n        pass\n\n    def __len__(self):\n        pass\n\n    def __getitem__(self, index):\n        pass\n\n    def __setitem__(self, index, value):\n        pass\n\n    def __iter__(self):\n        pass\n"
+  },
+  "drivers": {
+    "python": "def evaluate(snippets):\n    out = []\n    for snippet in snippets:\n        env = {\"SparseVector\": SparseVector, \"list\": list, \"len\": len, \"hash\": hash, \"bool\": bool, \"sum\": sum,\n               \"iter\": iter, \"next\": next, \"range\": range}\n        *stmts, last = [s.strip() for s in snippet.split(\";\")]\n        try:\n            for s in stmts:\n                exec(s, {\"__builtins__\": {}}, env)\n            out.append(repr(eval(last, {\"__builtins__\": {}}, env)))\n        except Exception as exc:\n            kind = next((k for k in (IndexError, TypeError, ValueError, AttributeError) if isinstance(exc, k)), type(exc))\n            out.append(\"raise \" + kind.__name__)\n    return out\n"
+  }
+}

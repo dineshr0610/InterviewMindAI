@@ -1,0 +1,97 @@
+{
+  "id": "mbpp_17_square_perimeter",
+  "title": "Perimeter of a Square",
+  "kind": "function",
+  "supersedes": [
+    "mbpp_17_square_perimeter"
+  ],
+  "statement": "Given the side length `a` of a square, return its perimeter.",
+  "input_format": "a: positive integer side length",
+  "output_format": "integer: the perimeter",
+  "constraints": "1 <= a <= 5 * 10^8",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 5,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "math",
+  "topics": [
+    "math"
+  ],
+  "signature": {
+    "function": "square_perimeter",
+    "params": [
+      {
+        "name": "a",
+        "type": "int"
+      }
+    ],
+    "returns": "long"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        10
+      ],
+      "expected": 40,
+      "explanation": "A square has four sides of length 10, so the perimeter is 4 * 10 = 40."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        5
+      ],
+      "expected": 20
+    },
+    {
+      "args": [
+        4
+      ],
+      "expected": 16
+    },
+    {
+      "args": [
+        1
+      ],
+      "expected": 4
+    },
+    {
+      "args": [
+        123
+      ],
+      "expected": 492
+    },
+    {
+      "args": [
+        500000000
+      ],
+      "expected": 2000000000
+    }
+  ],
+  "reference_time_complexity": "O(1)",
+  "reference_space_complexity": "O(1)",
+  "optimal_approach": "A square has four equal sides, so the perimeter is 4 * a. Use a 64-bit result type if 4 * a could exceed the 32-bit range.",
+  "common_mistakes": [
+    "Returning the area a * a instead of the perimeter",
+    "Returning 2 * a (half the perimeter)",
+    "Overflowing a 32-bit integer for large side lengths"
+  ],
+  "source": {
+    "id": "google_mbpp",
+    "url": "https://huggingface.co/datasets/google-research-datasets/mbpp",
+    "attribution": "Adapted from Google Research MBPP Sanitized (CC-BY-4.0, https://huggingface.co/datasets/google-research-datasets/mbpp).",
+    "original_id": "mbpp_17_square_perimeter",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  "version": "2.1.0",
+  "skills": [
+    "Algorithms"
+  ],
+  "exercise_type": "dsa",
+  "content_type": "external",
+  "collected_on": "2026-12-01"
+}

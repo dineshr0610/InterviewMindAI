@@ -1,0 +1,295 @@
+{
+  "id": "be_token_bucket",
+  "title": "Token Bucket Rate Limiter",
+  "kind": "function",
+  "statement": "Simulate a token-bucket rate limiter.\n\nThe bucket holds at most `capacity` tokens and is full when the first request arrives. Tokens are added continuously at `refill_per_sec` tokens per second (so `refill_per_sec / 1000` per millisecond, fractions included) and never exceed `capacity`.\n\nRequests arrive at non-decreasing times `timestamps[i]` (milliseconds) and request `costs[i]` tokens. A request is allowed if the bucket holds at least `costs[i]` tokens at that moment; the tokens are then removed. A rejected request removes nothing. Return one boolean per request.",
+  "description": null,
+  "input_format": "capacity: int; refill_per_sec: int; timestamps: list of int (ms); costs: list of int (same length)",
+  "output_format": "list of booleans",
+  "constraints": "1 <= capacity <= 10^6; 0 <= refill_per_sec <= 10^6; 0 <= len(timestamps) <= 10^5; 0 <= timestamps[i] <= 10^9; 0 <= costs[i] <= 10^6",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 25,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "rate_limiting",
+  "topics": [
+    "rate_limiting",
+    "backend_logic",
+    "simulation"
+  ],
+  "signature": {
+    "function": "token_bucket",
+    "params": [
+      {
+        "name": "capacity",
+        "type": "int"
+      },
+      {
+        "name": "refill_per_sec",
+        "type": "int"
+      },
+      {
+        "name": "timestamps",
+        "type": "int[]"
+      },
+      {
+        "name": "costs",
+        "type": "int[]"
+      }
+    ],
+    "returns": "bool[]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        3,
+        1,
+        [
+          0,
+          0,
+          0,
+          0,
+          1000,
+          1500,
+          2000
+        ],
+        [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        false,
+        true,
+        false,
+        true
+      ],
+      "explanation": "Three requests drain the full bucket; the fourth is rejected. One token is back at 1000 ms; at 1500 ms only half a token has accrued, so it is rejected; at 2000 ms one full token is available."
+    },
+    {
+      "args": [
+        10,
+        5,
+        [
+          0,
+          100,
+          300
+        ],
+        [
+          8,
+          3,
+          3
+        ]
+      ],
+      "expected": [
+        true,
+        false,
+        true
+      ],
+      "explanation": "After the first request 2 tokens remain. 100 ms later 2.5 are available (not enough for 3). At 300 ms there are 3.5, so the request is allowed."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        5,
+        1,
+        [],
+        []
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        1,
+        0,
+        [
+          0,
+          1000,
+          5000000
+        ],
+        [
+          1,
+          1,
+          1
+        ]
+      ],
+      "expected": [
+        true,
+        false,
+        false
+      ]
+    },
+    {
+      "args": [
+        4,
+        2,
+        [
+          10,
+          10,
+          10
+        ],
+        [
+          0,
+          5,
+          4
+        ]
+      ],
+      "expected": [
+        true,
+        false,
+        true
+      ]
+    },
+    {
+      "args": [
+        2,
+        1000,
+        [
+          0,
+          0,
+          0,
+          1,
+          1,
+          2,
+          3
+        ],
+        [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      ],
+      "expected": [
+        true,
+        true,
+        false,
+        true,
+        false,
+        true,
+        true
+      ]
+    },
+    {
+      "args": [
+        1000000,
+        1000000,
+        [
+          0,
+          999999999,
+          1000000000
+        ],
+        [
+          1000000,
+          1000000,
+          1
+        ]
+      ],
+      "expected": [
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "args": [
+        7,
+        3,
+        [
+          0,
+          333,
+          334,
+          667,
+          1000,
+          1000,
+          4000
+        ],
+        [
+          7,
+          1,
+          1,
+          1,
+          1,
+          1,
+          7
+        ]
+      ],
+      "expected": [
+        true,
+        false,
+        true,
+        true,
+        true,
+        false,
+        true
+      ]
+    },
+    {
+      "args": [
+        3,
+        1,
+        [
+          5000,
+          5000,
+          5000,
+          7000
+        ],
+        [
+          2,
+          2,
+          1,
+          2
+        ]
+      ],
+      "expected": [
+        true,
+        false,
+        true,
+        true
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(n)",
+  "reference_space_complexity": "O(1) extra",
+  "optimal_approach": "Keep the token level and the time of the last update. On each request, add the elapsed time times the rate, clamp to capacity, then allow and subtract if the level covers the cost. Storing the level in thousandths of a token keeps every value an exact integer, avoiding floating-point drift; use 64-bit arithmetic because elapsed time times rate can exceed 32 bits.",
+  "common_mistakes": [
+    "Refilling in whole tokens per whole second and losing fractional progress.",
+    "Using floating point and getting borderline comparisons wrong.",
+    "Forgetting to cap the level at capacity after a long idle period.",
+    "Subtracting tokens for rejected requests.",
+    "Overflowing 32-bit integers when multiplying elapsed ms by the rate."
+  ],
+  "hints": [
+    "Measure tokens in milli-tokens: the refill per millisecond is then exactly `refill_per_sec`."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "be_token_bucket"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "API Design"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

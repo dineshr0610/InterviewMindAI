@@ -1,0 +1,507 @@
+{
+  "id": "mongo_top_three_tags",
+  "title": "Three Most Used Tags",
+  "statement": "Write the answer in MongoDB query syntax (find or aggregation pipeline): submit one JSON document.\n\nEach document in `posts` has `_id`, `tags` (an array of distinct strings) and `likes` (an integer).\n\nFor every tag compute `posts`, the number of posts that carry it, and `likes`, the total likes of those posts (a post without a `likes` field contributes 0). Return the **three** tags with the most posts as documents with exactly `tag`, `posts`, `likes` (no `_id`), ordered by `posts` descending, then `likes` descending, then `tag` ascending. If fewer than three tags exist, return all of them.\n\nPosts without a `tags` field or with an empty `tags` array contribute nothing.",
+  "input_format": "Collection `posts`: documents `{_id: int, tags?: string[], likes?: int}`.",
+  "output_format": "Array of at most 3 `{tag, posts, likes}` documents in the order described.",
+  "constraints": "0 <= number of posts <= 10000; at most 10 distinct tags per post; 0 <= likes <= 10^6.",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 18,
+  "primary_topic": "data_manipulation",
+  "topics": [
+    "data_manipulation",
+    "backend_logic",
+    "sorting"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "reference_time_complexity": "O(n * t + g log g)",
+  "reference_space_complexity": "O(g)",
+  "optimal_approach": "`$unwind` the `tags` array so each (post, tag) pair becomes its own document (posts without tags disappear), `$group` by `$tags` counting `{$sum: 1}` and summing `$likes` (missing values are ignored by `$sum`), `$sort` by `{posts: -1, likes: -1, _id: 1}`, `$limit: 3`, then `$project` the group key into `tag`.",
+  "common_mistakes": [
+    "Grouping by `$tags` without unwinding, which groups by the whole array.",
+    "Applying `$limit` before `$sort`.",
+    "Forgetting the secondary sort keys, so ties are returned in arbitrary order.",
+    "Counting likes with `$sum: 1` instead of `$sum: \"$likes\"`."
+  ],
+  "hints": [
+    "`$unwind` turns one document with an array into one document per element."
+  ],
+  "kind": "mongo",
+  "description": "Submit one JSON document in MongoDB query syntax: either a find query `{\"collection\": ..., \"find\": {...}, \"projection\": {...}, \"sort\": {...}, \"skip\": n, \"limit\": n}` or an aggregation `{\"collection\": ..., \"aggregate\": [stages...]}`. The query runs against an in-sandbox MongoDB-compatible engine that supports a documented subset: query operators $eq $ne $gt $gte $lt $lte $in $nin $and $or $nor $not $exists $size $all $elemMatch $regex (with $options), dotted paths, inclusion or exclusion projections, sort/skip/limit, and the stages $match $project $addFields/$set $group ($sum $avg $min $max $first $last $push $addToSet $count) $sort $skip $limit $unwind $count, with field references and the expressions $add $subtract $multiply $divide $concat $toUpper $toLower $size $cond $ifNull $round and comparison expressions.",
+  "examples": [
+    {
+      "data": {
+        "posts": [
+          {
+            "_id": 1,
+            "tags": [
+              "go",
+              "cli"
+            ],
+            "likes": 10
+          },
+          {
+            "_id": 2,
+            "tags": [
+              "go",
+              "web"
+            ],
+            "likes": 4
+          },
+          {
+            "_id": 3,
+            "tags": [
+              "web"
+            ],
+            "likes": 30
+          },
+          {
+            "_id": 4,
+            "tags": [
+              "rust"
+            ],
+            "likes": 50
+          }
+        ]
+      },
+      "expected": [
+        {
+          "tag": "web",
+          "posts": 2,
+          "likes": 34
+        },
+        {
+          "tag": "go",
+          "posts": 2,
+          "likes": 14
+        },
+        {
+          "tag": "rust",
+          "posts": 1,
+          "likes": 50
+        }
+      ],
+      "explanation": "go and web appear in 2 posts each; web has more likes (34 vs 14) so it comes first. cli and rust appear once; rust wins on likes (50 vs 10)."
+    },
+    {
+      "data": {
+        "posts": [
+          {
+            "_id": 1,
+            "tags": [
+              "sql"
+            ]
+          },
+          {
+            "_id": 2,
+            "tags": []
+          },
+          {
+            "_id": 3,
+            "likes": 9
+          }
+        ]
+      },
+      "expected": [
+        {
+          "tag": "sql",
+          "posts": 1,
+          "likes": 0
+        }
+      ],
+      "explanation": "Only one tag exists. Post 1 has no likes field (0); posts 2 and 3 have no tags."
+    }
+  ],
+  "tests": [
+    {
+      "data": {
+        "posts": []
+      },
+      "expected": []
+    },
+    {
+      "data": {
+        "posts": [
+          {
+            "_id": 1,
+            "tags": [],
+            "likes": 5
+          },
+          {
+            "_id": 2,
+            "likes": 3
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "data": {
+        "posts": [
+          {
+            "_id": 1,
+            "tags": [
+              "b",
+              "a",
+              "c",
+              "d"
+            ],
+            "likes": 1
+          },
+          {
+            "_id": 2,
+            "tags": [
+              "d",
+              "c"
+            ],
+            "likes": 1
+          },
+          {
+            "_id": 3,
+            "tags": [
+              "a"
+            ],
+            "likes": 0
+          }
+        ]
+      },
+      "expected": [
+        {
+          "tag": "c",
+          "posts": 2,
+          "likes": 2
+        },
+        {
+          "tag": "d",
+          "posts": 2,
+          "likes": 2
+        },
+        {
+          "tag": "a",
+          "posts": 2,
+          "likes": 1
+        }
+      ]
+    },
+    {
+      "data": {
+        "posts": [
+          {
+            "_id": 1,
+            "tags": [
+              "x",
+              "y"
+            ],
+            "likes": 7
+          },
+          {
+            "_id": 2,
+            "tags": [
+              "y",
+              "z"
+            ]
+          },
+          {
+            "_id": 3,
+            "tags": [
+              "z",
+              "x"
+            ],
+            "likes": 0
+          },
+          {
+            "_id": 4,
+            "tags": [
+              "w"
+            ],
+            "likes": 1000000
+          }
+        ]
+      },
+      "expected": [
+        {
+          "tag": "x",
+          "posts": 2,
+          "likes": 7
+        },
+        {
+          "tag": "y",
+          "posts": 2,
+          "likes": 7
+        },
+        {
+          "tag": "z",
+          "posts": 2,
+          "likes": 0
+        }
+      ]
+    },
+    {
+      "data": {
+        "posts": [
+          {
+            "_id": 1,
+            "tags": [
+              "ml",
+              "data",
+              "ui",
+              "api"
+            ],
+            "likes": 13
+          },
+          {
+            "_id": 2,
+            "tags": [
+              "ml",
+              "data",
+              "ui",
+              "api"
+            ],
+            "likes": 26
+          },
+          {
+            "_id": 3,
+            "tags": [
+              "api"
+            ],
+            "likes": 39
+          },
+          {
+            "_id": 4,
+            "tags": [
+              "ml",
+              "data",
+              "ui",
+              "api"
+            ],
+            "likes": 12
+          },
+          {
+            "_id": 5,
+            "tags": [
+              "ml",
+              "data",
+              "ui",
+              "api"
+            ],
+            "likes": 25
+          },
+          {
+            "_id": 6,
+            "tags": [
+              "api"
+            ],
+            "likes": 38
+          },
+          {
+            "_id": 7,
+            "tags": [
+              "ml",
+              "data",
+              "ui",
+              "api"
+            ],
+            "likes": 11
+          },
+          {
+            "_id": 8,
+            "tags": [
+              "ml",
+              "data",
+              "ui",
+              "api"
+            ],
+            "likes": 24
+          },
+          {
+            "_id": 9,
+            "tags": [
+              "api"
+            ],
+            "likes": 37
+          },
+          {
+            "_id": 10,
+            "tags": [
+              "ml",
+              "data",
+              "ui",
+              "api"
+            ],
+            "likes": 10
+          },
+          {
+            "_id": 11,
+            "tags": [
+              "ml",
+              "data",
+              "ui",
+              "api"
+            ],
+            "likes": 23
+          },
+          {
+            "_id": 12,
+            "tags": [
+              "api"
+            ],
+            "likes": 36
+          },
+          {
+            "_id": 13,
+            "tags": [
+              "ml",
+              "data",
+              "ui",
+              "api"
+            ],
+            "likes": 9
+          },
+          {
+            "_id": 14,
+            "tags": [
+              "ml",
+              "data",
+              "ui",
+              "api"
+            ],
+            "likes": 22
+          },
+          {
+            "_id": 15,
+            "tags": [
+              "api"
+            ],
+            "likes": 35
+          },
+          {
+            "_id": 16,
+            "tags": [
+              "ml",
+              "data",
+              "ui",
+              "api"
+            ],
+            "likes": 8
+          },
+          {
+            "_id": 17,
+            "tags": [
+              "ml",
+              "data",
+              "ui",
+              "api"
+            ],
+            "likes": 21
+          },
+          {
+            "_id": 18,
+            "tags": [
+              "api"
+            ],
+            "likes": 34
+          },
+          {
+            "_id": 19,
+            "tags": [
+              "ml",
+              "data",
+              "ui",
+              "api"
+            ],
+            "likes": 7
+          },
+          {
+            "_id": 20,
+            "tags": [
+              "ml",
+              "data",
+              "ui",
+              "api"
+            ],
+            "likes": 20
+          },
+          {
+            "_id": 21,
+            "tags": [
+              "api"
+            ],
+            "likes": 33
+          },
+          {
+            "_id": 22,
+            "tags": [
+              "ml",
+              "data",
+              "ui",
+              "api"
+            ],
+            "likes": 6
+          },
+          {
+            "_id": 23,
+            "tags": [
+              "ml",
+              "data",
+              "ui",
+              "api"
+            ],
+            "likes": 19
+          },
+          {
+            "_id": 24,
+            "tags": [
+              "api"
+            ],
+            "likes": 32
+          },
+          {
+            "_id": 25,
+            "tags": [
+              "ml",
+              "data",
+              "ui",
+              "api"
+            ],
+            "likes": 5
+          }
+        ]
+      },
+      "expected": [
+        {
+          "tag": "api",
+          "posts": 25,
+          "likes": 545
+        },
+        {
+          "tag": "data",
+          "posts": 17,
+          "likes": 261
+        },
+        {
+          "tag": "ml",
+          "posts": 17,
+          "likes": 261
+        }
+      ]
+    }
+  ],
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": null,
+    "original_id": null
+  },
+  "version": "1.0.0",
+  "skills": [
+    "MongoDB"
+  ],
+  "exercise_type": "mongodb",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

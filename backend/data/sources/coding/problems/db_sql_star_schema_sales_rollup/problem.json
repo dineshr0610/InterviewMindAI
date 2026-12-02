@@ -1,0 +1,243 @@
+{
+  "id": "db_sql_star_schema_sales_rollup",
+  "title": "Star Schema Sales Rollup",
+  "kind": "sql",
+  "statement": "The data warehouse stores retail sales as a star schema: the fact table `fact_sales` references the dimensions `dim_date`, `dim_product` and `dim_store` through surrogate keys. Write one query (SQLite dialect).\n\nRoll the facts up to **(year, region, category)** and return only combinations sold by **at least 2 distinct stores**:\n\n- `year` (from `dim_date`), `region` (from `dim_store`), `category` (from `dim_product`)\n- `stores`: number of distinct stores with sales in the combination\n- `units`: total `quantity`\n- `revenue`: total `net_amount`, `ROUND(..., 2)` (returns are negative amounts and are included)\n\nSort by `year`, `region`, `category`.",
+  "description": null,
+  "input_format": "Fact table `fact_sales(sale_id, date_key, product_key, store_key, quantity, net_amount)`; dimensions `dim_date(date_key, full_date, year, quarter, month)`, `dim_product(product_key, sku, category, brand)`, `dim_store(store_key, store_name, region)`.",
+  "output_format": "Columns: year, region, category, stores, units, revenue, sorted by year, region, category.",
+  "constraints": "At most 5000000 fact rows; every foreign key in the fact table resolves to a dimension row.",
+  "difficulty": "easy",
+  "interview_level": "intermediate",
+  "estimated_minutes": 15,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "sql_aggregation",
+  "topics": [
+    "sql_aggregation",
+    "sql_joins",
+    "database_design"
+  ],
+  "sql": {
+    "schema": "CREATE TABLE dim_date (\n  date_key INTEGER PRIMARY KEY,   -- yyyymmdd\n  full_date TEXT NOT NULL,\n  year INTEGER NOT NULL,\n  quarter INTEGER NOT NULL,\n  month INTEGER NOT NULL\n);\nCREATE TABLE dim_product (\n  product_key INTEGER PRIMARY KEY,\n  sku TEXT NOT NULL,\n  category TEXT NOT NULL,\n  brand TEXT NOT NULL\n);\nCREATE TABLE dim_store (\n  store_key INTEGER PRIMARY KEY,\n  store_name TEXT NOT NULL,\n  region TEXT NOT NULL\n);\nCREATE TABLE fact_sales (\n  sale_id INTEGER PRIMARY KEY,\n  date_key INTEGER NOT NULL REFERENCES dim_date(date_key),\n  product_key INTEGER NOT NULL REFERENCES dim_product(product_key),\n  store_key INTEGER NOT NULL REFERENCES dim_store(store_key),\n  quantity INTEGER NOT NULL,\n  net_amount REAL NOT NULL\n);"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "sql_rows",
+    "order_matters": true
+  },
+  "examples": [
+    {
+      "data": "INSERT INTO dim_date (date_key, full_date, year, quarter, month) VALUES\n  (20250315, '2025-03-15', 2025, 1, 3),\n  (20251102, '2025-11-02', 2025, 4, 11),\n  (20260120, '2026-01-20', 2026, 1, 1),\n  (20260630, '2026-06-30', 2026, 2, 6);\nINSERT INTO dim_product (product_key, sku, category, brand) VALUES\n  (1, 'TV-55', 'electronics', 'Vista'),\n  (2, 'TV-65', 'electronics', 'Vista'),\n  (3, 'SOFA-3', 'furniture', 'Loft'),\n  (4, 'LAMP-1', 'furniture', 'Glow');\nINSERT INTO dim_store (store_key, store_name, region) VALUES\n  (1, 'Pune Central', 'West'),\n  (2, 'Mumbai Bay', 'West'),\n  (3, 'Delhi North', 'North'),\n  (4, 'Noida Mall', 'North');\nINSERT INTO fact_sales (sale_id, date_key, product_key, store_key, quantity, net_amount) VALUES\n  (1, 20250315, 1, 1, 2, 1200.0),\n  (2, 20251102, 2, 2, 1, 900.0),\n  (3, 20250315, 3, 1, 1, 450.0),\n  (4, 20250315, 3, 3, 1, 430.0),\n  (5, 20250315, 4, 3, 3, 60.0),\n  (6, 20251102, 4, 4, 2, 41.5),\n  (7, 20260120, 1, 1, 1, 610.0),\n  (8, 20260630, 1, 2, 1, 590.0);",
+      "expected": {
+        "columns": [
+          "year",
+          "region",
+          "category",
+          "stores",
+          "units",
+          "revenue"
+        ],
+        "rows": [
+          [
+            2025,
+            "North",
+            "furniture",
+            2,
+            6,
+            531.5
+          ],
+          [
+            2025,
+            "West",
+            "electronics",
+            2,
+            3,
+            2100.0
+          ],
+          [
+            2026,
+            "West",
+            "electronics",
+            2,
+            2,
+            1200.0
+          ]
+        ]
+      },
+      "explanation": "2025 West electronics is sold by stores 1 and 2 (3 units, 2100.00). 2025 West furniture is sold by store 1 only, so it is dropped by the 2-store rule. 2025 North furniture: stores 3 and 4, 6 units (1 sofa + 3 + 2 lamps), 531.50. In 2026 West electronics is sold by stores 1 and 2 again."
+    },
+    {
+      "data": "INSERT INTO dim_date (date_key, full_date, year, quarter, month) VALUES\n  (20250315, '2025-03-15', 2025, 1, 3),\n  (20251102, '2025-11-02', 2025, 4, 11),\n  (20260120, '2026-01-20', 2026, 1, 1),\n  (20260630, '2026-06-30', 2026, 2, 6);\nINSERT INTO dim_product (product_key, sku, category, brand) VALUES\n  (1, 'TV-55', 'electronics', 'Vista'),\n  (2, 'TV-65', 'electronics', 'Vista'),\n  (3, 'SOFA-3', 'furniture', 'Loft'),\n  (4, 'LAMP-1', 'furniture', 'Glow');\nINSERT INTO dim_store (store_key, store_name, region) VALUES\n  (1, 'Pune Central', 'West'),\n  (2, 'Mumbai Bay', 'West'),\n  (3, 'Delhi North', 'North'),\n  (4, 'Noida Mall', 'North');\nINSERT INTO fact_sales (sale_id, date_key, product_key, store_key, quantity, net_amount) VALUES\n  (1, 20260120, 3, 3, 1, 500.0),\n  (2, 20260630, 3, 3, 1, 520.0),\n  (3, 20260630, 4, 4, 1, -20.0),\n  (4, 20260120, 1, 4, 1, 700.0);",
+      "expected": {
+        "columns": [
+          "year",
+          "region",
+          "category",
+          "stores",
+          "units",
+          "revenue"
+        ],
+        "rows": [
+          [
+            2026,
+            "North",
+            "furniture",
+            2,
+            3,
+            1000.0
+          ]
+        ]
+      },
+      "explanation": "North furniture in 2026 is sold by stores 3 and 4 (the -20.00 return counts, revenue 1000.00, 3 units). North electronics only by store 4."
+    }
+  ],
+  "tests": [
+    {
+      "data": "INSERT INTO dim_date (date_key, full_date, year, quarter, month) VALUES\n  (20250315, '2025-03-15', 2025, 1, 3),\n  (20251102, '2025-11-02', 2025, 4, 11),\n  (20260120, '2026-01-20', 2026, 1, 1),\n  (20260630, '2026-06-30', 2026, 2, 6);\nINSERT INTO dim_product (product_key, sku, category, brand) VALUES\n  (1, 'TV-55', 'electronics', 'Vista'),\n  (2, 'TV-65', 'electronics', 'Vista'),\n  (3, 'SOFA-3', 'furniture', 'Loft'),\n  (4, 'LAMP-1', 'furniture', 'Glow');\nINSERT INTO dim_store (store_key, store_name, region) VALUES\n  (1, 'Pune Central', 'West'),\n  (2, 'Mumbai Bay', 'West'),\n  (3, 'Delhi North', 'North'),\n  (4, 'Noida Mall', 'North');",
+      "expected": {
+        "columns": [
+          "year",
+          "region",
+          "category",
+          "stores",
+          "units",
+          "revenue"
+        ],
+        "rows": []
+      }
+    },
+    {
+      "data": "INSERT INTO dim_date (date_key, full_date, year, quarter, month) VALUES\n  (20250315, '2025-03-15', 2025, 1, 3),\n  (20251102, '2025-11-02', 2025, 4, 11),\n  (20260120, '2026-01-20', 2026, 1, 1),\n  (20260630, '2026-06-30', 2026, 2, 6);\nINSERT INTO dim_product (product_key, sku, category, brand) VALUES\n  (1, 'TV-55', 'electronics', 'Vista'),\n  (2, 'TV-65', 'electronics', 'Vista'),\n  (3, 'SOFA-3', 'furniture', 'Loft'),\n  (4, 'LAMP-1', 'furniture', 'Glow');\nINSERT INTO dim_store (store_key, store_name, region) VALUES\n  (1, 'Pune Central', 'West'),\n  (2, 'Mumbai Bay', 'West'),\n  (3, 'Delhi North', 'North'),\n  (4, 'Noida Mall', 'North');\nINSERT INTO fact_sales (sale_id, date_key, product_key, store_key, quantity, net_amount) VALUES\n  (1, 20251102, 2, 4, 2, 17.35),\n  (2, 20260120, 3, 3, 3, 34.7),\n  (3, 20260630, 4, 2, 4, 52.05),\n  (4, 20250315, 1, 2, 5, 69.4),\n  (5, 20251102, 2, 1, 1, 86.75),\n  (6, 20260120, 3, 4, 2, 104.1),\n  (7, 20260630, 4, 3, 3, 121.45),\n  (8, 20250315, 1, 3, 4, 138.8),\n  (9, 20251102, 2, 2, 5, 156.15),\n  (10, 20260120, 3, 1, 1, 173.5),\n  (11, 20260630, 4, 4, 2, 190.85),\n  (12, 20250315, 1, 4, 3, 208.2),\n  (13, 20251102, 2, 3, 4, 225.55),\n  (14, 20260120, 3, 2, 5, 242.9),\n  (15, 20260630, 4, 1, 1, 260.25),\n  (16, 20250315, 1, 1, 2, 277.6),\n  (17, 20251102, 2, 4, 3, 294.95),\n  (18, 20260120, 3, 3, 4, 312.3),\n  (19, 20260630, 4, 2, 5, 329.65),\n  (20, 20250315, 1, 2, 1, 347.0),\n  (21, 20251102, 2, 1, 2, 364.35),\n  (22, 20260120, 3, 4, 3, 381.7),\n  (23, 20260630, 4, 3, 4, 399.05),\n  (24, 20250315, 1, 3, 5, 416.4),\n  (25, 20251102, 2, 2, 1, 433.75),\n  (26, 20260120, 3, 1, 2, 451.1),\n  (27, 20260630, 4, 4, 3, 468.45),\n  (28, 20250315, 1, 4, 4, 485.8),\n  (29, 20251102, 2, 3, 5, 503.15),\n  (30, 20260120, 3, 2, 1, 520.5),\n  (31, 20260630, 4, 1, 2, 537.85),\n  (32, 20250315, 1, 1, 3, 555.2),\n  (33, 20251102, 2, 4, 4, 572.55),\n  (34, 20260120, 3, 3, 5, 589.9),\n  (35, 20260630, 4, 2, 1, 607.25),\n  (36, 20250315, 1, 2, 2, 624.6),\n  (37, 20251102, 2, 1, 3, 641.95),\n  (38, 20260120, 3, 4, 4, 659.3),\n  (39, 20260630, 4, 3, 5, 676.65),\n  (40, 20250315, 1, 3, 1, 694.0),\n  (41, 20251102, 2, 2, 2, 711.35),\n  (42, 20260120, 3, 1, 3, 728.7),\n  (43, 20260630, 4, 4, 4, 746.05),\n  (44, 20250315, 1, 4, 5, 763.4),\n  (45, 20251102, 2, 3, 1, 780.75),\n  (46, 20260120, 3, 2, 2, 798.1),\n  (47, 20260630, 4, 1, 3, 815.45),\n  (48, 20250315, 1, 1, 4, 832.8),\n  (49, 20251102, 2, 4, 5, 850.15);",
+      "expected": {
+        "columns": [
+          "year",
+          "region",
+          "category",
+          "stores",
+          "units",
+          "revenue"
+        ],
+        "rows": [
+          [
+            2025,
+            "North",
+            "electronics",
+            2,
+            46,
+            5951.05
+          ],
+          [
+            2025,
+            "West",
+            "electronics",
+            2,
+            31,
+            5100.9
+          ],
+          [
+            2026,
+            "North",
+            "furniture",
+            2,
+            42,
+            4684.5
+          ],
+          [
+            2026,
+            "West",
+            "furniture",
+            2,
+            30,
+            5517.3
+          ]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO dim_date (date_key, full_date, year, quarter, month) VALUES\n  (20250315, '2025-03-15', 2025, 1, 3),\n  (20251102, '2025-11-02', 2025, 4, 11),\n  (20260120, '2026-01-20', 2026, 1, 1),\n  (20260630, '2026-06-30', 2026, 2, 6);\nINSERT INTO dim_product (product_key, sku, category, brand) VALUES\n  (1, 'TV-55', 'electronics', 'Vista'),\n  (2, 'TV-65', 'electronics', 'Vista'),\n  (3, 'SOFA-3', 'furniture', 'Loft'),\n  (4, 'LAMP-1', 'furniture', 'Glow');\nINSERT INTO dim_store (store_key, store_name, region) VALUES\n  (1, 'Pune Central', 'West'),\n  (2, 'Mumbai Bay', 'West'),\n  (3, 'Delhi North', 'North'),\n  (4, 'Noida Mall', 'North');\nINSERT INTO fact_sales (sale_id, date_key, product_key, store_key, quantity, net_amount) VALUES\n  (1, 20250315, 1, 1, 1, 100.0),\n  (2, 20250315, 2, 1, 1, 100.0),\n  (3, 20251102, 1, 1, 1, 100.0);",
+      "expected": {
+        "columns": [
+          "year",
+          "region",
+          "category",
+          "stores",
+          "units",
+          "revenue"
+        ],
+        "rows": []
+      }
+    },
+    {
+      "data": "INSERT INTO dim_date (date_key, full_date, year, quarter, month) VALUES\n  (20250315, '2025-03-15', 2025, 1, 3),\n  (20251102, '2025-11-02', 2025, 4, 11),\n  (20260120, '2026-01-20', 2026, 1, 1),\n  (20260630, '2026-06-30', 2026, 2, 6);\nINSERT INTO dim_product (product_key, sku, category, brand) VALUES\n  (1, 'TV-55', 'electronics', 'Vista'),\n  (2, 'TV-65', 'electronics', 'Vista'),\n  (3, 'SOFA-3', 'furniture', 'Loft'),\n  (4, 'LAMP-1', 'furniture', 'Glow');\nINSERT INTO dim_store (store_key, store_name, region) VALUES\n  (1, 'Pune Central', 'West'),\n  (2, 'Mumbai Bay', 'West'),\n  (3, 'Delhi North', 'North'),\n  (4, 'Noida Mall', 'North');\nINSERT INTO fact_sales (sale_id, date_key, product_key, store_key, quantity, net_amount) VALUES\n  (1, 20251102, 4, 1, 1, 10.0),\n  (2, 20260120, 4, 2, 1, 10.0),\n  (3, 20260630, 3, 2, 2, 800.0),\n  (4, 20260120, 3, 1, 1, 400.0),\n  (5, 20260120, 2, 3, 1, 999.99);",
+      "expected": {
+        "columns": [
+          "year",
+          "region",
+          "category",
+          "stores",
+          "units",
+          "revenue"
+        ],
+        "rows": [
+          [
+            2026,
+            "West",
+            "furniture",
+            2,
+            4,
+            1210.0
+          ]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO dim_date (date_key, full_date, year, quarter, month) VALUES\n  (20250315, '2025-03-15', 2025, 1, 3),\n  (20251102, '2025-11-02', 2025, 4, 11),\n  (20260120, '2026-01-20', 2026, 1, 1),\n  (20260630, '2026-06-30', 2026, 2, 6);\nINSERT INTO dim_product (product_key, sku, category, brand) VALUES\n  (1, 'TV-55', 'electronics', 'Vista'),\n  (2, 'TV-65', 'electronics', 'Vista'),\n  (3, 'SOFA-3', 'furniture', 'Loft'),\n  (4, 'LAMP-1', 'furniture', 'Glow');\nINSERT INTO dim_store (store_key, store_name, region) VALUES\n  (1, 'Pune Central', 'West'),\n  (2, 'Mumbai Bay', 'West'),\n  (3, 'Delhi North', 'North'),\n  (4, 'Noida Mall', 'North'),\n  (5, 'Thane East', 'West');\nINSERT INTO fact_sales (sale_id, date_key, product_key, store_key, quantity, net_amount) VALUES\n  (1, 20250315, 1, 5, 1, 300.0),\n  (2, 20250315, 1, 2, 1, 300.0),\n  (3, 20250315, 1, 1, 1, 300.0),\n  (4, 20250315, 2, 1, 4, 3600.0);",
+      "expected": {
+        "columns": [
+          "year",
+          "region",
+          "category",
+          "stores",
+          "units",
+          "revenue"
+        ],
+        "rows": [
+          [
+            2025,
+            "West",
+            "electronics",
+            3,
+            7,
+            4500.0
+          ]
+        ]
+      }
+    }
+  ],
+  "reference_time_complexity": "O(f)",
+  "reference_space_complexity": "O(groups)",
+  "optimal_approach": "Join the fact table to each dimension on its surrogate key (a star join), GROUP BY the dimension attributes year, region and category, aggregate the measures, and use HAVING COUNT(DISTINCT f.store_key) >= 2 to keep combinations sold in at least two stores.",
+  "common_mistakes": [
+    "Grouping by surrogate keys (product_key, store_key) instead of the dimension attributes, producing one row per product or store.",
+    "COUNT(f.store_key) instead of COUNT(DISTINCT ...), counting sales rather than stores.",
+    "Filtering store count in WHERE (aggregates are only allowed in HAVING).",
+    "Excluding negative net amounts (returns)."
+  ],
+  "hints": [
+    "Each dimension join is on its surrogate key."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "db_sql_star_schema_sales_rollup"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "SQL"
+  ],
+  "exercise_type": "sql",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

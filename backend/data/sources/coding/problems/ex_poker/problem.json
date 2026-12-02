@@ -1,0 +1,476 @@
+{
+  "id": "ex_poker",
+  "title": "Best Poker Hands",
+  "kind": "function",
+  "statement": "Given a list of five-card poker hands, return the winning hand(s). If several hands tie for best, return all of them\n(order does not matter); each returned hand must be the exact input string.\n\nA hand is five space-separated cards; a card is a rank (`2`-`10`, `J`, `Q`, `K`, `A`) followed by a suit (`S H D C`).\nRanking, from best to worst: straight flush, four of a kind, full house, flush, straight, three of a kind, two pair, one\npair, high card. Within a category, hands are compared by the values that make the category first (for example the\nrank of the four of a kind, then the triple of a full house before its pair, the higher pair before the lower pair),\nthen by the remaining kickers from high to low. Suits never break ties.\n\nAn ace is high, except in the straight `A 2 3 4 5` where it counts as 1 (a 5-high straight, the lowest straight).\n`10 J Q K A` is the highest straight. Several decks may be used, so identical hands can appear.",
+  "input_format": "hands: string[] (each \"<card> <card> <card> <card> <card>\")",
+  "output_format": "string[]: the winning hand(s) as given, any order",
+  "constraints": "1 <= number of hands <= 1000",
+  "difficulty": "medium",
+  "interview_level": "advanced",
+  "estimated_minutes": 45,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "sorting",
+  "topics": [
+    "sorting",
+    "hashing",
+    "strings"
+  ],
+  "signature": {
+    "function": "best_hands",
+    "params": [
+      {
+        "name": "hands",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "comparison": {
+    "mode": "unordered"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "4S 5S 7H 8D JC"
+        ]
+      ],
+      "expected": [
+        "4S 5S 7H 8D JC"
+      ],
+      "explanation": "Single hand always wins."
+    },
+    {
+      "args": [
+        [
+          "4D 5S 6S 8D 3C",
+          "2S 4C 7S 9H 10H",
+          "3S 4S 5D 6H JH"
+        ]
+      ],
+      "expected": [
+        "3S 4S 5D 6H JH"
+      ],
+      "explanation": "Highest card out of all hands wins."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          "4D 5S 6S 8D 3C",
+          "2S 4C 7S 9H 10H",
+          "3S 4S 5D 6H JH",
+          "3H 4H 5C 6C JD"
+        ]
+      ],
+      "expected": [
+        "3S 4S 5D 6H JH",
+        "3H 4H 5C 6C JD"
+      ]
+    },
+    {
+      "args": [
+        [
+          "3S 5H 6S 8D 7H",
+          "2S 5D 6D 8C 7S"
+        ]
+      ],
+      "expected": [
+        "3S 5H 6S 8D 7H"
+      ]
+    },
+    {
+      "args": [
+        [
+          "2S 5H 6S 8D 7H",
+          "3S 4D 6D 8C 7S"
+        ]
+      ],
+      "expected": [
+        "2S 5H 6S 8D 7H"
+      ]
+    },
+    {
+      "args": [
+        [
+          "4S 5H 6C 8D KH",
+          "2S 4H 6S 4D JH"
+        ]
+      ],
+      "expected": [
+        "2S 4H 6S 4D JH"
+      ]
+    },
+    {
+      "args": [
+        [
+          "4S 2H 6S 2D JH",
+          "2S 4H 6C 4D JD"
+        ]
+      ],
+      "expected": [
+        "2S 4H 6C 4D JD"
+      ]
+    },
+    {
+      "args": [
+        [
+          "4H 4S AH JC 3D",
+          "4C 4D AS 5D 6C"
+        ]
+      ],
+      "expected": [
+        "4H 4S AH JC 3D"
+      ]
+    },
+    {
+      "args": [
+        [
+          "2S 8H 6S 8D JH",
+          "4S 5H 4C 8C 5C"
+        ]
+      ],
+      "expected": [
+        "4S 5H 4C 8C 5C"
+      ]
+    },
+    {
+      "args": [
+        [
+          "2S 8H 2D 8D 3H",
+          "4S 5H 4C 8S 5D"
+        ]
+      ],
+      "expected": [
+        "2S 8H 2D 8D 3H"
+      ]
+    },
+    {
+      "args": [
+        [
+          "2S QS 2C QD JH",
+          "JD QH JS 8D QC"
+        ]
+      ],
+      "expected": [
+        "JD QH JS 8D QC"
+      ]
+    },
+    {
+      "args": [
+        [
+          "JD QH JS 8D QC",
+          "JS QS JC 2D QD"
+        ]
+      ],
+      "expected": [
+        "JD QH JS 8D QC"
+      ]
+    },
+    {
+      "args": [
+        [
+          "6S 6H 3S 3H AS",
+          "7H 7S 2H 2S AC"
+        ]
+      ],
+      "expected": [
+        "7H 7S 2H 2S AC"
+      ]
+    },
+    {
+      "args": [
+        [
+          "5C 2S 5S 4H 4C",
+          "6S 2S 6H 7C 2C"
+        ]
+      ],
+      "expected": [
+        "6S 2S 6H 7C 2C"
+      ]
+    },
+    {
+      "args": [
+        [
+          "2S 8H 2H 8D JH",
+          "4S 5H 4C 8S 4H"
+        ]
+      ],
+      "expected": [
+        "4S 5H 4C 8S 4H"
+      ]
+    },
+    {
+      "args": [
+        [
+          "2S 2H 2C 8D JH",
+          "4S AH AS 8C AD"
+        ]
+      ],
+      "expected": [
+        "4S AH AS 8C AD"
+      ]
+    },
+    {
+      "args": [
+        [
+          "5S AH AS 7C AD",
+          "4S AH AS 8C AD"
+        ]
+      ],
+      "expected": [
+        "4S AH AS 8C AD"
+      ]
+    },
+    {
+      "args": [
+        [
+          "4S 5H 4C 8D 4H",
+          "3S 4D 2S 6D 5C"
+        ]
+      ],
+      "expected": [
+        "3S 4D 2S 6D 5C"
+      ]
+    },
+    {
+      "args": [
+        [
+          "4S 5H 4C 8D 4H",
+          "10D JH QS KD AC"
+        ]
+      ],
+      "expected": [
+        "10D JH QS KD AC"
+      ]
+    },
+    {
+      "args": [
+        [
+          "4S 5H 4C 8D 4H",
+          "4D AH 3S 2D 5C"
+        ]
+      ],
+      "expected": [
+        "4D AH 3S 2D 5C"
+      ]
+    },
+    {
+      "args": [
+        [
+          "2C 3D 7H 5H 2S",
+          "QS KH AC 2D 3S"
+        ]
+      ],
+      "expected": [
+        "2C 3D 7H 5H 2S"
+      ]
+    },
+    {
+      "args": [
+        [
+          "4S 6C 7S 8D 5H",
+          "5S 7H 8S 9D 6H"
+        ]
+      ],
+      "expected": [
+        "5S 7H 8S 9D 6H"
+      ]
+    },
+    {
+      "args": [
+        [
+          "2H 3C 4D 5D 6H",
+          "4S AH 3S 2D 5H"
+        ]
+      ],
+      "expected": [
+        "2H 3C 4D 5D 6H"
+      ]
+    },
+    {
+      "args": [
+        [
+          "4C 6H 7D 8D 5H",
+          "2S 4S 5S 6S 7S"
+        ]
+      ],
+      "expected": [
+        "2S 4S 5S 6S 7S"
+      ]
+    },
+    {
+      "args": [
+        [
+          "2H 7H 8H 9H 6H",
+          "3S 5S 6S 7S 8S"
+        ]
+      ],
+      "expected": [
+        "2H 7H 8H 9H 6H"
+      ]
+    },
+    {
+      "args": [
+        [
+          "3H 6H 7H 8H 5H",
+          "4S 5H 4C 5D 4H"
+        ]
+      ],
+      "expected": [
+        "4S 5H 4C 5D 4H"
+      ]
+    },
+    {
+      "args": [
+        [
+          "4H 4S 4D 9S 9D",
+          "5H 5S 5D 8S 8D"
+        ]
+      ],
+      "expected": [
+        "5H 5S 5D 8S 8D"
+      ]
+    },
+    {
+      "args": [
+        [
+          "5H 5S 5D 9S 9D",
+          "5H 5S 5D 8S 8D"
+        ]
+      ],
+      "expected": [
+        "5H 5S 5D 9S 9D"
+      ]
+    },
+    {
+      "args": [
+        [
+          "4S 5H 4D 5D 4H",
+          "3S 3H 2S 3D 3C"
+        ]
+      ],
+      "expected": [
+        "3S 3H 2S 3D 3C"
+      ]
+    },
+    {
+      "args": [
+        [
+          "2S 2H 2C 8D 2D",
+          "4S 5H 5S 5D 5C"
+        ]
+      ],
+      "expected": [
+        "4S 5H 5S 5D 5C"
+      ]
+    },
+    {
+      "args": [
+        [
+          "3S 3H 2S 3D 3C",
+          "3S 3H 4S 3D 3C"
+        ]
+      ],
+      "expected": [
+        "3S 3H 4S 3D 3C"
+      ]
+    },
+    {
+      "args": [
+        [
+          "4S 5H 5S 5D 5C",
+          "7S 8S 9S 6S 10S"
+        ]
+      ],
+      "expected": [
+        "7S 8S 9S 6S 10S"
+      ]
+    },
+    {
+      "args": [
+        [
+          "KC AH AS AD AC",
+          "10C JC QC KC AC"
+        ]
+      ],
+      "expected": [
+        "10C JC QC KC AC"
+      ]
+    },
+    {
+      "args": [
+        [
+          "KS AH AS AD AC",
+          "4H AH 3H 2H 5H"
+        ]
+      ],
+      "expected": [
+        "4H AH 3H 2H 5H"
+      ]
+    },
+    {
+      "args": [
+        [
+          "2C AC QC 10C KC",
+          "QH KH AH 2H 3H"
+        ]
+      ],
+      "expected": [
+        "2C AC QC 10C KC"
+      ]
+    },
+    {
+      "args": [
+        [
+          "4H 6H 7H 8H 5H",
+          "5S 7S 8S 9S 6S"
+        ]
+      ],
+      "expected": [
+        "5S 7S 8S 9S 6S"
+      ]
+    },
+    {
+      "args": [
+        [
+          "2H 3H 4H 5H 6H",
+          "4D AD 3D 2D 5D"
+        ]
+      ],
+      "expected": [
+        "2H 3H 4H 5H 6H"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(h) for h hands (each hand is O(1))",
+  "reference_space_complexity": "O(h)",
+  "optimal_approach": "Map each hand to a comparable key: (category, tie-break values). Group the ranks by count and sort the groups by (count desc, rank desc); this ordering directly yields the tie-break sequence for every category. Detect flush (one suit) and straight (five distinct consecutive ranks, with A-2-3-4-5 remapped to ace = 1). Return every hand whose key equals the maximum.",
+  "common_mistakes": [
+    "Treating A-2-3-4-5 as ace-high, or not recognising it as a straight at all",
+    "Comparing kickers before the ranks that form the pair/triple",
+    "Parsing '10' as a single character",
+    "Returning only one hand when several tie"
+  ],
+  "hints": [
+    "Sort rank groups by (count, rank) descending; that list is the tie-breaker.",
+    "Category first, then that list, compares tuples lexicographically."
+  ],
+  "source": {
+    "id": "exercism_problem_specifications",
+    "url": "https://github.com/exercism/problem-specifications/tree/58a752d5d7678acddf1e8b11009319eaec364520/exercises/poker",
+    "attribution": "Adapted from exercism/problem-specifications (poker), Copyright (c) Exercism, MIT License.",
+    "original_id": "problem-specifications/poker@58a752d5d7678acddf1e8b11009319eaec364520",
+    "license_url": "https://github.com/exercism/problem-specifications/blob/58a752d5d7678acddf1e8b11009319eaec364520/LICENSE"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Algorithms"
+  ],
+  "exercise_type": "dsa",
+  "content_type": "external",
+  "collected_on": "2026-12-01"
+}

@@ -1,0 +1,189 @@
+{
+  "id": "data_one_hot_encode",
+  "title": "One-Hot Encoding With a Fixed Vocabulary",
+  "kind": "function",
+  "statement": "Encode a categorical column for a model trained with a fixed category list. Return one row per value in `values`; each row has `len(categories)` integers with a `1` at the position of the value in `categories` and `0` elsewhere. A value that is not in `categories` (unseen at training time) becomes an all-zero row. Matching is exact and case-sensitive.",
+  "description": null,
+  "input_format": "values: string[]; categories: string[] of distinct strings.",
+  "output_format": "int[][] with len(values) rows and len(categories) columns.",
+  "constraints": "0 <= len(values) <= 10^4; 1 <= len(categories) <= 200.",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 8,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "feature_engineering",
+  "topics": [
+    "feature_engineering",
+    "data_manipulation",
+    "hashing"
+  ],
+  "signature": {
+    "function": "one_hot_encode",
+    "params": [
+      {
+        "name": "values",
+        "type": "string[]"
+      },
+      {
+        "name": "categories",
+        "type": "string[]"
+      }
+    ],
+    "returns": "int[][]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "red",
+          "green",
+          "red",
+          "purple"
+        ],
+        [
+          "red",
+          "green",
+          "blue"
+        ]
+      ],
+      "expected": [
+        [
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "explanation": "Columns are red, green, blue. 'purple' was not seen during training, so its row is all zeros."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [],
+        [
+          "a"
+        ]
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        [
+          "A",
+          "a"
+        ],
+        [
+          "a",
+          "b"
+        ]
+      ],
+      "expected": [
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          0
+        ]
+      ]
+    },
+    {
+      "args": [
+        [
+          "x",
+          "y",
+          "z",
+          "y"
+        ],
+        [
+          "z",
+          "y",
+          "x"
+        ]
+      ],
+      "expected": [
+        [
+          0,
+          0,
+          1
+        ],
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          0
+        ]
+      ]
+    },
+    {
+      "args": [
+        [
+          "only"
+        ],
+        [
+          "only"
+        ]
+      ],
+      "expected": [
+        [
+          1
+        ]
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(n * k)",
+  "reference_space_complexity": "O(n * k) for the output",
+  "optimal_approach": "Build a category -> column index map once, then for every value allocate a fresh zero row of length k and set the mapped column to 1 if the value is known. The fixed category order guarantees the same column layout at training and serving time, and unknown values must not raise.",
+  "common_mistakes": [
+    "Deriving the column order from the data (sorted or first-seen) instead of the given categories.",
+    "Raising an error or adding a new column for unseen values.",
+    "Reusing one row object for every output row.",
+    "Case-folding values although matching must be exact."
+  ],
+  "hints": [
+    "Index lookups should be O(1)."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "data_one_hot_encode"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Feature Engineering"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

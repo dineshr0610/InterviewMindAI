@@ -1,0 +1,355 @@
+{
+  "id": "da_chi_square_independence",
+  "title": "Chi-Square Test of Independence Statistic",
+  "kind": "function",
+  "statement": "Is the device type independent of the subscription plan users pick? `table` is a contingency table of observed counts (rows = categories of one variable, columns = categories of the other).\n\n1. Drop every row and every column whose total is 0 (they carry no information and would make expected counts 0).\n2. If fewer than 2 rows or fewer than 2 columns remain, return `[0.0, 0.0]`.\n3. Otherwise, with row totals R_i, column totals C_j and grand total N, the expected count is E_ij = R_i * C_j / N and the statistic is chi2 = sum over all cells of (O_ij - E_ij)^2 / E_ij. The degrees of freedom are (rows - 1) * (columns - 1) of the reduced table.\n\nReturn `[chi2, dof]` (dof as a number). Answers within 1e-6 (or a relative error of 1e-9) are accepted.",
+  "description": null,
+  "input_format": "table: rectangular list of rows of non-negative ints.",
+  "output_format": "list of two floats [chi2, dof].",
+  "constraints": "0 <= rows, columns <= 100; counts <= 10^6.",
+  "difficulty": "easy",
+  "interview_level": "intermediate",
+  "estimated_minutes": 20,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "statistics",
+  "topics": [
+    "statistics",
+    "matrices"
+  ],
+  "signature": {
+    "function": "chi_square_independence",
+    "params": [
+      {
+        "name": "table",
+        "type": "int[][]"
+      }
+    ],
+    "returns": "float[]"
+  },
+  "comparison": {
+    "mode": "float",
+    "abs_tol": 1e-06,
+    "rel_tol": 1e-09
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          [
+            30,
+            10
+          ],
+          [
+            20,
+            40
+          ]
+        ]
+      ],
+      "expected": [
+        16.666666666666668,
+        1.0
+      ],
+      "explanation": "N = 100, row totals 40 and 60, column totals 50 and 50; expected counts 20, 20, 30, 30 give chi2 = 5 + 5 + 3.333 + 3.333 = 16.667 with 1 degree of freedom."
+    },
+    {
+      "args": [
+        [
+          [
+            5,
+            0,
+            5
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            5,
+            0,
+            5
+          ]
+        ]
+      ],
+      "expected": [
+        0.0,
+        1.0
+      ],
+      "explanation": "The empty middle row and column are dropped. The remaining 2x2 table is perfectly balanced: chi2 = 0 with 1 degree of freedom."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        []
+      ],
+      "expected": [
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            7
+          ]
+        ]
+      ],
+      "expected": [
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            1,
+            2,
+            3
+          ]
+        ]
+      ],
+      "expected": [
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ]
+        ]
+      ],
+      "expected": [
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            10,
+            0
+          ],
+          [
+            0,
+            10
+          ]
+        ]
+      ],
+      "expected": [
+        20.0,
+        1.0
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            3,
+            1,
+            4
+          ],
+          [
+            1,
+            5,
+            9
+          ],
+          [
+            2,
+            6,
+            5
+          ]
+        ]
+      ],
+      "expected": [
+        5.325,
+        4.0
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            1000000,
+            1
+          ],
+          [
+            1,
+            1000000
+          ]
+        ]
+      ],
+      "expected": [
+        1999994.000008,
+        1.0
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            4333,
+            2925,
+            4798,
+            226,
+            1878,
+            245,
+            3187,
+            2987
+          ],
+          [
+            528,
+            3474,
+            2508,
+            2794,
+            774,
+            4784,
+            4191,
+            1268
+          ],
+          [
+            790,
+            2246,
+            2843,
+            12,
+            1269,
+            4291,
+            707,
+            501
+          ],
+          [
+            3024,
+            2090,
+            4521,
+            489,
+            3168,
+            1366,
+            4823,
+            2539
+          ],
+          [
+            2391,
+            3126,
+            2571,
+            1743,
+            1687,
+            3711,
+            4385,
+            1468
+          ],
+          [
+            4974,
+            1074,
+            4695,
+            3211,
+            4452,
+            3472,
+            1934,
+            2035
+          ],
+          [
+            916,
+            4759,
+            613,
+            3641,
+            2300,
+            3399,
+            958,
+            4761
+          ],
+          [
+            2317,
+            1620,
+            1431,
+            3321,
+            2801,
+            3695,
+            739,
+            4262
+          ],
+          [
+            3886,
+            3441,
+            3783,
+            2970,
+            1072,
+            3637,
+            2254,
+            1148
+          ],
+          [
+            1915,
+            1284,
+            2426,
+            2548,
+            561,
+            2452,
+            4235,
+            854
+          ],
+          [
+            4789,
+            4297,
+            2434,
+            3329,
+            1863,
+            3340,
+            2534,
+            4353
+          ],
+          [
+            2901,
+            4992,
+            3728,
+            533,
+            587,
+            401,
+            2753,
+            3355
+          ]
+        ]
+      ],
+      "expected": [
+        61277.55260799402,
+        77.0
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(r * c)",
+  "reference_space_complexity": "O(r + c)",
+  "optimal_approach": "Compute row and column totals once, drop empty rows and columns, then accumulate (O - E)^2 / E with E from the margins. The degrees of freedom come from the reduced table's shape.",
+  "common_mistakes": [
+    "Keeping zero rows or columns, which divides by a zero expected count.",
+    "Computing degrees of freedom from the original instead of the reduced table.",
+    "Applying Yates' continuity correction, which is not asked for.",
+    "Overflowing 32-bit integers when multiplying row and column totals."
+  ],
+  "hints": [
+    "Expected counts only depend on the margins."
+  ],
+  "skills": [
+    "Statistical Analysis"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "da_chi_square_independence"
+  },
+  "version": "1.0.0"
+}

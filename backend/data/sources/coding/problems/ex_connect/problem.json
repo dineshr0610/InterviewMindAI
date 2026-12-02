@@ -1,0 +1,201 @@
+{
+  "id": "ex_connect",
+  "title": "Hex Board Winner",
+  "kind": "function",
+  "statement": "Determine the winner of a finished game of Hex on a parallelogram board of hexagonal cells.\n\nThe board is given as lines; each line lists the cells of one row separated by single spaces, and row `r` is indented by\n`r` extra spaces to draw the parallelogram:\n\n```\n. O . X .\n . X X O .\n  O O O X .\n   . X O X O\n    X O O O X\n```\n\nA cell is `X`, `O` or `.` (empty). Two cells are adjacent if they share an edge in this drawing: in row/column terms the\nneighbours of (r, c) are (r, c-1), (r, c+1), (r-1, c), (r-1, c+1), (r+1, c-1) and (r+1, c).\n\nPlayer `O` wins by connecting the **top** row to the **bottom** row with a path of O cells; player `X` wins by\nconnecting the **leftmost** column to the **rightmost** column with X cells. Return `\"X\"`, `\"O\"`, or `\"\"` if nobody has\na winning path. Boards need not be square and games need not be fair.",
+  "input_format": "board: string[] (rows as drawn above)",
+  "output_format": "string: \"X\", \"O\" or \"\"",
+  "constraints": "1 <= rows, columns <= 100",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "graphs",
+  "topics": [
+    "graphs",
+    "matrices"
+  ],
+  "signature": {
+    "function": "winner",
+    "params": [
+      {
+        "name": "board",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          ". . . . .",
+          " . . . . .",
+          "  . . . . .",
+          "   . . . . .",
+          "    . . . . ."
+        ]
+      ],
+      "expected": "",
+      "explanation": "An empty board has no winner."
+    },
+    {
+      "args": [
+        [
+          "X"
+        ]
+      ],
+      "expected": "X",
+      "explanation": "X can win on a 1x1 board."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          "O"
+        ]
+      ],
+      "expected": "O"
+    },
+    {
+      "args": [
+        [
+          "O O O X",
+          " X . . X",
+          "  X . . X",
+          "   X O O O"
+        ]
+      ],
+      "expected": ""
+    },
+    {
+      "args": [
+        [
+          "X O . .",
+          " O X X X",
+          "  O X O .",
+          "   . O X .",
+          "    X X O O"
+        ]
+      ],
+      "expected": ""
+    },
+    {
+      "args": [
+        [
+          "X . . .",
+          " . X O .",
+          "  O . X O",
+          "   . O . X",
+          "    . . O ."
+        ]
+      ],
+      "expected": ""
+    },
+    {
+      "args": [
+        [
+          ". O . .",
+          " O X X X",
+          "  O X O .",
+          "   X X O X",
+          "    . O X ."
+        ]
+      ],
+      "expected": "X"
+    },
+    {
+      "args": [
+        [
+          ". . X .",
+          " X X . .",
+          "  . X X X",
+          "   O O O O"
+        ]
+      ],
+      "expected": "X"
+    },
+    {
+      "args": [
+        [
+          ". . X X",
+          " X X . .",
+          "  . X X .",
+          "   O O O O"
+        ]
+      ],
+      "expected": "X"
+    },
+    {
+      "args": [
+        [
+          ". O . .",
+          " O X X X",
+          "  O O O .",
+          "   X X O X",
+          "    . O X ."
+        ]
+      ],
+      "expected": "O"
+    },
+    {
+      "args": [
+        [
+          ". X X . .",
+          " X . X . X",
+          "  . X . X .",
+          "   . X X . .",
+          "    O O O O O"
+        ]
+      ],
+      "expected": "X"
+    },
+    {
+      "args": [
+        [
+          "O X X X X X X X X",
+          " O X O O O O O O O",
+          "  O X O X X X X X O",
+          "   O X O X O O O X O",
+          "    O X O X X X O X O",
+          "     O X O O O X O X O",
+          "      O X X X X X O X O",
+          "       O O O O O O O X O",
+          "        X X X X X X X X O"
+        ]
+      ],
+      "expected": "X"
+    }
+  ],
+  "reference_time_complexity": "O(R * C)",
+  "reference_space_complexity": "O(R * C)",
+  "optimal_approach": "Strip the spaces to get a rectangular grid. For O, run BFS/DFS from every O in the top row over O cells using the six hex neighbours and check whether any bottom-row cell is reached; for X do the same from the left column to the right column. Union-find with virtual edge nodes works too.",
+  "common_mistakes": [
+    "Using 4- or 8-neighbour connectivity instead of the six hex neighbours",
+    "Swapping which player connects which sides",
+    "Not stripping the indentation spaces before indexing",
+    "Missing the 1x1 board edge case where one stone touches both sides"
+  ],
+  "hints": [
+    "After removing spaces, row r column c has neighbours (r-1, c+1) and (r+1, c-1) in addition to the four orthogonal ones."
+  ],
+  "source": {
+    "id": "exercism_problem_specifications",
+    "url": "https://github.com/exercism/problem-specifications/tree/58a752d5d7678acddf1e8b11009319eaec364520/exercises/connect",
+    "attribution": "Adapted from exercism/problem-specifications (connect), Copyright (c) Exercism, MIT License.",
+    "original_id": "problem-specifications/connect@58a752d5d7678acddf1e8b11009319eaec364520",
+    "license_url": "https://github.com/exercism/problem-specifications/blob/58a752d5d7678acddf1e8b11009319eaec364520/LICENSE"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Algorithms"
+  ],
+  "exercise_type": "dsa",
+  "content_type": "external",
+  "collected_on": "2026-12-01"
+}

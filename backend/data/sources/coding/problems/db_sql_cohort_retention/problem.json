@@ -1,0 +1,113 @@
+{
+  "id": "db_sql_cohort_retention",
+  "title": "Month-1 Retention by Signup Cohort",
+  "kind": "sql",
+  "statement": "Growth analytics tracks how many new users come back in the month after they sign up. Write one query (SQLite dialect).\n\nA user's **cohort** is the calendar month of `signup_date`. The user is **retained** if they have at least one `activity` row in the **next calendar month** after their cohort month (any day of that month; activity in later months does not count). For every cohort return:\n\n- `cohort_month`: `'YYYY-MM'`\n- `cohort_size`: number of users who signed up that month\n- `retained_m1`: number of retained users\n- `retention_pct`: `100 * retained_m1 / cohort_size`, `ROUND(..., 1)`\n\nSort by `cohort_month`.",
+  "description": null,
+  "input_format": "Tables `users(user_id, signup_date)` and `activity(user_id, active_date)`.",
+  "output_format": "Columns: cohort_month, cohort_size, retained_m1, retention_pct, sorted by cohort_month.",
+  "constraints": "At most 1000000 users and 50000000 activity rows (index on activity.user_id).",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 20,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "sql_subqueries",
+  "topics": ["sql_subqueries", "sql_aggregation", "data_manipulation"],
+  "sql": {
+    "schema": "CREATE TABLE users (\n  user_id INTEGER PRIMARY KEY,\n  signup_date TEXT NOT NULL     -- 'YYYY-MM-DD'\n);\nCREATE TABLE activity (\n  user_id INTEGER NOT NULL REFERENCES users(user_id),\n  active_date TEXT NOT NULL     -- 'YYYY-MM-DD'; many rows per user and day are possible\n);"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "sql_rows",
+    "order_matters": true
+  },
+  "examples": [
+    {
+      "data": "INSERT INTO users (user_id, signup_date) VALUES\n  (1, '2026-01-05'),\n  (2, '2026-01-20'),\n  (3, '2026-01-31'),\n  (4, '2026-02-10'),\n  (5, '2026-02-11');\nINSERT INTO activity (user_id, active_date) VALUES\n  (1, '2026-01-06'),\n  (1, '2026-02-01'),\n  (1, '2026-02-03'),\n  (2, '2026-03-01'),\n  (3, '2026-02-28'),\n  (4, '2026-03-15'),\n  (5, '2026-02-12');",
+      "expected": {
+        "columns": ["cohort_month", "cohort_size", "retained_m1", "retention_pct"],
+        "rows": [
+          ["2026-01", 3, 2, 66.7],
+          ["2026-02", 2, 1, 50.0]
+        ]
+      },
+      "explanation": "January cohort (3 users): users 1 and 3 were active in February, user 2 only in March -> 2/3 = 66.7%. February cohort: user 4 was active in March, user 5 only in February -> 50.0%. Repeated activity of user 1 counts once."
+    },
+    {
+      "data": "INSERT INTO users (user_id, signup_date) VALUES\n  (1, '2025-12-31'),\n  (2, '2025-12-01');\nINSERT INTO activity (user_id, active_date) VALUES\n  (1, '2026-01-01'),\n  (2, '2025-12-15');",
+      "expected": {
+        "columns": ["cohort_month", "cohort_size", "retained_m1", "retention_pct"],
+        "rows": [
+          ["2025-12", 2, 1, 50.0]
+        ]
+      },
+      "explanation": "The month after December 2025 is January 2026. User 1 is retained, user 2 is not: 50.0%."
+    }
+  ],
+  "tests": [
+    {
+      "data": "",
+      "expected": {
+        "columns": ["cohort_month", "cohort_size", "retained_m1", "retention_pct"],
+        "rows": []
+      }
+    },
+    {
+      "data": "INSERT INTO users (user_id, signup_date) VALUES\n  (1, '2026-03-03'),\n  (2, '2026-03-04');",
+      "expected": {
+        "columns": ["cohort_month", "cohort_size", "retained_m1", "retention_pct"],
+        "rows": [
+          ["2026-03", 2, 0, 0.0]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO users (user_id, signup_date) VALUES\n  (1, '2025-10-06'),\n  (2, '2025-10-11'),\n  (3, '2025-10-16'),\n  (4, '2025-10-21'),\n  (5, '2025-10-26'),\n  (6, '2025-10-31'),\n  (7, '2025-11-05'),\n  (8, '2025-11-10'),\n  (9, '2025-11-15'),\n  (10, '2025-11-20'),\n  (11, '2025-11-25'),\n  (12, '2025-11-30'),\n  (13, '2025-12-05'),\n  (14, '2025-12-10'),\n  (15, '2025-12-15'),\n  (16, '2025-12-20'),\n  (17, '2025-12-25'),\n  (18, '2025-12-30'),\n  (19, '2026-01-04'),\n  (20, '2026-01-09'),\n  (21, '2026-01-14'),\n  (22, '2026-01-19'),\n  (23, '2026-01-24'),\n  (24, '2026-01-29'),\n  (25, '2026-02-03'),\n  (26, '2026-02-08'),\n  (27, '2026-02-13'),\n  (28, '2026-02-18'),\n  (29, '2026-02-23'),\n  (30, '2026-02-28');\nINSERT INTO activity (user_id, active_date) VALUES\n  (2, '2025-10-04'),\n  (3, '2025-10-07'),\n  (4, '2025-10-10'),\n  (5, '2025-10-13'),\n  (6, '2025-10-16'),\n  (7, '2025-10-19'),\n  (8, '2025-10-22'),\n  (9, '2025-10-25'),\n  (10, '2025-10-28'),\n  (11, '2025-10-31'),\n  (12, '2025-11-03'),\n  (13, '2025-11-06'),\n  (14, '2025-11-09'),\n  (15, '2025-11-12'),\n  (16, '2025-11-15'),\n  (17, '2025-11-18'),\n  (18, '2025-11-21'),\n  (19, '2025-11-24'),\n  (20, '2025-11-27'),\n  (21, '2025-11-30'),\n  (22, '2025-12-03'),\n  (23, '2025-12-06'),\n  (24, '2025-12-09'),\n  (25, '2025-12-12'),\n  (26, '2025-12-15'),\n  (27, '2025-12-18'),\n  (28, '2025-12-21'),\n  (29, '2025-12-24'),\n  (30, '2025-12-27'),\n  (1, '2025-12-30'),\n  (2, '2026-01-02'),\n  (3, '2026-01-05'),\n  (4, '2026-01-08'),\n  (5, '2026-01-11'),\n  (6, '2026-01-14'),\n  (7, '2026-01-17'),\n  (8, '2026-01-20'),\n  (9, '2026-01-23'),\n  (10, '2026-01-26'),\n  (11, '2026-01-29'),\n  (12, '2026-02-01'),\n  (13, '2026-02-04'),\n  (14, '2026-02-07'),\n  (15, '2026-02-10'),\n  (16, '2026-02-13'),\n  (17, '2026-02-16'),\n  (18, '2026-02-19'),\n  (19, '2026-02-22'),\n  (20, '2026-02-25'),\n  (21, '2026-02-28'),\n  (22, '2026-03-03'),\n  (23, '2026-03-06'),\n  (24, '2026-03-09'),\n  (25, '2026-03-12'),\n  (26, '2026-03-15'),\n  (27, '2026-03-18'),\n  (28, '2026-03-21'),\n  (29, '2026-03-24'),\n  (30, '2026-03-27'),\n  (1, '2026-03-30'),\n  (2, '2026-04-02'),\n  (3, '2026-04-05'),\n  (4, '2026-04-08'),\n  (5, '2026-04-11'),\n  (6, '2026-04-14'),\n  (7, '2026-04-17'),\n  (8, '2026-04-20'),\n  (9, '2026-04-23'),\n  (10, '2026-04-26'),\n  (11, '2026-04-29'),\n  (12, '2026-05-02'),\n  (13, '2026-05-05'),\n  (14, '2026-05-08'),\n  (15, '2026-05-11'),\n  (16, '2026-05-14'),\n  (17, '2026-05-17'),\n  (18, '2026-05-20'),\n  (19, '2026-05-23'),\n  (20, '2026-05-26'),\n  (21, '2026-05-29'),\n  (22, '2026-06-01'),\n  (23, '2026-06-04'),\n  (24, '2026-06-07'),\n  (25, '2026-06-10'),\n  (26, '2026-06-13'),\n  (27, '2026-06-16'),\n  (28, '2026-06-19'),\n  (29, '2026-06-22'),\n  (30, '2026-06-25');",
+      "expected": {
+        "columns": ["cohort_month", "cohort_size", "retained_m1", "retention_pct"],
+        "rows": [
+          ["2025-10", 6, 0, 0.0],
+          ["2025-11", 6, 0, 0.0],
+          ["2025-12", 6, 0, 0.0],
+          ["2026-01", 6, 3, 50.0],
+          ["2026-02", 6, 6, 100.0]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO users (user_id, signup_date) VALUES\n  (1, '2026-01-15'),\n  (2, '2026-01-16'),\n  (3, '2026-01-17');\nINSERT INTO activity (user_id, active_date) VALUES\n  (1, '2026-02-01'),\n  (2, '2026-02-28'),\n  (3, '2026-02-14'),\n  (3, '2026-02-15');",
+      "expected": {
+        "columns": ["cohort_month", "cohort_size", "retained_m1", "retention_pct"],
+        "rows": [
+          ["2026-01", 3, 3, 100.0]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO users (user_id, signup_date) VALUES\n  (1, '2026-04-30');\nINSERT INTO activity (user_id, active_date) VALUES\n  (1, '2026-06-01'),\n  (1, '2026-04-30');",
+      "expected": {
+        "columns": ["cohort_month", "cohort_size", "retained_m1", "retention_pct"],
+        "rows": [
+          ["2026-04", 1, 0, 0.0]
+        ]
+      }
+    }
+  ],
+  "reference_time_complexity": "O(u + a)",
+  "reference_space_complexity": "O(u)",
+  "optimal_approach": "Compute each user's cohort month and the following month with date(signup_date, 'start of month', '+1 month'). Count retained users with a semi-join (EXISTS) on activity in that month, so repeated activity never double-counts, then group by cohort. Alternatively LEFT JOIN a DISTINCT (user_id, month) activity set and COUNT the matches.",
+  "common_mistakes": ["Joining activity directly and counting rows, which counts users once per activity row.", "Using 'signup date + 30 days' instead of the next calendar month.", "Building the next month by adding 1 to the month number, which fails in December.", "Integer division when computing the percentage."],
+  "hints": ["EXISTS answers 'at least one row' without multiplying rows."],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "db_sql_cohort_retention"
+  },
+  "version": "1.0.0",
+  "skills": ["SQL", "Data Analysis"],
+  "exercise_type": "sql",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

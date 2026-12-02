@@ -1,0 +1,119 @@
+{
+  "id": "dv_release_version",
+  "title": "Next Release Version From Conventional Commits",
+  "kind": "function",
+  "statement": "Automated release tooling (in the style of semantic-release) derives the next version number from the commits merged since the last release. Implement `next_version(last_stable, last_prerelease, commits, channel)`.\n\n- `last_stable` is the latest stable tag, `MAJOR.MINOR.PATCH` with an optional leading `v`.\n- `last_prerelease` is the latest prerelease tag on the channel's branch (e.g. `v2.0.0-beta.3`) or `\"\"`.\n- `commits` are full commit messages: a header line, optionally followed by body/footer lines separated by `\\n`.\n- `channel` is `\"\"` for a stable release or a prerelease identifier such as `beta`.\n\n**Bump level.** A header counts only if it fully matches `type(scope)!: description` (type of lower-case letters, optional non-empty scope without parentheses, optional `!`, then `: ` and a non-empty description). A commit is **breaking** if the header has `!` or any later line starts with `BREAKING CHANGE: ` or `BREAKING-CHANGE: ` -> major. Otherwise `feat` -> minor, `fix` or `perf` -> patch, anything else -> no bump. The release uses the highest level among all commits. If there is none, return `no release`.\n\n**Version.** Apply the level to `last_stable` (major: `X+1.0.0`, minor: `X.Y+1.0`, patch: `X.Y.Z+1`). While the major version is 0 (initial development), a breaking change bumps the **minor** version instead. For a stable release return that version. For a prerelease channel `c`, if `last_prerelease` (without `v`) is exactly `<version>-<c>.<N>` return `<version>-<c>.<N+1>`; otherwise return `<version>-<c>.1`.\n\nReturn the version without a `v` prefix.",
+  "input_format": "last_stable, last_prerelease: strings; commits: list of strings; channel: string.",
+  "output_format": "a version string or `no release`.",
+  "constraints": "At most 10^4 commits of at most 2000 characters; version numbers are below 10^6; channel is lower-case letters or empty.",
+  "difficulty": "easy",
+  "interview_level": "intermediate",
+  "estimated_minutes": 20,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "versioning",
+  "topics": ["versioning", "strings"],
+  "signature": {
+    "function": "next_version",
+    "params": [
+      {
+        "name": "last_stable",
+        "type": "string"
+      },
+      {
+        "name": "last_prerelease",
+        "type": "string"
+      },
+      {
+        "name": "commits",
+        "type": "string[]"
+      },
+      {
+        "name": "channel",
+        "type": "string"
+      }
+    ],
+    "returns": "string"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": ["v1.4.2", "", ["fix(api): handle timeouts", "feat: add export", "chore: bump deps"], ""],
+      "expected": "1.5.0",
+      "explanation": "The highest level is minor (feat): 1.5.0."
+    },
+    {
+      "args": ["1.4.2", "v2.0.0-beta.3", ["refactor(db): drop legacy table\n\nBREAKING CHANGE: column x removed", "fix: typo"], "beta"],
+      "expected": "2.0.0-beta.4",
+      "explanation": "A footer marks a breaking change, so the base is 2.0.0; the last beta on that base is .3, so the next is 2.0.0-beta.4."
+    }
+  ],
+  "tests": [
+    {
+      "args": ["1.0.0", "", [], ""],
+      "expected": "no release"
+    },
+    {
+      "args": ["1.0.0", "", ["docs: readme", "Feat: capitalised", "feat:no space", "chore!:missing space", "Merge branch 'x'"], ""],
+      "expected": "no release"
+    },
+    {
+      "args": ["0.9.9", "", ["feat!: new api"], ""],
+      "expected": "0.10.0"
+    },
+    {
+      "args": ["v0.3.1", "", ["fix: a", "perf(io): b"], ""],
+      "expected": "0.3.2"
+    },
+    {
+      "args": ["2.3.4", "", ["build(deps)!: drop node 16"], ""],
+      "expected": "3.0.0"
+    },
+    {
+      "args": ["2.3.4", "", ["feat: x\nbody mentions BREAKING CHANGE: inline", "fix: y\n\nBREAKING-CHANGE: yes"], ""],
+      "expected": "3.0.0"
+    },
+    {
+      "args": ["1.4.2", "1.5.0-beta.2", ["feat: a"], "beta"],
+      "expected": "1.5.0-beta.3"
+    },
+    {
+      "args": ["1.4.2", "1.5.0-beta.2", ["fix: a"], "beta"],
+      "expected": "1.4.3-beta.1"
+    },
+    {
+      "args": ["1.4.2", "1.5.0-alpha.7", ["feat: a"], "beta"],
+      "expected": "1.5.0-beta.1"
+    },
+    {
+      "args": ["1.4.2", "v1.5.0-beta.9", ["feat: a"], "beta"],
+      "expected": "1.5.0-beta.10"
+    },
+    {
+      "args": ["9.9.9", "", ["feat(ui): a", "fix: b", "feat(api)!: c"], "rc"],
+      "expected": "10.0.0-rc.1"
+    },
+    {
+      "args": ["1.0.0", "", ["fix: a\nBREAKING CHANGE:missing space"], ""],
+      "expected": "1.0.1"
+    }
+  ],
+  "reference_time_complexity": "O(total commit length)",
+  "reference_space_complexity": "O(1)",
+  "optimal_approach": "Scan every commit once: validate the header with an anchored regular expression, detect breaking changes from `!` or the footer tokens, and keep the maximum bump level. Apply the level to the parsed stable version (downgrading major to minor for 0.x), then for prerelease channels continue the counter only when the previous prerelease has exactly the same base version and channel.",
+  "common_mistakes": ["Missing breaking changes declared only in the footer.", "Treating `BREAKING CHANGE` in the header description as breaking, or matching it in the middle of a line.", "Not resetting minor/patch to 0 on a higher-level bump.", "Continuing the prerelease counter when the base version changed (e.g. 1.5.0-beta.2 -> 2.0.0-beta.3).", "Bumping the major version of a 0.x project."],
+  "hints": ["Compute the bump level first, then the version, then the prerelease suffix."],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "dv_release_version"
+  },
+  "version": "1.0.0",
+  "skills": ["CI/CD"],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

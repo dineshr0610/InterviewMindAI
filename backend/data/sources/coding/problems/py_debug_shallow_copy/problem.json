@@ -1,0 +1,808 @@
+{
+  "id": "py_debug_shallow_copy",
+  "title": "Debug: Shallow Copies Corrupting Shared Defaults",
+  "kind": "function",
+  "statement": "A configuration loader merges per-tenant overrides into module-level defaults. After a few requests, tenants start\nseeing each other's headers and hosts, and a seat-map grid shows the same seat booked in every row. The starter code is\nthe current implementation; **find and fix the bugs**.\n\nIntended behaviour:\n\n- `DEFAULTS` (module level) must **never change**.\n- `merge_config(overrides)` returns a new config: start from `DEFAULTS`; for each override key — if both values are\n  dicts, merge recursively with the same rules; if both are lists, the result is the default list followed by the\n  override list (a new list); otherwise the override value replaces the default. The returned config must not share\n  any mutable object (dict/list) with `DEFAULTS` or with `overrides`, so callers may mutate it freely.\n- `make_grid(rows, cols, fill)` returns a `rows x cols` list of lists filled with `fill`, where every row is an\n  independent list.\n\nThe hidden checker merges several override sets in sequence, mutates the returned configs, and finally reports the\nconfigs it got, the current `DEFAULTS`, and a grid after setting one cell.\n",
+  "description": null,
+  "input_format": "override_sets: list of override objects; rows, cols: grid size; cell: [r, c] to set to 1",
+  "output_format": "object {\"configs\": for each override set the merged config followed by its hosts list after the checker mutated the config and its own overrides (null if hosts is not a list), \"defaults_after\": object, \"grid\": list of lists}",
+  "constraints": "nesting depth <= 6; 1 <= rows, cols <= 50",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 20,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "python",
+  "topics": [
+    "python",
+    "collections",
+    "recursion"
+  ],
+  "signature": {
+    "function": "run_config",
+    "params": [
+      {
+        "name": "override_sets",
+        "type": "json"
+      },
+      {
+        "name": "rows",
+        "type": "int"
+      },
+      {
+        "name": "cols",
+        "type": "int"
+      },
+      {
+        "name": "cell",
+        "type": "int[]"
+      }
+    ],
+    "returns": "json"
+  },
+  "languages": [
+    "python"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          {
+            "headers": {
+              "X-Tenant": "acme"
+            },
+            "hosts": [
+              "acme.api"
+            ]
+          },
+          {
+            "retries": 5
+          }
+        ],
+        3,
+        2,
+        [
+          0,
+          1
+        ]
+      ],
+      "expected": {
+        "configs": [
+          {
+            "retries": 3,
+            "timeout": 2.5,
+            "headers": {
+              "Accept": "application/json",
+              "X-Client": "core",
+              "X-Tenant": "acme"
+            },
+            "hosts": [
+              "api.internal",
+              "acme.api"
+            ],
+            "tls": {
+              "verify": true,
+              "ciphers": [
+                "TLS_AES_128_GCM_SHA256"
+              ]
+            }
+          },
+          [
+            "api.internal",
+            "acme.api",
+            "mutated.host"
+          ],
+          {
+            "retries": 5,
+            "timeout": 2.5,
+            "headers": {
+              "Accept": "application/json",
+              "X-Client": "core"
+            },
+            "hosts": [
+              "api.internal"
+            ],
+            "tls": {
+              "verify": true,
+              "ciphers": [
+                "TLS_AES_128_GCM_SHA256"
+              ]
+            }
+          },
+          [
+            "api.internal",
+            "mutated.host"
+          ]
+        ],
+        "defaults_after": {
+          "retries": 3,
+          "timeout": 2.5,
+          "headers": {
+            "Accept": "application/json",
+            "X-Client": "core"
+          },
+          "hosts": [
+            "api.internal"
+          ],
+          "tls": {
+            "verify": true,
+            "ciphers": [
+              "TLS_AES_128_GCM_SHA256"
+            ]
+          }
+        },
+        "grid": [
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ]
+        ]
+      },
+      "explanation": "The first tenant's header and host are added to its own config only; after the caller mutates its config the second tenant still gets pristine defaults, and DEFAULTS is unchanged. Only one grid cell is set."
+    },
+    {
+      "args": [
+        [
+          {
+            "tls": {
+              "ciphers": [
+                "TLS_CHACHA20"
+              ],
+              "verify": false
+            }
+          }
+        ],
+        1,
+        1,
+        [
+          0,
+          0
+        ]
+      ],
+      "expected": {
+        "configs": [
+          {
+            "retries": 3,
+            "timeout": 2.5,
+            "headers": {
+              "Accept": "application/json",
+              "X-Client": "core"
+            },
+            "hosts": [
+              "api.internal"
+            ],
+            "tls": {
+              "verify": false,
+              "ciphers": [
+                "TLS_AES_128_GCM_SHA256",
+                "TLS_CHACHA20"
+              ]
+            }
+          },
+          [
+            "api.internal",
+            "mutated.host"
+          ]
+        ],
+        "defaults_after": {
+          "retries": 3,
+          "timeout": 2.5,
+          "headers": {
+            "Accept": "application/json",
+            "X-Client": "core"
+          },
+          "hosts": [
+            "api.internal"
+          ],
+          "tls": {
+            "verify": true,
+            "ciphers": [
+              "TLS_AES_128_GCM_SHA256"
+            ]
+          }
+        },
+        "grid": [
+          [
+            1
+          ]
+        ]
+      },
+      "explanation": "Nested dicts merge recursively and nested lists are concatenated into a new list."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [],
+        2,
+        2,
+        [
+          1,
+          1
+        ]
+      ],
+      "expected": {
+        "configs": [],
+        "defaults_after": {
+          "retries": 3,
+          "timeout": 2.5,
+          "headers": {
+            "Accept": "application/json",
+            "X-Client": "core"
+          },
+          "hosts": [
+            "api.internal"
+          ],
+          "tls": {
+            "verify": true,
+            "ciphers": [
+              "TLS_AES_128_GCM_SHA256"
+            ]
+          }
+        },
+        "grid": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            1
+          ]
+        ]
+      }
+    },
+    {
+      "args": [
+        [
+          {
+            "hosts": "single.host"
+          },
+          {
+            "headers": null
+          },
+          {
+            "new": {
+              "a": [
+                1
+              ]
+            }
+          },
+          {
+            "new": {
+              "a": [
+                2
+              ]
+            }
+          }
+        ],
+        4,
+        3,
+        [
+          3,
+          2
+        ]
+      ],
+      "expected": {
+        "configs": [
+          {
+            "retries": 3,
+            "timeout": 2.5,
+            "headers": {
+              "Accept": "application/json",
+              "X-Client": "core"
+            },
+            "hosts": "single.host",
+            "tls": {
+              "verify": true,
+              "ciphers": [
+                "TLS_AES_128_GCM_SHA256"
+              ]
+            }
+          },
+          null,
+          {
+            "retries": 3,
+            "timeout": 2.5,
+            "headers": null,
+            "hosts": [
+              "api.internal"
+            ],
+            "tls": {
+              "verify": true,
+              "ciphers": [
+                "TLS_AES_128_GCM_SHA256"
+              ]
+            }
+          },
+          [
+            "api.internal",
+            "mutated.host"
+          ],
+          {
+            "retries": 3,
+            "timeout": 2.5,
+            "headers": {
+              "Accept": "application/json",
+              "X-Client": "core"
+            },
+            "hosts": [
+              "api.internal"
+            ],
+            "tls": {
+              "verify": true,
+              "ciphers": [
+                "TLS_AES_128_GCM_SHA256"
+              ]
+            },
+            "new": {
+              "a": [
+                1
+              ]
+            }
+          },
+          [
+            "api.internal",
+            "mutated.host"
+          ],
+          {
+            "retries": 3,
+            "timeout": 2.5,
+            "headers": {
+              "Accept": "application/json",
+              "X-Client": "core"
+            },
+            "hosts": [
+              "api.internal"
+            ],
+            "tls": {
+              "verify": true,
+              "ciphers": [
+                "TLS_AES_128_GCM_SHA256"
+              ]
+            },
+            "new": {
+              "a": [
+                2
+              ]
+            }
+          },
+          [
+            "api.internal",
+            "mutated.host"
+          ]
+        ],
+        "defaults_after": {
+          "retries": 3,
+          "timeout": 2.5,
+          "headers": {
+            "Accept": "application/json",
+            "X-Client": "core"
+          },
+          "hosts": [
+            "api.internal"
+          ],
+          "tls": {
+            "verify": true,
+            "ciphers": [
+              "TLS_AES_128_GCM_SHA256"
+            ]
+          }
+        },
+        "grid": [
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ]
+      }
+    },
+    {
+      "args": [
+        [
+          {
+            "timeout": 10
+          },
+          {
+            "timeout": 0.5,
+            "hosts": []
+          },
+          {
+            "tls": {
+              "extra": {
+                "x": 1
+              }
+            }
+          }
+        ],
+        2,
+        5,
+        [
+          1,
+          0
+        ]
+      ],
+      "expected": {
+        "configs": [
+          {
+            "retries": 3,
+            "timeout": 10,
+            "headers": {
+              "Accept": "application/json",
+              "X-Client": "core"
+            },
+            "hosts": [
+              "api.internal"
+            ],
+            "tls": {
+              "verify": true,
+              "ciphers": [
+                "TLS_AES_128_GCM_SHA256"
+              ]
+            }
+          },
+          [
+            "api.internal",
+            "mutated.host"
+          ],
+          {
+            "retries": 3,
+            "timeout": 0.5,
+            "headers": {
+              "Accept": "application/json",
+              "X-Client": "core"
+            },
+            "hosts": [
+              "api.internal"
+            ],
+            "tls": {
+              "verify": true,
+              "ciphers": [
+                "TLS_AES_128_GCM_SHA256"
+              ]
+            }
+          },
+          [
+            "api.internal",
+            "mutated.host"
+          ],
+          {
+            "retries": 3,
+            "timeout": 2.5,
+            "headers": {
+              "Accept": "application/json",
+              "X-Client": "core"
+            },
+            "hosts": [
+              "api.internal"
+            ],
+            "tls": {
+              "verify": true,
+              "ciphers": [
+                "TLS_AES_128_GCM_SHA256"
+              ],
+              "extra": {
+                "x": 1
+              }
+            }
+          },
+          [
+            "api.internal",
+            "mutated.host"
+          ]
+        ],
+        "defaults_after": {
+          "retries": 3,
+          "timeout": 2.5,
+          "headers": {
+            "Accept": "application/json",
+            "X-Client": "core"
+          },
+          "hosts": [
+            "api.internal"
+          ],
+          "tls": {
+            "verify": true,
+            "ciphers": [
+              "TLS_AES_128_GCM_SHA256"
+            ]
+          }
+        },
+        "grid": [
+          [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            0,
+            0,
+            0,
+            0
+          ]
+        ]
+      }
+    },
+    {
+      "args": [
+        [
+          {
+            "headers": {
+              "Accept": "text/plain"
+            }
+          },
+          {
+            "headers": {
+              "Accept": "text/csv",
+              "X-Client": "edge"
+            }
+          },
+          {}
+        ],
+        5,
+        1,
+        [
+          2,
+          0
+        ]
+      ],
+      "expected": {
+        "configs": [
+          {
+            "retries": 3,
+            "timeout": 2.5,
+            "headers": {
+              "Accept": "text/plain",
+              "X-Client": "core"
+            },
+            "hosts": [
+              "api.internal"
+            ],
+            "tls": {
+              "verify": true,
+              "ciphers": [
+                "TLS_AES_128_GCM_SHA256"
+              ]
+            }
+          },
+          [
+            "api.internal",
+            "mutated.host"
+          ],
+          {
+            "retries": 3,
+            "timeout": 2.5,
+            "headers": {
+              "Accept": "text/csv",
+              "X-Client": "edge"
+            },
+            "hosts": [
+              "api.internal"
+            ],
+            "tls": {
+              "verify": true,
+              "ciphers": [
+                "TLS_AES_128_GCM_SHA256"
+              ]
+            }
+          },
+          [
+            "api.internal",
+            "mutated.host"
+          ],
+          {
+            "retries": 3,
+            "timeout": 2.5,
+            "headers": {
+              "Accept": "application/json",
+              "X-Client": "core"
+            },
+            "hosts": [
+              "api.internal"
+            ],
+            "tls": {
+              "verify": true,
+              "ciphers": [
+                "TLS_AES_128_GCM_SHA256"
+              ]
+            }
+          },
+          [
+            "api.internal",
+            "mutated.host"
+          ]
+        ],
+        "defaults_after": {
+          "retries": 3,
+          "timeout": 2.5,
+          "headers": {
+            "Accept": "application/json",
+            "X-Client": "core"
+          },
+          "hosts": [
+            "api.internal"
+          ],
+          "tls": {
+            "verify": true,
+            "ciphers": [
+              "TLS_AES_128_GCM_SHA256"
+            ]
+          }
+        },
+        "grid": [
+          [
+            0
+          ],
+          [
+            0
+          ],
+          [
+            1
+          ],
+          [
+            0
+          ],
+          [
+            0
+          ]
+        ]
+      }
+    },
+    {
+      "args": [
+        [
+          {
+            "retries": [
+              1,
+              2
+            ]
+          },
+          {
+            "hosts": {
+              "primary": "x"
+            }
+          }
+        ],
+        1,
+        4,
+        [
+          0,
+          3
+        ]
+      ],
+      "expected": {
+        "configs": [
+          {
+            "retries": [
+              1,
+              2
+            ],
+            "timeout": 2.5,
+            "headers": {
+              "Accept": "application/json",
+              "X-Client": "core"
+            },
+            "hosts": [
+              "api.internal"
+            ],
+            "tls": {
+              "verify": true,
+              "ciphers": [
+                "TLS_AES_128_GCM_SHA256"
+              ]
+            }
+          },
+          [
+            "api.internal",
+            "mutated.host"
+          ],
+          {
+            "retries": 3,
+            "timeout": 2.5,
+            "headers": {
+              "Accept": "application/json",
+              "X-Client": "core"
+            },
+            "hosts": {
+              "primary": "x"
+            },
+            "tls": {
+              "verify": true,
+              "ciphers": [
+                "TLS_AES_128_GCM_SHA256"
+              ]
+            }
+          },
+          null
+        ],
+        "defaults_after": {
+          "retries": 3,
+          "timeout": 2.5,
+          "headers": {
+            "Accept": "application/json",
+            "X-Client": "core"
+          },
+          "hosts": [
+            "api.internal"
+          ],
+          "tls": {
+            "verify": true,
+            "ciphers": [
+              "TLS_AES_128_GCM_SHA256"
+            ]
+          }
+        },
+        "grid": [
+          [
+            0,
+            0,
+            0,
+            1
+          ]
+        ]
+      }
+    }
+  ],
+  "reference_time_complexity": "O(size of DEFAULTS + overrides)",
+  "reference_space_complexity": "O(size of the result)",
+  "optimal_approach": "dict.copy() is shallow: nested dicts and lists stay shared, so update()/+= on them mutate DEFAULTS. Build the result with copy.deepcopy(DEFAULTS) (or a recursive merge that always creates new containers), merge recursively, and deep-copy override values that are inserted. For the grid, [[fill] * cols] * rows repeats the same row object; use a comprehension that creates a new row per iteration.",
+  "common_mistakes": [
+    "Replacing .copy() with dict(DEFAULTS), which is still shallow.",
+    "Using `list += other`, which extends the shared list in place.",
+    "Inserting override dicts/lists by reference, so later caller mutations leak into the config (and vice versa).",
+    "Fixing the grid with [[fill] * cols for _ in range(rows)] but leaving the config bug (or the reverse)."
+  ],
+  "hints": [
+    "Compare id(DEFAULTS['headers']) with id(config['headers'])."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "py_debug_shallow_copy"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Python",
+    "Debugging"
+  ],
+  "exercise_type": "debugging",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "python": "DEFAULTS = {\n    \"retries\": 3,\n    \"timeout\": 2.5,\n    \"headers\": {\"Accept\": \"application/json\", \"X-Client\": \"core\"},\n    \"hosts\": [\"api.internal\"],\n    \"tls\": {\"verify\": True, \"ciphers\": [\"TLS_AES_128_GCM_SHA256\"]},\n}\n\n\ndef merge_config(overrides):\n    config = DEFAULTS.copy()\n    for key, value in overrides.items():\n        if isinstance(value, dict) and isinstance(config.get(key), dict):\n            config[key].update(value)\n        elif isinstance(value, list) and isinstance(config.get(key), list):\n            config[key] += value\n        else:\n            config[key] = value\n    return config\n\n\ndef make_grid(rows, cols, fill):\n    return [[fill] * cols] * rows\n"
+  },
+  "drivers": {
+    "python": "import copy as _copy\nimport json as _json\n\n\ndef run_config(override_sets, rows, cols, cell):\n    configs = []\n    for overrides in override_sets:\n        mine = _copy.deepcopy(overrides)\n        cfg = merge_config(mine)\n        configs.append(_json.loads(_json.dumps(cfg)))\n        # callers mutate what they get back, and keep mutating their own overrides\n        if isinstance(cfg.get(\"headers\"), dict):\n            cfg[\"headers\"][\"X-Request\"] = \"mutated\"\n        if isinstance(cfg.get(\"tls\"), dict) and isinstance(cfg[\"tls\"].get(\"ciphers\"), list):\n            cfg[\"tls\"][\"ciphers\"].append(\"mutated\")\n        if isinstance(cfg.get(\"hosts\"), list):\n            cfg[\"hosts\"].append(\"mutated.host\")\n        for value in mine.values():\n            if isinstance(value, list):\n                value.append(\"late\")\n            elif isinstance(value, dict):\n                value[\"late\"] = True\n        configs.append(_json.loads(_json.dumps(cfg))[\"hosts\"] if isinstance(cfg.get(\"hosts\"), list) else None)\n    grid = make_grid(rows, cols, 0)\n    grid[cell[0]][cell[1]] = 1\n    return {\"configs\": configs, \"defaults_after\": _json.loads(_json.dumps(DEFAULTS)), \"grid\": grid}\n"
+  }
+}

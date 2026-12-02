@@ -1,0 +1,94 @@
+{
+  "id": "dv_sh_listening_exposure",
+  "title": "Externally Exposed Listening Ports From ss Output",
+  "kind": "stdio",
+  "statement": "During a host hardening review you capture `ss -ltn` (listening TCP sockets) and must list the sockets that are reachable from other machines and are not on the approved list. You only process the captured text; no sockets are opened.\n\nThe first input line is `ALLOW` optionally followed by one field: a comma-separated list of approved port numbers (e.g. `ALLOW 22,443`). Every following line is `ss` output. A line is a socket only if it has at least five whitespace-separated fields and the first field is exactly `LISTEN` (this skips the header and any other states). The fourth field is the local `address:port`:\n\n- the port is the text after the **last** `:`; the address is everything before it;\n- if the address is wrapped in `[` `]` (IPv6), remove the brackets;\n- if the address contains `%` (an interface scope such as `127.0.0.53%lo` or `fe80::1%eth0`), remove `%` and everything after it.\n\nLoopback-only sockets are not exposed: addresses starting with `127.`, the address `::1`, and IPv4-mapped loopback addresses starting with `::ffff:127.`. The wildcard addresses `0.0.0.0`, `*` and `::` all mean \"every interface\" and are reported as `*` (so `0.0.0.0:80` and `[::]:80` are one finding). Any other address (a concrete IPv4/IPv6 address, including link-local) is exposed on that address.\n\nPrint each distinct exposed, non-approved `(port, address)` once as `<port> <address>`, ordered by port numerically, then address as a byte string. Print `NONE` if there is nothing to report.",
+  "input_format": "Line 1: `ALLOW [p1,p2,...]`. Then lines of `ss -ltn` output (header and other states may appear).",
+  "output_format": "Lines `<port> <address>` sorted by port then address, or `NONE`.",
+  "constraints": "At most 5000 lines; ports are integers in [1, 65535]; the allow list has at most 100 ports.",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 20,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "networking",
+  "topics": [
+    "networking",
+    "automation_scripting",
+    "text_processing",
+    "secure_coding"
+  ],
+  "languages": [
+    "python",
+    "bash"
+  ],
+  "comparison": {
+    "mode": "text"
+  },
+  "examples": [
+    {
+      "stdin": "ALLOW 22,443\nState  Recv-Q Send-Q Local Address:Port Peer Address:Port Process\nLISTEN 0 128 0.0.0.0:22 0.0.0.0:*\nLISTEN 0 128 [::]:22 [::]:*\nLISTEN 0 511 0.0.0.0:80 0.0.0.0:*\nLISTEN 0 511 [::]:80 [::]:*\nLISTEN 0 4096 127.0.0.53%lo:53 0.0.0.0:*\nLISTEN 0 128 [::1]:631 [::]:*\nLISTEN 0 100 10.0.0.5:9100 0.0.0.0:*\n",
+      "expected": "80 *\n9100 10.0.0.5\n",
+      "explanation": "22 is approved. Port 80 listens on every interface (two spellings, one finding). The resolver and CUPS listen on loopback only. Node exporter listens on 10.0.0.5."
+    },
+    {
+      "stdin": "ALLOW\nState  Recv-Q Send-Q Local Address:Port Peer Address:Port Process\nLISTEN 0 128 127.0.0.1:5432 0.0.0.0:*\nESTAB 0 0 10.0.0.5:22 10.0.0.9:51000\n",
+      "expected": "NONE\n",
+      "explanation": "Postgres is bound to loopback and the ESTAB line is not a listening socket, so the output is `NONE`."
+    }
+  ],
+  "tests": [
+    {
+      "stdin": "ALLOW 22\n",
+      "expected": "NONE\n"
+    },
+    {
+      "stdin": "ALLOW 22\nState  Recv-Q Send-Q Local Address:Port Peer Address:Port Process\nLISTEN 0 128 *:2222 *:*\nLISTEN 0 128 *:22 *:*\nLISTEN 0 128 *:8080 *:*\nLISTEN 0 128 *:9 *:*\n",
+      "expected": "9 *\n2222 *\n8080 *\n"
+    },
+    {
+      "stdin": "ALLOW 443\nState  Recv-Q Send-Q Local Address:Port Peer Address:Port Process\nLISTEN 0 128 [::ffff:127.0.0.1]:5000 [::]:*\nLISTEN 0 128 [::ffff:10.1.2.3]:5000 [::]:*\nLISTEN 0 128 [fe80::1%eth0]:8000 [::]:*\nLISTEN 0 128 [2001:db8::10]:443 [::]:*\nLISTEN 0 128 192.168.1.10:443 0.0.0.0:* users:((\"nginx\",pid=10,fd=6))\n",
+      "expected": "5000 ::ffff:10.1.2.3\n8000 fe80::1\n"
+    },
+    {
+      "stdin": "ALLOW 80,443\nState  Recv-Q Send-Q Local Address:Port Peer Address:Port Process\nLISTEN 0 128 10.0.0.2:6379 0.0.0.0:*\nLISTEN 0 128 10.0.0.10:6379 0.0.0.0:*\nLISTEN 0 128 10.0.0.2:6379 0.0.0.0:*\nLISTEN 0 128 0.0.0.0:6379 0.0.0.0:*\nLISTEN 0 128 127.1.2.3:6379 0.0.0.0:*\n",
+      "expected": "6379 *\n6379 10.0.0.10\n6379 10.0.0.2\n"
+    },
+    {
+      "stdin": "ALLOW 1,65535\nState  Recv-Q Send-Q Local Address:Port Peer Address:Port Process\nUNCONN 0 0 0.0.0.0:68 0.0.0.0:*\nLISTEN 0 128 0.0.0.0:65535 0.0.0.0:*\nLISTEN 0 128 0.0.0.0:1 0.0.0.0:*\nLISTEN 0 128 0.0.0.0:65534 0.0.0.0:*\nLISTEN 0 1\n",
+      "expected": "65534 *\n"
+    },
+    {
+      "stdin": "ALLOW 3000\nState  Recv-Q Send-Q Local Address:Port Peer Address:Port Process\nLISTEN 0 128 [::]:3000 [::]:*\nLISTEN 0 128 [::]:30000 [::]:*\nLISTEN 0 128 [::1]:30001 [::]:*\nLISTEN 0 128 127.0.0.1:30002 0.0.0.0:*\nLISTEN 0 128 172.17.0.1:30002 0.0.0.0:*\n",
+      "expected": "30000 *\n30002 172.17.0.1\n"
+    }
+  ],
+  "reference_time_complexity": "O(n log n)",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "In awk keep only LISTEN lines, split the local field at the last colon (IPv6 addresses contain colons), strip brackets and the `%scope` suffix, drop loopback addresses, map the three wildcard spellings to `*` and skip approved ports. Then `sort -u` to de-duplicate and `sort -k1,1n -k2,2` under `LC_ALL=C` for the final order.",
+  "common_mistakes": [
+    "Splitting `[::]:80` at the first colon, which mangles every IPv6 address.",
+    "Treating `127.0.0.53%lo` or `::ffff:127.0.0.1` as exposed.",
+    "Reporting `0.0.0.0:80` and `[::]:80` as two different findings.",
+    "Sorting ports as strings so 8080 comes before 9 or 443 before 80.",
+    "Matching the allow list by substring so port 22 also approves 2222."
+  ],
+  "hints": [
+    "Find the port with the last colon, not the first.",
+    "Normalise wildcard addresses before de-duplicating."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "dv_sh_listening_exposure"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Network Security",
+    "Networking"
+  ],
+  "exercise_type": "scripting",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

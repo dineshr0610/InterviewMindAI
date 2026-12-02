@@ -1,0 +1,396 @@
+{
+  "id": "ai_retry_backoff",
+  "title": "LLM Client Retries With Seeded Exponential Backoff",
+  "kind": "function",
+  "statement": "LLM APIs fail transiently (rate limits, timeouts, overloaded servers). Implement in Python\n\n`call_with_retry(client, prompt, max_attempts, base_delay, max_delay, seed, sleep)`\n\nwhich calls `client.complete(prompt)` and returns its result, retrying transient failures:\n\n1. Create one `random.Random(seed)` generator per `call_with_retry` invocation (never use the global `random` state).\n2. For attempt `k = 1, 2, ..., max_attempts`: call `client.complete(prompt)`. If it returns, return that value.\n3. If it raises an exception `e`:\n   - if `e` has no attribute `retryable` or that attribute is falsy, re-raise `e` itself immediately (do not wrap it);\n   - if `k == max_attempts`, re-raise `e` itself;\n   - otherwise compute `d = min(max_delay, base_delay * 2 ** (k - 1))`, draw `r = rng.random()` (exactly one draw per retry) and `wait = d * (0.5 + 0.5 * r)`. If `e` has an attribute `retry_after` that is not `None`, use `wait = max(wait, e.retry_after)` (the server's hint wins even above `max_delay`). Then call `sleep(wait)` exactly once and continue with the next attempt.\n\n`sleep` is injected so that tests run instantly: never call `time.sleep`. The hidden tests drive your function with a scripted fake client and record every prompt sent and every wait requested.",
+  "description": null,
+  "input_format": "client: object with complete(prompt); prompt: str; max_attempts: int; base_delay, max_delay: float; seed: int; sleep: callable(float).",
+  "output_format": "the client's return value, or the propagated exception.",
+  "constraints": "1 <= max_attempts <= 20; 0 <= base_delay <= max_delay <= 600; retry_after (when present) is a non-negative number.",
+  "difficulty": "medium",
+  "interview_level": "advanced",
+  "estimated_minutes": 30,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "python",
+  "topics": [
+    "python",
+    "math"
+  ],
+  "signature": {
+    "function": "simulate",
+    "params": [
+      {
+        "name": "script",
+        "type": "string[]"
+      },
+      {
+        "name": "max_attempts",
+        "type": "int"
+      },
+      {
+        "name": "base_delay",
+        "type": "float"
+      },
+      {
+        "name": "max_delay",
+        "type": "float"
+      },
+      {
+        "name": "seed",
+        "type": "int"
+      }
+    ],
+    "returns": "json"
+  },
+  "languages": [
+    "python"
+  ],
+  "comparison": {
+    "mode": "exact",
+    "abs_tol": 1e-06
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "timeout",
+          "server",
+          "ok:done"
+        ],
+        5,
+        1.0,
+        30.0,
+        42
+      ],
+      "expected": {
+        "outcome": "ok:done",
+        "attempts": 3,
+        "prompts_ok": true,
+        "waits": [
+          0.819713,
+          1.025011
+        ]
+      },
+      "explanation": "Two transient failures, then success. The first wait is 1.0 * (0.5 + 0.5 * r1) and the second 2.0 * (0.5 + 0.5 * r2), with r1, r2 the first two draws of random.Random(42)."
+    },
+    {
+      "args": [
+        [
+          "rate:12.5",
+          "auth",
+          "ok:never"
+        ],
+        4,
+        0.5,
+        8.0,
+        7
+      ],
+      "expected": {
+        "outcome": "raised:AuthError:original",
+        "attempts": 2,
+        "prompts_ok": true,
+        "waits": [
+          12.5
+        ]
+      },
+      "explanation": "The rate-limit hint 12.5 s beats the jittered 0.5 s delay (and is not capped). The authentication error is not retryable, so it propagates unchanged after 2 attempts."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          "ok:first"
+        ],
+        3,
+        1.0,
+        10.0,
+        1
+      ],
+      "expected": {
+        "outcome": "ok:first",
+        "attempts": 1,
+        "prompts_ok": true,
+        "waits": []
+      }
+    },
+    {
+      "args": [
+        [
+          "timeout"
+        ],
+        1,
+        1.0,
+        10.0,
+        1
+      ],
+      "expected": {
+        "outcome": "raised:APITimeoutError:original",
+        "attempts": 1,
+        "prompts_ok": true,
+        "waits": []
+      }
+    },
+    {
+      "args": [
+        [
+          "timeout",
+          "timeout",
+          "timeout"
+        ],
+        3,
+        2.0,
+        100.0,
+        3
+      ],
+      "expected": {
+        "outcome": "raised:APITimeoutError:original",
+        "attempts": 3,
+        "prompts_ok": true,
+        "waits": [
+          1.237965,
+          3.088458
+        ]
+      }
+    },
+    {
+      "args": [
+        [
+          "server",
+          "server",
+          "server",
+          "server",
+          "server",
+          "server",
+          "server",
+          "server",
+          "ok:late"
+        ],
+        10,
+        1.0,
+        10.0,
+        99
+      ],
+      "expected": {
+        "outcome": "ok:late",
+        "attempts": 9,
+        "prompts_ok": true,
+        "waits": [
+          0.701989,
+          1.200075,
+          2.357605,
+          4.993725,
+          8.799387,
+          6.255755,
+          6.915338,
+          8.421543
+        ]
+      }
+    },
+    {
+      "args": [
+        [
+          "server",
+          "server",
+          "server",
+          "server",
+          "server",
+          "server"
+        ],
+        6,
+        0.0,
+        0.0,
+        5
+      ],
+      "expected": {
+        "outcome": "raised:ServerError:original",
+        "attempts": 6,
+        "prompts_ok": true,
+        "waits": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "args": [
+        [
+          "value",
+          "ok:x"
+        ],
+        5,
+        1.0,
+        10.0,
+        0
+      ],
+      "expected": {
+        "outcome": "raised:ValueError:original",
+        "attempts": 1,
+        "prompts_ok": true,
+        "waits": []
+      }
+    },
+    {
+      "args": [
+        [
+          "flagzero",
+          "ok:x"
+        ],
+        5,
+        1.0,
+        10.0,
+        0
+      ],
+      "expected": {
+        "outcome": "raised:ServerError:original",
+        "attempts": 1,
+        "prompts_ok": true,
+        "waits": []
+      }
+    },
+    {
+      "args": [
+        [
+          "rate:0.1",
+          "rate",
+          "rate:",
+          "ok:é"
+        ],
+        4,
+        4.0,
+        5.0,
+        2024
+      ],
+      "expected": {
+        "outcome": "ok:é",
+        "attempts": 4,
+        "prompts_ok": true,
+        "waits": [
+          2.940181,
+          4.320661,
+          3.259378
+        ]
+      }
+    },
+    {
+      "args": [
+        [
+          "timeout",
+          "rate:3.0",
+          "timeout",
+          "rate:0.0",
+          "ok:fine"
+        ],
+        5,
+        1.5,
+        4.0,
+        123456
+      ],
+      "expected": {
+        "outcome": "ok:fine",
+        "attempts": 5,
+        "prompts_ok": true,
+        "waits": [
+          1.35422,
+          3.0,
+          2.058852,
+          2.349313
+        ]
+      }
+    },
+    {
+      "args": [
+        [
+          "timeout",
+          "timeout",
+          "timeout",
+          "timeout",
+          "timeout",
+          "timeout",
+          "timeout",
+          "timeout",
+          "timeout",
+          "timeout",
+          "timeout",
+          "timeout",
+          "timeout",
+          "timeout",
+          "timeout",
+          "timeout",
+          "timeout",
+          "timeout",
+          "timeout",
+          "timeout"
+        ],
+        20,
+        0.25,
+        60.0,
+        31337
+      ],
+      "expected": {
+        "outcome": "raised:APITimeoutError:original",
+        "attempts": 20,
+        "prompts_ok": true,
+        "waits": [
+          0.209997,
+          0.292684,
+          0.974565,
+          1.056203,
+          3.653603,
+          5.2586,
+          12.438397,
+          30.532616,
+          56.898345,
+          39.864226,
+          40.044604,
+          30.203846,
+          38.28335,
+          44.850861,
+          48.910663,
+          55.317265,
+          50.689389,
+          43.869412,
+          35.34798
+        ]
+      }
+    }
+  ],
+  "reference_time_complexity": "O(max_attempts)",
+  "reference_space_complexity": "O(1)",
+  "optimal_approach": "Loop over attempt numbers with a try/except around client.complete. In the handler, read retryable with getattr and a default, and use a bare 'raise' to propagate the original exception when it is not retryable or the attempts are exhausted. Otherwise compute the capped exponential delay, apply 50-100% jitter from a local random.Random(seed), honour retry_after with max(), and call the injected sleep. Seeding a private generator makes the jitter reproducible in tests without touching global state.",
+  "common_mistakes": [
+    "Sleeping after the final failed attempt.",
+    "Retrying non-retryable errors such as authentication failures.",
+    "Wrapping the exception in a new one instead of re-raising the original.",
+    "Using the global random module or reseeding it, so jitter is not reproducible.",
+    "Capping retry_after at max_delay, or drawing a random number only when retry_after is absent.",
+    "Off-by-one in the exponent (the first retry waits about base_delay, not 2 * base_delay)."
+  ],
+  "hints": [
+    "getattr(e, 'retryable', False) handles exceptions without the attribute.",
+    "A bare raise inside except re-raises the original exception object."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "ai_retry_backoff"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Python"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "drivers": {
+    "python": "\nclass LLMError(Exception):\n    def __init__(self, message, retryable, retry_after=None):\n        super().__init__(message)\n        self.retryable = retryable\n        self.retry_after = retry_after\n\n\nclass RateLimitError(LLMError):\n    pass\n\n\nclass APITimeoutError(LLMError):\n    pass\n\n\nclass ServerError(LLMError):\n    pass\n\n\nclass AuthError(LLMError):\n    pass\n\n\nclass _FakeClient:\n    def __init__(self, script):\n        self.script = list(script)\n        self.prompts = []\n        self.raised = []\n\n    def complete(self, prompt):\n        self.prompts.append(prompt)\n        step = self.script[len(self.prompts) - 1] if len(self.prompts) <= len(self.script) else \"ok:extra\"\n        kind, _, arg = step.partition(\":\")\n        if kind == \"ok\":\n            return arg\n        if kind == \"rate\":\n            err = RateLimitError(\"429\", True, float(arg) if arg else None)\n        elif kind == \"timeout\":\n            err = APITimeoutError(\"timed out\", True)\n        elif kind == \"server\":\n            err = ServerError(\"503\", 1)\n        elif kind == \"auth\":\n            err = AuthError(\"401\", False)\n        elif kind == \"flagzero\":\n            err = ServerError(\"500 non-retryable\", 0, 5.0)\n        else:\n            err = ValueError(\"bad request\")\n        self.raised.append(err)\n        raise err\n\n\ndef simulate(script, max_attempts, base_delay, max_delay, seed):\n    client = _FakeClient(script)\n    waits = []\n    prompt = \"Summarise: \" + str(len(script))\n    try:\n        result = call_with_retry(client, prompt, max_attempts, base_delay, max_delay, seed, waits.append)\n        outcome = \"ok:\" + str(result)\n    except Exception as exc:\n        same = bool(client.raised) and exc is client.raised[-1]\n        outcome = \"raised:\" + type(exc).__name__ + (\":original\" if same else \":other\")\n    return {\"outcome\": outcome, \"attempts\": len(client.prompts),\n            \"prompts_ok\": all(p == prompt for p in client.prompts),\n            \"waits\": [round(w, 6) for w in waits]}\n"
+  },
+  "starter_overrides": {
+    "python": "import random\n\n\ndef call_with_retry(client, prompt, max_attempts, base_delay, max_delay, seed, sleep):\n    \"\"\"Call client.complete(prompt), retrying retryable errors with seeded exponential backoff.\"\"\"\n    rng = random.Random(seed)\n    # TODO\n    return client.complete(prompt)\n"
+  }
+}

@@ -1,0 +1,203 @@
+{
+  "id": "ex_pythagorean_triplet",
+  "title": "Pythagorean Triplets With Sum",
+  "kind": "function",
+  "statement": "A Pythagorean triplet is three natural numbers a < b < c with a^2 + b^2 = c^2. Given N, return every triplet with\na + b + c = N, as `[a, b, c]` lists sorted by a ascending. Return an empty list if there are none.\n\nAn O(N^2) search over (a, b) is too slow for the largest inputs; aim for O(N).",
+  "input_format": "n: int",
+  "output_format": "int[][]",
+  "constraints": "1 <= n <= 10^5",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 25,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "math",
+  "topics": [
+    "math",
+    "two_pointers"
+  ],
+  "signature": {
+    "function": "triplets_with_sum",
+    "params": [
+      {
+        "name": "n",
+        "type": "int"
+      }
+    ],
+    "returns": "int[][]"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        12
+      ],
+      "expected": [
+        [
+          3,
+          4,
+          5
+        ]
+      ],
+      "explanation": "Triplets whose sum is 12."
+    },
+    {
+      "args": [
+        108
+      ],
+      "expected": [
+        [
+          27,
+          36,
+          45
+        ]
+      ],
+      "explanation": "Triplets whose sum is 108."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        1000
+      ],
+      "expected": [
+        [
+          200,
+          375,
+          425
+        ]
+      ]
+    },
+    {
+      "args": [
+        1001
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        90
+      ],
+      "expected": [
+        [
+          9,
+          40,
+          41
+        ],
+        [
+          15,
+          36,
+          39
+        ]
+      ]
+    },
+    {
+      "args": [
+        840
+      ],
+      "expected": [
+        [
+          40,
+          399,
+          401
+        ],
+        [
+          56,
+          390,
+          394
+        ],
+        [
+          105,
+          360,
+          375
+        ],
+        [
+          120,
+          350,
+          370
+        ],
+        [
+          140,
+          336,
+          364
+        ],
+        [
+          168,
+          315,
+          357
+        ],
+        [
+          210,
+          280,
+          350
+        ],
+        [
+          240,
+          252,
+          348
+        ]
+      ]
+    },
+    {
+      "args": [
+        30000
+      ],
+      "expected": [
+        [
+          1200,
+          14375,
+          14425
+        ],
+        [
+          1875,
+          14000,
+          14125
+        ],
+        [
+          5000,
+          12000,
+          13000
+        ],
+        [
+          6000,
+          11250,
+          12750
+        ],
+        [
+          7500,
+          10000,
+          12500
+        ]
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(N)",
+  "reference_space_complexity": "O(1) extra",
+  "optimal_approach": "Substitute c = N - a - b into a^2 + b^2 = c^2, which gives b = (N^2 - 2Na) / (2(N - a)). For each a from 1 below N/3, b is valid when the division is exact and a < b; then c = N - a - b. Alternatively generate triplets with Euclid's formula and scale them.",
+  "common_mistakes": [
+    "Triple nested loops (O(N^3)) or O(N^2) loops that time out at N = 30000",
+    "Not enforcing a < b < c, producing duplicates",
+    "Integer overflow of N^2 in 32-bit arithmetic (use 64-bit)",
+    "Returning triplets in a non-ascending order of a"
+  ],
+  "hints": [
+    "Eliminate c using a + b + c = N.",
+    "N^2 needs 64-bit arithmetic for large N."
+  ],
+  "source": {
+    "id": "exercism_problem_specifications",
+    "url": "https://github.com/exercism/problem-specifications/tree/58a752d5d7678acddf1e8b11009319eaec364520/exercises/pythagorean-triplet",
+    "attribution": "Adapted from exercism/problem-specifications (pythagorean-triplet), Copyright (c) Exercism, MIT License.",
+    "original_id": "problem-specifications/pythagorean-triplet@58a752d5d7678acddf1e8b11009319eaec364520",
+    "license_url": "https://github.com/exercism/problem-specifications/blob/58a752d5d7678acddf1e8b11009319eaec364520/LICENSE"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Algorithms"
+  ],
+  "exercise_type": "dsa",
+  "content_type": "external",
+  "collected_on": "2026-12-01"
+}

@@ -1,0 +1,251 @@
+{
+  "id": "jv_employee_comparator_chain",
+  "title": "Comparable Records and Comparator Chains for a Staff Directory",
+  "kind": "function",
+  "statement": "A staff directory sorts employees in several ways. Implement the orderings with `Comparable` and composed `Comparator`s (declare top-level types without `public`).\n\n1. `record Employee(int id, String name, String dept, int salary) implements Comparable<Employee>` — the **natural order** is by `id` ascending.\n2. `final class EmployeeOrders` with static factory methods:\n   - `Comparator<Employee> byDepartment()` — `dept` ascending **ignoring case** (`String.CASE_INSENSITIVE_ORDER`), then `salary` **descending**, then `name` ascending (case-sensitive, `String.compareTo`), then natural order.\n   - `Comparator<Employee> bySalaryBand(int bandSize)` — by `salary / bandSize` (integer division) **descending**, then `name` ascending ignoring case, then natural order. `bandSize <= 0` throws `IllegalArgumentException` when the method is called.\n   - `Comparator<Employee> natural()` — the natural order, usable where a `Comparator` is required.\n\nA hidden driver parses each row `\"id,name,dept,salary\"` into an `Employee` and sorts a copy of the list with:\n- mode `\"natural\"`: `Collections.sort(list)` (uses `compareTo`),\n- mode `\"dept\"`: `list.sort(EmployeeOrders.byDepartment())`,\n- mode `\"band:<n>\"`: `list.sort(EmployeeOrders.bySalaryBand(n))`,\n- mode `\"dept-reversed\"`: `list.sort(EmployeeOrders.byDepartment().reversed())`.\n\nIt returns `\"<id>:<name>\"` for every employee in sorted order, or `[\"error\"]` if creating the comparator throws `IllegalArgumentException`.",
+  "description": null,
+  "input_format": "rows: list of \"id,name,dept,salary\" (ids are unique, names/depts are ASCII without commas); mode: one of the modes above",
+  "output_format": "list of \"id:name\" in sorted order, or [\"error\"]",
+  "constraints": "0 <= len(rows) <= 2000; 0 <= salary <= 10^9; -2*10^9 <= id <= 2*10^9",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 20,
+  "time_limit_ms": 4000,
+  "memory_limit_mb": 256,
+  "primary_topic": "java",
+  "topics": [
+    "java",
+    "sorting",
+    "functional"
+  ],
+  "signature": {
+    "function": "order_staff",
+    "params": [
+      {
+        "name": "rows",
+        "type": "string[]"
+      },
+      {
+        "name": "mode",
+        "type": "string"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "java"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "7,Mia,sales,5200",
+          "3,Leo,Support,4800",
+          "12,Ana,Sales,5200",
+          "5,Zoe,support,6100",
+          "9,Ben,Ops,4800"
+        ],
+        "dept"
+      ],
+      "expected": [
+        "9:Ben",
+        "12:Ana",
+        "7:Mia",
+        "5:Zoe",
+        "3:Leo"
+      ],
+      "explanation": "Ops first; then sales/Sales (case ignored) with salary 5200 tied, so names Ana < Mia; then support with 6100 before 4800."
+    },
+    {
+      "args": [
+        [
+          "7,Mia,sales,5200",
+          "3,Leo,Support,4800",
+          "12,Ana,Sales,5200",
+          "5,Zoe,support,6100",
+          "9,Ben,Ops,4800"
+        ],
+        "band:1000"
+      ],
+      "expected": [
+        "5:Zoe",
+        "12:Ana",
+        "7:Mia",
+        "9:Ben",
+        "3:Leo"
+      ],
+      "explanation": "Bands: Zoe 6, Ana/Mia 5, Ben/Leo 4 (descending); ties by name ignoring case."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [],
+        "dept"
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        [
+          "7,Mia,sales,5200",
+          "3,Leo,Support,4800",
+          "12,Ana,Sales,5200",
+          "5,Zoe,support,6100",
+          "9,Ben,Ops,4800"
+        ],
+        "natural"
+      ],
+      "expected": [
+        "3:Leo",
+        "5:Zoe",
+        "7:Mia",
+        "9:Ben",
+        "12:Ana"
+      ]
+    },
+    {
+      "args": [
+        [
+          "7,Mia,sales,5200",
+          "3,Leo,Support,4800",
+          "12,Ana,Sales,5200",
+          "5,Zoe,support,6100",
+          "9,Ben,Ops,4800"
+        ],
+        "dept-reversed"
+      ],
+      "expected": [
+        "3:Leo",
+        "5:Zoe",
+        "7:Mia",
+        "12:Ana",
+        "9:Ben"
+      ]
+    },
+    {
+      "args": [
+        [
+          "7,Mia,sales,5200",
+          "3,Leo,Support,4800",
+          "12,Ana,Sales,5200",
+          "5,Zoe,support,6100",
+          "9,Ben,Ops,4800"
+        ],
+        "band:0"
+      ],
+      "expected": [
+        "error"
+      ]
+    },
+    {
+      "args": [
+        [
+          "1,bob,X,10",
+          "2,Bob,X,10",
+          "3,alice,x,10",
+          "4,Alice,X,9"
+        ],
+        "dept"
+      ],
+      "expected": [
+        "2:Bob",
+        "3:alice",
+        "1:bob",
+        "4:Alice"
+      ]
+    },
+    {
+      "args": [
+        [
+          "1,bob,X,10",
+          "2,Bob,X,19",
+          "3,alice,x,15",
+          "4,Alice,X,9"
+        ],
+        "band:10"
+      ],
+      "expected": [
+        "3:alice",
+        "1:bob",
+        "2:Bob",
+        "4:Alice"
+      ]
+    },
+    {
+      "args": [
+        [
+          "2000000000,Big,A,1",
+          "-2000000000,Neg,A,1",
+          "5,Mid,A,1"
+        ],
+        "natural"
+      ],
+      "expected": [
+        "-2000000000:Neg",
+        "5:Mid",
+        "2000000000:Big"
+      ]
+    },
+    {
+      "args": [
+        [
+          "2000000000,Big,A,1",
+          "-2000000000,Neg,A,1",
+          "5,Mid,A,1"
+        ],
+        "natural-cmp"
+      ],
+      "expected": [
+        "-2000000000:Neg",
+        "5:Mid",
+        "2000000000:Big"
+      ]
+    },
+    {
+      "args": [
+        [
+          "1,Solo,Ops,100"
+        ],
+        "band:-5"
+      ],
+      "expected": [
+        "error"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(n log n)",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Implement compareTo with Integer.compare(id, other.id). Build the chains with Comparator.comparing(Employee::dept, String.CASE_INSENSITIVE_ORDER).thenComparing(Comparator.comparingInt(Employee::salary).reversed()).thenComparing(Employee::name).thenComparing(Comparator.naturalOrder()); validate bandSize before returning the band comparator.",
+  "common_mistakes": [
+    "Calling .reversed() at the end of the whole chain instead of on the salary key only.",
+    "Implementing compareTo as id - other.id (overflow for large ids) instead of Integer.compare.",
+    "Comparing departments case-sensitively, so 'sales' sorts after 'Support'.",
+    "Validating bandSize lazily inside compare, so the error only appears when there are at least two rows."
+  ],
+  "hints": [
+    "Comparator.comparingInt(...).reversed() reverses just that key when used inside thenComparing."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "jv_employee_comparator_chain"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Java"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "java": "import java.util.*;\n\nrecord Employee(int id, String name, String dept, int salary) implements Comparable<Employee> {\n    @Override\n    public int compareTo(Employee other) {\n        // TODO: natural order by id\n        return 0;\n    }\n}\n\nfinal class EmployeeOrders {\n    private EmployeeOrders() {}\n\n    static Comparator<Employee> byDepartment() {\n        // TODO\n        return null;\n    }\n\n    static Comparator<Employee> bySalaryBand(int bandSize) {\n        // TODO\n        return null;\n    }\n\n    static Comparator<Employee> natural() {\n        // TODO\n        return null;\n    }\n}\n"
+  },
+  "drivers": {
+    "java": "class Driver {\n  static String[] orderStaff(String[] rows, String mode) {\n    java.util.List<Employee> list = new java.util.ArrayList<>();\n    for (String r : rows) {\n      String[] p = r.split(\",\");\n      list.add(new Employee(Integer.parseInt(p[0]), p[1], p[2], Integer.parseInt(p[3])));\n    }\n    try {\n      if (mode.equals(\"natural\")) java.util.Collections.sort(list);\n      else if (mode.equals(\"dept\")) list.sort(EmployeeOrders.byDepartment());\n      else if (mode.equals(\"dept-reversed\")) list.sort(EmployeeOrders.byDepartment().reversed());\n      else if (mode.equals(\"natural-cmp\")) list.sort(EmployeeOrders.natural());\n      else list.sort(EmployeeOrders.bySalaryBand(Integer.parseInt(mode.substring(5))));\n    } catch (IllegalArgumentException e) {\n      return new String[] {\"error\"};\n    }\n    String[] out = new String[list.size()];\n    for (int i = 0; i < out.length; i++) out[i] = list.get(i).id() + \":\" + list.get(i).name();\n    return out;\n  }\n}\n"
+  }
+}

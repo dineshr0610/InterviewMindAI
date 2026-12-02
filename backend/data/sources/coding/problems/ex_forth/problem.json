@@ -1,0 +1,485 @@
+{
+  "id": "ex_forth",
+  "title": "Mini Forth Interpreter",
+  "kind": "function",
+  "statement": "Implement an evaluator for a tiny subset of the stack-based language Forth. The program is given as a list of lines;\nevaluate them in order against one shared integer stack and return the final stack, bottom first.\n\nWords are separated by single spaces and are case-insensitive.\n\n- An integer (possibly negative) is pushed onto the stack.\n- `+ - * /` pop two values `a` (below) and `b` (top) and push `a op b`; `/` is integer division (all tests divide\n  non-negative numbers exactly or truncate a positive result).\n- `dup` duplicates the top value, `drop` removes it, `swap` exchanges the top two, `over` copies the second value to the\n  top.\n- A line `: name definition ;` defines (or redefines) the word `name` (which is never a number). Definitions are\n  expanded **when they are defined**: a word used inside a definition refers to its meaning at that moment, so\n  redefining it later does not change existing definitions, and a definition may use the previous meaning of its own\n  name. User words can override built-in words and operators.\n\nAll inputs are valid programs: there is no stack underflow, division by zero, or undefined word.",
+  "input_format": "instructions: string[] (lines of the program)",
+  "output_format": "int[]: the final stack from bottom to top",
+  "constraints": "1 <= number of lines <= 100; each line <= 200 characters; values fit in 32-bit integers",
+  "difficulty": "medium",
+  "interview_level": "advanced",
+  "estimated_minutes": 40,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "stacks",
+  "topics": [
+    "stacks",
+    "hashing",
+    "strings"
+  ],
+  "signature": {
+    "function": "evaluate",
+    "params": [
+      {
+        "name": "instructions",
+        "type": "string[]"
+      }
+    ],
+    "returns": "int[]"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "1 2 3 4 5"
+        ]
+      ],
+      "expected": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "explanation": "Numbers just get pushed onto the stack."
+    },
+    {
+      "args": [
+        [
+          "-1 -2 -3 -4 -5"
+        ]
+      ],
+      "expected": [
+        -1,
+        -2,
+        -3,
+        -4,
+        -5
+      ],
+      "explanation": "Pushes negative numbers onto the stack."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          "1 2 +"
+        ]
+      ],
+      "expected": [
+        3
+      ]
+    },
+    {
+      "args": [
+        [
+          "1 2 3 +"
+        ]
+      ],
+      "expected": [
+        1,
+        5
+      ]
+    },
+    {
+      "args": [
+        [
+          "3 4 -"
+        ]
+      ],
+      "expected": [
+        -1
+      ]
+    },
+    {
+      "args": [
+        [
+          "1 12 3 -"
+        ]
+      ],
+      "expected": [
+        1,
+        9
+      ]
+    },
+    {
+      "args": [
+        [
+          "2 4 *"
+        ]
+      ],
+      "expected": [
+        8
+      ]
+    },
+    {
+      "args": [
+        [
+          "1 2 3 *"
+        ]
+      ],
+      "expected": [
+        1,
+        6
+      ]
+    },
+    {
+      "args": [
+        [
+          "12 3 /"
+        ]
+      ],
+      "expected": [
+        4
+      ]
+    },
+    {
+      "args": [
+        [
+          "8 3 /"
+        ]
+      ],
+      "expected": [
+        2
+      ]
+    },
+    {
+      "args": [
+        [
+          "1 12 3 /"
+        ]
+      ],
+      "expected": [
+        1,
+        4
+      ]
+    },
+    {
+      "args": [
+        [
+          "1 2 + 4 -"
+        ]
+      ],
+      "expected": [
+        -1
+      ]
+    },
+    {
+      "args": [
+        [
+          "2 4 * 3 /"
+        ]
+      ],
+      "expected": [
+        2
+      ]
+    },
+    {
+      "args": [
+        [
+          "1 3 4 * +"
+        ]
+      ],
+      "expected": [
+        13
+      ]
+    },
+    {
+      "args": [
+        [
+          "1 3 4 + *"
+        ]
+      ],
+      "expected": [
+        7
+      ]
+    },
+    {
+      "args": [
+        [
+          "1 dup"
+        ]
+      ],
+      "expected": [
+        1,
+        1
+      ]
+    },
+    {
+      "args": [
+        [
+          "1 2 dup"
+        ]
+      ],
+      "expected": [
+        1,
+        2,
+        2
+      ]
+    },
+    {
+      "args": [
+        [
+          "1 drop"
+        ]
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        [
+          "1 2 drop"
+        ]
+      ],
+      "expected": [
+        1
+      ]
+    },
+    {
+      "args": [
+        [
+          "1 2 swap"
+        ]
+      ],
+      "expected": [
+        2,
+        1
+      ]
+    },
+    {
+      "args": [
+        [
+          "1 2 3 swap"
+        ]
+      ],
+      "expected": [
+        1,
+        3,
+        2
+      ]
+    },
+    {
+      "args": [
+        [
+          "1 2 over"
+        ]
+      ],
+      "expected": [
+        1,
+        2,
+        1
+      ]
+    },
+    {
+      "args": [
+        [
+          "1 2 3 over"
+        ]
+      ],
+      "expected": [
+        1,
+        2,
+        3,
+        2
+      ]
+    },
+    {
+      "args": [
+        [
+          ": dup-twice dup dup ;",
+          "1 dup-twice"
+        ]
+      ],
+      "expected": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "args": [
+        [
+          ": countup 1 2 3 ;",
+          "countup"
+        ]
+      ],
+      "expected": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "args": [
+        [
+          ": foo dup ;",
+          ": foo dup dup ;",
+          "1 foo"
+        ]
+      ],
+      "expected": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "args": [
+        [
+          ": swap dup ;",
+          "1 swap"
+        ]
+      ],
+      "expected": [
+        1,
+        1
+      ]
+    },
+    {
+      "args": [
+        [
+          ": + * ;",
+          "3 4 +"
+        ]
+      ],
+      "expected": [
+        12
+      ]
+    },
+    {
+      "args": [
+        [
+          ": foo 5 ;",
+          ": bar foo ;",
+          ": foo 6 ;",
+          "bar foo"
+        ]
+      ],
+      "expected": [
+        5,
+        6
+      ]
+    },
+    {
+      "args": [
+        [
+          ": foo 10 ;",
+          ": foo foo 1 + ;",
+          "foo"
+        ]
+      ],
+      "expected": [
+        11
+      ]
+    },
+    {
+      "args": [
+        [
+          "1 DUP Dup dup"
+        ]
+      ],
+      "expected": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "args": [
+        [
+          "1 2 3 4 DROP Drop drop"
+        ]
+      ],
+      "expected": [
+        1
+      ]
+    },
+    {
+      "args": [
+        [
+          "1 2 SWAP 3 Swap 4 swap"
+        ]
+      ],
+      "expected": [
+        2,
+        3,
+        4,
+        1
+      ]
+    },
+    {
+      "args": [
+        [
+          "1 2 OVER Over over"
+        ]
+      ],
+      "expected": [
+        1,
+        2,
+        1,
+        2,
+        1
+      ]
+    },
+    {
+      "args": [
+        [
+          ": foo dup ;",
+          "1 FOO Foo foo"
+        ]
+      ],
+      "expected": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "args": [
+        [
+          ": SWAP DUP Dup dup ;",
+          "1 swap"
+        ]
+      ],
+      "expected": [
+        1,
+        1,
+        1,
+        1
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(total tokens after expansion)",
+  "reference_space_complexity": "O(stack + definitions)",
+  "optimal_approach": "Keep a dictionary from lower-cased word to its expansion (a list of primitive tokens). When a definition is read, expand each token of its body through the CURRENT dictionary before storing it, which gives the snapshot semantics needed for redefinitions and self-reference. When executing a line, expand user words through the dictionary first, then run built-ins on a list used as a stack.",
+  "common_mistakes": [
+    "Resolving user words lazily at call time, so later redefinitions change earlier words",
+    "Infinite recursion on ': foo foo 1 + ;' because the definition refers to itself",
+    "Popping operands in the wrong order for - and /",
+    "Forgetting case-insensitivity for both built-ins and user words"
+  ],
+  "hints": [
+    "Store definitions already expanded into built-in tokens and numbers.",
+    "Look up user words before built-ins so overrides work."
+  ],
+  "source": {
+    "id": "exercism_problem_specifications",
+    "url": "https://github.com/exercism/problem-specifications/tree/58a752d5d7678acddf1e8b11009319eaec364520/exercises/forth",
+    "attribution": "Adapted from exercism/problem-specifications (forth), Copyright (c) Exercism, MIT License.",
+    "original_id": "problem-specifications/forth@58a752d5d7678acddf1e8b11009319eaec364520",
+    "license_url": "https://github.com/exercism/problem-specifications/blob/58a752d5d7678acddf1e8b11009319eaec364520/LICENSE"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Data Structures",
+    "Algorithms"
+  ],
+  "exercise_type": "dsa",
+  "content_type": "external",
+  "collected_on": "2026-12-01"
+}

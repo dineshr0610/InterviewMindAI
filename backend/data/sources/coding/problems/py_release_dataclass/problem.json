@@ -1,0 +1,184 @@
+{
+  "id": "py_release_dataclass",
+  "title": "Frozen, Ordered Release Dataclass",
+  "kind": "function",
+  "statement": "A deployment dashboard sorts releases. Define `Release` with the `dataclasses` module:\n\n- Decorated with `@dataclass(frozen=True, order=True)`.\n- Fields, in this order: `name: str`, `version: str`, `channel: str = \"stable\"`, `notes: list = <new empty list per\n  instance>`, and a computed `sort_key: tuple` that is **not** an `__init__` parameter and does **not** appear in `repr`.\n- Comparison (`==`, `<`, ...) and hashing use **only** `sort_key`; `name`, `version`, `channel` and `notes` are excluded\n  from comparison (so `notes`, a list, does not break hashing).\n- `sort_key` is `(tuple of the integer version parts, channel rank)` with ranks `alpha=0`, `beta=1`, `rc=2`, `stable=3`\n  — so `\"1.10.0\"` sorts after `\"1.9.3\"`, and `1.2.0 rc` before `1.2.0 stable`.\n- `__post_init__` validates: `version` is one or more non-negative integers separated by single dots (e.g. `\"2\"`,\n  `\"1.0.12\"`; no signs, spaces or empty parts), and `channel` is one of the four names; otherwise `ValueError`.\n  Because the instance is frozen, set `sort_key` with `object.__setattr__`.\n- Equal-by-key releases are equal even with different names (e.g. two services shipping `1.0.0 stable`).\n\nThe hidden checker runs Python snippets (statements separated by `;`, the last one an expression) with `Release`,\n`dataclasses`, `sorted`, `len`, `set`, `hash`, `repr`, `max` and `setattr` available, recording the `repr` of the result or\n`raise <ExceptionName>` (subclasses of `AttributeError`/`TypeError`/`ValueError` are reported as that base class).\n",
+  "description": null,
+  "input_format": "snippets: list of Python snippets evaluated in a fresh namespace",
+  "output_format": "list of strings, one per snippet",
+  "constraints": "versions have at most 6 parts, each at most 9 digits; 1 <= len(snippets) <= 40",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 20,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "python",
+  "topics": [
+    "python",
+    "oop",
+    "sorting"
+  ],
+  "signature": {
+    "function": "evaluate",
+    "params": [
+      {
+        "name": "snippets",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "python"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "[(r.version, r.channel) for r in sorted([Release('api', '1.10.0'), Release('api', '1.9.3'), Release('api', '1.10.0', 'rc')])]",
+          "Release('web', '2.0.1', 'beta')",
+          "r = Release('api', '1.0'); setattr(r, 'version', '2.0')"
+        ]
+      ],
+      "expected": [
+        "[('1.9.3', 'stable'), ('1.10.0', 'rc'), ('1.10.0', 'stable')]",
+        "Release(name='web', version='2.0.1', channel='beta', notes=[])",
+        "raise AttributeError"
+      ],
+      "explanation": "Versions compare numerically and rc sorts before stable. sort_key is hidden from repr. Frozen instances reject assignment (FrozenInstanceError is an AttributeError)."
+    },
+    {
+      "args": [
+        [
+          "Release('a', '1.0.0') == Release('b', '1.0.0')",
+          "Release('a', '1..0')",
+          "a = Release('a', '1'); b = Release('b', '1'); a.notes.append('x'); b.notes"
+        ]
+      ],
+      "expected": [
+        "True",
+        "raise ValueError",
+        "[]"
+      ],
+      "explanation": "Comparison uses only sort_key, so different names are equal. '1..0' has an empty part. Each instance gets its own notes list."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          "Release('a', '1.2', 'nightly')",
+          "Release('a', '-1')",
+          "Release('a', '1.2.')",
+          "Release('a', '')",
+          "Release('a', ' 1.2')",
+          "Release('a', '01.2').sort_key"
+        ]
+      ],
+      "expected": [
+        "raise ValueError",
+        "raise ValueError",
+        "raise ValueError",
+        "raise ValueError",
+        "raise ValueError",
+        "((1, 2), 3)"
+      ]
+    },
+    {
+      "args": [
+        [
+          "[f.name for f in dataclasses.fields(Release)]",
+          "Release('a', '1', sort_key=(1,))",
+          "len(set([Release('a', '1.0', notes=['x']), Release('b', '1.0'), Release('c', '1.0', 'rc')]))"
+        ]
+      ],
+      "expected": [
+        "['name', 'version', 'channel', 'notes', 'sort_key']",
+        "raise TypeError",
+        "2"
+      ]
+    },
+    {
+      "args": [
+        [
+          "r = Release('a', '1.2.3', 'alpha'); r2 = dataclasses.replace(r, channel='stable'); r2.sort_key",
+          "Release('a', '3') > Release('a', '2.99.99')",
+          "Release('a', '2', 'alpha') < Release('a', '2.0', 'alpha')",
+          "max([Release('x', '0.9'), Release('y', '0.10'), Release('z', '0.9', 'rc')]).name"
+        ]
+      ],
+      "expected": [
+        "((1, 2, 3), 3)",
+        "True",
+        "True",
+        "'y'"
+      ]
+    },
+    {
+      "args": [
+        [
+          "hash(Release('a', '1.0', notes=[1, 2])) == hash(Release('b', '1.0'))",
+          "Release('a', '1.0') < 3",
+          "Release('a', '1.0').sort_key",
+          "Release('a', '999999999.0.0.0.0.1', 'beta')"
+        ]
+      ],
+      "expected": [
+        "True",
+        "raise TypeError",
+        "((1, 0), 3)",
+        "Release(name='a', version='999999999.0.0.0.0.1', channel='beta', notes=[])"
+      ]
+    },
+    {
+      "args": [
+        [
+          "repr(Release('svc', '4', notes=['hotfix']))",
+          "Release('a', '1.0') != Release('a', '1.0', 'beta')",
+          "dataclasses.replace(Release('a', '1.0'), version='x')"
+        ]
+      ],
+      "expected": [
+        "\"Release(name='svc', version='4', channel='stable', notes=['hotfix'])\"",
+        "True",
+        "raise ValueError"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(p) per construction for p version parts; sorting O(n log n)",
+  "reference_space_complexity": "O(p)",
+  "optimal_approach": "Declare name/version/channel/notes with field(compare=False) (notes with default_factory=list) and sort_key = field(init=False, repr=False). In __post_init__, validate the version with a regular expression like \\d+(\\.\\d+)* (fullmatch) and the channel against a rank dict, then object.__setattr__(self, 'sort_key', (tuple(map(int, parts)), rank)). order=True generates comparisons from the compare=True fields, and frozen + eq gives __hash__ over the same fields.",
+  "common_mistakes": [
+    "Using notes: list = [] (dataclasses reject mutable defaults) or sharing one list between instances.",
+    "Comparing version strings lexicographically, so 1.10.0 < 1.9.3.",
+    "Assigning self.sort_key directly in a frozen dataclass (FrozenInstanceError).",
+    "Leaving notes in comparison/hash, which makes hash() fail on the list.",
+    "Accepting versions like '1..2', '1.2.' or '-1'."
+  ],
+  "hints": [
+    "field(init=False, repr=False) declares a computed field.",
+    "dataclasses.replace() re-runs __init__ and therefore __post_init__."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "py_release_dataclass"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Python"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "python": "from dataclasses import dataclass, field\n\n\n@dataclass(frozen=True, order=True)\nclass Release:\n    \"\"\"A deployable release.\"\"\"\n\n    name: str\n    version: str\n\n    def __post_init__(self):\n        pass\n"
+  },
+  "drivers": {
+    "python": "import dataclasses as _dataclasses\n\n\ndef evaluate(snippets):\n    out = []\n    for snippet in snippets:\n        env = {\"Release\": Release, \"dataclasses\": _dataclasses, \"sorted\": sorted, \"len\": len, \"set\": set,\n               \"hash\": hash, \"repr\": repr, \"max\": max, \"list\": list, \"setattr\": setattr}\n        *stmts, last = [s.strip() for s in snippet.split(\";\")]\n        try:\n            for s in stmts:\n                exec(s, {\"__builtins__\": {}}, env)\n            out.append(repr(eval(last, {\"__builtins__\": {}}, env)))\n        except Exception as exc:\n            kind = next((k for k in (AttributeError, TypeError, ValueError) if isinstance(exc, k)), type(exc))\n            out.append(\"raise \" + kind.__name__)\n    return out\n"
+  }
+}

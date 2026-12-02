@@ -1,0 +1,37 @@
+{
+  "collection": "posts",
+  "aggregate": [
+    {
+      "$unwind": "$tags"
+    },
+    {
+      "$group": {
+        "_id": "$tags",
+        "posts": {
+          "$sum": 1
+        },
+        "likes": {
+          "$sum": "$likes"
+        }
+      }
+    },
+    {
+      "$sort": {
+        "posts": -1,
+        "likes": -1,
+        "_id": 1
+      }
+    },
+    {
+      "$limit": 3
+    },
+    {
+      "$project": {
+        "_id": 0,
+        "tag": "$_id",
+        "posts": 1,
+        "likes": 1
+      }
+    }
+  ]
+}

@@ -1,0 +1,545 @@
+{
+  "id": "js_http_cache_decision",
+  "title": "Browser HTTP Cache Freshness Decision",
+  "kind": "function",
+  "statement": "Implement the decision a private (browser) HTTP cache makes when a request finds a stored response: `cacheDecision(entry, request, now)` returns `{ decision, age, lifetime, conditional }` (simplified from RFC 9111). Times are in **seconds**; header names in the input are lower-case; HTTP dates use the IMF-fixdate form `Sun, 06 Nov 1994 08:49:37 GMT`.\n\n`entry = { status, storedAt, headers }` (storedAt = when the response was received), `request = { method, headers }`.\n\n1. Method other than `GET`/`HEAD` -> `fetch`. Request or response `Cache-Control: no-store` -> `fetch`. (For these early exits `age` and `lifetime` are `null`.)\n2. Cache-Control is a comma-separated list of directives, names case-insensitive, optionally `=value` (value may be quoted). A numeric directive value must be a non-negative integer, otherwise the directive is ignored. If a directive appears more than once, the first occurrence counts. `s-maxage` (shared caches only) and directives not mentioned here are ignored.\n3. `dateValue` = the `date` header (if valid) else `storedAt`. `ageValue` = the `age` header if it is a non-negative integer else 0. `age = max(max(0, storedAt - dateValue), ageValue) + (now - storedAt)`.\n4. `lifetime`: response `max-age` if present; else if `expires` is present: `max(0, expires - dateValue)` (an invalid date counts as 0); else, for status 200, 203, 204, 206, 300, 301, 308, 404, 405, 410, 414 or 501 with a valid `last-modified` before `dateValue`: `floor((dateValue - lastModified) / 10)`; else 0.\n5. If there is no `max-age`/`expires` and the status is not in the list above -> `fetch` (age and lifetime still reported).\n6. The stored response may be **used** if none of these forbid it: response or request `no-cache` forbids it; otherwise it must be fresh (`lifetime > age`), the request's `max-age=N` requires `age <= N`, and `min-fresh=N` requires `lifetime - age >= N`. A response that is **not fresh** may still be used if the request has `max-stale` (without value: any staleness; with `=N`: `age - lifetime <= N`) and the response has no `must-revalidate` (the request's `max-age` and `min-fresh` limits still apply).\n7. If it cannot be used: `revalidate` if the response has an `etag` and/or `last-modified`, with `conditional` = `{ \"if-none-match\": etag, \"if-modified-since\": lastModified }` (only the ones present); otherwise `fetch`. `conditional` is `{}` for every other decision.",
+  "description": null,
+  "input_format": "entry: {status, storedAt, headers}; request: {method, headers}; now: integer seconds",
+  "output_format": "object {decision: use|revalidate|fetch, age, lifetime, conditional}",
+  "constraints": "all times are integers between 0 and 4e9; header values up to 500 characters",
+  "difficulty": "hard",
+  "interview_level": "advanced",
+  "estimated_minutes": 45,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "caching",
+  "topics": [
+    "caching",
+    "rest_api",
+    "strings"
+  ],
+  "signature": {
+    "function": "cache_decision",
+    "params": [
+      {
+        "name": "entry",
+        "type": "json"
+      },
+      {
+        "name": "request",
+        "type": "json"
+      },
+      {
+        "name": "now",
+        "type": "int"
+      }
+    ],
+    "returns": "json"
+  },
+  "languages": [
+    "javascript",
+    "typescript"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        {
+          "status": 200,
+          "storedAt": 1922356800,
+          "headers": {
+            "date": "Sun, 01 Dec 2030 12:00:00 GMT",
+            "cache-control": "public, max-age=600",
+            "etag": "\"v1\""
+          }
+        },
+        {
+          "method": "GET",
+          "headers": {}
+        },
+        1922357100
+      ],
+      "expected": {
+        "decision": "use",
+        "age": 300,
+        "lifetime": 600,
+        "conditional": {}
+      },
+      "explanation": "Stored at the Date, 300 s old, lifetime 600 -> fresh, use the cached response."
+    },
+    {
+      "args": [
+        {
+          "status": 200,
+          "storedAt": 1922356800,
+          "headers": {
+            "date": "Sun, 01 Dec 2030 12:00:00 GMT",
+            "cache-control": "max-age=600",
+            "etag": "\"v1\"",
+            "last-modified": "Fri, 29 Nov 2030 12:00:00 GMT"
+          }
+        },
+        {
+          "method": "GET",
+          "headers": {}
+        },
+        1922357700
+      ],
+      "expected": {
+        "decision": "revalidate",
+        "age": 900,
+        "lifetime": 600,
+        "conditional": {
+          "if-none-match": "\"v1\"",
+          "if-modified-since": "Fri, 29 Nov 2030 12:00:00 GMT"
+        }
+      },
+      "explanation": "900 s old with a 600 s lifetime: stale, and validators exist -> revalidate with both conditional headers."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        {
+          "status": 200,
+          "storedAt": 1922356800,
+          "headers": {
+            "cache-control": "max-age=60"
+          }
+        },
+        {
+          "method": "POST",
+          "headers": {}
+        },
+        1922356800
+      ],
+      "expected": {
+        "decision": "fetch",
+        "age": null,
+        "lifetime": null,
+        "conditional": {}
+      }
+    },
+    {
+      "args": [
+        {
+          "status": 200,
+          "storedAt": 1922356800,
+          "headers": {
+            "cache-control": "no-store, max-age=60"
+          }
+        },
+        {
+          "method": "GET",
+          "headers": {}
+        },
+        1922356800
+      ],
+      "expected": {
+        "decision": "fetch",
+        "age": null,
+        "lifetime": null,
+        "conditional": {}
+      }
+    },
+    {
+      "args": [
+        {
+          "status": 200,
+          "storedAt": 1922356800,
+          "headers": {
+            "cache-control": "max-age=60"
+          }
+        },
+        {
+          "method": "GET",
+          "headers": {
+            "cache-control": "No-Store"
+          }
+        },
+        1922356800
+      ],
+      "expected": {
+        "decision": "fetch",
+        "age": null,
+        "lifetime": null,
+        "conditional": {}
+      }
+    },
+    {
+      "args": [
+        {
+          "status": 200,
+          "storedAt": 1922356800,
+          "headers": {
+            "date": "Sun, 01 Dec 2030 12:00:00 GMT",
+            "age": "100",
+            "cache-control": "max-age=120"
+          }
+        },
+        {
+          "method": "GET",
+          "headers": {}
+        },
+        1922356830
+      ],
+      "expected": {
+        "decision": "fetch",
+        "age": 130,
+        "lifetime": 120,
+        "conditional": {}
+      }
+    },
+    {
+      "args": [
+        {
+          "status": 200,
+          "storedAt": 1922356800,
+          "headers": {
+            "date": "Sun, 01 Dec 2030 11:59:00 GMT",
+            "cache-control": "max-age=100"
+          }
+        },
+        {
+          "method": "GET",
+          "headers": {}
+        },
+        1922356839
+      ],
+      "expected": {
+        "decision": "use",
+        "age": 99,
+        "lifetime": 100,
+        "conditional": {}
+      }
+    },
+    {
+      "args": [
+        {
+          "status": 200,
+          "storedAt": 1922356800,
+          "headers": {
+            "date": "Sun, 01 Dec 2030 12:00:00 GMT",
+            "expires": "Sun, 01 Dec 2030 13:00:00 GMT"
+          }
+        },
+        {
+          "method": "GET",
+          "headers": {}
+        },
+        1922360399
+      ],
+      "expected": {
+        "decision": "use",
+        "age": 3599,
+        "lifetime": 3600,
+        "conditional": {}
+      }
+    },
+    {
+      "args": [
+        {
+          "status": 200,
+          "storedAt": 1922356800,
+          "headers": {
+            "date": "Sun, 01 Dec 2030 12:00:00 GMT",
+            "expires": "0",
+            "etag": "\"x\""
+          }
+        },
+        {
+          "method": "GET",
+          "headers": {}
+        },
+        1922356800
+      ],
+      "expected": {
+        "decision": "revalidate",
+        "age": 0,
+        "lifetime": 0,
+        "conditional": {
+          "if-none-match": "\"x\""
+        }
+      }
+    },
+    {
+      "args": [
+        {
+          "status": 200,
+          "storedAt": 1922356800,
+          "headers": {
+            "date": "Sun, 01 Dec 2030 12:00:00 GMT",
+            "last-modified": "Thu, 21 Nov 2030 12:00:00 GMT"
+          }
+        },
+        {
+          "method": "GET",
+          "headers": {}
+        },
+        1922443199
+      ],
+      "expected": {
+        "decision": "use",
+        "age": 86399,
+        "lifetime": 86400,
+        "conditional": {}
+      }
+    },
+    {
+      "args": [
+        {
+          "status": 302,
+          "storedAt": 1922356800,
+          "headers": {
+            "date": "Sun, 01 Dec 2030 12:00:00 GMT",
+            "last-modified": "Thu, 21 Nov 2030 12:00:00 GMT"
+          }
+        },
+        {
+          "method": "GET",
+          "headers": {}
+        },
+        1922356800
+      ],
+      "expected": {
+        "decision": "fetch",
+        "age": 0,
+        "lifetime": 0,
+        "conditional": {}
+      }
+    },
+    {
+      "args": [
+        {
+          "status": 200,
+          "storedAt": 1922356800,
+          "headers": {
+            "date": "Sun, 01 Dec 2030 12:00:00 GMT",
+            "cache-control": "max-age=600, no-cache",
+            "etag": "\"n\""
+          }
+        },
+        {
+          "method": "GET",
+          "headers": {}
+        },
+        1922356801
+      ],
+      "expected": {
+        "decision": "revalidate",
+        "age": 1,
+        "lifetime": 600,
+        "conditional": {
+          "if-none-match": "\"n\""
+        }
+      }
+    },
+    {
+      "args": [
+        {
+          "status": 200,
+          "storedAt": 1922356800,
+          "headers": {
+            "date": "Sun, 01 Dec 2030 12:00:00 GMT",
+            "cache-control": "max-age=600"
+          }
+        },
+        {
+          "method": "GET",
+          "headers": {
+            "cache-control": "max-age=100"
+          }
+        },
+        1922357000
+      ],
+      "expected": {
+        "decision": "fetch",
+        "age": 200,
+        "lifetime": 600,
+        "conditional": {}
+      }
+    },
+    {
+      "args": [
+        {
+          "status": 200,
+          "storedAt": 1922356800,
+          "headers": {
+            "date": "Sun, 01 Dec 2030 12:00:00 GMT",
+            "cache-control": "max-age=600"
+          }
+        },
+        {
+          "method": "GET",
+          "headers": {
+            "cache-control": "min-fresh=500"
+          }
+        },
+        1922357000
+      ],
+      "expected": {
+        "decision": "fetch",
+        "age": 200,
+        "lifetime": 600,
+        "conditional": {}
+      }
+    },
+    {
+      "args": [
+        {
+          "status": 200,
+          "storedAt": 1922356800,
+          "headers": {
+            "date": "Sun, 01 Dec 2030 12:00:00 GMT",
+            "cache-control": "max-age=100"
+          }
+        },
+        {
+          "method": "GET",
+          "headers": {
+            "cache-control": "max-stale=50"
+          }
+        },
+        1922356940
+      ],
+      "expected": {
+        "decision": "use",
+        "age": 140,
+        "lifetime": 100,
+        "conditional": {}
+      }
+    },
+    {
+      "args": [
+        {
+          "status": 200,
+          "storedAt": 1922356800,
+          "headers": {
+            "date": "Sun, 01 Dec 2030 12:00:00 GMT",
+            "cache-control": "max-age=100"
+          }
+        },
+        {
+          "method": "GET",
+          "headers": {
+            "cache-control": "max-stale"
+          }
+        },
+        1922456800
+      ],
+      "expected": {
+        "decision": "use",
+        "age": 100000,
+        "lifetime": 100,
+        "conditional": {}
+      }
+    },
+    {
+      "args": [
+        {
+          "status": 200,
+          "storedAt": 1922356800,
+          "headers": {
+            "date": "Sun, 01 Dec 2030 12:00:00 GMT",
+            "cache-control": "max-age=100, must-revalidate",
+            "last-modified": "Sun, 01 Dec 2030 11:00:00 GMT"
+          }
+        },
+        {
+          "method": "GET",
+          "headers": {
+            "cache-control": "max-stale"
+          }
+        },
+        1922357000
+      ],
+      "expected": {
+        "decision": "revalidate",
+        "age": 200,
+        "lifetime": 100,
+        "conditional": {
+          "if-modified-since": "Sun, 01 Dec 2030 11:00:00 GMT"
+        }
+      }
+    },
+    {
+      "args": [
+        {
+          "status": 200,
+          "storedAt": 1922356800,
+          "headers": {
+            "date": "Sun, 01 Dec 2030 12:00:00 GMT",
+            "cache-control": "max-age=\"300\", private=\"set-cookie, x-a\""
+          }
+        },
+        {
+          "method": "HEAD",
+          "headers": {
+            "cache-control": "max-age=abc"
+          }
+        },
+        1922357050
+      ],
+      "expected": {
+        "decision": "use",
+        "age": 250,
+        "lifetime": 300,
+        "conditional": {}
+      }
+    },
+    {
+      "args": [
+        {
+          "status": 200,
+          "storedAt": 1922356800,
+          "headers": {
+            "date": "not a date",
+            "age": "-5",
+            "cache-control": "max-age=-1, s-maxage=50"
+          }
+        },
+        {
+          "method": "GET",
+          "headers": {}
+        },
+        1922356849
+      ],
+      "expected": {
+        "decision": "fetch",
+        "age": 49,
+        "lifetime": 0,
+        "conditional": {}
+      }
+    }
+  ],
+  "reference_time_complexity": "O(h) for total header length h",
+  "reference_space_complexity": "O(h)",
+  "optimal_approach": "Write a Cache-Control parser into a Map of lower-cased names to values (dropping invalid numeric values), an IMF-fixdate parser returning seconds or null, then transcribe the steps: early exits, age and lifetime calculation, cacheability check, usability check with request directives and max-stale, and finally choose revalidate with validators or fetch.",
+  "common_mistakes": [
+    "Ignoring the Age header, or adding resident time twice.",
+    "Treating lifetime >= age as fresh (it must be strictly greater).",
+    "Using Expires when max-age is present (max-age wins).",
+    "Letting max-stale override must-revalidate or no-cache.",
+    "Treating an invalid Expires as 'no Expires' instead of 'already expired'.",
+    "Case-sensitive directive names or failing on quoted values."
+  ],
+  "hints": [
+    "Normalise every directive into a Map first; the decision logic then reads like the specification."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "js_http_cache_decision"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "HTTP",
+    "Caching"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

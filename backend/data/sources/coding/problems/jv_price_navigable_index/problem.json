@@ -1,0 +1,270 @@
+{
+  "id": "jv_price_navigable_index",
+  "title": "Price Index With TreeMap Range and Nearest-Price Queries",
+  "kind": "function",
+  "statement": "A catalogue service answers \"what is the cheapest product costing at least X?\" thousands of times per second. Implement `class PriceIndex` (declare top-level types without `public`) on top of `java.util.TreeMap`/`NavigableMap`:\n\n- `void put(String sku, long price)` — insert the SKU or change its price.\n- `boolean remove(String sku)` — `true` if the SKU existed.\n- `int countBetween(long lo, long hi)` — number of SKUs with `lo <= price <= hi` (0 when `lo > hi`).\n- `String cheapestAtLeast(long price)` — the SKU with the **smallest price `>= price`**; among SKUs sharing that price, the lexicographically smallest SKU (`String.compareTo`). `null` if none.\n- `String priciestAtMost(long price)` — the SKU with the **largest price `<= price`**; ties again go to the lexicographically smallest SKU. `null` if none.\n- `List<String> band(long lo, long hi)` — SKUs with `lo <= price <= hi`, ordered by price, then SKU.\n\n`cheapestAtLeast`, `priciestAtMost`, `put` and `remove` must run in O(log n).\n\nA hidden driver applies `ops` to one index and returns one line per op:\n- `\"put <sku> <price>\"` -> `\"ok\"`; `\"remove <sku>\"` -> `\"true\"`/`\"false\"`; `\"count <lo> <hi>\"` -> the count;\n- `\"ceil <p>\"` / `\"floor <p>\"` -> the SKU of `cheapestAtLeast` / `priciestAtMost`, or `\"none\"`;\n- `\"band <lo> <hi>\"` -> SKUs joined with `,` or `\"-\"` if empty;\n- `\"bulk <n> <seed>\"` -> a stress run on a **fresh** index: with `x = seed`, `next() = x = (x * 1103515245 + 12345) mod 2^31`, it puts SKU `\"k<i>\"` at price `next() mod 1000000` for `i = 0..n-1`, then runs `n` queries `q = next() mod 1000000`, alternating `cheapestAtLeast(q)` (even query numbers) and `priciestAtMost(q)` (odd). It returns `\"bulk <answered> <checksum>\"` where `answered` counts non-null answers and `checksum` is the sum of `i + 1` over the answered SKUs `\"k<i>\"`.",
+  "description": null,
+  "input_format": "ops: list of operation strings as described (SKUs contain no spaces)",
+  "output_format": "list of strings, one per operation",
+  "constraints": "1 <= len(ops) <= 2000; 0 <= stored prices <= 10^12; query bounds fit in a long; bulk n <= 100000",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 4000,
+  "memory_limit_mb": 256,
+  "primary_topic": "collections",
+  "topics": [
+    "collections",
+    "java",
+    "searching"
+  ],
+  "signature": {
+    "function": "run_price_index",
+    "params": [
+      {
+        "name": "ops",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "java"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "put kettle 2500",
+          "put mug 900",
+          "put teapot 2500",
+          "ceil 1000",
+          "floor 2499",
+          "count 900 2500",
+          "band 1000 3000"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "ok",
+        "kettle",
+        "mug",
+        "3",
+        "kettle,teapot"
+      ],
+      "explanation": "kettle and teapot share 2500, so the smaller SKU kettle answers ceil 1000; floor 2499 finds mug at 900."
+    },
+    {
+      "args": [
+        [
+          "put a 10",
+          "put b 20",
+          "put a 30",
+          "ceil 15",
+          "remove b",
+          "ceil 15",
+          "floor 5",
+          "remove b"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "ok",
+        "b",
+        "true",
+        "a",
+        "none",
+        "false"
+      ],
+      "explanation": "Re-putting a moves it from 10 to 30; after b is removed the cheapest SKU at >= 15 is a."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          "ceil 0",
+          "floor 100",
+          "count 0 100",
+          "band 0 100",
+          "remove x"
+        ]
+      ],
+      "expected": [
+        "none",
+        "none",
+        "0",
+        "-",
+        "false"
+      ]
+    },
+    {
+      "args": [
+        [
+          "put z 5",
+          "put y 5",
+          "put x 5",
+          "floor 5",
+          "ceil 5",
+          "remove x",
+          "floor 1000000000000",
+          "band 5 5"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "ok",
+        "x",
+        "x",
+        "true",
+        "y",
+        "y,z"
+      ]
+    },
+    {
+      "args": [
+        [
+          "put a 1",
+          "put b 2",
+          "count 2 1",
+          "band 2 1",
+          "count 1 2",
+          "put a 2",
+          "band 0 2",
+          "count 1 1"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "0",
+        "-",
+        "2",
+        "ok",
+        "a,b",
+        "0"
+      ]
+    },
+    {
+      "args": [
+        [
+          "put p 0",
+          "put q 1000000000000",
+          "ceil 1",
+          "floor 999999999999",
+          "ceil 1000000000001",
+          "floor -1"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "q",
+        "p",
+        "none",
+        "none"
+      ]
+    },
+    {
+      "args": [
+        [
+          "put k10 7",
+          "put k2 7",
+          "put k1 8",
+          "ceil 7",
+          "floor 8",
+          "band 7 8",
+          "remove k10",
+          "ceil 7",
+          "put k2 9",
+          "floor 8"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "ok",
+        "k10",
+        "k1",
+        "k10,k2,k1",
+        "true",
+        "k2",
+        "ok",
+        "k1"
+      ]
+    },
+    {
+      "args": [
+        [
+          "bulk 1 7"
+        ]
+      ],
+      "expected": [
+        "bulk 0 0"
+      ]
+    },
+    {
+      "args": [
+        [
+          "bulk 100000 20261201"
+        ]
+      ],
+      "expected": [
+        "bulk 99999 4914959855"
+      ]
+    },
+    {
+      "args": [
+        [
+          "bulk 1000 42",
+          "put solo 3",
+          "ceil 3"
+        ]
+      ],
+      "expected": [
+        "bulk 999 488343",
+        "ok",
+        "solo"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(log n) for put/remove/ceil/floor; O(log n + k) for count/band over k distinct prices",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Keep a HashMap<String, Long> from SKU to price and a TreeMap<Long, TreeSet<String>> from price to the SKUs at that price. put removes the SKU from its old price bucket (dropping empty buckets) before adding it to the new one. cheapestAtLeast is ceilingEntry(price).getValue().first(); priciestAtMost is floorEntry(price).getValue().first(). countBetween and band iterate subMap(lo, true, hi, true).",
+  "common_mistakes": [
+    "Forgetting to remove the SKU from its old price bucket when its price changes.",
+    "Leaving empty TreeSets in the TreeMap, so ceilingEntry returns a bucket without SKUs.",
+    "Calling subMap with lo > hi (IllegalArgumentException) instead of returning 0 / an empty list.",
+    "Scanning all SKUs for every nearest-price query, which times out on the bulk run.",
+    "Returning the largest SKU on ties for priciestAtMost."
+  ],
+  "hints": [
+    "NavigableMap.ceilingEntry / floorEntry give the nearest price bucket in O(log n)."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "jv_price_navigable_index"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Java",
+    "Data Structures"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "java": "import java.util.*;\n\nclass PriceIndex {\n    void put(String sku, long price) {\n        // TODO\n    }\n\n    boolean remove(String sku) {\n        return false;\n    }\n\n    int countBetween(long lo, long hi) {\n        return 0;\n    }\n\n    String cheapestAtLeast(long price) {\n        return null;\n    }\n\n    String priciestAtMost(long price) {\n        return null;\n    }\n\n    List<String> band(long lo, long hi) {\n        return new ArrayList<>();\n    }\n}\n"
+  },
+  "drivers": {
+    "java": "class Driver {\n  static String[] runPriceIndex(String[] ops) {\n    PriceIndex idx = new PriceIndex();\n    String[] out = new String[ops.length];\n    for (int i = 0; i < ops.length; i++) {\n      String[] p = ops[i].split(\" \");\n      switch (p[0]) {\n        case \"put\": idx.put(p[1], Long.parseLong(p[2])); out[i] = \"ok\"; break;\n        case \"remove\": out[i] = String.valueOf(idx.remove(p[1])); break;\n        case \"count\": out[i] = String.valueOf(idx.countBetween(Long.parseLong(p[1]), Long.parseLong(p[2]))); break;\n        case \"ceil\": { String s = idx.cheapestAtLeast(Long.parseLong(p[1])); out[i] = s == null ? \"none\" : s; break; }\n        case \"floor\": { String s = idx.priciestAtMost(Long.parseLong(p[1])); out[i] = s == null ? \"none\" : s; break; }\n        case \"band\": { java.util.List<String> b = idx.band(Long.parseLong(p[1]), Long.parseLong(p[2])); out[i] = b.isEmpty() ? \"-\" : String.join(\",\", b); break; }\n        default: out[i] = bulk(Integer.parseInt(p[1]), Long.parseLong(p[2]));\n      }\n    }\n    return out;\n  }\n\n  private static long x;\n  private static long next() { x = (x * 1103515245L + 12345L) % 2147483648L; return x; }\n\n  static String bulk(int n, long seed) {\n    x = seed;\n    PriceIndex idx = new PriceIndex();\n    for (int i = 0; i < n; i++) idx.put(\"k\" + i, next() % 1000000L);\n    long answered = 0, checksum = 0;\n    for (int q = 0; q < n; q++) {\n      long v = next() % 1000000L;\n      String s = (q % 2 == 0) ? idx.cheapestAtLeast(v) : idx.priciestAtMost(v);\n      if (s != null) { answered++; checksum += Long.parseLong(s.substring(1)) + 1; }\n    }\n    return \"bulk \" + answered + \" \" + checksum;\n  }\n}\n"
+  }
+}

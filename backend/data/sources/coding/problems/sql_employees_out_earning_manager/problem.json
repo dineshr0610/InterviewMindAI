@@ -1,0 +1,170 @@
+{
+  "id": "sql_employees_out_earning_manager",
+  "title": "Employees Who Out-Earn Their Manager",
+  "kind": "sql",
+  "statement": "HR is auditing pay inversions. Return every employee whose salary is **strictly greater** than the salary of their direct manager (the employee referenced by `manager_id`). Employees without a manager, or whose `manager_id` does not match any employee, are not part of the result.\n\nReturn the columns `employee_name`, `employee_salary`, `manager_name`, `manager_salary`, in that order. Row order does not matter.",
+  "description": null,
+  "input_format": "Table `employees(employee_id, full_name, salary, manager_id)`.",
+  "output_format": "Columns: employee_name, employee_salary, manager_name, manager_salary. Any row order.",
+  "constraints": "At most 2000 employees. manager_id is NULL or an integer (it may reference a deleted employee).",
+  "difficulty": "easy",
+  "interview_level": "intermediate",
+  "estimated_minutes": 10,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "sql_joins",
+  "topics": [
+    "sql_joins",
+    "sql_basics"
+  ],
+  "sql": {
+    "schema": "CREATE TABLE employees (\n  employee_id INTEGER PRIMARY KEY,\n  full_name TEXT NOT NULL,\n  salary INTEGER NOT NULL,\n  manager_id INTEGER          -- NULL for the top of the hierarchy\n);"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "sql_rows",
+    "order_matters": false
+  },
+  "examples": [
+    {
+      "data": "INSERT INTO employees (employee_id, full_name, salary, manager_id) VALUES\n  (1, 'Rita Moss', 150000, NULL),\n  (2, 'Sam Cole', 160000, 1),\n  (3, 'Tia Nunez', 90000, 2),\n  (4, 'Uma Bell', 120000, 1);",
+      "expected": {
+        "columns": [
+          "employee_name",
+          "employee_salary",
+          "manager_name",
+          "manager_salary"
+        ],
+        "rows": [
+          [
+            "Sam Cole",
+            160000,
+            "Rita Moss",
+            150000
+          ]
+        ]
+      },
+      "explanation": "Sam (160000) earns more than his manager Rita (150000). Tia earns less than Sam, Uma less than Rita, and Rita has no manager."
+    }
+  ],
+  "tests": [
+    {
+      "data": "INSERT INTO employees (employee_id, full_name, salary, manager_id) VALUES\n  (1, 'Ann', 100, NULL),\n  (2, 'Bob', 100, 1),\n  (3, 'Cy', 101, 1),\n  (4, 'Di', 99, 3);",
+      "expected": {
+        "columns": [
+          "employee_name",
+          "employee_salary",
+          "manager_name",
+          "manager_salary"
+        ],
+        "rows": [
+          [
+            "Cy",
+            101,
+            "Ann",
+            100
+          ]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO employees (employee_id, full_name, salary, manager_id) VALUES\n  (1, 'Eve', 500, NULL),\n  (2, 'Finn', 900, 42),\n  (3, 'Gia', 600, 1),\n  (4, 'Hal', 700, 3),\n  (5, 'Ike', 800, 4);",
+      "expected": {
+        "columns": [
+          "employee_name",
+          "employee_salary",
+          "manager_name",
+          "manager_salary"
+        ],
+        "rows": [
+          [
+            "Gia",
+            600,
+            "Eve",
+            500
+          ],
+          [
+            "Hal",
+            700,
+            "Gia",
+            600
+          ],
+          [
+            "Ike",
+            800,
+            "Hal",
+            700
+          ]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO employees (employee_id, full_name, salary, manager_id) VALUES\n  (1, 'Jan', 300, NULL),\n  (2, 'Kai', 200, 1),\n  (3, 'Lea', 100, 2);",
+      "expected": {
+        "columns": [
+          "employee_name",
+          "employee_salary",
+          "manager_name",
+          "manager_salary"
+        ],
+        "rows": []
+      }
+    },
+    {
+      "data": "INSERT INTO employees (employee_id, full_name, salary, manager_id) VALUES\n  (1, 'Max', 50, NULL),\n  (2, 'Ned', 70, 1),\n  (3, 'Ola', 90, 1),\n  (4, 'Pia', 60, 1);",
+      "expected": {
+        "columns": [
+          "employee_name",
+          "employee_salary",
+          "manager_name",
+          "manager_salary"
+        ],
+        "rows": [
+          [
+            "Ned",
+            70,
+            "Max",
+            50
+          ],
+          [
+            "Ola",
+            90,
+            "Max",
+            50
+          ],
+          [
+            "Pia",
+            60,
+            "Max",
+            50
+          ]
+        ]
+      }
+    }
+  ],
+  "reference_time_complexity": "O(n) with an index on employee_id (primary key)",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Self-join the table: alias it once as the employee `e` and once as the manager `m`, joining on e.manager_id = m.employee_id. An INNER JOIN drops employees without a (valid) manager, and the WHERE clause keeps rows with e.salary > m.salary. Alias the output columns explicitly because both sides have the same column names.",
+  "common_mistakes": [
+    "Joining in the wrong direction (m.manager_id = e.employee_id), which compares employees with their reports.",
+    "Using >= and reporting equal salaries.",
+    "Using a LEFT JOIN and then comparing with a NULL manager salary.",
+    "Not aliasing the output columns, producing two columns named full_name."
+  ],
+  "hints": [
+    "The same table can appear twice in FROM under different aliases."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "sql_employees_out_earning_manager"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "SQL"
+  ],
+  "exercise_type": "sql",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

@@ -1,0 +1,107 @@
+{
+  "id": "db_sql_doctor_double_bookings",
+  "title": "Detect Double-Booked Doctors",
+  "kind": "sql",
+  "statement": "The scheduling system allowed overlapping bookings for the same doctor. Find every pair of **booked** appointments (status `'booked'`; cancelled ones are ignored) of the **same doctor** whose time ranges overlap. Write one query (SQLite dialect).\n\nRanges are half-open `[start_at, end_at)`: an appointment that starts exactly when another ends does **not** overlap it. Report each pair once with:\n\n- `doctor_id`\n- `first_id`: the smaller `appointment_id` of the pair\n- `second_id`: the larger one\n- `overlap_minutes`: length of the overlapping part, in whole minutes\n\nRow order does not matter.",
+  "description": null,
+  "input_format": "Table `appointments(appointment_id, doctor_id, patient_id, start_at, end_at, status)`; timestamps are `'YYYY-MM-DD HH:MM'` text.",
+  "output_format": "Columns: doctor_id, first_id, second_id, overlap_minutes. Any row order.",
+  "constraints": "At most 20000 appointments; at most 50 per doctor per day. Times are whole minutes; an appointment may cross midnight.",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 20,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "sql_joins",
+  "topics": ["sql_joins", "data_cleaning"],
+  "sql": {
+    "schema": "CREATE TABLE appointments (\n  appointment_id INTEGER PRIMARY KEY,\n  doctor_id INTEGER NOT NULL,\n  patient_id INTEGER NOT NULL,\n  start_at TEXT NOT NULL,       -- 'YYYY-MM-DD HH:MM'\n  end_at TEXT NOT NULL,         -- 'YYYY-MM-DD HH:MM', always later than start_at\n  status TEXT NOT NULL          -- 'booked' or 'cancelled'\n);"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "sql_rows",
+    "order_matters": false
+  },
+  "examples": [
+    {
+      "data": "INSERT INTO appointments (appointment_id, doctor_id, patient_id, start_at, end_at, status) VALUES\n  (1, 7, 501, '2026-04-01 09:00', '2026-04-01 09:30', 'booked'),\n  (2, 7, 502, '2026-04-01 09:20', '2026-04-01 09:50', 'booked'),\n  (3, 7, 503, '2026-04-01 09:50', '2026-04-01 10:10', 'booked'),\n  (4, 8, 504, '2026-04-01 09:00', '2026-04-01 10:00', 'booked'),\n  (5, 7, 505, '2026-04-01 09:00', '2026-04-01 11:00', 'cancelled');",
+      "expected": {
+        "columns": ["doctor_id", "first_id", "second_id", "overlap_minutes"],
+        "rows": [
+          [7, 1, 2, 10]
+        ]
+      },
+      "explanation": "Appointments 1 and 2 of doctor 7 overlap from 09:20 to 09:30 (10 minutes). Appointment 3 starts exactly when 2 ends, which is not an overlap. Doctor 8 is a different doctor and appointment 5 is cancelled."
+    },
+    {
+      "data": "INSERT INTO appointments (appointment_id, doctor_id, patient_id, start_at, end_at, status) VALUES\n  (10, 3, 1, '2026-05-02 14:00', '2026-05-02 16:00', 'booked'),\n  (11, 3, 2, '2026-05-02 14:30', '2026-05-02 15:00', 'booked'),\n  (12, 3, 3, '2026-05-02 15:45', '2026-05-02 16:15', 'booked');",
+      "expected": {
+        "columns": ["doctor_id", "first_id", "second_id", "overlap_minutes"],
+        "rows": [
+          [3, 10, 11, 30],
+          [3, 10, 12, 15]
+        ]
+      },
+      "explanation": "Appointment 10 contains 11 entirely (30 minutes) and overlaps 12 by 15 minutes; 11 and 12 do not overlap. Each pair is reported once, with the smaller id first."
+    }
+  ],
+  "tests": [
+    {
+      "data": "",
+      "expected": {
+        "columns": ["doctor_id", "first_id", "second_id", "overlap_minutes"],
+        "rows": []
+      }
+    },
+    {
+      "data": "INSERT INTO appointments (appointment_id, doctor_id, patient_id, start_at, end_at, status) VALUES\n  (1, 1, 1, '2026-01-01 08:00', '2026-01-01 09:00', 'booked'),\n  (2, 1, 2, '2026-01-01 09:00', '2026-01-01 10:00', 'booked'),\n  (3, 1, 3, '2026-01-01 10:00', '2026-01-01 10:30', 'booked');",
+      "expected": {
+        "columns": ["doctor_id", "first_id", "second_id", "overlap_minutes"],
+        "rows": []
+      }
+    },
+    {
+      "data": "INSERT INTO appointments (appointment_id, doctor_id, patient_id, start_at, end_at, status) VALUES\n  (1, 4, 1, '2026-02-10 23:30', '2026-02-11 00:30', 'booked'),\n  (2, 4, 2, '2026-02-11 00:00', '2026-02-11 01:00', 'booked'),\n  (3, 4, 3, '2026-02-10 23:00', '2026-02-11 02:00', 'booked');",
+      "expected": {
+        "columns": ["doctor_id", "first_id", "second_id", "overlap_minutes"],
+        "rows": [
+          [4, 1, 3, 60],
+          [4, 1, 2, 30],
+          [4, 2, 3, 60]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO appointments (appointment_id, doctor_id, patient_id, start_at, end_at, status) VALUES\n  (1, 2, 1, '2026-03-03 10:00', '2026-03-03 10:30', 'booked'),\n  (2, 2, 9, '2026-03-03 10:00', '2026-03-03 10:30', 'booked'),\n  (3, 2, 8, '2026-03-03 10:15', '2026-03-03 10:20', 'cancelled'),\n  (4, 5, 7, '2026-03-03 10:00', '2026-03-03 10:30', 'booked');",
+      "expected": {
+        "columns": ["doctor_id", "first_id", "second_id", "overlap_minutes"],
+        "rows": [
+          [2, 1, 2, 30]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO appointments (appointment_id, doctor_id, patient_id, start_at, end_at, status) VALUES\n  (1, 6, 1, '2026-03-04 10:00', '2026-03-04 10:30', 'cancelled'),\n  (2, 6, 2, '2026-03-04 10:00', '2026-03-04 10:30', 'cancelled'),\n  (3, 6, 3, '2026-03-05 10:00', '2026-03-05 10:30', 'booked'),\n  (4, 6, 4, '2026-03-04 10:10', '2026-03-04 10:20', 'booked');",
+      "expected": {
+        "columns": ["doctor_id", "first_id", "second_id", "overlap_minutes"],
+        "rows": []
+      }
+    }
+  ],
+  "reference_time_complexity": "O(n * k) with k appointments per doctor",
+  "reference_space_complexity": "O(1) beyond the output",
+  "optimal_approach": "Self-join appointments on the same doctor with `a.appointment_id < b.appointment_id` (each pair once, no self-pairs) and the interval-overlap test `a.start_at < b.end_at AND b.start_at < a.end_at`; ISO-formatted text compares chronologically. The overlap length is MIN(end) - MAX(start) using the scalar two-argument MIN/MAX, converted with julianday(...) * 1440 minutes.",
+  "common_mistakes": ["Using <= in the overlap test, which reports back-to-back appointments.", "Joining with a.appointment_id <> b.appointment_id, which reports every pair twice.", "Only checking whether b starts inside a, missing the case where b contains a or starts earlier.", "Filtering status on only one side of the self-join."],
+  "hints": ["Two ranges overlap exactly when each starts before the other ends."],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "db_sql_doctor_double_bookings"
+  },
+  "version": "1.0.0",
+  "skills": ["SQL"],
+  "exercise_type": "sql",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

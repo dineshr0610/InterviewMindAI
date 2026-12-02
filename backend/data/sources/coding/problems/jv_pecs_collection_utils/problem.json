@@ -1,0 +1,268 @@
+{
+  "id": "jv_pecs_collection_utils",
+  "title": "PECS Wildcards in Generic Collection Utilities",
+  "kind": "function",
+  "statement": "Write a reusable utility class whose generic signatures follow **PECS** (\"producer `extends`, consumer `super`\") so that callers can pass `List<Integer>` where a `Collection<? extends Number>` is read, a `List<Object>` where integers are written, and a `Comparator<Number>` to compare integers.\n\nImplement `final class CollectionUtils` (declare top-level types without `public`) with these static methods; choose the wildcard bounds yourself — the hidden driver only compiles if they are flexible enough:\n\n- `copyIf(src, dst, keep)` — generic in `T`: copies every element of `src` (in iteration order) that satisfies the predicate into `dst`; returns the number copied (`int`).\n- `maxBy(items, cmp)` — generic in `T`: returns `Optional<T>` with the largest element according to `cmp`, the **first** one on ties; empty for no items.\n- `sum(nums)` — returns the `double` sum of `doubleValue()` of any collection of numbers.\n- `keysByValue(map)` — declares exactly the type parameters `<K, V>` (in this order; the driver passes them explicitly, e.g. `CollectionUtils.<String, LocalDate>keysByValue(m)`) where `V` is comparable to itself **or to a supertype** (for example `LocalDate`, which implements `Comparable<ChronoLocalDate>`): returns `List<K>` sorted by value ascending, ties keeping the map's iteration order.\n\nThe driver calls, among others: `copyIf(List<Integer>, List<Number>, Predicate<Number>)`, `copyIf(List<Integer>, List<Object>, Predicate<Object>)`, `Optional<Integer> m = maxBy(List<Integer>, Comparator<Number>)`, `sum(List<Integer>)`, `sum(List<Double>)`, `<String, Integer>keysByValue(Map<String, Integer>)` and `<String, LocalDate>keysByValue(Map<String, LocalDate>)`. It returns:\n1. `\"copied=<k> numbers=<List<Number>.toString()>\"` for values `>= threshold`;\n2. `\"objects=<k>\"` for even values copied into a `List<Object>`;\n3. `\"maxAbs=<v>\"` (largest absolute value, first on ties) or `\"maxAbs=none\"`;\n4. `\"sum=<(long) sum(values)>\"` and `\"sumDoubles=<(long) (10 * sum(List.of(0.5, 1.5, 2.0)))>\"`;\n5. `\"byValue=<keys>\"` for the map `\"v0\" -> values[0], \"v1\" -> values[1], ...` (a `LinkedHashMap`);\n6. `\"byDate=<keys>\"` for the `LinkedHashMap` built from `dates` entries `\"name=yyyy-MM-dd\"`.\nKeys are joined with `,`.",
+  "description": null,
+  "input_format": "values: int list; threshold: int; dates: list of \"name=yyyy-MM-dd\" with distinct names",
+  "output_format": "list of 7 observation strings as described",
+  "constraints": "0 <= len(values) <= 1000; |values[i]| <= 10^6; 0 <= len(dates) <= 100",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 25,
+  "time_limit_ms": 4000,
+  "memory_limit_mb": 256,
+  "primary_topic": "java",
+  "topics": [
+    "java",
+    "collections",
+    "functional"
+  ],
+  "signature": {
+    "function": "use_collection_utils",
+    "params": [
+      {
+        "name": "values",
+        "type": "int[]"
+      },
+      {
+        "name": "threshold",
+        "type": "int"
+      },
+      {
+        "name": "dates",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "java"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          4,
+          -9,
+          7,
+          9,
+          2
+        ],
+        4,
+        [
+          "launch=2026-03-01",
+          "beta=2026-01-15",
+          "ga=2026-03-01"
+        ]
+      ],
+      "expected": [
+        "copied=3 numbers=[4, 7, 9]",
+        "objects=2",
+        "maxAbs=-9",
+        "sum=13",
+        "sumDoubles=40",
+        "byValue=v1,v4,v0,v2,v3",
+        "byDate=beta,launch,ga"
+      ],
+      "explanation": "-9 and 9 tie on absolute value, so the first (-9) wins; launch and ga share a date and keep their map order."
+    },
+    {
+      "args": [
+        [],
+        0,
+        []
+      ],
+      "expected": [
+        "copied=0 numbers=[]",
+        "objects=0",
+        "maxAbs=none",
+        "sum=0",
+        "sumDoubles=40",
+        "byValue=",
+        "byDate="
+      ],
+      "explanation": "Empty inputs: nothing copied, no maximum, empty key lists."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          5
+        ],
+        6,
+        [
+          "only=2026-12-01"
+        ]
+      ],
+      "expected": [
+        "copied=0 numbers=[]",
+        "objects=0",
+        "maxAbs=5",
+        "sum=5",
+        "sumDoubles=40",
+        "byValue=v0",
+        "byDate=only"
+      ]
+    },
+    {
+      "args": [
+        [
+          -2,
+          -2,
+          0,
+          3,
+          -3,
+          1000000,
+          -1000000
+        ],
+        0,
+        [
+          "a=2027-01-01",
+          "b=2025-12-31",
+          "c=2026-06-15",
+          "d=2025-12-31"
+        ]
+      ],
+      "expected": [
+        "copied=3 numbers=[0, 3, 1000000]",
+        "objects=5",
+        "maxAbs=1000000",
+        "sum=-4",
+        "sumDoubles=40",
+        "byValue=v6,v4,v0,v1,v2,v3,v5",
+        "byDate=b,d,c,a"
+      ]
+    },
+    {
+      "args": [
+        [
+          1,
+          3,
+          5,
+          7
+        ],
+        4,
+        []
+      ],
+      "expected": [
+        "copied=2 numbers=[5, 7]",
+        "objects=0",
+        "maxAbs=7",
+        "sum=16",
+        "sumDoubles=40",
+        "byValue=v0,v1,v2,v3",
+        "byDate="
+      ]
+    },
+    {
+      "args": [
+        [
+          10,
+          9,
+          8,
+          7,
+          6,
+          5
+        ],
+        -100,
+        [
+          "x=2026-02-28",
+          "y=2024-02-29"
+        ]
+      ],
+      "expected": [
+        "copied=6 numbers=[10, 9, 8, 7, 6, 5]",
+        "objects=3",
+        "maxAbs=10",
+        "sum=45",
+        "sumDoubles=40",
+        "byValue=v5,v4,v3,v2,v1,v0",
+        "byDate=y,x"
+      ]
+    },
+    {
+      "args": [
+        [
+          0,
+          0,
+          0
+        ],
+        0,
+        [
+          "z=2000-01-01",
+          "y=2000-01-01",
+          "x=2000-01-01"
+        ]
+      ],
+      "expected": [
+        "copied=3 numbers=[0, 0, 0]",
+        "objects=3",
+        "maxAbs=0",
+        "sum=0",
+        "sumDoubles=40",
+        "byValue=v0,v1,v2",
+        "byDate=z,y,x"
+      ]
+    },
+    {
+      "args": [
+        [
+          -1,
+          -7,
+          -3,
+          -7
+        ],
+        -5,
+        [
+          "late=2099-12-31",
+          "early=1970-01-01"
+        ]
+      ],
+      "expected": [
+        "copied=2 numbers=[-1, -3]",
+        "objects=0",
+        "maxAbs=-7",
+        "sum=-18",
+        "sumDoubles=40",
+        "byValue=v1,v3,v2,v0",
+        "byDate=early,late"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(n log n) for keysByValue, O(n) otherwise",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "static <T> int copyIf(Collection<? extends T> src, Collection<? super T> dst, Predicate<? super T> keep); static <T> Optional<T> maxBy(Iterable<? extends T> items, Comparator<? super T> cmp) that keeps the current best unless cmp.compare(x, best) > 0; static double sum(Collection<? extends Number> nums); static <K, V extends Comparable<? super V>> List<K> keysByValue(Map<K, ? extends V> map) that copies the entries to a list and sorts it stably with Comparator.comparing(Map.Entry::getValue) (List.sort is stable).",
+  "common_mistakes": [
+    "Declaring copyIf(Collection<T>, Collection<T>, Predicate<T>), which cannot copy Integers into a List<Number>.",
+    "Bounding V by Comparable<V>, which rejects LocalDate (it is Comparable<ChronoLocalDate>).",
+    "Replacing the best element on ties in maxBy (returns the last maximum).",
+    "Using raw types and unchecked casts instead of wildcards."
+  ],
+  "hints": [
+    "If a parameter only produces T values for you, use ? extends T; if it only consumes T values, use ? super T."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "jv_pecs_collection_utils"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Java"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "java": "import java.util.*;\nimport java.util.function.*;\n\nfinal class CollectionUtils {\n    private CollectionUtils() {}\n\n    // TODO: copyIf(src, dst, keep)\n\n    // TODO: maxBy(items, cmp)\n\n    // TODO: sum(nums)\n\n    // TODO: keysByValue(map)\n}\n"
+  },
+  "drivers": {
+    "java": "class Driver {\n  static String[] useCollectionUtils(int[] values, int threshold, String[] dates) {\n    java.util.List<Integer> ints = new java.util.ArrayList<>();\n    for (int v : values) ints.add(v);\n    java.util.List<String> out = new java.util.ArrayList<>();\n    java.util.List<Number> numbers = new java.util.ArrayList<>();\n    java.util.function.Predicate<Number> atLeast = n -> n.intValue() >= threshold;\n    int c1 = CollectionUtils.copyIf(ints, numbers, atLeast);\n    out.add(\"copied=\" + c1 + \" numbers=\" + numbers);\n    java.util.List<Object> objects = new java.util.ArrayList<>();\n    java.util.function.Predicate<Object> even = o -> ((Integer) o) % 2 == 0;\n    out.add(\"objects=\" + CollectionUtils.copyIf(ints, objects, even));\n    java.util.Comparator<Number> byAbs = java.util.Comparator.comparingLong(n -> Math.abs(n.longValue()));\n    java.util.Optional<Integer> m = CollectionUtils.maxBy(ints, byAbs);\n    out.add(\"maxAbs=\" + m.map(String::valueOf).orElse(\"none\"));\n    out.add(\"sum=\" + (long) CollectionUtils.sum(ints));\n    java.util.List<Double> ds = java.util.List.of(0.5, 1.5, 2.0);\n    out.add(\"sumDoubles=\" + (long) (10 * CollectionUtils.sum(ds)));\n    java.util.Map<String, Integer> byValue = new java.util.LinkedHashMap<>();\n    for (int i = 0; i < values.length; i++) byValue.put(\"v\" + i, values[i]);\n    java.util.List<String> k1 = CollectionUtils.<String, Integer>keysByValue(byValue);\n    out.add(\"byValue=\" + String.join(\",\", k1));\n    java.util.Map<String, java.time.LocalDate> byDate = new java.util.LinkedHashMap<>();\n    for (String d : dates) { int e = d.indexOf('='); byDate.put(d.substring(0, e), java.time.LocalDate.parse(d.substring(e + 1))); }\n    java.util.List<String> k2 = CollectionUtils.<String, java.time.LocalDate>keysByValue(byDate);\n    out.add(\"byDate=\" + String.join(\",\", k2));\n    return out.toArray(new String[0]);\n  }\n}\n"
+  }
+}

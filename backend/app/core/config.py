@@ -76,3 +76,19 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+
+
+def _export_backend_env() -> None:
+    """Make backend/.env values visible to modules that read os.environ (code execution, Ollama client).
+
+    Existing environment variables win. Sandboxed candidate processes never inherit os.environ: they are
+    started with an explicit minimal environment (app.execution.sandbox.minimal_env).
+    """
+    from pathlib import Path
+
+    from dotenv import load_dotenv
+
+    load_dotenv(Path(__file__).resolve().parents[2] / ".env", override=False)
+
+
+_export_backend_env()

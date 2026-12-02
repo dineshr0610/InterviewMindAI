@@ -1,0 +1,234 @@
+{
+  "id": "jv_money_value_object",
+  "title": "Money Value Object With equals and hashCode",
+  "kind": "function",
+  "statement": "A billing service keeps amounts in `HashSet`s and uses them as `HashMap` keys, so the amount type must be a correct **value object**.\n\nWrite a `final class Money` (declare top-level types without `public`):\n\n- `Money(String amount, String currency)`\n  - `amount` must match `-?[0-9]+(\\.[0-9]{1,2})?` (optional minus sign, digits, optionally a dot and one or two digits). It is stored exactly as a `long` number of minor units (cents): `\"12.5\"` is 1250, `\"-0.05\"` is -5, `\"-0\"` is 0.\n  - `currency` is trimmed and upper-cased; afterwards it must be exactly three letters `A`-`Z`.\n  - Anything else (including `null`) throws `IllegalArgumentException`.\n- `long cents()` and `String currency()`.\n- `Money plus(Money other)`: a new `Money` with the summed cents; throws `IllegalArgumentException` if the currencies differ.\n- `equals`/`hashCode`: two amounts are equal exactly when cents and currency are equal (so `\"5.5 usd\"` equals `\"5.50 USD\"`). `hashCode` must be consistent with `equals`.\n- `toString()`: `\"<CUR> <sign><units>.<two digits>\"`, for example `\"EUR 12.50\"`, `\"EUR -0.05\"`, `\"EUR 0.00\"`.\n\nA hidden driver parses every entry `\"<amount> <currency>\"` (split at the first space), counts the entries your constructor rejects, puts the valid amounts in a `HashSet` and a `LinkedHashMap<Money, Integer>` (occurrence counts) and sums the amounts per currency with `plus`. It returns:\n1. `\"invalid=<k>\"`\n2. `\"distinct=<number of distinct amounts in the HashSet>\"`\n3. one line `\"<toString> x<count>\"` per distinct amount, in first-seen order\n4. one line `\"sum <toString of the sum>\"` per currency, in first-seen order of the currency.",
+  "description": null,
+  "input_format": "entries: list of strings \"<amount> <currency>\" (an entry without a space is passed whole as the amount with an empty currency)",
+  "output_format": "list of strings as described (invalid count, distinct count, one line per distinct amount, one sum line per currency)",
+  "constraints": "0 <= len(entries) <= 1000; valid amounts have at most 12 integer digits; sums fit in a long",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 20,
+  "time_limit_ms": 4000,
+  "memory_limit_mb": 256,
+  "primary_topic": "java",
+  "topics": [
+    "java",
+    "oop",
+    "hashing"
+  ],
+  "signature": {
+    "function": "summarize_amounts",
+    "params": [
+      {
+        "name": "entries",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "java"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "12.5 eur",
+          "12.50 EUR",
+          "3 usd",
+          "1.234 EUR"
+        ]
+      ],
+      "expected": [
+        "invalid=1",
+        "distinct=2",
+        "EUR 12.50 x2",
+        "USD 3.00 x1",
+        "sum EUR 25.00",
+        "sum USD 3.00"
+      ],
+      "explanation": "\"12.5 eur\" and \"12.50 EUR\" are the same value, so the set holds 2 amounts; \"1.234\" has three decimals and is rejected."
+    },
+    {
+      "args": [
+        [
+          "-0.05  gbp ",
+          "0.05 GBP",
+          "-0 GBP"
+        ]
+      ],
+      "expected": [
+        "invalid=0",
+        "distinct=3",
+        "GBP -0.05 x1",
+        "GBP 0.05 x1",
+        "GBP 0.00 x1",
+        "sum GBP 0.00"
+      ],
+      "explanation": "The currency \" gbp \" is trimmed; -5 + 5 + 0 cents sum to 0.00; -0 equals 0.00."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        []
+      ],
+      "expected": [
+        "invalid=0",
+        "distinct=0"
+      ]
+    },
+    {
+      "args": [
+        [
+          "5 EURO",
+          "5 E1R",
+          "abc USD",
+          ".5 USD",
+          "+5 USD",
+          "5. USD",
+          "5"
+        ]
+      ],
+      "expected": [
+        "invalid=7",
+        "distinct=0"
+      ]
+    },
+    {
+      "args": [
+        [
+          "7.1 chf"
+        ]
+      ],
+      "expected": [
+        "invalid=0",
+        "distinct=1",
+        "CHF 7.10 x1",
+        "sum CHF 7.10"
+      ]
+    },
+    {
+      "args": [
+        [
+          "1 usd",
+          "1.00 USD",
+          "1.0 Usd",
+          "1 eur",
+          "2 USD",
+          "-1 usd",
+          "0.99 usd"
+        ]
+      ],
+      "expected": [
+        "invalid=0",
+        "distinct=5",
+        "USD 1.00 x3",
+        "EUR 1.00 x1",
+        "USD 2.00 x1",
+        "USD -1.00 x1",
+        "USD 0.99 x1",
+        "sum USD 4.99",
+        "sum EUR 1.00"
+      ]
+    },
+    {
+      "args": [
+        [
+          "999999999999.99 jpy",
+          "0.01 JPY",
+          "-999999999999.99 JPY"
+        ]
+      ],
+      "expected": [
+        "invalid=0",
+        "distinct=3",
+        "JPY 999999999999.99 x1",
+        "JPY 0.01 x1",
+        "JPY -999999999999.99 x1",
+        "sum JPY 0.01"
+      ]
+    },
+    {
+      "args": [
+        [
+          "10 AUD",
+          "10 NZD",
+          "10 aud",
+          "10.00 nzd",
+          "10.01 AUD",
+          "-10 AUD",
+          "x AUD",
+          "10 AU"
+        ]
+      ],
+      "expected": [
+        "invalid=2",
+        "distinct=4",
+        "AUD 10.00 x2",
+        "NZD 10.00 x2",
+        "AUD 10.01 x1",
+        "AUD -10.00 x1",
+        "sum AUD 20.01",
+        "sum NZD 20.00"
+      ]
+    },
+    {
+      "args": [
+        [
+          "0 sek",
+          "-0.00 SEK",
+          "00.10 sek",
+          "0.1 SEK",
+          "-0.1 sek"
+        ]
+      ],
+      "expected": [
+        "invalid=0",
+        "distinct=3",
+        "SEK 0.00 x2",
+        "SEK 0.10 x2",
+        "SEK -0.10 x1",
+        "sum SEK 0.10"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(n) expected for n entries",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Validate with a regular expression, convert the integer and fractional parts to a long count of cents (pad a single fractional digit to two), and normalise the currency before storing it. Override equals with an instanceof/getClass check on both fields and hashCode with Objects.hash(cents, currency) (or 31 * Long.hashCode(cents) + currency.hashCode()). Format toString from the absolute value so that -5 cents prints as -0.05.",
+  "common_mistakes": [
+    "Overriding equals without hashCode, so HashSet/HashMap treat equal amounts as different keys.",
+    "Storing the amount as a double, so 0.1 + 0.2 style rounding breaks equality.",
+    "Comparing currencies case-sensitively or without trimming.",
+    "Formatting -5 cents as \"-0.5\" or \"0.-5\" instead of \"-0.05\".",
+    "Accepting three decimals or a leading plus sign."
+  ],
+  "hints": [
+    "Normalise everything in the constructor so equals and hashCode can compare plain fields."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "jv_money_value_object"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Java",
+    "Object Oriented Programming"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "java": "import java.util.*;\n\nfinal class Money {\n    // TODO: fields\n\n    Money(String amount, String currency) {\n        // TODO: validate and normalise\n        throw new UnsupportedOperationException(\"TODO\");\n    }\n\n    long cents() { return 0; }\n\n    String currency() { return null; }\n\n    Money plus(Money other) {\n        throw new UnsupportedOperationException(\"TODO\");\n    }\n\n    // TODO: equals, hashCode, toString\n}\n"
+  },
+  "drivers": {
+    "java": "class Driver {\n  static String[] summarizeAmounts(String[] entries) {\n    java.util.Set<Money> set = new java.util.HashSet<>();\n    java.util.Map<Money, Integer> counts = new java.util.LinkedHashMap<>();\n    java.util.Map<String, Money> sums = new java.util.LinkedHashMap<>();\n    int invalid = 0;\n    for (String e : entries) {\n      int sp = e.indexOf(' ');\n      String amount = sp < 0 ? e : e.substring(0, sp);\n      String cur = sp < 0 ? \"\" : e.substring(sp + 1);\n      Money m;\n      try { m = new Money(amount, cur); } catch (IllegalArgumentException ex) { invalid++; continue; }\n      set.add(m);\n      counts.merge(m, 1, Integer::sum);\n      Money prev = sums.get(m.currency());\n      sums.put(m.currency(), prev == null ? m : prev.plus(m));\n    }\n    java.util.List<String> out = new java.util.ArrayList<>();\n    out.add(\"invalid=\" + invalid);\n    out.add(\"distinct=\" + set.size());\n    for (java.util.Map.Entry<Money, Integer> en : counts.entrySet()) out.add(en.getKey() + \" x\" + en.getValue());\n    for (Money s : sums.values()) out.add(\"sum \" + s);\n    return out.toArray(new String[0]);\n  }\n}\n"
+  }
+}

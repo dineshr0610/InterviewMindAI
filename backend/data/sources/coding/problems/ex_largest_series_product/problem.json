@@ -1,0 +1,144 @@
+{
+  "id": "ex_largest_series_product",
+  "title": "Largest Series Product",
+  "kind": "function",
+  "statement": "`digits` is a string of decimal digits. Return the largest product of `span` adjacent digits. The product of an empty series (span 0) is 1.",
+  "description": "For \"63915\" with span 3 the series are 639, 391 and 915 with products 162, 27 and 45, so the answer is 162.",
+  "input_format": "digits: string of '0'-'9'; span: int",
+  "output_format": "int",
+  "constraints": "0 <= span <= min(len(digits), 9); 0 <= len(digits) <= 1000; digits contains only '0'-'9'",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 12,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "sliding_window",
+  "topics": [
+    "sliding_window",
+    "strings",
+    "math"
+  ],
+  "signature": {
+    "function": "largest_product",
+    "params": [
+      {
+        "name": "digits",
+        "type": "string"
+      },
+      {
+        "name": "span",
+        "type": "int"
+      }
+    ],
+    "returns": "int"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "0123456789",
+        2
+      ],
+      "expected": 72,
+      "explanation": "The best adjacent pair is 8 * 9 = 72."
+    },
+    {
+      "args": [
+        "1027839564",
+        3
+      ],
+      "expected": 270,
+      "explanation": "The window 7-8-3 gives 168 but 9-5-6 gives 270."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "29",
+        2
+      ],
+      "expected": 18
+    },
+    {
+      "args": [
+        "576802143",
+        2
+      ],
+      "expected": 48
+    },
+    {
+      "args": [
+        "0123456789",
+        3
+      ],
+      "expected": 504
+    },
+    {
+      "args": [
+        "0123456789",
+        5
+      ],
+      "expected": 15120
+    },
+    {
+      "args": [
+        "73167176531330624919225119674426574742355349194934",
+        6
+      ],
+      "expected": 23520
+    },
+    {
+      "args": [
+        "0000",
+        2
+      ],
+      "expected": 0
+    },
+    {
+      "args": [
+        "99099",
+        3
+      ],
+      "expected": 0
+    },
+    {
+      "args": [
+        "",
+        0
+      ],
+      "expected": 1
+    },
+    {
+      "args": [
+        "123",
+        0
+      ],
+      "expected": 1
+    }
+  ],
+  "reference_time_complexity": "O(n * span)",
+  "reference_space_complexity": "O(1)",
+  "optimal_approach": "Slide a window of length span across the string and compute each window's product, keeping the maximum. Recomputing each product costs O(span); a true O(n) sliding product must handle zeros by tracking the count of zeros in the window rather than dividing by them.",
+  "common_mistakes": [
+    "Dividing by an outgoing zero digit in an O(n) rolling product",
+    "Returning 0 instead of 1 for span 0",
+    "Off-by-one window bounds that skip the last window",
+    "Treating characters as their character codes instead of digit values"
+  ],
+  "source": {
+    "id": "exercism_problem_specifications",
+    "url": "https://github.com/exercism/problem-specifications/tree/main/exercises/largest-series-product",
+    "attribution": "Adapted from exercism/problem-specifications (largest-series-product), Copyright (c) 2014, 2019, 2021 Exercism, MIT License.",
+    "original_id": "largest-series-product@58a752d5d7678acddf1e8b11009319eaec364520 (fetched 2026-12-01)",
+    "license_url": "https://github.com/exercism/problem-specifications/blob/main/LICENSE"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Algorithms"
+  ],
+  "exercise_type": "practical",
+  "content_type": "external",
+  "collected_on": "2026-12-01"
+}

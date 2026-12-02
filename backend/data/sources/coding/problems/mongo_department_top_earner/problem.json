@@ -1,0 +1,556 @@
+{
+  "id": "mongo_department_top_earner",
+  "title": "Top Earner per Department",
+  "statement": "Write the answer in MongoDB query syntax (find or aggregation pipeline): submit one JSON document.\n\nThe `employees` collection has `_id`, `name`, `dept` and `salary`. Some employees have a `salary` that is missing or `null` (contract not finalised); ignore those employees completely.\n\nReturn one document per department that has at least one salaried employee, with exactly these fields (no `_id`):\n\n- `dept`;\n- `top_earner`: the `name` of the highest-paid employee; if several share the top salary, the alphabetically smallest name;\n- `top_salary`: that salary;\n- `headcount`: the number of salaried employees in the department;\n- `avg_salary`: their average salary rounded to 2 decimal places (`$round`; the data never produces an average exactly halfway between two cents, so the rounding mode does not matter).\n\nSort the result by `dept` ascending.",
+  "input_format": "Collection `employees`: documents `{_id: int, name: string, dept: string, salary?: int | null}`.",
+  "output_format": "Array of `{dept, top_earner, top_salary, headcount, avg_salary}` sorted by `dept` ascending.",
+  "constraints": "0 <= number of employees <= 20000; names are unique; 0 <= salary <= 10^7; at most 500 departments.",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 20,
+  "primary_topic": "data_manipulation",
+  "topics": ["data_manipulation", "sorting"],
+  "comparison": {
+    "mode": "exact"
+  },
+  "reference_time_complexity": "O(n log n)",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "`$match` out missing/null salaries with `{salary: {$ne: null}}` (which excludes both), `$sort` by `{dept: 1, salary: -1, name: 1}` so the first document of each department is the winner including the tie-break, then `$group` by `$dept` taking `$first` of name and salary, `$sum: 1` and `$avg` of salary. `$project` renames the key and applies `$round: [\"$avg\", 2]`, and a final `$sort` orders departments (`$group` does not preserve order).",
+  "common_mistakes": ["Using `$max` for the salary and `$first` for the name without sorting first, so the name does not belong to the max salary.", "Forgetting the name tie-break in the sort.", "Filtering with `{salary: {$exists: true}}`, which keeps documents whose salary is null.", "Assuming `$group` output is sorted.", "Counting unsalaried employees in `headcount`."],
+  "hints": ["Sort before grouping and use `$first`.", "`{$ne: null}` excludes both null and missing fields."],
+  "kind": "mongo",
+  "description": "Submit one JSON document in MongoDB query syntax: either a find query `{\"collection\": ..., \"find\": {...}, \"projection\": {...}, \"sort\": {...}, \"skip\": n, \"limit\": n}` or an aggregation `{\"collection\": ..., \"aggregate\": [stages...]}`. The query runs against an in-sandbox MongoDB-compatible engine that supports a documented subset: query operators $eq $ne $gt $gte $lt $lte $in $nin $and $or $nor $not $exists $size $all $elemMatch $regex (with $options), dotted paths, inclusion or exclusion projections, sort/skip/limit, and the stages $match $project $addFields/$set $group ($sum $avg $min $max $first $last $push $addToSet $count) $sort $skip $limit $unwind $count, with field references and the expressions $add $subtract $multiply $divide $concat $toUpper $toLower $size $cond $ifNull $round and comparison expressions.",
+  "examples": [
+    {
+      "data": {
+        "employees": [
+          {
+            "_id": 1,
+            "name": "Rosa",
+            "dept": "eng",
+            "salary": 140000
+          },
+          {
+            "_id": 2,
+            "name": "Ilan",
+            "dept": "eng",
+            "salary": 125000
+          },
+          {
+            "_id": 3,
+            "name": "Tess",
+            "dept": "ops",
+            "salary": 90000
+          },
+          {
+            "_id": 4,
+            "name": "Umar",
+            "dept": "eng",
+            "salary": 130000
+          }
+        ]
+      },
+      "expected": [
+        {
+          "dept": "eng",
+          "top_earner": "Rosa",
+          "top_salary": 140000,
+          "headcount": 3,
+          "avg_salary": 131666.67
+        },
+        {
+          "dept": "ops",
+          "top_earner": "Tess",
+          "top_salary": 90000,
+          "headcount": 1,
+          "avg_salary": 90000.0
+        }
+      ],
+      "explanation": "eng: Rosa earns most, 3 employees, average (140000+125000+130000)/3 = 131666.67. ops: Tess alone."
+    },
+    {
+      "data": {
+        "employees": [
+          {
+            "_id": 1,
+            "name": "Zoe",
+            "dept": "qa",
+            "salary": 70000
+          },
+          {
+            "_id": 2,
+            "name": "Abe",
+            "dept": "qa",
+            "salary": 70000
+          },
+          {
+            "_id": 3,
+            "name": "Kim",
+            "dept": "qa",
+            "salary": null
+          },
+          {
+            "_id": 4,
+            "name": "Lev",
+            "dept": "hr"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "dept": "qa",
+          "top_earner": "Abe",
+          "top_salary": 70000,
+          "headcount": 2,
+          "avg_salary": 70000.0
+        }
+      ],
+      "explanation": "Zoe and Abe tie on 70000, so Abe wins alphabetically. Kim (null) is ignored; hr has no salaried employee and does not appear."
+    }
+  ],
+  "tests": [
+    {
+      "data": {
+        "employees": []
+      },
+      "expected": []
+    },
+    {
+      "data": {
+        "employees": [
+          {
+            "_id": 1,
+            "name": "A",
+            "dept": "d1"
+          },
+          {
+            "_id": 2,
+            "name": "B",
+            "dept": "d2",
+            "salary": null
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "data": {
+        "employees": [
+          {
+            "_id": 1,
+            "name": "Mia",
+            "dept": "sales",
+            "salary": 0
+          },
+          {
+            "_id": 2,
+            "name": "Noa",
+            "dept": "sales",
+            "salary": 1
+          },
+          {
+            "_id": 3,
+            "name": "Oli",
+            "dept": "sales",
+            "salary": 1
+          }
+        ]
+      },
+      "expected": [
+        {
+          "dept": "sales",
+          "top_earner": "Noa",
+          "top_salary": 1,
+          "headcount": 3,
+          "avg_salary": 0.67
+        }
+      ]
+    },
+    {
+      "data": {
+        "employees": [
+          {
+            "_id": 1,
+            "name": "x1",
+            "dept": "b",
+            "salary": 10000000
+          },
+          {
+            "_id": 2,
+            "name": "x2",
+            "dept": "a",
+            "salary": 55555
+          },
+          {
+            "_id": 3,
+            "name": "x3",
+            "dept": "a",
+            "salary": 44444
+          },
+          {
+            "_id": 4,
+            "name": "x4",
+            "dept": "c",
+            "salary": 7
+          },
+          {
+            "_id": 5,
+            "name": "x5",
+            "dept": "c",
+            "salary": 8
+          },
+          {
+            "_id": 6,
+            "name": "x6",
+            "dept": "c"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "dept": "a",
+          "top_earner": "x2",
+          "top_salary": 55555,
+          "headcount": 2,
+          "avg_salary": 49999.5
+        },
+        {
+          "dept": "b",
+          "top_earner": "x1",
+          "top_salary": 10000000,
+          "headcount": 1,
+          "avg_salary": 10000000.0
+        },
+        {
+          "dept": "c",
+          "top_earner": "x5",
+          "top_salary": 8,
+          "headcount": 2,
+          "avg_salary": 7.5
+        }
+      ]
+    },
+    {
+      "data": {
+        "employees": [
+          {
+            "_id": 1,
+            "name": "Pia",
+            "dept": "data",
+            "salary": 100
+          },
+          {
+            "_id": 2,
+            "name": "Ola",
+            "dept": "data",
+            "salary": 101
+          },
+          {
+            "_id": 3,
+            "name": "Eli",
+            "dept": "data",
+            "salary": 101
+          },
+          {
+            "_id": 4,
+            "name": "Bea",
+            "dept": "Data",
+            "salary": 50
+          }
+        ]
+      },
+      "expected": [
+        {
+          "dept": "Data",
+          "top_earner": "Bea",
+          "top_salary": 50,
+          "headcount": 1,
+          "avg_salary": 50.0
+        },
+        {
+          "dept": "data",
+          "top_earner": "Eli",
+          "top_salary": 101,
+          "headcount": 3,
+          "avg_salary": 100.67
+        }
+      ]
+    },
+    {
+      "data": {
+        "employees": [
+          {
+            "_id": 1,
+            "name": "emp001",
+            "dept": "south",
+            "salary": 47919
+          },
+          {
+            "_id": 2,
+            "name": "emp002",
+            "dept": "east",
+            "salary": 55838
+          },
+          {
+            "_id": 3,
+            "name": "emp003",
+            "dept": "north",
+            "salary": 63757
+          },
+          {
+            "_id": 4,
+            "name": "emp004",
+            "dept": "south",
+            "salary": 71676
+          },
+          {
+            "_id": 5,
+            "name": "emp005",
+            "dept": "east",
+            "salary": 79595
+          },
+          {
+            "_id": 6,
+            "name": "emp006",
+            "dept": "north",
+            "salary": 87514
+          },
+          {
+            "_id": 7,
+            "name": "emp007",
+            "dept": "south",
+            "salary": null
+          },
+          {
+            "_id": 8,
+            "name": "emp008",
+            "dept": "east",
+            "salary": 53352
+          },
+          {
+            "_id": 9,
+            "name": "emp009",
+            "dept": "north",
+            "salary": 61271
+          },
+          {
+            "_id": 10,
+            "name": "emp010",
+            "dept": "south",
+            "salary": 69190
+          },
+          {
+            "_id": 11,
+            "name": "emp011",
+            "dept": "east",
+            "salary": 77109
+          },
+          {
+            "_id": 12,
+            "name": "emp012",
+            "dept": "north",
+            "salary": 85028
+          },
+          {
+            "_id": 13,
+            "name": "emp013",
+            "dept": "south",
+            "salary": 42947
+          },
+          {
+            "_id": 14,
+            "name": "emp014",
+            "dept": "east",
+            "salary": null
+          },
+          {
+            "_id": 15,
+            "name": "emp015",
+            "dept": "north",
+            "salary": 58785
+          },
+          {
+            "_id": 16,
+            "name": "emp016",
+            "dept": "south",
+            "salary": 66704
+          },
+          {
+            "_id": 17,
+            "name": "emp017",
+            "dept": "east",
+            "salary": 74623
+          },
+          {
+            "_id": 18,
+            "name": "emp018",
+            "dept": "north",
+            "salary": 82542
+          },
+          {
+            "_id": 19,
+            "name": "emp019",
+            "dept": "south",
+            "salary": 40461
+          },
+          {
+            "_id": 20,
+            "name": "emp020",
+            "dept": "east",
+            "salary": 48380
+          },
+          {
+            "_id": 21,
+            "name": "emp021",
+            "dept": "north",
+            "salary": null
+          },
+          {
+            "_id": 22,
+            "name": "emp022",
+            "dept": "south",
+            "salary": 64218
+          },
+          {
+            "_id": 23,
+            "name": "emp023",
+            "dept": "east",
+            "salary": 72137
+          },
+          {
+            "_id": 24,
+            "name": "emp024",
+            "dept": "north",
+            "salary": 80056
+          },
+          {
+            "_id": 25,
+            "name": "emp025",
+            "dept": "south",
+            "salary": 87975
+          },
+          {
+            "_id": 26,
+            "name": "emp026",
+            "dept": "east",
+            "salary": 45894
+          },
+          {
+            "_id": 27,
+            "name": "emp027",
+            "dept": "north",
+            "salary": 53813
+          },
+          {
+            "_id": 28,
+            "name": "emp028",
+            "dept": "south",
+            "salary": null
+          },
+          {
+            "_id": 29,
+            "name": "emp029",
+            "dept": "east",
+            "salary": 69651
+          },
+          {
+            "_id": 30,
+            "name": "emp030",
+            "dept": "north",
+            "salary": 77570
+          },
+          {
+            "_id": 31,
+            "name": "emp031",
+            "dept": "south",
+            "salary": 85489
+          },
+          {
+            "_id": 32,
+            "name": "emp032",
+            "dept": "east",
+            "salary": 43408
+          },
+          {
+            "_id": 33,
+            "name": "emp033",
+            "dept": "north",
+            "salary": 51327
+          },
+          {
+            "_id": 34,
+            "name": "emp034",
+            "dept": "south",
+            "salary": 59246
+          },
+          {
+            "_id": 35,
+            "name": "emp035",
+            "dept": "east",
+            "salary": null
+          },
+          {
+            "_id": 36,
+            "name": "emp036",
+            "dept": "north",
+            "salary": 75084
+          },
+          {
+            "_id": 37,
+            "name": "emp037",
+            "dept": "south",
+            "salary": 83003
+          },
+          {
+            "_id": 38,
+            "name": "emp038",
+            "dept": "east",
+            "salary": 40922
+          },
+          {
+            "_id": 39,
+            "name": "emp039",
+            "dept": "north",
+            "salary": 48841
+          }
+        ]
+      },
+      "expected": [
+        {
+          "dept": "east",
+          "top_earner": "emp005",
+          "top_salary": 79595,
+          "headcount": 11,
+          "avg_salary": 60082.64
+        },
+        {
+          "dept": "north",
+          "top_earner": "emp006",
+          "top_salary": 87514,
+          "headcount": 12,
+          "avg_salary": 68799.0
+        },
+        {
+          "dept": "south",
+          "top_earner": "emp025",
+          "top_salary": 87975,
+          "headcount": 11,
+          "avg_salary": 65348.0
+        }
+      ]
+    }
+  ],
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": null,
+    "original_id": null
+  },
+  "version": "1.0.1",
+  "skills": ["MongoDB"],
+  "exercise_type": "mongodb",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

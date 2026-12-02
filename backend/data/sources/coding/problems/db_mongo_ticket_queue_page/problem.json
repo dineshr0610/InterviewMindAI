@@ -1,0 +1,642 @@
+{
+  "id": "db_mongo_ticket_queue_page",
+  "title": "Second Page of the Support Queue",
+  "kind": "mongo",
+  "statement": "Write the answer in MongoDB query syntax (supported subset; see the description): submit one JSON document (a find query or an aggregation pipeline).\n\nThe support dashboard shows the queue three tickets per page. In `tickets`, consider only tickets whose `status` is `\"open\"` or `\"pending\"` (exact match). Order them by `priority` descending (higher is more urgent), then `created` ascending (ISO timestamp strings, older first), then `_id` ascending.\n\nReturn **page 2** (the 4th to 6th ticket in that order; fewer or none if the queue is shorter), with only the fields `_id`, `priority` and `created`.",
+  "description": "Submit one JSON document in MongoDB query syntax (supported subset): either a find query `{\"collection\": ..., \"find\": {...}, \"projection\": {...}, \"sort\": {...}, \"skip\": n, \"limit\": n}` or an aggregation `{\"collection\": ..., \"aggregate\": [stages...]}`. The query runs against an in-sandbox MongoDB-compatible engine that supports a documented subset: query operators $eq $ne $gt $gte $lt $lte $in $nin $and $or $nor $not $exists $size $all $elemMatch $regex (with $options), dotted paths, inclusion or exclusion projections, sort/skip/limit, and the stages $match $project $addFields/$set $group ($sum $avg $min $max $first $last $push $addToSet $count) $sort $skip $limit $unwind $count, with field references and the expressions $add $subtract $multiply $divide $concat $toUpper $toLower $size $cond $ifNull $round and comparison expressions. $lookup, $expr and $facet are not available.",
+  "input_format": "Collection `tickets`: `{_id: int, status: string, priority: int, created: string, subject: string, assignee?: string}`.",
+  "output_format": "Array of up to 3 `{_id, priority, created}` documents in queue order.",
+  "constraints": "0 <= number of tickets <= 100000; every ticket has status, priority and created.",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 10,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "data_manipulation",
+  "topics": ["data_manipulation", "query_optimization"],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "data": {
+        "tickets": [
+          {
+            "_id": 1,
+            "status": "open",
+            "priority": 2,
+            "created": "2026-03-01T09:00",
+            "subject": "Ticket 1"
+          },
+          {
+            "_id": 2,
+            "status": "open",
+            "priority": 3,
+            "created": "2026-03-02T10:00",
+            "subject": "Ticket 2"
+          },
+          {
+            "_id": 3,
+            "status": "closed",
+            "priority": 3,
+            "created": "2026-03-01T08:00",
+            "subject": "Ticket 3"
+          },
+          {
+            "_id": 4,
+            "status": "pending",
+            "priority": 1,
+            "created": "2026-03-01T07:00",
+            "subject": "Ticket 4"
+          },
+          {
+            "_id": 5,
+            "status": "open",
+            "priority": 3,
+            "created": "2026-03-01T11:00",
+            "subject": "Ticket 5"
+          },
+          {
+            "_id": 6,
+            "status": "pending",
+            "priority": 2,
+            "created": "2026-03-01T08:30",
+            "subject": "Ticket 6"
+          },
+          {
+            "_id": 7,
+            "status": "open",
+            "priority": 1,
+            "created": "2026-03-03T12:00",
+            "subject": "Ticket 7"
+          },
+          {
+            "_id": 8,
+            "status": "open",
+            "priority": 2,
+            "created": "2026-03-04T09:00",
+            "subject": "Ticket 8"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "_id": 1,
+          "priority": 2,
+          "created": "2026-03-01T09:00"
+        },
+        {
+          "_id": 8,
+          "priority": 2,
+          "created": "2026-03-04T09:00"
+        },
+        {
+          "_id": 4,
+          "priority": 1,
+          "created": "2026-03-01T07:00"
+        }
+      ],
+      "explanation": "Open/pending tickets in queue order: 5 and 2 (priority 3, older first), then 6, 1, 8 (priority 2), then 4, 7. Page 2 (rows 4-6) is tickets 1, 8 and 4. Ticket 3 is closed."
+    },
+    {
+      "data": {
+        "tickets": [
+          {
+            "_id": 10,
+            "status": "open",
+            "priority": 1,
+            "created": "2026-01-01T00:00",
+            "subject": "Ticket 10"
+          },
+          {
+            "_id": 11,
+            "status": "open",
+            "priority": 1,
+            "created": "2026-01-01T00:00",
+            "subject": "Ticket 11"
+          },
+          {
+            "_id": 12,
+            "status": "open",
+            "priority": 1,
+            "created": "2026-01-01T00:00",
+            "subject": "Ticket 12"
+          },
+          {
+            "_id": 9,
+            "status": "open",
+            "priority": 1,
+            "created": "2026-01-01T00:00",
+            "subject": "Ticket 9"
+          },
+          {
+            "_id": 13,
+            "status": "pending",
+            "priority": 1,
+            "created": "2026-01-01T00:00",
+            "subject": "Ticket 13"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "_id": 12,
+          "priority": 1,
+          "created": "2026-01-01T00:00"
+        },
+        {
+          "_id": 13,
+          "priority": 1,
+          "created": "2026-01-01T00:00"
+        }
+      ],
+      "explanation": "All five tickets tie on priority and creation time, so _id decides: 9, 10, 11, 12, 13. Page 2 holds 12 and 13 only."
+    }
+  ],
+  "tests": [
+    {
+      "data": {
+        "tickets": []
+      },
+      "expected": []
+    },
+    {
+      "data": {
+        "tickets": [
+          {
+            "_id": 1,
+            "status": "open",
+            "priority": 5,
+            "created": "2026-02-01T00:00",
+            "subject": "Ticket 1"
+          },
+          {
+            "_id": 2,
+            "status": "open",
+            "priority": 4,
+            "created": "2026-02-01T00:00",
+            "subject": "Ticket 2"
+          },
+          {
+            "_id": 3,
+            "status": "pending",
+            "priority": 3,
+            "created": "2026-02-01T00:00",
+            "subject": "Ticket 3"
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "data": {
+        "tickets": [
+          {
+            "_id": 1,
+            "status": "pending",
+            "priority": 1,
+            "created": "2026-04-08T01:00",
+            "subject": "Ticket 1"
+          },
+          {
+            "_id": 2,
+            "status": "closed",
+            "priority": 2,
+            "created": "2026-04-15T02:00",
+            "subject": "Ticket 2"
+          },
+          {
+            "_id": 3,
+            "status": "resolved",
+            "priority": 3,
+            "created": "2026-04-22T03:00",
+            "subject": "Ticket 3"
+          },
+          {
+            "_id": 4,
+            "status": "open",
+            "priority": 0,
+            "created": "2026-04-01T04:00",
+            "subject": "Ticket 4"
+          },
+          {
+            "_id": 5,
+            "status": "pending",
+            "priority": 1,
+            "created": "2026-04-08T05:00",
+            "subject": "Ticket 5"
+          },
+          {
+            "_id": 6,
+            "status": "closed",
+            "priority": 2,
+            "created": "2026-04-15T06:00",
+            "subject": "Ticket 6"
+          },
+          {
+            "_id": 7,
+            "status": "resolved",
+            "priority": 3,
+            "created": "2026-04-22T07:00",
+            "subject": "Ticket 7"
+          },
+          {
+            "_id": 8,
+            "status": "open",
+            "priority": 0,
+            "created": "2026-04-01T08:00",
+            "subject": "Ticket 8"
+          },
+          {
+            "_id": 9,
+            "status": "pending",
+            "priority": 1,
+            "created": "2026-04-08T09:00",
+            "subject": "Ticket 9"
+          },
+          {
+            "_id": 10,
+            "status": "closed",
+            "priority": 2,
+            "created": "2026-04-15T10:00",
+            "subject": "Ticket 10"
+          },
+          {
+            "_id": 11,
+            "status": "resolved",
+            "priority": 3,
+            "created": "2026-04-22T11:00",
+            "subject": "Ticket 11"
+          },
+          {
+            "_id": 12,
+            "status": "open",
+            "priority": 0,
+            "created": "2026-04-01T12:00",
+            "subject": "Ticket 12"
+          },
+          {
+            "_id": 13,
+            "status": "pending",
+            "priority": 1,
+            "created": "2026-04-08T13:00",
+            "subject": "Ticket 13"
+          },
+          {
+            "_id": 14,
+            "status": "closed",
+            "priority": 2,
+            "created": "2026-04-15T14:00",
+            "subject": "Ticket 14"
+          },
+          {
+            "_id": 15,
+            "status": "resolved",
+            "priority": 3,
+            "created": "2026-04-22T15:00",
+            "subject": "Ticket 15"
+          },
+          {
+            "_id": 16,
+            "status": "open",
+            "priority": 0,
+            "created": "2026-04-01T16:00",
+            "subject": "Ticket 16"
+          },
+          {
+            "_id": 17,
+            "status": "pending",
+            "priority": 1,
+            "created": "2026-04-08T17:00",
+            "subject": "Ticket 17"
+          },
+          {
+            "_id": 18,
+            "status": "closed",
+            "priority": 2,
+            "created": "2026-04-15T18:00",
+            "subject": "Ticket 18"
+          },
+          {
+            "_id": 19,
+            "status": "resolved",
+            "priority": 3,
+            "created": "2026-04-22T19:00",
+            "subject": "Ticket 19"
+          },
+          {
+            "_id": 20,
+            "status": "open",
+            "priority": 0,
+            "created": "2026-04-01T20:00",
+            "subject": "Ticket 20"
+          },
+          {
+            "_id": 21,
+            "status": "pending",
+            "priority": 1,
+            "created": "2026-04-08T21:00",
+            "subject": "Ticket 21"
+          },
+          {
+            "_id": 22,
+            "status": "closed",
+            "priority": 2,
+            "created": "2026-04-15T22:00",
+            "subject": "Ticket 22"
+          },
+          {
+            "_id": 23,
+            "status": "resolved",
+            "priority": 3,
+            "created": "2026-04-22T23:00",
+            "subject": "Ticket 23"
+          },
+          {
+            "_id": 24,
+            "status": "open",
+            "priority": 0,
+            "created": "2026-04-01T00:00",
+            "subject": "Ticket 24"
+          },
+          {
+            "_id": 25,
+            "status": "pending",
+            "priority": 1,
+            "created": "2026-04-08T01:00",
+            "subject": "Ticket 25"
+          },
+          {
+            "_id": 26,
+            "status": "closed",
+            "priority": 2,
+            "created": "2026-04-15T02:00",
+            "subject": "Ticket 26"
+          },
+          {
+            "_id": 27,
+            "status": "resolved",
+            "priority": 3,
+            "created": "2026-04-22T03:00",
+            "subject": "Ticket 27"
+          },
+          {
+            "_id": 28,
+            "status": "open",
+            "priority": 0,
+            "created": "2026-04-01T04:00",
+            "subject": "Ticket 28"
+          },
+          {
+            "_id": 29,
+            "status": "pending",
+            "priority": 1,
+            "created": "2026-04-08T05:00",
+            "subject": "Ticket 29"
+          },
+          {
+            "_id": 30,
+            "status": "closed",
+            "priority": 2,
+            "created": "2026-04-15T06:00",
+            "subject": "Ticket 30"
+          },
+          {
+            "_id": 31,
+            "status": "resolved",
+            "priority": 3,
+            "created": "2026-04-22T07:00",
+            "subject": "Ticket 31"
+          },
+          {
+            "_id": 32,
+            "status": "open",
+            "priority": 0,
+            "created": "2026-04-01T08:00",
+            "subject": "Ticket 32"
+          },
+          {
+            "_id": 33,
+            "status": "pending",
+            "priority": 1,
+            "created": "2026-04-08T09:00",
+            "subject": "Ticket 33"
+          },
+          {
+            "_id": 34,
+            "status": "closed",
+            "priority": 2,
+            "created": "2026-04-15T10:00",
+            "subject": "Ticket 34"
+          },
+          {
+            "_id": 35,
+            "status": "resolved",
+            "priority": 3,
+            "created": "2026-04-22T11:00",
+            "subject": "Ticket 35"
+          },
+          {
+            "_id": 36,
+            "status": "open",
+            "priority": 0,
+            "created": "2026-04-01T12:00",
+            "subject": "Ticket 36"
+          },
+          {
+            "_id": 37,
+            "status": "pending",
+            "priority": 1,
+            "created": "2026-04-08T13:00",
+            "subject": "Ticket 37"
+          },
+          {
+            "_id": 38,
+            "status": "closed",
+            "priority": 2,
+            "created": "2026-04-15T14:00",
+            "subject": "Ticket 38"
+          },
+          {
+            "_id": 39,
+            "status": "resolved",
+            "priority": 3,
+            "created": "2026-04-22T15:00",
+            "subject": "Ticket 39"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "_id": 29,
+          "priority": 1,
+          "created": "2026-04-08T05:00"
+        },
+        {
+          "_id": 9,
+          "priority": 1,
+          "created": "2026-04-08T09:00"
+        },
+        {
+          "_id": 33,
+          "priority": 1,
+          "created": "2026-04-08T09:00"
+        }
+      ]
+    },
+    {
+      "data": {
+        "tickets": [
+          {
+            "_id": 1,
+            "status": "OPEN",
+            "priority": 9,
+            "created": "2026-05-01T00:00",
+            "subject": "Ticket 1"
+          },
+          {
+            "_id": 2,
+            "status": "open",
+            "priority": 1,
+            "created": "2026-05-02T00:00",
+            "subject": "Ticket 2"
+          },
+          {
+            "_id": 3,
+            "status": "open",
+            "priority": 1,
+            "created": "2026-05-01T00:00",
+            "subject": "Ticket 3"
+          },
+          {
+            "_id": 4,
+            "status": "pending",
+            "priority": 2,
+            "created": "2026-05-03T00:00",
+            "subject": "Ticket 4"
+          },
+          {
+            "_id": 5,
+            "status": "pending",
+            "priority": 1,
+            "created": "2026-05-01T00:00",
+            "subject": "Ticket 5",
+            "assignee": "ana"
+          },
+          {
+            "_id": 6,
+            "status": "open",
+            "priority": 0,
+            "created": "2026-04-30T00:00",
+            "subject": "Ticket 6"
+          },
+          {
+            "_id": 7,
+            "status": "open",
+            "priority": 0,
+            "created": "2026-04-29T00:00",
+            "subject": "Ticket 7"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "_id": 2,
+          "priority": 1,
+          "created": "2026-05-02T00:00"
+        },
+        {
+          "_id": 7,
+          "priority": 0,
+          "created": "2026-04-29T00:00"
+        },
+        {
+          "_id": 6,
+          "priority": 0,
+          "created": "2026-04-30T00:00"
+        }
+      ]
+    },
+    {
+      "data": {
+        "tickets": [
+          {
+            "_id": 1,
+            "status": "open",
+            "priority": 2,
+            "created": "2026-06-01T00:00",
+            "subject": "Ticket 1"
+          },
+          {
+            "_id": 2,
+            "status": "open",
+            "priority": 2,
+            "created": "2026-06-02T00:00",
+            "subject": "Ticket 2"
+          },
+          {
+            "_id": 3,
+            "status": "open",
+            "priority": 2,
+            "created": "2026-06-03T00:00",
+            "subject": "Ticket 3"
+          },
+          {
+            "_id": 4,
+            "status": "open",
+            "priority": 2,
+            "created": "2026-06-04T00:00",
+            "subject": "Ticket 4"
+          },
+          {
+            "_id": 5,
+            "status": "open",
+            "priority": 2,
+            "created": "2026-06-05T00:00",
+            "subject": "Ticket 5"
+          },
+          {
+            "_id": 6,
+            "status": "open",
+            "priority": 2,
+            "created": "2026-06-06T00:00",
+            "subject": "Ticket 6"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "_id": 4,
+          "priority": 2,
+          "created": "2026-06-04T00:00"
+        },
+        {
+          "_id": 5,
+          "priority": 2,
+          "created": "2026-06-05T00:00"
+        },
+        {
+          "_id": 6,
+          "priority": 2,
+          "created": "2026-06-06T00:00"
+        }
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(n log n)",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "A find query: filter with `status: {$in: [\"open\", \"pending\"]}`, sort with the compound key `{priority: -1, created: 1, _id: 1}` (the `_id` tie-breaker makes pagination deterministic), then `skip: 3, limit: 3` and an inclusion projection. In production a compound index on (status, priority, created) supports exactly this query.",
+  "common_mistakes": ["Skipping 6 (page 3) or 2 instead of 3.", "Sorting without the `_id` tie-breaker, so equal tickets can move between pages.", "Applying skip/limit before the sort in an aggregation pipeline.", "Matching statuses case-insensitively."],
+  "hints": ["Page p of size s skips (p - 1) * s documents."],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "db_mongo_ticket_queue_page"
+  },
+  "version": "1.0.0",
+  "skills": ["MongoDB"],
+  "exercise_type": "mongodb",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

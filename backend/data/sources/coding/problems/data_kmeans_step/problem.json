@@ -1,0 +1,287 @@
+{
+  "id": "data_kmeans_step",
+  "title": "One Iteration of K-Means",
+  "kind": "function",
+  "statement": "Perform **one** Lloyd iteration of k-means. Given `points` (each a d-dimensional vector) and the current `centroids` (k vectors of the same dimension):\n\n1. Assign every point to the centroid with the smallest **squared Euclidean distance**; on a tie choose the centroid with the smaller index.\n2. Move each centroid to the mean of the points assigned to it. A centroid that received no point keeps its current position.\n\nReturn the updated centroids in the original order, without rounding. Solve it in plain code: no numpy, pandas or scikit-learn are available.",
+  "description": null,
+  "input_format": "points: float[][] (n x d); centroids: float[][] (k x d).",
+  "output_format": "float[][] (k x d); absolute tolerance 1e-6.",
+  "constraints": "0 <= n <= 10^4; 1 <= k <= 50; 1 <= d <= 20; |coordinates| <= 10^4.",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 20,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "ml_algorithms",
+  "topics": [
+    "ml_algorithms",
+    "linear_algebra",
+    "matrices"
+  ],
+  "signature": {
+    "function": "kmeans_step",
+    "params": [
+      {
+        "name": "points",
+        "type": "float[][]"
+      },
+      {
+        "name": "centroids",
+        "type": "float[][]"
+      }
+    ],
+    "returns": "float[][]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "float",
+    "abs_tol": 1e-06
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          [
+            1.0,
+            1.0
+          ],
+          [
+            1.5,
+            2.0
+          ],
+          [
+            8.0,
+            8.0
+          ],
+          [
+            9.0,
+            7.0
+          ]
+        ],
+        [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            10.0,
+            10.0
+          ]
+        ]
+      ],
+      "expected": [
+        [
+          1.25,
+          1.5
+        ],
+        [
+          8.5,
+          7.5
+        ]
+      ],
+      "explanation": "The first two points are closer to (0, 0) and move it to their mean (1.25, 1.5); the last two move (10, 10) to (8.5, 7.5)."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [],
+        [
+          [
+            1.0,
+            2.0
+          ],
+          [
+            3.0,
+            4.0
+          ]
+        ]
+      ],
+      "expected": [
+        [
+          1.0,
+          2.0
+        ],
+        [
+          3.0,
+          4.0
+        ]
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            5.0
+          ],
+          [
+            5.0
+          ],
+          [
+            1.0
+          ]
+        ],
+        [
+          [
+            0.0
+          ],
+          [
+            10.0
+          ],
+          [
+            100.0
+          ]
+        ]
+      ],
+      "expected": [
+        [
+          3.6666666666666665
+        ],
+        [
+          10.0
+        ],
+        [
+          100.0
+        ]
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            2.0,
+            0.0
+          ]
+        ],
+        [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            4.0,
+            0.0
+          ]
+        ]
+      ],
+      "expected": [
+        [
+          2.0,
+          0.0
+        ],
+        [
+          4.0,
+          0.0
+        ]
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            1.0,
+            1.0
+          ],
+          [
+            -1.0,
+            -2.0,
+            -3.0
+          ],
+          [
+            10.0,
+            10.0,
+            10.0
+          ]
+        ],
+        [
+          [
+            0.5,
+            0.5,
+            0.5
+          ],
+          [
+            9.0,
+            9.0,
+            9.0
+          ],
+          [
+            -50.0,
+            0.0,
+            0.0
+          ]
+        ]
+      ],
+      "expected": [
+        [
+          0.0,
+          -0.3333333333333333,
+          -0.6666666666666666
+        ],
+        [
+          10.0,
+          10.0,
+          10.0
+        ],
+        [
+          -50.0,
+          0.0,
+          0.0
+        ]
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            3.0,
+            3.0
+          ]
+        ],
+        [
+          [
+            3.0,
+            3.0
+          ]
+        ]
+      ],
+      "expected": [
+        [
+          3.0,
+          3.0
+        ]
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(n * k * d)",
+  "reference_space_complexity": "O(k * d)",
+  "optimal_approach": "For each point scan all centroids, tracking the best squared distance with a strict < comparison so the lowest index wins ties, and add the point into per-cluster coordinate sums and counts. Then divide the sums by the counts; clusters with count 0 copy the old centroid. Squared distances avoid needless square roots.",
+  "common_mistakes": [
+    "Updating a centroid while still assigning points (the assignment must use the old centroids).",
+    "Dividing by zero for an empty cluster or resetting it to the origin.",
+    "Using <= when comparing distances, which breaks ties toward the larger index.",
+    "Mutating the input centroid rows in place and returning aliases."
+  ],
+  "hints": [
+    "Accumulate sums and counts per cluster, divide at the end."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "data_kmeans_step"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Unsupervised Learning",
+    "Machine Learning"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

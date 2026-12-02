@@ -1,0 +1,246 @@
+{
+  "id": "he_humaneval_94_skjkasdkd",
+  "title": "Digit Sum of the Largest Prime",
+  "kind": "function",
+  "supersedes": [
+    "he_humaneval_94_skjkasdkd"
+  ],
+  "statement": "Given a list of integers `lst`, find the largest value in the list that is a prime number and return the sum of its decimal digits. If the list contains no prime number, return 0. (0, 1 and negative numbers are not prime.)",
+  "input_format": "lst: non-empty list of integers",
+  "output_format": "integer: digit sum of the largest prime, or 0",
+  "constraints": "1 <= len(lst) <= 10^4; -10^7 <= lst[i] <= 10^7",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 12,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "math",
+  "topics": [
+    "math",
+    "arrays"
+  ],
+  "signature": {
+    "function": "largest_prime_digit_sum",
+    "params": [
+      {
+        "name": "lst",
+        "type": "int[]"
+      }
+    ],
+    "returns": "int"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          0,
+          3,
+          2,
+          1,
+          3,
+          5,
+          7,
+          4,
+          5,
+          5,
+          5,
+          2,
+          181,
+          32,
+          4,
+          32,
+          3,
+          2,
+          32,
+          324,
+          4,
+          3
+        ]
+      ],
+      "expected": 10,
+      "explanation": "The largest prime is 181 (324 and 32 are not prime), and 1 + 8 + 1 = 10."
+    },
+    {
+      "args": [
+        [
+          1,
+          0,
+          1,
+          8,
+          2,
+          4597,
+          2,
+          1,
+          3,
+          40,
+          1,
+          2,
+          1,
+          2,
+          4,
+          2,
+          5,
+          1
+        ]
+      ],
+      "expected": 25,
+      "explanation": "The largest prime is 4597, and 4 + 5 + 9 + 7 = 25."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          1,
+          3,
+          1,
+          32,
+          5107,
+          34,
+          83278,
+          109,
+          163,
+          23,
+          2323,
+          32,
+          30,
+          1,
+          9,
+          3
+        ]
+      ],
+      "expected": 13
+    },
+    {
+      "args": [
+        [
+          0,
+          724,
+          32,
+          71,
+          99,
+          32,
+          6,
+          0,
+          5,
+          91,
+          83,
+          0,
+          5,
+          6
+        ]
+      ],
+      "expected": 11
+    },
+    {
+      "args": [
+        [
+          0,
+          81,
+          12,
+          3,
+          1,
+          21
+        ]
+      ],
+      "expected": 3
+    },
+    {
+      "args": [
+        [
+          0,
+          8,
+          1,
+          2,
+          1,
+          7
+        ]
+      ],
+      "expected": 7
+    },
+    {
+      "args": [
+        [
+          8191
+        ]
+      ],
+      "expected": 19
+    },
+    {
+      "args": [
+        [
+          8191,
+          123456,
+          127,
+          7
+        ]
+      ],
+      "expected": 19
+    },
+    {
+      "args": [
+        [
+          127,
+          97,
+          8192
+        ]
+      ],
+      "expected": 10
+    },
+    {
+      "args": [
+        [
+          1,
+          4,
+          6
+        ]
+      ],
+      "expected": 0
+    },
+    {
+      "args": [
+        [
+          -7,
+          -11,
+          9
+        ]
+      ],
+      "expected": 0
+    },
+    {
+      "args": [
+        [
+          9999991,
+          10000000
+        ]
+      ],
+      "expected": 55
+    }
+  ],
+  "reference_time_complexity": "O(n * sqrt(M)) where M is the largest value",
+  "reference_space_complexity": "O(1)",
+  "optimal_approach": "Scan the list, and for each value larger than the best prime found so far, test primality by trial division up to its square root (skipping values below 2). Testing only values that could improve the answer avoids most primality checks. Finally sum the digits of the best prime, or return 0 if none was found.",
+  "common_mistakes": [
+    "Treating 1 (or 0 / negative numbers) as prime because the trial-division loop never runs",
+    "Returning the largest prime itself instead of its digit sum",
+    "Summing digits of the largest element rather than the largest prime",
+    "Trial-dividing up to n instead of sqrt(n)"
+  ],
+  "source": {
+    "id": "openai_humaneval",
+    "url": "https://huggingface.co/datasets/openai/openai_humaneval",
+    "attribution": "Adapted from OpenAI HumanEval (MIT License, https://github.com/openai/human-eval).",
+    "original_id": "he_humaneval_94_skjkasdkd",
+    "license_url": "https://github.com/openai/human-eval/blob/master/LICENSE"
+  },
+  "version": "2.1.0",
+  "skills": [
+    "Algorithms"
+  ],
+  "exercise_type": "dsa",
+  "content_type": "external",
+  "collected_on": "2026-12-01"
+}

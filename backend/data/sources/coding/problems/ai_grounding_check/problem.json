@@ -1,0 +1,339 @@
+{
+  "id": "ai_grounding_check",
+  "title": "Verify Quoted Citations Against Retrieved Chunks",
+  "kind": "function",
+  "statement": "An LLM answering from retrieved documents must quote its evidence and cite the chunk it came from, like `The limit is \"500 requests per minute\" [2].` Write the post-generation check that flags ungrounded citations. `chunks[0]` is chunk `[1]`, `chunks[1]` is chunk `[2]`, and so on.\n\n**Quotes.** Straight double quotes `\"` in `answer` are paired left to right: the 1st with the 2nd, the 3rd with the 4th, ... A final unpaired `\"` is ignored. The text between a pair is a quoted span; quotes are numbered 1, 2, ... in order.\n\n**Markers.** Right after a closing quote, skip whitespace, then read as many markers as possible. A marker is `[` + one to six ASCII digits + `]`; whitespace may separate consecutive markers. Anything else (for example `[2,3]` or `[ 2]`) ends the marker list. Markers elsewhere in the answer are ignored.\n\n**Normalisation.** Lowercase, replace every run of spaces, tabs, `\\n` and `\\r` by one space, and trim both ends. Apply it to spans and chunks.\n\nFor each quote `i`, in order, append issues to the result:\n- `\"q<i> EMPTY\"` if the normalised span is empty (no other check for this quote);\n- otherwise `\"q<i> UNCITED\"` if it has no marker;\n- otherwise, for each marker whose number `n` is not between 1 and `len(chunks)`, `\"q<i> INVALID <n>\"` (in marker order, `n` printed as a decimal integer without leading zeros); and then `\"q<i> UNGROUNDED\"` if no in-range cited chunk contains the normalised span as a substring.\n\nReturn the list of issues (empty when every quote is grounded).",
+  "description": null,
+  "input_format": "answer: string; chunks: string[].",
+  "output_format": "string[]: issues in quote order.",
+  "constraints": "0 <= len(answer) <= 20000; 0 <= len(chunks) <= 50; each chunk has <= 5000 characters.",
+  "difficulty": "hard",
+  "interview_level": "advanced",
+  "estimated_minutes": 40,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "text_processing",
+  "topics": [
+    "text_processing",
+    "strings",
+    "nlp"
+  ],
+  "signature": {
+    "function": "grounding_check",
+    "params": [
+      {
+        "name": "answer",
+        "type": "string"
+      },
+      {
+        "name": "chunks",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "Each key gets \"500 requests  per minute\" [1] and keys rotate \"every 30 days\" [2].",
+        [
+          "The public API allows 500 requests per minute per key.\nBurst traffic is queued.",
+          "Keys rotate every 90 days. Revoked keys stop working immediately.",
+          "Enterprise plans include   SSO and audit logs."
+        ]
+      ],
+      "expected": [
+        "q2 UNGROUNDED"
+      ],
+      "explanation": "Quote 1 is found in chunk 1 after normalising whitespace. Quote 2 does not appear in chunk 2 (it says 90 days)."
+    },
+    {
+      "args": [
+        "SSO is \"included\" [7] [3] while \"audit trails\" are mentioned [3]. Also \"\" [1].",
+        [
+          "The public API allows 500 requests per minute per key.\nBurst traffic is queued.",
+          "Keys rotate every 90 days. Revoked keys stop working immediately.",
+          "Enterprise plans include   SSO and audit logs."
+        ]
+      ],
+      "expected": [
+        "q1 INVALID 7",
+        "q1 UNGROUNDED",
+        "q2 UNCITED",
+        "q3 EMPTY"
+      ],
+      "explanation": "Quote 1 cites chunk 7, which does not exist (INVALID 7), and chunk 3, which says 'include', not 'included', so no cited chunk contains the span (UNGROUNDED). Quote 2 is followed by 'are mentioned', not by a marker (UNCITED). Quote 3 is empty."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "No quotes at all [1].",
+        [
+          "The public API allows 500 requests per minute per key.\nBurst traffic is queued.",
+          "Keys rotate every 90 days. Revoked keys stop working immediately.",
+          "Enterprise plans include   SSO and audit logs."
+        ]
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        "",
+        []
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        "\"burst TRAFFIC is queued.\" [1]",
+        [
+          "The public API allows 500 requests per minute per key.\nBurst traffic is queued.",
+          "Keys rotate every 90 days. Revoked keys stop working immediately.",
+          "Enterprise plans include   SSO and audit logs."
+        ]
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        "\"Burst traffic is queued\" [1]",
+        [
+          "The public API allows 500 requests per minute per key.\nBurst traffic is queued.",
+          "Keys rotate every 90 days. Revoked keys stop working immediately.",
+          "Enterprise plans include   SSO and audit logs."
+        ]
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        "\"keys\" [1][2] and \"plans\" [01]",
+        [
+          "The public API allows 500 requests per minute per key.\nBurst traffic is queued.",
+          "Keys rotate every 90 days. Revoked keys stop working immediately.",
+          "Enterprise plans include   SSO and audit logs."
+        ]
+      ],
+      "expected": [
+        "q2 UNGROUNDED"
+      ]
+    },
+    {
+      "args": [
+        "\"keys\"[1] [2]",
+        [
+          "The public API allows 500 requests per minute per key.\nBurst traffic is queued.",
+          "Keys rotate every 90 days. Revoked keys stop working immediately.",
+          "Enterprise plans include   SSO and audit logs."
+        ]
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        "\"SSO\" [1,3] then \"audit\" [ 3]",
+        [
+          "The public API allows 500 requests per minute per key.\nBurst traffic is queued.",
+          "Keys rotate every 90 days. Revoked keys stop working immediately.",
+          "Enterprise plans include   SSO and audit logs."
+        ]
+      ],
+      "expected": [
+        "q1 UNCITED",
+        "q2 UNCITED"
+      ]
+    },
+    {
+      "args": [
+        "\"revoked keys\" [2] and a dangling quote \" [2]",
+        [
+          "The public API allows 500 requests per minute per key.\nBurst traffic is queued.",
+          "Keys rotate every 90 days. Revoked keys stop working immediately.",
+          "Enterprise plans include   SSO and audit logs."
+        ]
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        "\"anything\" [0] [1234567]",
+        [
+          "The public API allows 500 requests per minute per key.\nBurst traffic is queued.",
+          "Keys rotate every 90 days. Revoked keys stop working immediately.",
+          "Enterprise plans include   SSO and audit logs."
+        ]
+      ],
+      "expected": [
+        "q1 INVALID 0",
+        "q1 UNGROUNDED"
+      ]
+    },
+    {
+      "args": [
+        "\"x\" [1]",
+        []
+      ],
+      "expected": [
+        "q1 INVALID 1",
+        "q1 UNGROUNDED"
+      ]
+    },
+    {
+      "args": [
+        "\"public api allows\n500\" [1] \"\t\" [1]",
+        [
+          "The public API allows 500 requests per minute per key.\nBurst traffic is queued.",
+          "Keys rotate every 90 days. Revoked keys stop working immediately.",
+          "Enterprise plans include   SSO and audit logs."
+        ]
+      ],
+      "expected": [
+        "q2 EMPTY"
+      ]
+    },
+    {
+      "args": [
+        "\"queued.\nkeys\" [1][2]",
+        [
+          "The public API allows 500 requests per minute per key.\nBurst traffic is queued.",
+          "Keys rotate every 90 days. Revoked keys stop working immediately.",
+          "Enterprise plans include   SSO and audit logs."
+        ]
+      ],
+      "expected": [
+        "q1 UNGROUNDED"
+      ]
+    },
+    {
+      "args": [
+        "Claim 0: \"REPLICA SHARD SHARD TENANT CHUNK\" [13] Claim 1: \"latency index replica budget\" [11] Claim 2: \"SHARD TOKEN RERANK CHUNK INDEX\" [1] Claim 3: \"latency tenant rerank cache tenant\" [6] Claim 4: \"latency budget index index latency budget\" [12] Claim 5: \"replica budget filter chunk replica\" [14] Claim 6: \"FILTER BUDGET INDEX RERANK\" [8] Claim 7: \"SHARD\" [12] Claim 8: \"cache embedding token filter embedding token shard\" [9] Claim 9: \"rerank tenant cache embedding\" [7] Claim 10: \"TENANT SHARD TOKEN RERANK CACHE\" [9] Claim 11: \"chunk budget latency chunk filter\" [13] Claim 12: \"tenant index shard rerank tenant\" [2] Claim 13: \"cache tenant filter budget rerank token\" [8] Claim 14: \"embedding latency filter budget tenant\" [11] Claim 15: \"REPLICA EMBEDDING RERANK RERANK TOKEN\" [13] Claim 16: \"CACHE INDEX SHARD TENANT FILTER\" [9] Claim 17: \"REPLICA INDEX TENANT RERANK TOKEN\" [13] Claim 18: \"embedding index embedding cache replica\" [5] Claim 19: \"cache token cache chunk filter\" [14] Claim 20: \"INDEX TENANT\" [9] Claim 21: \"embedding budget tenant budget\" [10] Claim 22: \"BUDGET SHARD FILTER CACHE BUDGET\" [10] Claim 23: \"chunk chunk\" [2] Claim 24: \"cache token token cache token\" [13] Claim 25: \"rerank rerank latency cache latency\" [11] Claim 26: \"tenant embedding latency tenant cache\" [14] Claim 27: \"TENANT REPLICA CHUNK SHARD FILTER CACHE\" [9] Claim 28: \"CHUNK TENANT REPLICA RERANK BUDGET\" [7] Claim 29: \"latency filter embedding rerank index chunk\" [7] Claim 30: \"chunk shard latency\" [1] Claim 31: \"filter\" [9] Claim 32: \"embedding rerank rerank token replica\" [13] Claim 33: \"filter chunk chunk chunk filter\" [14] Claim 34: \"tenant tenant latency\" [8] Claim 35: \"rerank chunk token replica rerank replica rerank\" [10] Claim 36: \"rerank token cache tenant shard budget budget\" [8] Claim 37: \"token embedding\" [11] Claim 38: \"EMBEDDING REPLICA CACHE\" [5] Claim 39: \"cache rerank shard budget cache token rerank\" [8] Claim 40: \"filter embedding embedding latency index\" [11] Claim 41: \"filter tenant cache token\" [4] Claim 42: \"budget tenant budget replica\" [10] Claim 43: \"budget tenant shard shard cache rerank replica tenant\" [2] Claim 44: \"FILTER TOKEN LATENCY BUDGET FILTER\" [7] Claim 45: \"shard budget token budget chunk\" [9] Claim 46: \"shard tenant token tenant\" [3] Claim 47: \"token rerank embedding tenant\" [9] Claim 48: \"embedding index tenant budget rerank tenant\" [7] Claim 49: \"shard filter budget index rerank budget\" [8] Claim 50: \"replica index cache budget chunk\" [2] Claim 51: \"SHARD LATENCY TENANT CHUNK CACHE\" [14] Claim 52: \"filter embedding\" [4] Claim 53: \"embedding cache budget embedding shard\" [13] Claim 54: \"token filter filter filter tenant\" [13] Claim 55: \"shard index index latency tenant\" [10] Claim 56: \"shard filter shard filter token\" [13] Claim 57: \"CACHE EMBEDDING CACHE CACHE CHUNK\" [14] Claim 58: \"tenant token shard budget cache\" [14] Claim 59: \"cache\" [8] Claim 60: \"TOKEN REPLICA INDEX\" [10] Claim 61: \"latency\" [9] Claim 62: \"filter tenant\" [7] Claim 63: \"BUDGET TOKEN INDEX CHUNK CHUNK\" [12] Claim 64: \"index filter budget index cache\" [9] Claim 65: \"REPLICA FILTER CACHE BUDGET INDEX\" [4] Claim 66: \"INDEX FILTER SHARD EMBEDDING EMBEDDING\" [14] Claim 67: \"TOKEN LATENCY CACHE CHUNK REPLICA CHUNK REPLICA CHUNK\" [5] Claim 68: \"replica tenant shard latency filter\" [14] Claim 69: \"embedding cache index shard replica\" [9] Claim 70: \"latency filter token shard tenant\" [6] Claim 71: \"CACHE BUDGET\" [6] Claim 72: \"rerank latency shard index budget embedding replica\" [2] Claim 73: \"CHUNK SHARD\" [3] Claim 74: \"shard shard\" [3] Claim 75: \"tenant filter rerank budget rerank\" [6] Claim 76: \"cache token budget chunk tenant\" [9] Claim 77: \"TOKEN TENANT RERANK BUDGET TENANT\" [3] Claim 78: \"token filter latency chunk rerank\" [2] Claim 79: \"replica chunk replica rerank latency\" [14] Claim 80: \"tenant index filter chunk index\" [3] Claim 81: \"rerank cache rerank cache cache\" [2] Claim 82: \"tenant index filter cache cache\" [4] Claim 83: \"chunk\" [6] Claim 84: \"shard filter filter chunk index\" [12] Claim 85: \"EMBEDDING LATENCY\" [2] Claim 86: \"chunk index latency token\" [3] Claim 87: \"TOKEN SHARD INDEX INDEX\" [10] Claim 88: \"embedding chunk\" [7] Claim 89: \"EMBEDDING REPLICA EMBEDDING SHARD TOKEN\" [3] Claim 90: \"index tenant chunk chunk token filter\" [5] Claim 91: \"latency index latency cache rerank\" [5] Claim 92: \"budget rerank cache token cache token\" [10] Claim 93: \"chunk index shard tenant cache token replica chunk\" [1] Claim 94: \"tenant chunk shard\" [10] Claim 95: \"latency index shard replica latency\" [4] Claim 96: \"cache token filter shard tenant chunk\" [1] Claim 97: \"TOKEN INDEX LATENCY SHARD EMBEDDING\" [11] Claim 98: \"EMBEDDING FILTER\" [11] Claim 99: \"budget rerank\" [4] Claim 100: \"chunk replica embedding filter shard rerank replica latency\" [5] Claim 101: \"replica rerank embedding budget replica shard\" [2] Claim 102: \"latency chunk latency rerank token\" [14] Claim 103: \"rerank shard tenant budget index\" [12] Claim 104: \"TENANT BUDGET TENANT CACHE RERANK\" [13] Claim 105: \"latency tenant latency tenant filter\" [4] Claim 106: \"TOKEN RERANK LATENCY SHARD BUDGET\" [7] Claim 107: \"embedding token cache\" [8] Claim 108: \"filter filter\" [12] Claim 109: \"embedding\" [12] Claim 110: \"index\" [12] Claim 111: \"shard filter replica budget embedding\" [4] Claim 112: \"embedding rerank token\" [12] Claim 113: \"token chunk chunk latency index\" [11] Claim 114: \"cache latency token rerank filter\" [4] Claim 115: \"embedding token token embedding index\" [12] Claim 116: \"token replica rerank chunk rerank\" [12] Claim 117: \"latency replica tenant token budget\" [14] Claim 118: \"SHARD FILTER SHARD TENANT RERANK\" [1] Claim 119: \"index filter index embedding latency\" [3]",
+        [
+          "rerank chunk latency budget replica replica filter index latency embedding rerank chunk shard latency embedding chunk tenant index tenant cache replica tenant rerank tenant cache replica replica token index shard replica embedding chunk shard tenant cache tenant shard budget token filter token tenant cache shard budget token cache budget latency index token tenant index cache index cache rerank replica index token cache tenant shard chunk index shard chunk token token latency index shard replica embedding index embedding shard chunk rerank embedding token cache shard cache token filter shard tenant chunk replica replica chunk tenant index index budget embedding filter chunk replica tenant budget tenant chunk index shard tenant cache token replica chunk embedding index tenant latency filter embedding chunk chunk",
+          "tenant shard latency shard chunk latency rerank token cache token chunk tenant index cache chunk latency index cache shard token token rerank budget latency shard budget filter budget shard embedding index index cache embedding cache rerank latency tenant token chunk tenant shard cache filter token shard cache embedding latency embedding latency replica filter budget replica tenant budget index index replica budget replica shard chunk replica index index index rerank token cache budget chunk index latency budget replica rerank embedding budget replica shard tenant embedding budget tenant shard shard cache rerank replica tenant embedding cache chunk replica filter tenant budget chunk chunk rerank latency shard index budget embedding replica replica filter shard replica token index token replica rerank rerank chunk embedding",
+          "embedding cache shard replica embedding rerank chunk budget embedding shard filter index chunk chunk cache embedding budget embedding embedding embedding filter shard filter chunk embedding budget shard tenant token tenant replica shard shard tenant rerank rerank index rerank filter tenant index filter chunk index latency token rerank token latency tenant chunk chunk rerank token index chunk chunk shard chunk index filter cache cache chunk shard shard token index chunk replica shard shard index latency chunk rerank embedding embedding rerank index tenant shard latency shard latency index rerank rerank chunk replica cache rerank replica shard latency filter token rerank replica token token shard shard index shard shard filter shard latency shard tenant index rerank filter embedding token latency filter shard token",
+          "index budget embedding filter token index rerank budget chunk index shard embedding cache index budget rerank latency chunk token filter index filter budget replica budget index replica latency cache index budget shard index latency rerank token cache chunk latency rerank chunk latency cache cache token shard budget budget rerank rerank chunk chunk rerank rerank cache replica latency cache index latency shard replica latency embedding index token token tenant latency filter replica filter shard latency rerank chunk chunk filter tenant cache token tenant embedding latency shard index filter embedding cache rerank token tenant latency embedding embedding shard rerank tenant index budget embedding token shard token index latency index shard replica latency replica tenant shard embedding cache filter cache cache chunk embedding",
+          "replica embedding tenant latency latency budget token latency cache chunk replica chunk replica chunk replica index budget filter index budget rerank embedding filter cache shard budget budget replica embedding rerank rerank filter token replica latency replica tenant filter latency tenant chunk index embedding budget latency index chunk replica embedding filter shard rerank replica latency token tenant embedding replica cache token embedding token filter chunk cache index embedding index tenant latency rerank latency index latency cache rerank cache filter tenant token embedding shard replica chunk shard latency budget token rerank embedding replica embedding index filter embedding latency filter token replica index index tenant chunk chunk token filter latency budget tenant replica latency budget cache index shard cache token rerank rerank tenant",
+          "index latency replica replica chunk tenant token filter filter embedding chunk cache embedding replica cache index cache replica budget cache rerank tenant replica filter filter chunk shard embedding rerank embedding budget budget latency chunk latency embedding index token tenant index filter embedding rerank budget shard token index token rerank tenant shard budget budget budget token index replica filter filter cache budget latency filter latency latency embedding replica embedding filter index replica tenant token shard index token index budget tenant rerank latency latency embedding tenant shard shard tenant cache tenant cache replica index token chunk replica embedding chunk cache latency tenant filter token filter latency tenant embedding embedding cache index replica embedding latency budget rerank budget budget cache embedding cache tenant",
+          "shard index latency tenant filter filter token cache budget latency rerank latency shard cache embedding tenant replica shard filter shard tenant filter latency cache rerank index budget cache shard cache budget token chunk rerank replica chunk index token budget tenant index embedding shard chunk chunk index token rerank chunk shard cache embedding budget tenant replica shard embedding embedding filter budget replica tenant cache replica token budget rerank budget filter tenant rerank embedding filter latency filter embedding rerank index chunk embedding filter tenant rerank shard shard cache tenant latency shard rerank replica chunk embedding chunk replica filter rerank tenant cache embedding rerank shard chunk embedding index tenant budget rerank tenant chunk shard chunk tenant budget embedding replica budget index latency embedding",
+          "tenant rerank embedding latency latency replica replica tenant latency tenant tenant latency latency rerank shard latency tenant budget shard chunk budget budget index chunk cache rerank shard budget cache token rerank budget cache rerank embedding index token replica filter shard chunk shard shard shard filter budget index rerank budget index rerank tenant replica replica shard budget shard shard replica budget filter latency budget token token tenant tenant filter tenant token rerank chunk embedding token cache tenant filter budget rerank token cache tenant shard budget budget replica tenant tenant replica index chunk chunk cache replica rerank rerank shard chunk shard chunk cache cache embedding latency replica token latency token latency embedding filter shard shard shard index latency chunk rerank latency filter",
+          "token filter rerank embedding filter index filter rerank budget filter chunk latency replica latency shard budget token budget chunk replica cache shard index token chunk replica index filter tenant replica chunk shard filter cache replica cache tenant tenant tenant budget chunk filter rerank shard cache replica budget shard filter embedding replica replica rerank embedding budget index latency shard chunk chunk filter budget filter shard index token rerank embedding tenant replica embedding filter latency budget token replica filter latency filter index tenant token shard token index cache tenant index tenant rerank index tenant filter index tenant tenant token budget filter budget embedding shard cache embedding token filter embedding token shard shard shard token latency index rerank filter replica tenant chunk filter",
+          "budget chunk latency shard embedding budget tenant budget replica index index latency tenant shard replica latency tenant index budget chunk token replica index chunk index cache index tenant filter latency tenant shard replica token replica filter tenant chunk tenant rerank embedding rerank latency tenant chunk rerank chunk rerank token token rerank budget rerank index rerank chunk token replica rerank replica rerank shard cache latency tenant replica latency rerank chunk shard filter index replica shard latency shard budget embedding budget shard embedding budget rerank cache token cache token budget filter cache embedding latency latency replica token shard index index latency tenant chunk shard rerank cache filter latency tenant chunk filter index tenant latency replica tenant rerank budget index index budget rerank",
+          "token index budget cache index token cache shard latency index filter cache shard cache chunk shard embedding budget latency token index tenant rerank replica cache replica index latency cache cache latency budget embedding embedding tenant index filter tenant tenant cache latency filter rerank index latency token token shard cache latency tenant cache chunk filter shard latency cache rerank filter filter token latency cache token chunk latency shard budget shard cache chunk budget budget rerank chunk token cache token embedding filter latency cache chunk latency embedding latency replica index shard index rerank latency token shard chunk token chunk replica latency filter token chunk chunk latency index replica budget shard embedding replica index index token embedding token filter filter filter cache token",
+          "index budget shard cache index tenant budget token embedding rerank token replica latency latency budget index index latency budget shard filter filter chunk index shard shard replica budget token filter embedding tenant index rerank tenant filter filter latency rerank shard cache token replica embedding chunk latency filter index embedding shard tenant chunk index filter embedding embedding index chunk index shard tenant latency shard latency index shard index filter replica filter embedding index cache chunk tenant token chunk chunk budget tenant filter embedding tenant tenant index token index replica token token rerank shard embedding index token embedding rerank latency cache shard index budget shard index index shard budget latency embedding tenant cache token cache tenant shard index chunk chunk shard cache"
+        ]
+      ],
+      "expected": [
+        "q1 INVALID 13",
+        "q1 UNGROUNDED",
+        "q3 UNGROUNDED",
+        "q4 UNGROUNDED",
+        "q6 INVALID 14",
+        "q6 UNGROUNDED",
+        "q11 UNGROUNDED",
+        "q12 INVALID 13",
+        "q12 UNGROUNDED",
+        "q13 UNGROUNDED",
+        "q15 UNGROUNDED",
+        "q16 INVALID 13",
+        "q16 UNGROUNDED",
+        "q17 UNGROUNDED",
+        "q18 INVALID 13",
+        "q18 UNGROUNDED",
+        "q19 UNGROUNDED",
+        "q20 INVALID 14",
+        "q20 UNGROUNDED",
+        "q23 UNGROUNDED",
+        "q25 INVALID 13",
+        "q25 UNGROUNDED",
+        "q26 UNGROUNDED",
+        "q27 INVALID 14",
+        "q27 UNGROUNDED",
+        "q29 UNGROUNDED",
+        "q33 INVALID 13",
+        "q33 UNGROUNDED",
+        "q34 INVALID 14",
+        "q34 UNGROUNDED",
+        "q41 UNGROUNDED",
+        "q45 UNGROUNDED",
+        "q51 UNGROUNDED",
+        "q52 INVALID 14",
+        "q52 UNGROUNDED",
+        "q54 INVALID 13",
+        "q54 UNGROUNDED",
+        "q55 INVALID 13",
+        "q55 UNGROUNDED",
+        "q57 INVALID 13",
+        "q57 UNGROUNDED",
+        "q58 INVALID 14",
+        "q58 UNGROUNDED",
+        "q59 INVALID 14",
+        "q59 UNGROUNDED",
+        "q64 UNGROUNDED",
+        "q65 UNGROUNDED",
+        "q66 UNGROUNDED",
+        "q67 INVALID 14",
+        "q67 UNGROUNDED",
+        "q69 INVALID 14",
+        "q69 UNGROUNDED",
+        "q70 UNGROUNDED",
+        "q71 UNGROUNDED",
+        "q76 UNGROUNDED",
+        "q77 UNGROUNDED",
+        "q78 UNGROUNDED",
+        "q79 UNGROUNDED",
+        "q80 INVALID 14",
+        "q80 UNGROUNDED",
+        "q82 UNGROUNDED",
+        "q83 UNGROUNDED",
+        "q90 UNGROUNDED",
+        "q98 UNGROUNDED",
+        "q103 INVALID 14",
+        "q103 UNGROUNDED",
+        "q104 UNGROUNDED",
+        "q105 INVALID 13",
+        "q105 UNGROUNDED",
+        "q106 UNGROUNDED",
+        "q107 UNGROUNDED",
+        "q112 UNGROUNDED",
+        "q115 UNGROUNDED",
+        "q116 UNGROUNDED",
+        "q117 UNGROUNDED",
+        "q118 INVALID 14",
+        "q118 UNGROUNDED",
+        "q119 UNGROUNDED",
+        "q120 UNGROUNDED"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(q * c) substring checks for q quotes over chunks of total length c",
+  "reference_space_complexity": "O(len(answer) + c)",
+  "optimal_approach": "Normalise every chunk once. Scan the answer for double quotes and take them in pairs; for each closing quote run a small parser from the next character that skips whitespace and consumes [digits] markers until the grammar fails. Then classify the quote: empty, uncited, invalid markers, and finally a substring test against the normalised in-range cited chunks (grounded if any contains the span).",
+  "common_mistakes": [
+    "Pairing quotes greedily with a regex that lets one span swallow several quotes.",
+    "Accepting '[2,3]' or '[ 2]' as markers, or stopping after the first marker.",
+    "Forgetting that chunk numbers are 1-based.",
+    "Not normalising the chunk text the same way as the span, so line breaks inside a chunk cause false alarms.",
+    "Reporting UNGROUNDED for an empty quote or skipping it for quotes with only invalid markers."
+  ],
+  "hints": [
+    "Write a tiny cursor-based parser for the markers rather than a single regular expression."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "ai_grounding_check"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "RAG"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

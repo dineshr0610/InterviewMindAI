@@ -993,6 +993,9 @@ QUESTIONING RULES:
 - The question must be technically coherent and answerable.
 - Stay grounded in the candidate's verified resume experience.
 - NEVER invent technologies, frameworks, or databases not mentioned in the resume.
+- A technology that appears only in the retrieved concepts (not in the resume) may be used solely as an explicit
+  hypothetical ("Suppose your service added Memcached ..."), never phrased as something the candidate has, uses
+  or built (do not write "your Memcached cluster" or "the Memcached cluster" as if it exists in their work).
 - Do not treat a skill listed in the resume as proof of advanced production experience — probe for genuine understanding.
 
 OUTPUT:

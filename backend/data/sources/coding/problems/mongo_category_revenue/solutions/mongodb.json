@@ -1,0 +1,40 @@
+{
+  "collection": "sales",
+  "aggregate": [
+    {
+      "$match": {
+        "status": "completed"
+      }
+    },
+    {
+      "$group": {
+        "_id": "$category",
+        "revenue": {
+          "$sum": {
+            "$multiply": [
+              "$price",
+              "$qty"
+            ]
+          }
+        },
+        "orders": {
+          "$sum": 1
+        }
+      }
+    },
+    {
+      "$project": {
+        "_id": 0,
+        "category": "$_id",
+        "revenue": 1,
+        "orders": 1
+      }
+    },
+    {
+      "$sort": {
+        "revenue": -1,
+        "category": 1
+      }
+    }
+  ]
+}

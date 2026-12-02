@@ -1,0 +1,974 @@
+{
+  "id": "bk_trace_span_tree",
+  "title": "Rebuild a Distributed Trace From Spans",
+  "kind": "function",
+  "statement": "A request travelling through several microservices produces **spans** (one per operation) that a tracing backend collects out of order. Rebuild the trace tree and summarise it.\n\nEach span is `[span_id, parent_id, service, name, start, end]` (times in ms, `start <= end`; `parent_id` is empty for a root). Span ids are unique.\n\n1. **Tree.** A span whose `parent_id` is empty is a root. A span whose parent id does not exist is an **orphan** and is treated as a root, too. Spans that cannot reach a root by following parents (they are part of a parent cycle) are **unreachable**.\n2. **Lines.** Print the forest depth-first: roots ordered by start time, then span id (byte order); children ordered the same way. Each line is two spaces per depth level followed by `\"<service>.<name> <duration>ms self=<self>ms\"`, plus `\" (orphan)\"` for orphan roots. `duration = end - start`; `self` is the duration minus the total length of the **union** of the children's intervals clipped to the span's own interval (overlapping children are counted once).\n3. **Critical path.** Take the root with the longest duration (ties: earlier start, then smaller id). Starting there, repeatedly move to the child that ends **last** (ties: longer duration, then smaller id) until reaching a leaf. Append `\"critical: <service>.<name> > ...\"` (or `\"critical: -\"` when there are no roots).\n4. If there are unreachable spans, append `\"unreachable: <ids sorted, joined by ,>\"`.",
+  "description": null,
+  "input_format": "spans: list of [span_id, parent_id, service, name, start, end]",
+  "output_format": "list of tree lines, the critical path line and an optional unreachable line",
+  "constraints": "0 <= len(spans) <= 2000; 0 <= start <= end <= 10^12; ids, services and names are ASCII without spaces or dots",
+  "difficulty": "medium",
+  "interview_level": "advanced",
+  "estimated_minutes": 45,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "trees",
+  "topics": [
+    "trees",
+    "graphs",
+    "sorting",
+    "backend_logic"
+  ],
+  "signature": {
+    "function": "trace_summary",
+    "params": [
+      {
+        "name": "spans",
+        "type": "string[][]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          [
+            "s3",
+            "s1",
+            "payments",
+            "charge",
+            "30",
+            "90"
+          ],
+          [
+            "s1",
+            "",
+            "gateway",
+            "POST_orders",
+            "0",
+            "120"
+          ],
+          [
+            "s2",
+            "s1",
+            "inventory",
+            "reserve",
+            "10",
+            "50"
+          ],
+          [
+            "s4",
+            "s3",
+            "bank",
+            "authorize",
+            "40",
+            "85"
+          ]
+        ]
+      ],
+      "expected": [
+        "gateway.POST_orders 120ms self=40ms",
+        "  inventory.reserve 40ms self=40ms",
+        "  payments.charge 60ms self=15ms",
+        "    bank.authorize 45ms self=45ms",
+        "critical: gateway.POST_orders > payments.charge > bank.authorize"
+      ],
+      "explanation": "inventory (10-50) and payments (30-90) overlap, so the gateway covers 10-90 with children: self = 120 - 80 = 40. payments spends 45 ms waiting for the bank. The critical path follows the child that ends last."
+    },
+    {
+      "args": [
+        [
+          [
+            "a",
+            "",
+            "web",
+            "GET",
+            "0",
+            "10"
+          ],
+          [
+            "b",
+            "zz",
+            "worker",
+            "job",
+            "5",
+            "8"
+          ],
+          [
+            "c",
+            "d",
+            "x",
+            "p",
+            "0",
+            "1"
+          ],
+          [
+            "d",
+            "c",
+            "x",
+            "q",
+            "0",
+            "1"
+          ]
+        ]
+      ],
+      "expected": [
+        "web.GET 10ms self=10ms",
+        "worker.job 3ms self=3ms (orphan)",
+        "critical: web.GET",
+        "unreachable: c,d"
+      ],
+      "explanation": "b's parent zz was never collected, so it is shown as an orphan root. c and d point at each other and can never reach a root. The longest root is web.GET."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        []
+      ],
+      "expected": [
+        "critical: -"
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            "only",
+            "",
+            "svc",
+            "op",
+            "5",
+            "5"
+          ]
+        ]
+      ],
+      "expected": [
+        "svc.op 0ms self=0ms",
+        "critical: svc.op"
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            "r",
+            "",
+            "api",
+            "h",
+            "100",
+            "200"
+          ],
+          [
+            "k1",
+            "r",
+            "db",
+            "q",
+            "90",
+            "150"
+          ],
+          [
+            "k2",
+            "r",
+            "db",
+            "q",
+            "180",
+            "260"
+          ],
+          [
+            "k3",
+            "r",
+            "cache",
+            "get",
+            "150",
+            "150"
+          ]
+        ]
+      ],
+      "expected": [
+        "api.h 100ms self=30ms",
+        "  db.q 60ms self=60ms",
+        "  cache.get 0ms self=0ms",
+        "  db.q 80ms self=80ms",
+        "critical: api.h > db.q"
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            "r",
+            "",
+            "api",
+            "h",
+            "0",
+            "100"
+          ],
+          [
+            "a",
+            "r",
+            "s",
+            "a",
+            "10",
+            "20"
+          ],
+          [
+            "b",
+            "r",
+            "s",
+            "b",
+            "15",
+            "40"
+          ],
+          [
+            "c",
+            "r",
+            "s",
+            "c",
+            "40",
+            "50"
+          ],
+          [
+            "d",
+            "r",
+            "s",
+            "d",
+            "60",
+            "70"
+          ],
+          [
+            "e",
+            "r",
+            "s",
+            "e",
+            "65",
+            "68"
+          ]
+        ]
+      ],
+      "expected": [
+        "api.h 100ms self=50ms",
+        "  s.a 10ms self=10ms",
+        "  s.b 25ms self=25ms",
+        "  s.c 10ms self=10ms",
+        "  s.d 10ms self=10ms",
+        "  s.e 3ms self=3ms",
+        "critical: api.h > s.d"
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            "r2",
+            "",
+            "api",
+            "two",
+            "0",
+            "50"
+          ],
+          [
+            "r1",
+            "",
+            "api",
+            "one",
+            "0",
+            "50"
+          ],
+          [
+            "x",
+            "r1",
+            "s",
+            "x",
+            "0",
+            "50"
+          ],
+          [
+            "y",
+            "r1",
+            "s",
+            "y",
+            "0",
+            "50"
+          ],
+          [
+            "z",
+            "r2",
+            "s",
+            "z",
+            "10",
+            "50"
+          ]
+        ]
+      ],
+      "expected": [
+        "api.one 50ms self=0ms",
+        "  s.x 50ms self=50ms",
+        "  s.y 50ms self=50ms",
+        "api.two 50ms self=10ms",
+        "  s.z 40ms self=40ms",
+        "critical: api.one > s.x"
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            "loop",
+            "loop",
+            "self",
+            "ref",
+            "0",
+            "1"
+          ],
+          [
+            "ok",
+            "",
+            "a",
+            "b",
+            "0",
+            "1"
+          ],
+          [
+            "m",
+            "n",
+            "c",
+            "d",
+            "0",
+            "1"
+          ],
+          [
+            "n",
+            "o",
+            "c",
+            "d",
+            "0",
+            "1"
+          ],
+          [
+            "o",
+            "m",
+            "c",
+            "d",
+            "0",
+            "1"
+          ]
+        ]
+      ],
+      "expected": [
+        "a.b 1ms self=1ms",
+        "critical: a.b",
+        "unreachable: loop,m,n,o"
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            "s0",
+            "",
+            "svc0",
+            "op0",
+            "0",
+            "40"
+          ],
+          [
+            "s1",
+            "s0",
+            "svc1",
+            "op1",
+            "3",
+            "38"
+          ],
+          [
+            "s2",
+            "s0",
+            "svc2",
+            "op2",
+            "6",
+            "36"
+          ],
+          [
+            "s3",
+            "s0",
+            "svc3",
+            "op3",
+            "9",
+            "34"
+          ],
+          [
+            "s4",
+            "s1",
+            "svc0",
+            "op4",
+            "12",
+            "32"
+          ],
+          [
+            "s5",
+            "s1",
+            "svc1",
+            "op5",
+            "15",
+            "30"
+          ],
+          [
+            "s6",
+            "s1",
+            "svc2",
+            "op6",
+            "18",
+            "28"
+          ],
+          [
+            "s7",
+            "s2",
+            "svc3",
+            "op7",
+            "21",
+            "61"
+          ],
+          [
+            "s8",
+            "s2",
+            "svc0",
+            "op8",
+            "24",
+            "59"
+          ],
+          [
+            "s9",
+            "s2",
+            "svc1",
+            "op9",
+            "27",
+            "57"
+          ],
+          [
+            "s10",
+            "s3",
+            "svc2",
+            "op10",
+            "30",
+            "55"
+          ],
+          [
+            "s11",
+            "s3",
+            "svc3",
+            "op11",
+            "33",
+            "53"
+          ],
+          [
+            "s12",
+            "s3",
+            "svc0",
+            "op12",
+            "36",
+            "51"
+          ],
+          [
+            "s13",
+            "s4",
+            "svc1",
+            "op13",
+            "39",
+            "49"
+          ],
+          [
+            "s14",
+            "s4",
+            "svc2",
+            "op14",
+            "42",
+            "82"
+          ],
+          [
+            "s15",
+            "s4",
+            "svc3",
+            "op15",
+            "45",
+            "80"
+          ],
+          [
+            "s16",
+            "s5",
+            "svc0",
+            "op16",
+            "48",
+            "78"
+          ],
+          [
+            "s17",
+            "s5",
+            "svc1",
+            "op17",
+            "51",
+            "76"
+          ],
+          [
+            "s18",
+            "s5",
+            "svc2",
+            "op18",
+            "54",
+            "74"
+          ],
+          [
+            "s19",
+            "s6",
+            "svc3",
+            "op19",
+            "57",
+            "72"
+          ],
+          [
+            "s20",
+            "s6",
+            "svc0",
+            "op20",
+            "60",
+            "70"
+          ],
+          [
+            "s21",
+            "s6",
+            "svc1",
+            "op21",
+            "63",
+            "103"
+          ],
+          [
+            "s22",
+            "s7",
+            "svc2",
+            "op22",
+            "66",
+            "101"
+          ],
+          [
+            "s23",
+            "s7",
+            "svc3",
+            "op23",
+            "69",
+            "99"
+          ],
+          [
+            "s24",
+            "s7",
+            "svc0",
+            "op24",
+            "72",
+            "97"
+          ],
+          [
+            "s25",
+            "s8",
+            "svc1",
+            "op25",
+            "75",
+            "95"
+          ],
+          [
+            "s26",
+            "s8",
+            "svc2",
+            "op26",
+            "78",
+            "93"
+          ],
+          [
+            "s27",
+            "s8",
+            "svc3",
+            "op27",
+            "81",
+            "91"
+          ],
+          [
+            "s28",
+            "s9",
+            "svc0",
+            "op28",
+            "84",
+            "124"
+          ],
+          [
+            "s29",
+            "s9",
+            "svc1",
+            "op29",
+            "87",
+            "122"
+          ],
+          [
+            "s30",
+            "s9",
+            "svc2",
+            "op30",
+            "90",
+            "120"
+          ],
+          [
+            "s31",
+            "s10",
+            "svc3",
+            "op31",
+            "93",
+            "118"
+          ],
+          [
+            "s32",
+            "s10",
+            "svc0",
+            "op32",
+            "96",
+            "116"
+          ],
+          [
+            "s33",
+            "s10",
+            "svc1",
+            "op33",
+            "99",
+            "114"
+          ],
+          [
+            "s34",
+            "s11",
+            "svc2",
+            "op34",
+            "102",
+            "112"
+          ],
+          [
+            "s35",
+            "s11",
+            "svc3",
+            "op35",
+            "105",
+            "145"
+          ],
+          [
+            "s36",
+            "s11",
+            "svc0",
+            "op36",
+            "108",
+            "143"
+          ],
+          [
+            "s37",
+            "s12",
+            "svc1",
+            "op37",
+            "111",
+            "141"
+          ],
+          [
+            "s38",
+            "s12",
+            "svc2",
+            "op38",
+            "114",
+            "139"
+          ],
+          [
+            "s39",
+            "s12",
+            "svc3",
+            "op39",
+            "117",
+            "137"
+          ],
+          [
+            "s40",
+            "s13",
+            "svc0",
+            "op40",
+            "120",
+            "135"
+          ],
+          [
+            "s41",
+            "s13",
+            "svc1",
+            "op41",
+            "123",
+            "133"
+          ],
+          [
+            "s42",
+            "s13",
+            "svc2",
+            "op42",
+            "126",
+            "166"
+          ],
+          [
+            "s43",
+            "s14",
+            "svc3",
+            "op43",
+            "129",
+            "164"
+          ],
+          [
+            "s44",
+            "s14",
+            "svc0",
+            "op44",
+            "132",
+            "162"
+          ],
+          [
+            "s45",
+            "s14",
+            "svc1",
+            "op45",
+            "135",
+            "160"
+          ],
+          [
+            "s46",
+            "s15",
+            "svc2",
+            "op46",
+            "138",
+            "158"
+          ],
+          [
+            "s47",
+            "s15",
+            "svc3",
+            "op47",
+            "141",
+            "156"
+          ],
+          [
+            "s48",
+            "s15",
+            "svc0",
+            "op48",
+            "144",
+            "154"
+          ],
+          [
+            "s49",
+            "s16",
+            "svc1",
+            "op49",
+            "147",
+            "187"
+          ],
+          [
+            "s50",
+            "s16",
+            "svc2",
+            "op50",
+            "150",
+            "185"
+          ],
+          [
+            "s51",
+            "s16",
+            "svc3",
+            "op51",
+            "153",
+            "183"
+          ],
+          [
+            "s52",
+            "s17",
+            "svc0",
+            "op52",
+            "156",
+            "181"
+          ],
+          [
+            "s53",
+            "s17",
+            "svc1",
+            "op53",
+            "159",
+            "179"
+          ],
+          [
+            "s54",
+            "s17",
+            "svc2",
+            "op54",
+            "162",
+            "177"
+          ],
+          [
+            "s55",
+            "s18",
+            "svc3",
+            "op55",
+            "165",
+            "175"
+          ],
+          [
+            "s56",
+            "s18",
+            "svc0",
+            "op56",
+            "168",
+            "208"
+          ],
+          [
+            "s57",
+            "s18",
+            "svc1",
+            "op57",
+            "171",
+            "206"
+          ],
+          [
+            "s58",
+            "s19",
+            "svc2",
+            "op58",
+            "174",
+            "204"
+          ],
+          [
+            "s59",
+            "s19",
+            "svc3",
+            "op59",
+            "177",
+            "202"
+          ]
+        ]
+      ],
+      "expected": [
+        "svc0.op0 40ms self=5ms",
+        "  svc1.op1 35ms self=15ms",
+        "    svc0.op4 20ms self=20ms",
+        "      svc1.op13 10ms self=10ms",
+        "        svc0.op40 15ms self=15ms",
+        "        svc1.op41 10ms self=10ms",
+        "        svc2.op42 40ms self=40ms",
+        "      svc2.op14 40ms self=40ms",
+        "        svc3.op43 35ms self=35ms",
+        "        svc0.op44 30ms self=30ms",
+        "        svc1.op45 25ms self=25ms",
+        "      svc3.op15 35ms self=35ms",
+        "        svc2.op46 20ms self=20ms",
+        "        svc3.op47 15ms self=15ms",
+        "        svc0.op48 10ms self=10ms",
+        "    svc1.op5 15ms self=15ms",
+        "      svc0.op16 30ms self=30ms",
+        "        svc1.op49 40ms self=40ms",
+        "        svc2.op50 35ms self=35ms",
+        "        svc3.op51 30ms self=30ms",
+        "      svc1.op17 25ms self=25ms",
+        "        svc0.op52 25ms self=25ms",
+        "        svc1.op53 20ms self=20ms",
+        "        svc2.op54 15ms self=15ms",
+        "      svc2.op18 20ms self=20ms",
+        "        svc3.op55 10ms self=10ms",
+        "        svc0.op56 40ms self=40ms",
+        "        svc1.op57 35ms self=35ms",
+        "    svc2.op6 10ms self=10ms",
+        "      svc3.op19 15ms self=15ms",
+        "        svc2.op58 30ms self=30ms",
+        "        svc3.op59 25ms self=25ms",
+        "      svc0.op20 10ms self=10ms",
+        "      svc1.op21 40ms self=40ms",
+        "  svc2.op2 30ms self=15ms",
+        "    svc3.op7 40ms self=40ms",
+        "      svc2.op22 35ms self=35ms",
+        "      svc3.op23 30ms self=30ms",
+        "      svc0.op24 25ms self=25ms",
+        "    svc0.op8 35ms self=35ms",
+        "      svc1.op25 20ms self=20ms",
+        "      svc2.op26 15ms self=15ms",
+        "      svc3.op27 10ms self=10ms",
+        "    svc1.op9 30ms self=30ms",
+        "      svc0.op28 40ms self=40ms",
+        "      svc1.op29 35ms self=35ms",
+        "      svc2.op30 30ms self=30ms",
+        "  svc3.op3 25ms self=21ms",
+        "    svc2.op10 25ms self=25ms",
+        "      svc3.op31 25ms self=25ms",
+        "      svc0.op32 20ms self=20ms",
+        "      svc1.op33 15ms self=15ms",
+        "    svc3.op11 20ms self=20ms",
+        "      svc2.op34 10ms self=10ms",
+        "      svc3.op35 40ms self=40ms",
+        "      svc0.op36 35ms self=35ms",
+        "    svc0.op12 15ms self=15ms",
+        "      svc1.op37 30ms self=30ms",
+        "      svc2.op38 25ms self=25ms",
+        "      svc3.op39 20ms self=20ms",
+        "critical: svc0.op0 > svc1.op1 > svc0.op4 > svc2.op14 > svc3.op43"
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            "r",
+            "",
+            "api",
+            "h",
+            "0",
+            "1000000000000"
+          ],
+          [
+            "c",
+            "r",
+            "db",
+            "q",
+            "999999999999",
+            "1000000000000"
+          ]
+        ]
+      ],
+      "expected": [
+        "api.h 1000000000000ms self=999999999999ms",
+        "  db.q 1ms self=1ms",
+        "critical: api.h > db.q"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(n log n)",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Index spans by id and group children by parent. Roots are spans with an empty or unknown parent; a DFS from the roots (with sorted children) marks everything reachable, so the rest are cycle members. For every span compute self time by clipping, sorting and merging its children's intervals. The critical path greedily follows the child with the latest end from the longest root.",
+  "common_mistakes": [
+    "Summing child durations instead of their union, giving negative self times for parallel calls.",
+    "Not clipping children that start before or end after their parent (clock skew between hosts).",
+    "Dropping orphan spans whose parent was not collected.",
+    "Infinite recursion on parent cycles.",
+    "Ordering siblings by id instead of start time."
+  ],
+  "hints": [
+    "Self time = duration - |union of clipped child intervals|; merge sorted intervals like in the classic interval-merge problem."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "bk_trace_span_tree"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Observability",
+    "Algorithms",
+    "Data Structures"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

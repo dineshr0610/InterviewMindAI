@@ -1,0 +1,105 @@
+{
+  "id": "bk_byte_range_requests",
+  "title": "Serve HTTP Byte Range Requests",
+  "kind": "function",
+  "statement": "A file download endpoint supports resumable downloads through the `Range` request header. Given the file length and a list of `Range` header values, decide each response.\n\nA header that does not start with exactly `bytes=` is ignored (full response). After `bytes=` comes a comma-separated list of range specs; spaces around specs are allowed:\n- `a-b`: bytes a through b inclusive (`a <= b` required);\n- `a-`: from byte a to the end;\n- `-n`: the last n bytes.\n`a`, `b` and `n` are runs of decimal digits (they may exceed the file length). If **any** spec is syntactically invalid (including `a > b` or an empty spec), the whole header is ignored.\n\nGiven file length `L`:\n- `a-b` / `a-` are satisfiable when `a < L`; the end is clipped to `L - 1`.\n- `-n` is satisfiable when `n > 0` and `L > 0`; it covers the last `min(n, L)` bytes.\n- Unsatisfiable specs are dropped. If none remain: `\"416 */L\"`.\n- Sort the remaining ranges by start and merge ranges that overlap or touch (`next.start <= current.end + 1`).\n- If the header had more than `max_specs` specs, ignore it (protection against range abuse).\n\nReturn `\"200\"` for a full response, `\"206 bytes a-b/L\"` when exactly one range remains after merging, or `\"206 multipart a-b,c-d,...\"` for several.",
+  "description": null,
+  "input_format": "length: file length in bytes (long); max_specs: int; headers: list of Range header values",
+  "output_format": "list of response strings",
+  "constraints": "0 <= length <= 10^15; 1 <= max_specs <= 100; 0 <= len(headers) <= 1000; each header <= 2000 characters; digit runs have at most 18 digits",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 25,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "networking",
+  "topics": ["networking", "rest_api", "sorting"],
+  "signature": {
+    "function": "range_responses",
+    "params": [
+      {
+        "name": "length",
+        "type": "long"
+      },
+      {
+        "name": "max_specs",
+        "type": "int"
+      },
+      {
+        "name": "headers",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [1000, 5, ["bytes=0-499", "bytes=900-", "bytes=-200", "bytes=0-99, 100-199, 500-599"]],
+      "expected": ["206 bytes 0-499/1000", "206 bytes 900-999/1000", "206 bytes 800-999/1000", "206 multipart 0-199,500-599"],
+      "explanation": "A plain range, an open-ended range to byte 999, the last 200 bytes, and two adjacent ranges merged into 0-199 plus a separate 500-599."
+    },
+    {
+      "args": [1000, 5, ["bytes=1000-", "bytes=5-2", "items=0-10", "bytes=-0, 2000-3000"]],
+      "expected": ["416 */1000", "200", "200", "416 */1000"],
+      "explanation": "Starting at the file length is unsatisfiable (416). 5-2 is invalid syntax and a non-bytes unit is ignored (200). Both specs of the last header are unsatisfiable."
+    }
+  ],
+  "tests": [
+    {
+      "args": [1000, 5, []],
+      "expected": []
+    },
+    {
+      "args": [0, 5, ["bytes=0-", "bytes=-5", "bytes=0-0"]],
+      "expected": ["416 */0", "416 */0", "416 */0"]
+    },
+    {
+      "args": [10, 5, ["bytes=-100", "bytes=3-3", "bytes=0-100", "bytes=9-9,0-0"]],
+      "expected": ["206 bytes 0-9/10", "206 bytes 3-3/10", "206 bytes 0-9/10", "206 multipart 0-0,9-9"]
+    },
+    {
+      "args": [10, 3, ["bytes=0-1,2-3,4-5", "bytes=0-1,2-3,4-5,6-7", "bytes=0-1,,2-3", "bytes=", "bytes= 1-2 "]],
+      "expected": ["206 bytes 0-5/10", "200", "200", "200", "206 bytes 1-2/10"]
+    },
+    {
+      "args": [
+        100,
+        10,
+        ["bytes=50-60,0-10,55-70,-5", "bytes=10-20,5-15,21-30", "bytes=-10,90-", "bytes=1-2-3", "Bytes=0-1", "bytes=a-5"]
+      ],
+      "expected": ["206 multipart 0-10,50-70,95-99", "206 bytes 5-30/100", "206 bytes 90-99/100", "200", "200", "200"]
+    },
+    {
+      "args": [
+        1000000000000000,
+        5,
+        ["bytes=999999999999990-", "bytes=-999999999999999999", "bytes=123456789012-123456789099"]
+      ],
+      "expected": ["206 bytes 999999999999990-999999999999999/1000000000000000", "206 bytes 0-999999999999999/1000000000000000", "206 bytes 123456789012-123456789099/1000000000000000"]
+    },
+    {
+      "args": [1, 2, ["bytes=0-0", "bytes=1-", "bytes=-1", "bytes=0-0,0-0"]],
+      "expected": ["206 bytes 0-0/1", "416 */1", "206 bytes 0-0/1", "206 bytes 0-0/1"]
+    }
+  ],
+  "reference_time_complexity": "O(k log k) per header with k specs",
+  "reference_space_complexity": "O(k)",
+  "optimal_approach": "Validate the unit and every spec first (any syntax error or too many specs means a full 200 response). Convert satisfiable specs to clipped [start, end] pairs using 64-bit arithmetic, drop the rest, answer 416 when nothing is left, otherwise sort by start and merge overlapping or adjacent ranges in one pass.",
+  "common_mistakes": ["Treating -0 as satisfiable or returning a negative start for suffix ranges longer than the file.", "Answering 416 for a syntactically invalid header (it must be ignored with 200).", "Not merging adjacent ranges such as 0-4 and 5-9.", "Overflowing 32-bit integers on large files.", "Not clipping the end of a range to L - 1."],
+  "hints": [],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "bk_byte_range_requests"
+  },
+  "version": "1.0.0",
+  "skills": ["HTTP"],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

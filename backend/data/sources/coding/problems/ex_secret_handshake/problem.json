@@ -1,0 +1,153 @@
+{
+  "id": "ex_secret_handshake",
+  "title": "Secret Handshake",
+  "kind": "function",
+  "statement": "Convert `number` into a list of actions using its binary bits, from the lowest bit up: 1 = \"wink\", 2 = \"double blink\", 4 = \"close your eyes\", 8 = \"jump\". If bit 16 is set, reverse the order of the actions.",
+  "description": "For example 9 (binary 1001) is [\"wink\", \"jump\"] and 26 (binary 11010) is [\"jump\", \"double blink\"].",
+  "input_format": "number: int",
+  "output_format": "string[]",
+  "constraints": "0 <= number <= 31",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 8,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "bit_manipulation",
+  "topics": [
+    "bit_manipulation",
+    "arrays"
+  ],
+  "signature": {
+    "function": "secret_handshake",
+    "params": [
+      {
+        "name": "number",
+        "type": "int"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        3
+      ],
+      "expected": [
+        "wink",
+        "double blink"
+      ],
+      "explanation": "Bits 1 (wink) and 2 (double blink) are set."
+    },
+    {
+      "args": [
+        19
+      ],
+      "expected": [
+        "double blink",
+        "wink"
+      ],
+      "explanation": "19 = 16 + 2 + 1: wink and double blink, then the 16 bit reverses the order."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        1
+      ],
+      "expected": [
+        "wink"
+      ]
+    },
+    {
+      "args": [
+        2
+      ],
+      "expected": [
+        "double blink"
+      ]
+    },
+    {
+      "args": [
+        4
+      ],
+      "expected": [
+        "close your eyes"
+      ]
+    },
+    {
+      "args": [
+        8
+      ],
+      "expected": [
+        "jump"
+      ]
+    },
+    {
+      "args": [
+        24
+      ],
+      "expected": [
+        "jump"
+      ]
+    },
+    {
+      "args": [
+        16
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        15
+      ],
+      "expected": [
+        "wink",
+        "double blink",
+        "close your eyes",
+        "jump"
+      ]
+    },
+    {
+      "args": [
+        31
+      ],
+      "expected": [
+        "jump",
+        "close your eyes",
+        "double blink",
+        "wink"
+      ]
+    },
+    {
+      "args": [
+        0
+      ],
+      "expected": []
+    }
+  ],
+  "reference_time_complexity": "O(1)",
+  "reference_space_complexity": "O(1)",
+  "optimal_approach": "Test the four action bits in ascending order with bitwise AND, appending each matching action. If number & 16 is set, reverse the list before returning it.",
+  "common_mistakes": [
+    "Checking bits from the highest down, giving the wrong default order",
+    "Treating 16 alone as an action",
+    "Reversing when the 16 bit is clear"
+  ],
+  "source": {
+    "id": "exercism_problem_specifications",
+    "url": "https://github.com/exercism/problem-specifications/tree/main/exercises/secret-handshake",
+    "attribution": "Adapted from exercism/problem-specifications (secret-handshake), Copyright (c) 2014, 2019, 2021 Exercism, MIT License.",
+    "original_id": "secret-handshake@58a752d5d7678acddf1e8b11009319eaec364520 (fetched 2026-12-01)",
+    "license_url": "https://github.com/exercism/problem-specifications/blob/main/LICENSE"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Algorithms"
+  ],
+  "exercise_type": "practical",
+  "content_type": "external",
+  "collected_on": "2026-12-01"
+}

@@ -1,0 +1,469 @@
+{
+  "id": "db_join_order_by_cost",
+  "title": "Cheapest Left-Deep Join Order",
+  "kind": "function",
+  "statement": "A cost-based optimizer chooses the order in which to join the tables of a query. Consider **left-deep** plans: an order `t1, t2, ..., tn` joins t1 with t2, then that result with t3, and so on.\n\nEach predicate `\"a b d\"` joins tables a and b with selectivity `1/d`. The estimated size of the join of a set S of tables is the product of their row counts divided by `d` for every predicate whose two tables are both in S. The **cost** of an order is the sum of the estimated sizes of every intermediate and final result, i.e. of the sets `{t1, t2}`, `{t1, t2, t3}`, ..., `{t1..tn}`.\n\nCross products are not allowed: each table after the first must have a predicate with at least one earlier table. The join graph is connected.\n\nReturn the order with the minimal cost. If several orders have the same cost (equal up to a relative difference of 1e-9), return the lexicographically smallest list of names (compare element by element).",
+  "description": null,
+  "input_format": "tables: distinct table names; rows: row count per table; predicates: strings `\"a b d\"`.",
+  "output_format": "List of table names in join order.",
+  "constraints": "1 <= len(tables) <= 12; 1 <= rows[i] <= 10^6; 0 <= len(predicates) <= 40; 1 <= d <= 10^6; at most one predicate per pair of tables; the predicates connect all tables.",
+  "difficulty": "hard",
+  "interview_level": "advanced",
+  "estimated_minutes": 45,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "query_optimization",
+  "topics": [
+    "query_optimization",
+    "dynamic_programming",
+    "bit_manipulation"
+  ],
+  "signature": {
+    "function": "best_join_order",
+    "params": [
+      {
+        "name": "tables",
+        "type": "string[]"
+      },
+      {
+        "name": "rows",
+        "type": "int[]"
+      },
+      {
+        "name": "predicates",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "orders",
+          "customers",
+          "regions"
+        ],
+        [
+          100000,
+          5000,
+          10
+        ],
+        [
+          "orders customers 5000",
+          "customers regions 10"
+        ]
+      ],
+      "expected": [
+        "customers",
+        "regions",
+        "orders"
+      ],
+      "explanation": "customers-regions first: {customers, regions} has 5000 * 10 / 10 = 5000 rows, then adding orders gives 100000 * 5000 * 10 / (5000 * 10) = 100000: cost 105000. Starting with orders and customers costs 100000 + 100000 = 200000. Both orders starting with customers/regions cost the same, and [customers, regions, orders] is lexicographically smaller than [regions, customers, orders]."
+    },
+    {
+      "args": [
+        [
+          "a",
+          "b",
+          "c"
+        ],
+        [
+          100,
+          100,
+          100
+        ],
+        [
+          "a b 10",
+          "b c 10",
+          "a c 10"
+        ]
+      ],
+      "expected": [
+        "a",
+        "b",
+        "c"
+      ],
+      "explanation": "Every pair of tables joins to 1000 rows and the full join has 100 rows, so every order costs 1100; the lexicographically smallest order a, b, c is returned."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          "only"
+        ],
+        [
+          42
+        ],
+        []
+      ],
+      "expected": [
+        "only"
+      ]
+    },
+    {
+      "args": [
+        [
+          "big",
+          "small"
+        ],
+        [
+          1000000,
+          3
+        ],
+        [
+          "big small 3"
+        ]
+      ],
+      "expected": [
+        "big",
+        "small"
+      ]
+    },
+    {
+      "args": [
+        [
+          "f",
+          "d1",
+          "d2",
+          "d3"
+        ],
+        [
+          1000000,
+          100,
+          50,
+          20
+        ],
+        [
+          "f d1 100",
+          "f d2 50",
+          "f d3 20"
+        ]
+      ],
+      "expected": [
+        "d1",
+        "f",
+        "d2",
+        "d3"
+      ]
+    },
+    {
+      "args": [
+        [
+          "x",
+          "y",
+          "z",
+          "w"
+        ],
+        [
+          10,
+          10,
+          10,
+          10
+        ],
+        [
+          "x y 1",
+          "y z 1",
+          "z w 1"
+        ]
+      ],
+      "expected": [
+        "w",
+        "z",
+        "y",
+        "x"
+      ]
+    },
+    {
+      "args": [
+        [
+          "items",
+          "stores",
+          "customers",
+          "suppliers",
+          "orders"
+        ],
+        [
+          1000,
+          100000,
+          1000,
+          1000,
+          20000
+        ],
+        [
+          "items customers 1000",
+          "items stores 50",
+          "items suppliers 10",
+          "suppliers orders 1000"
+        ]
+      ],
+      "expected": [
+        "customers",
+        "items",
+        "suppliers",
+        "orders",
+        "stores"
+      ]
+    },
+    {
+      "args": [
+        [
+          "orders",
+          "customers",
+          "stores",
+          "regions",
+          "payments",
+          "returns"
+        ],
+        [
+          20000,
+          100000,
+          20000,
+          100000,
+          200,
+          200
+        ],
+        [
+          "customers payments 50",
+          "orders customers 100",
+          "orders stores 10",
+          "regions returns 1",
+          "returns payments 5000",
+          "stores payments 1",
+          "stores regions 10"
+        ]
+      ],
+      "expected": [
+        "payments",
+        "returns",
+        "customers",
+        "orders",
+        "stores",
+        "regions"
+      ]
+    },
+    {
+      "args": [
+        [
+          "products",
+          "stores",
+          "returns",
+          "items",
+          "shipments",
+          "suppliers",
+          "promos"
+        ],
+        [
+          20000,
+          5000,
+          10,
+          5000,
+          10,
+          100000,
+          1000
+        ],
+        [
+          "items promos 50",
+          "items shipments 1000",
+          "products items 1",
+          "products returns 1000",
+          "products stores 5000",
+          "shipments promos 1",
+          "shipments suppliers 2",
+          "stores shipments 5000",
+          "suppliers stores 100"
+        ]
+      ],
+      "expected": [
+        "shipments",
+        "stores",
+        "products",
+        "returns",
+        "items",
+        "promos",
+        "suppliers"
+      ]
+    },
+    {
+      "args": [
+        [
+          "products",
+          "suppliers",
+          "customers",
+          "payments",
+          "promos",
+          "returns",
+          "orders",
+          "stores"
+        ],
+        [
+          10,
+          1000,
+          5000,
+          200,
+          100000,
+          100000,
+          10,
+          50
+        ],
+        [
+          "customers returns 2",
+          "products payments 10",
+          "products promos 10",
+          "products stores 1000",
+          "products suppliers 5000",
+          "promos orders 1000",
+          "promos suppliers 5000",
+          "suppliers customers 5000",
+          "suppliers orders 10"
+        ]
+      ],
+      "expected": [
+        "products",
+        "stores",
+        "suppliers",
+        "orders",
+        "promos",
+        "customers",
+        "payments",
+        "returns"
+      ]
+    },
+    {
+      "args": [
+        [
+          "stores",
+          "suppliers",
+          "regions",
+          "orders",
+          "payments",
+          "products",
+          "customers",
+          "shipments"
+        ],
+        [
+          50,
+          10,
+          200,
+          1000,
+          100000,
+          50,
+          1000,
+          5000
+        ],
+        [
+          "customers suppliers 5000",
+          "orders products 2",
+          "orders suppliers 10",
+          "regions customers 10",
+          "stores orders 2",
+          "stores regions 100",
+          "stores suppliers 1000",
+          "suppliers payments 1000",
+          "suppliers shipments 2"
+        ]
+      ],
+      "expected": [
+        "stores",
+        "suppliers",
+        "customers",
+        "regions",
+        "orders",
+        "products",
+        "payments",
+        "shipments"
+      ]
+    },
+    {
+      "args": [
+        [
+          "shipments",
+          "stores",
+          "regions",
+          "suppliers",
+          "customers",
+          "payments",
+          "orders",
+          "items",
+          "products",
+          "returns",
+          "promos"
+        ],
+        [
+          200,
+          5000,
+          5000,
+          20000,
+          10,
+          20000,
+          1000,
+          50,
+          20000,
+          1000,
+          20000
+        ],
+        [
+          "customers suppliers 50",
+          "orders customers 5000",
+          "orders returns 50",
+          "orders stores 2",
+          "promos suppliers 1",
+          "shipments orders 2",
+          "shipments payments 50",
+          "shipments regions 1000",
+          "shipments stores 5000",
+          "shipments suppliers 1",
+          "stores customers 100",
+          "stores items 1",
+          "stores products 1",
+          "stores promos 5000"
+        ]
+      ],
+      "expected": [
+        "customers",
+        "orders",
+        "stores",
+        "shipments",
+        "promos",
+        "regions",
+        "returns",
+        "items",
+        "payments",
+        "suppliers",
+        "products"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(2^n * n * m)",
+  "reference_space_complexity": "O(2^n * n)",
+  "optimal_approach": "The size of a set of joined tables does not depend on the order in which it was built, so the problem has optimal substructure: the best order for a set S ending with table j is the best order for S \\ {j} followed by j, plus size(S). Dynamic programming over subsets (System R style) processes sets by increasing size and extends each with every adjacent table not yet in it, keeping the cheapest (and, on ties, lexicographically smallest) order. This is O(2^n * n) states instead of n! permutations.",
+  "common_mistakes": [
+    "Allowing cross products (extending a set with a table that has no predicate to it).",
+    "Greedy choice of the smallest next join, which is not optimal in general.",
+    "Counting the first table alone in the cost.",
+    "Comparing floating-point costs with == so near-equal costs break ties inconsistently."
+  ],
+  "hints": [
+    "Does the size of {A, B, C} depend on the join order?",
+    "Dynamic programming over subsets."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "db_join_order_by_cost"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Query Optimization",
+    "Algorithms"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

@@ -1,0 +1,74 @@
+{
+  "id": "sh_disk_usage_rollup",
+  "title": "Disk Usage Roll-up by Directory Prefix",
+  "statement": "A cleanup job lists file sizes and wants totals per directory prefix.\n\nThe first input line is an integer `D` (the depth). Each following line has the form `<bytes> <path>` where `<path>` is an absolute path such as `/var/log/nginx/access.log`. Group every file under the prefix made of its first `D` path components: with `D = 2`, `/var/log/nginx/access.log` belongs to `/var/log`. A path with `D` or fewer components is its own prefix (`/etc/hosts` with `D = 2` is `/etc/hosts`).\n\nLines that do not have exactly two fields, or whose size is not a non-negative integer written with digits only, are skipped.\n\nPrint one line per prefix as `<total_bytes> <prefix>`, sorted by total descending, ties broken by prefix in ascending byte order.",
+  "input_format": "Line 1: depth D. Then zero or more `<bytes> <path>` lines.",
+  "output_format": "Lines `<total_bytes> <prefix>` in the order described. A trailing newline is not significant.",
+  "constraints": "1 <= D <= 10; at most 10^5 file lines; each size <= 10^12; paths start with `/`, contain no spaces, no empty components and no trailing slash.",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 15,
+  "primary_topic": "automation_scripting",
+  "topics": ["automation_scripting", "text_processing", "sorting"],
+  "reference_time_complexity": "O(n * D + p log p)",
+  "reference_space_complexity": "O(p)",
+  "optimal_approach": "Split each path on `/` (the first piece is empty because the path is absolute), rebuild the prefix from the first D components and add the size into a map keyed by prefix. Sort the map by (-total, prefix). In awk print totals with `%.0f` so large sums are not printed in exponent form, and sort with `sort -k1,1nr -k2,2` under `LC_ALL=C`.",
+  "common_mistakes": ["Off-by-one on the leading empty component produced by splitting an absolute path.", "Accepting sizes like `4K` or `-1`.", "Printing large totals in awk with the default number format (e.g. `1e+12`).", "Sorting totals as strings instead of numbers."],
+  "hints": ["`/a/b/c`.split(\"/\") gives an empty first element."],
+  "kind": "stdio",
+  "languages": ["python", "bash"],
+  "comparison": {
+    "mode": "text"
+  },
+  "examples": [
+    {
+      "stdin": "2\n100 /var/log/nginx/access.log\n250 /var/log/syslog\n40 /var/lib/apt/lists/x\n900 /home/ana/video.mp4\n10 /etc/hosts\n",
+      "expected": "900 /home/ana\n350 /var/log\n40 /var/lib\n10 /etc/hosts\n",
+      "explanation": "With depth 2: /home/ana = 900, /var/log = 100 + 250 = 350, /var/lib = 40, and /etc/hosts is its own prefix."
+    },
+    {
+      "stdin": "1\n5 /srv/a\n5 /opt/b\n7K /srv/c\n3 /srv/d/e extra\n",
+      "expected": "5 /opt\n5 /srv\n",
+      "explanation": "/opt and /srv tie at 5 and are ordered by name. `7K` is not a valid size and the last line has three fields."
+    }
+  ],
+  "tests": [
+    {
+      "stdin": "3\n",
+      "expected": ""
+    },
+    {
+      "stdin": "1\n0 /tmp/empty\n0 /tmp/also_empty\n",
+      "expected": "0 /tmp\n"
+    },
+    {
+      "stdin": "10\n1 /a/b\n2 /a/b/c\n3 /a\n",
+      "expected": "3 /a\n2 /a/b/c\n1 /a/b\n"
+    },
+    {
+      "stdin": "2\n1000000000000 /data/big/one\n1000000000000 /data/big/two\n999999999999 /data/big2/x\n1 /data/big/three\n",
+      "expected": "2000000000001 /data/big\n999999999999 /data/big2\n"
+    },
+    {
+      "stdin": "1\n-5 /neg\n12 /ok\n+3 /plus\n4.5 /float\n7 /ok/deeper\n",
+      "expected": "19 /ok\n"
+    },
+    {
+      "stdin": "2\n0 /srv/app0/logs/f0.log\n97 /srv/app1/logs/f1.log\n194 /srv/app2/logs/f2.log\n291 /srv/app3/logs/f3.log\n388 /srv/app0/logs/f4.log\n485 /srv/app1/logs/f5.log\n582 /srv/app2/logs/f6.log\n679 /srv/app3/logs/f7.log\n776 /srv/app0/logs/f8.log\n873 /srv/app1/logs/f9.log\n970 /srv/app2/logs/f10.log\n67 /srv/app3/logs/f11.log\n164 /srv/app0/logs/f12.log\n261 /srv/app1/logs/f13.log\n358 /srv/app2/logs/f14.log\n455 /srv/app3/logs/f15.log\n552 /srv/app0/logs/f16.log\n649 /srv/app1/logs/f17.log\n746 /srv/app2/logs/f18.log\n843 /srv/app3/logs/f19.log\n940 /srv/app0/logs/f20.log\n37 /srv/app1/logs/f21.log\n134 /srv/app2/logs/f22.log\n231 /srv/app3/logs/f23.log\n328 /srv/app0/logs/f24.log\n425 /srv/app1/logs/f25.log\n522 /srv/app2/logs/f26.log\n619 /srv/app3/logs/f27.log\n716 /srv/app0/logs/f28.log\n813 /srv/app1/logs/f29.log\n910 /srv/app2/logs/f30.log\n7 /srv/app3/logs/f31.log\n104 /srv/app0/logs/f32.log\n201 /srv/app1/logs/f33.log\n298 /srv/app2/logs/f34.log\n395 /srv/app3/logs/f35.log\n492 /srv/app0/logs/f36.log\n589 /srv/app1/logs/f37.log\n686 /srv/app2/logs/f38.log\n783 /srv/app3/logs/f39.log\n",
+      "expected": "5400 /srv/app2\n4460 /srv/app0\n4430 /srv/app1\n4370 /srv/app3\n"
+    }
+  ],
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": null,
+    "original_id": null
+  },
+  "version": "1.0.1",
+  "skills": ["Bash"],
+  "exercise_type": "scripting",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

@@ -1,0 +1,388 @@
+{
+  "id": "jv_fail_fast_ring_buffer",
+  "title": "Ring Buffer With a Fail-Fast Iterator",
+  "kind": "function",
+  "statement": "A metrics agent keeps the latest samples in a fixed-size ring buffer and lets several readers iterate over it. Implement `class RingBuffer<E> implements Iterable<E>` (declare top-level types without `public`) backed by an array, with the same fail-fast contract as the JDK collections:\n\n- `RingBuffer(int capacity)` — `capacity < 1` throws `IllegalArgumentException`.\n- `void add(E e)` — appends `e` as the newest element; if the buffer is full the **oldest** element is dropped first.\n- `E removeOldest()` — removes and returns the oldest element; `NoSuchElementException` if empty.\n- `E get(int i)` — `i = 0` is the oldest; `IndexOutOfBoundsException` unless `0 <= i < size()`.\n- `int size()`.\n- `Iterator<E> iterator()` — iterates from oldest to newest:\n  - `next()`: if the buffer was structurally modified (`add`, `removeOldest`, or another iterator's `remove`) after this iterator was created or after its own last `remove`, throw `ConcurrentModificationException`; otherwise if there is no next element throw `NoSuchElementException`.\n  - `hasNext()` never throws: it returns `cursor < size()`, where `cursor` is the number of elements this iterator returned minus the number it removed.\n  - `remove()`: removes the element returned by the last `next()` (the elements after it shift towards the oldest end). Throws `IllegalStateException` if `next()` has not been called since the iterator was created or since the last `remove()`; then, if the buffer was modified by someone else, `ConcurrentModificationException`. The iterator that removed stays valid; all other iterators become invalid.\n\nA hidden driver returns one line per op: `\"add <x>\"` -> `\"ok\"`; `\"pop\"` -> the removed element or `\"NSEE\"`; `\"get <i>\"` -> the element or `\"IOOBE\"`; `\"it <A>\"` -> `\"ok\"` (creates iterator `A`, replacing an older one with that name); `\"has <A>\"` -> `\"true\"`/`\"false\"`; `\"next <A>\"` -> the element, `\"CME\"` or `\"NSEE\"`; `\"rm <A>\"` -> `\"ok\"`, `\"ISE\"` or `\"CME\"`; `\"list\"` -> the elements joined by `,` via a for-each loop (`\"-\"` if empty); `\"size\"`. If the constructor throws, the result is `[\"invalid\"]`.",
+  "description": null,
+  "input_format": "capacity: int; ops: list of operation strings",
+  "output_format": "list of strings, one per operation, or [\"invalid\"]",
+  "constraints": "-2 <= capacity <= 1000; 0 <= len(ops) <= 3000",
+  "difficulty": "hard",
+  "interview_level": "advanced",
+  "estimated_minutes": 40,
+  "time_limit_ms": 4000,
+  "memory_limit_mb": 256,
+  "primary_topic": "collections",
+  "topics": [
+    "collections",
+    "java",
+    "queues"
+  ],
+  "signature": {
+    "function": "run_ring_buffer",
+    "params": [
+      {
+        "name": "capacity",
+        "type": "int"
+      },
+      {
+        "name": "ops",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "java"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        3,
+        [
+          "add a",
+          "add b",
+          "add c",
+          "add d",
+          "list",
+          "get 0",
+          "pop",
+          "list",
+          "size"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "ok",
+        "ok",
+        "b,c,d",
+        "b",
+        "b",
+        "c,d",
+        "2"
+      ],
+      "explanation": "Adding d to a full buffer drops a; removeOldest then removes b."
+    },
+    {
+      "args": [
+        3,
+        [
+          "add a",
+          "add b",
+          "it A",
+          "next A",
+          "add c",
+          "has A",
+          "next A"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "ok",
+        "a",
+        "ok",
+        "true",
+        "CME"
+      ],
+      "explanation": "Adding c after iterator A was created makes A's next() throw ConcurrentModificationException; hasNext() never throws."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        0,
+        [
+          "add a"
+        ]
+      ],
+      "expected": [
+        "invalid"
+      ]
+    },
+    {
+      "args": [
+        1,
+        [
+          "pop",
+          "get 0",
+          "add x",
+          "add y",
+          "list",
+          "get 0",
+          "get 1",
+          "get -1",
+          "pop",
+          "pop",
+          "size"
+        ]
+      ],
+      "expected": [
+        "NSEE",
+        "IOOBE",
+        "ok",
+        "ok",
+        "y",
+        "y",
+        "IOOBE",
+        "IOOBE",
+        "y",
+        "NSEE",
+        "0"
+      ]
+    },
+    {
+      "args": [
+        4,
+        [
+          "add a",
+          "add b",
+          "add c",
+          "it A",
+          "rm A",
+          "next A",
+          "rm A",
+          "rm A",
+          "next A",
+          "next A",
+          "has A",
+          "next A",
+          "list"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "ok",
+        "ok",
+        "ISE",
+        "a",
+        "ok",
+        "ISE",
+        "b",
+        "c",
+        "false",
+        "NSEE",
+        "b,c"
+      ]
+    },
+    {
+      "args": [
+        4,
+        [
+          "add a",
+          "add b",
+          "add c",
+          "it A",
+          "it B",
+          "next A",
+          "next B",
+          "rm A",
+          "next B",
+          "rm B",
+          "next A",
+          "list"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "ok",
+        "ok",
+        "ok",
+        "a",
+        "a",
+        "ok",
+        "CME",
+        "CME",
+        "b",
+        "b,c"
+      ]
+    },
+    {
+      "args": [
+        3,
+        [
+          "add a",
+          "add b",
+          "add c",
+          "it A",
+          "next A",
+          "next A",
+          "next A",
+          "has A",
+          "next A",
+          "add d",
+          "rm A",
+          "list"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "ok",
+        "ok",
+        "a",
+        "b",
+        "c",
+        "false",
+        "NSEE",
+        "ok",
+        "CME",
+        "b,c,d"
+      ]
+    },
+    {
+      "args": [
+        3,
+        [
+          "add a",
+          "add b",
+          "add c",
+          "add d",
+          "add e",
+          "it A",
+          "next A",
+          "rm A",
+          "next A",
+          "next A",
+          "has A",
+          "list",
+          "get 1"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "ok",
+        "ok",
+        "ok",
+        "ok",
+        "c",
+        "ok",
+        "d",
+        "e",
+        "false",
+        "d,e",
+        "e"
+      ]
+    },
+    {
+      "args": [
+        5,
+        [
+          "add 1",
+          "add 2",
+          "add 3",
+          "add 4",
+          "add 5",
+          "it A",
+          "next A",
+          "next A",
+          "rm A",
+          "next A",
+          "next A",
+          "rm A",
+          "next A",
+          "list",
+          "add 6",
+          "add 7",
+          "list",
+          "get 0",
+          "get 4"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "ok",
+        "ok",
+        "ok",
+        "ok",
+        "1",
+        "2",
+        "ok",
+        "3",
+        "4",
+        "ok",
+        "5",
+        "1,3,5",
+        "ok",
+        "ok",
+        "1,3,5,6,7",
+        "1",
+        "7"
+      ]
+    },
+    {
+      "args": [
+        2,
+        [
+          "it A",
+          "has A",
+          "next A",
+          "rm A",
+          "add z",
+          "has A",
+          "next A",
+          "it A",
+          "next A",
+          "pop",
+          "next A",
+          "rm A"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "false",
+        "NSEE",
+        "ISE",
+        "ok",
+        "true",
+        "CME",
+        "ok",
+        "z",
+        "z",
+        "CME",
+        "CME"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(1) for add/removeOldest/get/next; O(n) for iterator remove",
+  "reference_space_complexity": "O(capacity)",
+  "optimal_approach": "Store elements in an Object[] with a head index and a size; the logical index i lives at (head + i) % capacity. Keep an int modCount incremented by every structural change. The iterator (an inner class) records expectedModCount, a cursor and lastReturned (-1 when remove is not allowed). next checks modCount first, then cursor < size. remove checks lastReturned, then modCount, deletes logical index lastReturned by shifting the later elements one slot towards the head, sets cursor = lastReturned, lastReturned = -1 and re-syncs expectedModCount.",
+  "common_mistakes": [
+    "Not counting the overwrite-on-full add as a structural modification.",
+    "Throwing ConcurrentModificationException from hasNext().",
+    "Allowing remove() twice in a row or before the first next().",
+    "Forgetting to move the cursor back after an iterator remove, which skips an element.",
+    "Not re-syncing expectedModCount in the iterator that performed the remove."
+  ],
+  "hints": [
+    "Model the JDK: a modCount on the collection and an expectedModCount per iterator."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "jv_fail_fast_ring_buffer"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Java",
+    "Data Structures"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "java": "import java.util.*;\n\nclass RingBuffer<E> implements Iterable<E> {\n    RingBuffer(int capacity) {\n        // TODO\n    }\n\n    void add(E e) {\n        // TODO\n    }\n\n    E removeOldest() {\n        throw new NoSuchElementException();\n    }\n\n    E get(int i) {\n        throw new IndexOutOfBoundsException();\n    }\n\n    int size() {\n        return 0;\n    }\n\n    @Override\n    public Iterator<E> iterator() {\n        // TODO: fail-fast iterator\n        return Collections.emptyIterator();\n    }\n}\n"
+  },
+  "drivers": {
+    "java": "class Driver {\n  static String[] runRingBuffer(int capacity, String[] ops) {\n    RingBuffer<String> rb;\n    try { rb = new RingBuffer<>(capacity); } catch (IllegalArgumentException e) { return new String[] {\"invalid\"}; }\n    java.util.Map<String, java.util.Iterator<String>> its = new java.util.HashMap<>();\n    String[] out = new String[ops.length];\n    for (int i = 0; i < ops.length; i++) {\n      String[] p = ops[i].split(\" \");\n      try {\n        switch (p[0]) {\n          case \"add\": rb.add(p[1]); out[i] = \"ok\"; break;\n          case \"pop\": out[i] = rb.removeOldest(); break;\n          case \"get\": out[i] = rb.get(Integer.parseInt(p[1])); break;\n          case \"it\": its.put(p[1], rb.iterator()); out[i] = \"ok\"; break;\n          case \"has\": out[i] = String.valueOf(its.get(p[1]).hasNext()); break;\n          case \"next\": out[i] = its.get(p[1]).next(); break;\n          case \"rm\": its.get(p[1]).remove(); out[i] = \"ok\"; break;\n          case \"list\": {\n            java.util.StringJoiner j = new java.util.StringJoiner(\",\");\n            for (String s : rb) j.add(s);\n            out[i] = j.length() == 0 ? \"-\" : j.toString();\n            break;\n          }\n          default: out[i] = String.valueOf(rb.size());\n        }\n      } catch (java.util.ConcurrentModificationException e) { out[i] = \"CME\";\n      } catch (java.util.NoSuchElementException e) { out[i] = \"NSEE\";\n      } catch (IndexOutOfBoundsException e) { out[i] = \"IOOBE\";\n      } catch (IllegalStateException e) { out[i] = \"ISE\"; }\n    }\n    return out;\n  }\n}\n"
+  }
+}

@@ -1,0 +1,377 @@
+{
+  "id": "dv_py_drain_context",
+  "title": "Connection-Draining Context Manager for Zero-Downtime Maintenance",
+  "kind": "function",
+  "statement": "To patch a server without dropping user requests, operators take it out of the load balancer, wait until its in-flight connections drain, do the work, and put it back. Implement this as a Python context manager (with `contextlib.contextmanager` or a class with `__enter__`/`__exit__`), plus the exception class `DrainTimeoutError` (a subclass of `Exception`):\n\n`with drained(lb, instance, sleep, timeout, poll) as waited: ...`\n\nThe load balancer `lb` has `in_rotation(instance) -> bool`, `remove(instance)`, `add(instance)` and `active_connections(instance) -> int`.\n\n**On enter:**\n\n1. Call `in_rotation(instance)` once. If it is in rotation, `remove` it. (An instance that was not in rotation is never removed or added, but is still drained.)\n2. Drain: while `active_connections(instance) > 0`, if `waited + poll > timeout` raise `DrainTimeoutError`; otherwise call `sleep(poll)` and add `poll` to `waited` (starting from 0). Use only the injected `sleep`.\n3. The value bound by `as` is the total time waited.\n\n**On exit** (normal exit, an exception in the block, or a drain timeout during enter): if the instance was in rotation at the start, `add` it back exactly once. Never suppress exceptions: an exception raised in the block propagates unchanged after the instance is restored, and on a timeout the block is not executed.\n\nThe hidden tests use a fake load balancer whose connection count drops as `sleep` is called and compare the sequence of `remove`/`sleep`/block/`add` events, the yielded value, the propagated exception type and the rotation state during and after the block.",
+  "input_format": "Called by the hidden driver with a fake load balancer, an instance name, a recording sleep and numbers.",
+  "output_format": "A context manager; `DrainTimeoutError` must be importable from your module namespace.",
+  "constraints": "0 <= timeout <= 3600; 0 < poll <= 60; at most 1000 polls.",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 25,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "python",
+  "topics": [
+    "python",
+    "simulation",
+    "networking"
+  ],
+  "signature": {
+    "function": "run_drain",
+    "params": [
+      {
+        "name": "members",
+        "type": "string[]"
+      },
+      {
+        "name": "instance",
+        "type": "string"
+      },
+      {
+        "name": "conns",
+        "type": "int[]"
+      },
+      {
+        "name": "timeout",
+        "type": "int"
+      },
+      {
+        "name": "poll",
+        "type": "int"
+      },
+      {
+        "name": "body_raises",
+        "type": "bool"
+      }
+    ],
+    "returns": "json"
+  },
+  "languages": [
+    "python"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "app-1",
+          "app-2"
+        ],
+        "app-1",
+        [
+          3,
+          1,
+          0
+        ],
+        10,
+        2,
+        false
+      ],
+      "expected": {
+        "yielded": 4,
+        "error": null,
+        "during": false,
+        "log": [
+          "remove app-1",
+          "sleep 2",
+          "sleep 2",
+          "body",
+          "add app-1"
+        ],
+        "after": true
+      },
+      "explanation": "app-1 is removed; 3 then 1 connections remain, so it sleeps twice (2 s each), runs the block with waited = 4 and is added back."
+    },
+    {
+      "args": [
+        [
+          "app-1",
+          "app-2"
+        ],
+        "app-2",
+        [
+          5
+        ],
+        5,
+        2,
+        false
+      ],
+      "expected": {
+        "yielded": null,
+        "error": "DrainTimeoutError",
+        "during": null,
+        "is_exception_subclass": true,
+        "log": [
+          "remove app-2",
+          "sleep 2",
+          "sleep 2",
+          "add app-2"
+        ],
+        "after": true
+      },
+      "explanation": "Connections never drop. After two sleeps (4 s) another poll would reach 6 > 5, so DrainTimeoutError is raised, the block never runs and app-2 is put back."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          "a"
+        ],
+        "a",
+        [
+          0
+        ],
+        0,
+        1,
+        false
+      ],
+      "expected": {
+        "yielded": 0,
+        "error": null,
+        "during": false,
+        "log": [
+          "remove a",
+          "body",
+          "add a"
+        ],
+        "after": true
+      }
+    },
+    {
+      "args": [
+        [
+          "a"
+        ],
+        "a",
+        [
+          0
+        ],
+        0,
+        1,
+        true
+      ],
+      "expected": {
+        "yielded": 0,
+        "error": "ValueError",
+        "during": false,
+        "is_exception_subclass": true,
+        "log": [
+          "remove a",
+          "body",
+          "add a"
+        ],
+        "after": true
+      }
+    },
+    {
+      "args": [
+        [
+          "a",
+          "b"
+        ],
+        "c",
+        [
+          2,
+          0
+        ],
+        5,
+        1,
+        false
+      ],
+      "expected": {
+        "yielded": 1,
+        "error": null,
+        "during": false,
+        "log": [
+          "sleep 1",
+          "body"
+        ],
+        "after": false
+      }
+    },
+    {
+      "args": [
+        [
+          "a",
+          "b"
+        ],
+        "c",
+        [
+          9
+        ],
+        0,
+        1,
+        false
+      ],
+      "expected": {
+        "yielded": null,
+        "error": "DrainTimeoutError",
+        "during": null,
+        "is_exception_subclass": true,
+        "log": [],
+        "after": false
+      }
+    },
+    {
+      "args": [
+        [
+          "a"
+        ],
+        "a",
+        [
+          4,
+          4,
+          4,
+          0
+        ],
+        9,
+        3,
+        true
+      ],
+      "expected": {
+        "yielded": 9,
+        "error": "ValueError",
+        "during": false,
+        "is_exception_subclass": true,
+        "log": [
+          "remove a",
+          "sleep 3",
+          "sleep 3",
+          "sleep 3",
+          "body",
+          "add a"
+        ],
+        "after": true
+      }
+    },
+    {
+      "args": [
+        [
+          "a"
+        ],
+        "a",
+        [
+          4,
+          4,
+          4,
+          0
+        ],
+        8,
+        3,
+        false
+      ],
+      "expected": {
+        "yielded": null,
+        "error": "DrainTimeoutError",
+        "during": null,
+        "is_exception_subclass": true,
+        "log": [
+          "remove a",
+          "sleep 3",
+          "sleep 3",
+          "add a"
+        ],
+        "after": true
+      }
+    },
+    {
+      "args": [
+        [
+          "a"
+        ],
+        "a",
+        [
+          7,
+          6,
+          5,
+          4,
+          3,
+          2,
+          1,
+          0
+        ],
+        7,
+        1,
+        false
+      ],
+      "expected": {
+        "yielded": 7,
+        "error": null,
+        "during": false,
+        "log": [
+          "remove a",
+          "sleep 1",
+          "sleep 1",
+          "sleep 1",
+          "sleep 1",
+          "sleep 1",
+          "sleep 1",
+          "sleep 1",
+          "body",
+          "add a"
+        ],
+        "after": true
+      }
+    },
+    {
+      "args": [
+        [],
+        "x",
+        [
+          1,
+          0
+        ],
+        1,
+        1,
+        true
+      ],
+      "expected": {
+        "yielded": 1,
+        "error": "ValueError",
+        "during": false,
+        "is_exception_subclass": true,
+        "log": [
+          "sleep 1",
+          "body"
+        ],
+        "after": false
+      }
+    }
+  ],
+  "reference_time_complexity": "O(timeout / poll)",
+  "reference_space_complexity": "O(1)",
+  "optimal_approach": "With `@contextmanager`, do the removal, then put the drain loop and the `yield` inside one `try/finally` whose `finally` re-adds the instance only if it was a member. Because the drain loop is inside the `try`, a timeout also restores the instance; because the generator does not catch the exception thrown in at the `yield`, block errors propagate unchanged.",
+  "common_mistakes": [
+    "Placing the drain loop before the `try`, so a timeout leaves the server permanently out of rotation.",
+    "Re-adding an instance that was not in rotation before maintenance.",
+    "Wrapping `yield` in `try/except Exception` and swallowing the block's error (or returning True from `__exit__`).",
+    "Sleeping one extra poll past the timeout, or checking the timeout before checking the connection count.",
+    "Using time.sleep instead of the injected sleep."
+  ],
+  "hints": [
+    "In a generator-based context manager the exception from the with-block is raised at the yield."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "dv_py_drain_context"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Python"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "python": "from contextlib import contextmanager\n\n\nclass DrainTimeoutError(Exception):\n    pass\n\n\n@contextmanager\ndef drained(lb, instance, sleep, timeout, poll):\n    \"\"\"Take `instance` out of the load balancer, wait for its connections to drain,\n    run the with-block, and always put it back if it was in rotation before.\"\"\"\n    raise NotImplementedError\n    yield\n"
+  },
+  "drivers": {
+    "python": "class _FakeLB:\n    def __init__(self, members, conns, log):\n        self.members = set(members)\n        self.conns = list(conns) or [0]\n        self.sleeps = 0\n        self.log = log\n\n    def in_rotation(self, instance):\n        return instance in self.members\n\n    def remove(self, instance):\n        self.log.append(\"remove \" + instance)\n        self.members.discard(instance)\n\n    def add(self, instance):\n        self.log.append(\"add \" + instance)\n        self.members.add(instance)\n\n    def active_connections(self, instance):\n        return self.conns[min(self.sleeps, len(self.conns) - 1)]\n\n\ndef run_drain(members, instance, conns, timeout, poll, body_raises):\n    log = []\n    lb = _FakeLB(members, conns, log)\n\n    def sleep(seconds):\n        log.append(\"sleep %s\" % seconds)\n        lb.sleeps += 1\n\n    out = {\"yielded\": None, \"error\": None, \"during\": None}\n    try:\n        with drained(lb, instance, sleep, timeout, poll) as waited:\n            log.append(\"body\")\n            out[\"yielded\"] = waited\n            out[\"during\"] = lb.in_rotation(instance)\n            if body_raises:\n                raise ValueError(\"migration failed\")\n    except Exception as exc:\n        out[\"error\"] = type(exc).__name__\n        out[\"is_exception_subclass\"] = isinstance(exc, Exception)\n    out[\"log\"] = log\n    out[\"after\"] = lb.in_rotation(instance)\n    return out\n"
+  }
+}

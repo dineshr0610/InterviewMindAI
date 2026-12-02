@@ -1,0 +1,313 @@
+{
+  "id": "jv_generic_comparable_range",
+  "title": "Generic Closed Range for Any Comparable Type",
+  "kind": "function",
+  "statement": "Pricing rules, version constraints and booking periods all need a closed interval `[lo..hi]`. Write one generic, immutable value class that works for **every** comparable type, including `java.time.LocalDate` (which implements `Comparable<ChronoLocalDate>`, not `Comparable<LocalDate>`).\n\nImplement `final class Range<T extends Comparable<? super T>>` (declare top-level types without `public`):\n- `static <T extends Comparable<? super T>> Range<T> of(T lo, T hi)` — `null` bounds or `lo > hi` throw `IllegalArgumentException`. Both ends are inclusive.\n- `T lo()`, `T hi()`, `boolean contains(T value)`\n- `boolean overlaps(Range<T> other)` — sharing at least one point (touching ends overlap).\n- `Optional<Range<T>> intersect(Range<T> other)`\n- `Range<T> span(Range<T> other)` — the smallest range covering both.\n- `static <T extends Comparable<? super T>> List<Range<T>> mergeAll(Collection<Range<T>> ranges)` — merges overlapping ranges and returns them sorted by `lo`.\n- `equals`/`hashCode` on both bounds; `toString()` is `\"[\" + lo + \"..\" + hi + \"]\"`.\n\nA hidden driver creates `Range<Integer>`, `Range<String>` or `Range<LocalDate>` (by `kind` = `int`, `str`, `date`) for each `\"lo hi\"` entry and returns:\n1. per entry its `toString()` or `\"invalid\"`;\n2. `\"merged=<mergeAll of the valid ranges, joined by ,>\"` (`\"merged=\"` alone if none);\n3. if there are at least two valid ranges, for the first two `\"overlaps=<b> intersect=<range|none> span=<range>\"`;\n4. per probe `\"<probe> in=<number of valid ranges containing it>\"`;\n5. if there is a valid range, `\"equal=<b>\"`: whether the first valid range equals a new `Range.of` with the same bounds and has the same hash code.",
+  "description": null,
+  "input_format": "kind: \"int\", \"str\" or \"date\" (yyyy-MM-dd); ranges: list of \"lo hi\"; probes: list of values of the same kind",
+  "output_format": "list of strings as described",
+  "constraints": "0 <= len(ranges) <= 1000; 0 <= len(probes) <= 100; ints fit in an int; strings contain no spaces",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 4000,
+  "memory_limit_mb": 256,
+  "primary_topic": "java",
+  "topics": [
+    "java",
+    "intervals",
+    "oop"
+  ],
+  "signature": {
+    "function": "use_ranges",
+    "params": [
+      {
+        "name": "kind",
+        "type": "string"
+      },
+      {
+        "name": "ranges",
+        "type": "string[]"
+      },
+      {
+        "name": "probes",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "java"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "int",
+        [
+          "1 3",
+          "3 5",
+          "10 12",
+          "9 2"
+        ],
+        [
+          "3",
+          "11",
+          "0"
+        ]
+      ],
+      "expected": [
+        "[1..3]",
+        "[3..5]",
+        "[10..12]",
+        "invalid",
+        "merged=[1..5],[10..12]",
+        "overlaps=true intersect=[3..3] span=[1..5]",
+        "3 in=2",
+        "11 in=1",
+        "0 in=0",
+        "equal=true"
+      ],
+      "explanation": "[1..3] and [3..5] touch, so they merge into [1..5]; \"9 2\" has lo > hi and is invalid."
+    },
+    {
+      "args": [
+        "date",
+        [
+          "2026-12-20 2027-01-05",
+          "2026-12-24 2026-12-26"
+        ],
+        [
+          "2026-12-31",
+          "2027-02-01"
+        ]
+      ],
+      "expected": [
+        "[2026-12-20..2027-01-05]",
+        "[2026-12-24..2026-12-26]",
+        "merged=[2026-12-20..2027-01-05]",
+        "overlaps=true intersect=[2026-12-24..2026-12-26] span=[2026-12-20..2027-01-05]",
+        "2026-12-31 in=1",
+        "2027-02-01 in=0",
+        "equal=true"
+      ],
+      "explanation": "LocalDate works because the bound is Comparable<? super T>; the second period lies inside the first."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "int",
+        [],
+        [
+          "1"
+        ]
+      ],
+      "expected": [
+        "merged=",
+        "1 in=0"
+      ]
+    },
+    {
+      "args": [
+        "int",
+        [
+          "5 5"
+        ],
+        [
+          "5",
+          "4",
+          "6"
+        ]
+      ],
+      "expected": [
+        "[5..5]",
+        "merged=[5..5]",
+        "5 in=1",
+        "4 in=0",
+        "6 in=0",
+        "equal=true"
+      ]
+    },
+    {
+      "args": [
+        "str",
+        [
+          "apple melon",
+          "kiwi zebra",
+          "Apple Banana"
+        ],
+        [
+          "banana",
+          "Kiwi",
+          "melon",
+          "zz"
+        ]
+      ],
+      "expected": [
+        "[apple..melon]",
+        "[kiwi..zebra]",
+        "[Apple..Banana]",
+        "merged=[Apple..Banana],[apple..zebra]",
+        "overlaps=true intersect=[kiwi..melon] span=[apple..zebra]",
+        "banana in=1",
+        "Kiwi in=0",
+        "melon in=2",
+        "zz in=0",
+        "equal=true"
+      ]
+    },
+    {
+      "args": [
+        "int",
+        [
+          "-2147483648 0",
+          "1 2147483647",
+          "-5 -1"
+        ],
+        [
+          "-2147483648",
+          "2147483647",
+          "0",
+          "1"
+        ]
+      ],
+      "expected": [
+        "[-2147483648..0]",
+        "[1..2147483647]",
+        "[-5..-1]",
+        "merged=[-2147483648..0],[1..2147483647]",
+        "overlaps=false intersect=none span=[-2147483648..2147483647]",
+        "-2147483648 in=1",
+        "2147483647 in=1",
+        "0 in=1",
+        "1 in=1",
+        "equal=true"
+      ]
+    },
+    {
+      "args": [
+        "date",
+        [
+          "2024-02-28 2024-03-01",
+          "2024-03-02 2024-03-05",
+          "2024-02-29 2024-02-29"
+        ],
+        [
+          "2024-02-29",
+          "2024-03-01"
+        ]
+      ],
+      "expected": [
+        "[2024-02-28..2024-03-01]",
+        "[2024-03-02..2024-03-05]",
+        "[2024-02-29..2024-02-29]",
+        "merged=[2024-02-28..2024-03-01],[2024-03-02..2024-03-05]",
+        "overlaps=false intersect=none span=[2024-02-28..2024-03-05]",
+        "2024-02-29 in=2",
+        "2024-03-01 in=1",
+        "equal=true"
+      ]
+    },
+    {
+      "args": [
+        "int",
+        [
+          "10 20",
+          "30 40",
+          "15 35",
+          "50 60",
+          "41 49"
+        ],
+        [
+          "40",
+          "45",
+          "60"
+        ]
+      ],
+      "expected": [
+        "[10..20]",
+        "[30..40]",
+        "[15..35]",
+        "[50..60]",
+        "[41..49]",
+        "merged=[10..40],[41..49],[50..60]",
+        "overlaps=false intersect=none span=[10..40]",
+        "40 in=1",
+        "45 in=1",
+        "60 in=1",
+        "equal=true"
+      ]
+    },
+    {
+      "args": [
+        "str",
+        [
+          "b a",
+          "c c"
+        ],
+        [
+          "c"
+        ]
+      ],
+      "expected": [
+        "invalid",
+        "[c..c]",
+        "merged=[c..c]",
+        "c in=1",
+        "equal=true"
+      ]
+    },
+    {
+      "args": [
+        "int",
+        [
+          "7 9",
+          "1 2"
+        ],
+        []
+      ],
+      "expected": [
+        "[7..9]",
+        "[1..2]",
+        "merged=[1..2],[7..9]",
+        "overlaps=false intersect=none span=[1..9]",
+        "equal=true"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(n log n) for mergeAll; O(1) for the other operations",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Store the two bounds in final fields after validating with lo.compareTo(hi) > 0. contains is lo <= v <= hi via compareTo; overlaps is lo <= other.hi && other.lo <= hi; intersect takes the larger lo and the smaller hi; span the smaller lo and the larger hi (write private static max/min helpers bounded the same way). mergeAll copies the ranges, sorts them by lo with (a, b) -> a.lo.compareTo(b.lo) and sweeps, extending the current range while the next lo <= current hi.",
+  "common_mistakes": [
+    "Bounding T by Comparable<T>, which makes Range<LocalDate> fail to compile.",
+    "Treating touching ranges [1..3] and [3..5] as disjoint although both ends are inclusive.",
+    "Forgetting to sort before merging.",
+    "Comparing bounds with == or equals instead of compareTo.",
+    "hashCode not consistent with equals."
+  ],
+  "hints": [
+    "Comparable<? super T> accepts types whose compareTo is declared in a supertype."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "jv_generic_comparable_range"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Java"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "java": "import java.util.*;\n\nfinal class Range<T extends Comparable<? super T>> {\n    // TODO: fields\n\n    static <T extends Comparable<? super T>> Range<T> of(T lo, T hi) {\n        throw new UnsupportedOperationException(\"TODO\");\n    }\n\n    // TODO: lo(), hi(), contains, overlaps, intersect, span, mergeAll, equals, hashCode, toString\n}\n"
+  },
+  "drivers": {
+    "java": "class Driver {\n  static <T extends Comparable<? super T>> String[] run(java.util.function.Function<String, T> parse, String[] ranges, String[] probes) {\n    java.util.List<String> out = new java.util.ArrayList<>();\n    java.util.List<Range<T>> valid = new java.util.ArrayList<>();\n    for (String r : ranges) {\n      String[] p = r.split(\" \");\n      try { Range<T> x = Range.of(parse.apply(p[0]), parse.apply(p[1])); valid.add(x); out.add(x.toString()); }\n      catch (IllegalArgumentException e) { out.add(\"invalid\"); }\n    }\n    java.util.StringJoiner j = new java.util.StringJoiner(\",\");\n    for (Range<T> m : Range.mergeAll(valid)) j.add(m.toString());\n    out.add(\"merged=\" + j);\n    if (valid.size() >= 2) {\n      Range<T> a = valid.get(0), b = valid.get(1);\n      out.add(\"overlaps=\" + a.overlaps(b) + \" intersect=\" + a.intersect(b).map(Object::toString).orElse(\"none\") + \" span=\" + a.span(b));\n    }\n    for (String pr : probes) {\n      T v = parse.apply(pr);\n      int n = 0;\n      for (Range<T> x : valid) if (x.contains(v)) n++;\n      out.add(pr + \" in=\" + n);\n    }\n    if (!valid.isEmpty()) {\n      Range<T> f = valid.get(0);\n      Range<T> g = Range.of(f.lo(), f.hi());\n      out.add(\"equal=\" + (f.equals(g) && f.hashCode() == g.hashCode()));\n    }\n    return out.toArray(new String[0]);\n  }\n\n  static String[] useRanges(String kind, String[] ranges, String[] probes) {\n    if (kind.equals(\"date\")) {\n      Range<java.time.LocalDate> check = Range.of(java.time.LocalDate.MIN, java.time.LocalDate.MAX);\n      return run(java.time.LocalDate::parse, ranges, probes);\n    }\n    if (kind.equals(\"int\")) return run(Integer::valueOf, ranges, probes);\n    return run(s -> s, ranges, probes);\n  }\n}\n"
+  }
+}

@@ -1,0 +1,270 @@
+{
+  "id": "js_fetch_timeout_signal",
+  "title": "Request Timeout Combined With a Caller's AbortSignal",
+  "kind": "function",
+  "statement": "Implement `fetchWithTimeout(fetchFn, url, { timeoutMs, signal }, timers)`, a helper that gives every request a deadline while still honouring the caller's own `AbortSignal`. Use the injected `timers.setTimeout` / `timers.clearTimeout` (the tests use a fake clock).\n\n- If `signal` is already aborted, return a promise rejected with `signal.reason` **without** calling `fetchFn` or starting a timer.\n- Otherwise create an internal `AbortController`, call `fetchFn(url, { signal: internal.signal })` once and start a timer of `timeoutMs` ms.\n- The returned promise settles with the **first** of these events:\n  - `fetchFn` fulfils / rejects -> same value / error;\n  - the timer fires -> abort the internal controller with a `TimeoutError` (an `Error` whose `name` is `\"TimeoutError\"` and message `\"<url> timed out after <timeoutMs>ms\"`) and reject with that error;\n  - the caller's `signal` aborts -> abort the internal controller with `signal.reason` and reject with `signal.reason`.\n- After settling, **clean up**: clear the timer and remove the listener you added to the caller's signal. Events after settling are ignored (a late response does not change anything).\n- If `fetchFn` throws synchronously, reject with that error (and clean up).\n\nThe hidden driver supplies a fake `fetchFn` (resolves `\"body:<url>\"` after a delay, or rejects with `Error(\"network down\")`; it may or may not honour its signal), a caller `AbortController` whose `addEventListener`/`removeEventListener` calls are counted, and a script of when the caller aborts. It reports the outcome with its time, how the internal signal was aborted, how many timers are still pending and how many listeners are still attached to the caller's signal.",
+  "description": null,
+  "input_format": "url: string; timeout_ms: integer; fetch_delay: integer ms (negative means the fetch fails after |delay| ms); honours_signal: bool; abort_at: integer ms when the caller aborts (-1 never, -2 already aborted before the call)",
+  "output_format": "list of observation strings",
+  "constraints": "1 <= timeout_ms <= 10^5; |fetch_delay| <= 10^5",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "async_programming",
+  "topics": [
+    "async_programming",
+    "rest_api",
+    "javascript"
+  ],
+  "signature": {
+    "function": "drive_timeout",
+    "params": [
+      {
+        "name": "url",
+        "type": "string"
+      },
+      {
+        "name": "timeout_ms",
+        "type": "int"
+      },
+      {
+        "name": "fetch_delay",
+        "type": "int"
+      },
+      {
+        "name": "honours_signal",
+        "type": "bool"
+      },
+      {
+        "name": "abort_at",
+        "type": "int"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "javascript",
+    "typescript"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "/api/user",
+        100,
+        30,
+        true,
+        -1
+      ],
+      "expected": [
+        "fulfilled body:/api/user@30",
+        "fetch calls=1",
+        "internal signal not aborted",
+        "after settle: candidate timers pending=0",
+        "caller listeners attached=0"
+      ],
+      "explanation": "The response arrives at 30, before the 100 ms deadline: the timer is cleared and the listener removed."
+    },
+    {
+      "args": [
+        "/api/report",
+        50,
+        200,
+        true,
+        -1
+      ],
+      "expected": [
+        "rejected TimeoutError: /api/report timed out after 50ms@50",
+        "fetch calls=1",
+        "internal aborted@50 with TimeoutError: /api/report timed out after 50ms",
+        "after settle: candidate timers pending=0",
+        "caller listeners attached=0"
+      ],
+      "explanation": "At 50 the timer fires: the internal signal is aborted with the TimeoutError and the promise rejects; the late response at 200 is ignored."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "/a",
+        100,
+        30,
+        true,
+        10
+      ],
+      "expected": [
+        "rejected AbortError: user navigated away@10",
+        "fetch calls=1",
+        "internal aborted@10 with AbortError: user navigated away",
+        "after settle: candidate timers pending=0",
+        "caller listeners attached=0"
+      ]
+    },
+    {
+      "args": [
+        "/a",
+        100,
+        30,
+        true,
+        -2
+      ],
+      "expected": [
+        "rejected AbortError: user navigated away@0",
+        "fetch calls=0",
+        "internal signal not aborted",
+        "caller listeners attached=0"
+      ]
+    },
+    {
+      "args": [
+        "/a",
+        100,
+        -20,
+        true,
+        -1
+      ],
+      "expected": [
+        "rejected Error: network down@20",
+        "fetch calls=1",
+        "internal signal not aborted",
+        "after settle: candidate timers pending=0",
+        "caller listeners attached=0"
+      ]
+    },
+    {
+      "args": [
+        "/a",
+        100,
+        200,
+        false,
+        -1
+      ],
+      "expected": [
+        "rejected TimeoutError: /a timed out after 100ms@100",
+        "fetch calls=1",
+        "internal aborted@100 with TimeoutError: /a timed out after 100ms",
+        "after settle: candidate timers pending=0",
+        "caller listeners attached=0"
+      ]
+    },
+    {
+      "args": [
+        "/a",
+        100,
+        200,
+        false,
+        150
+      ],
+      "expected": [
+        "rejected TimeoutError: /a timed out after 100ms@100",
+        "fetch calls=1",
+        "internal aborted@100 with TimeoutError: /a timed out after 100ms",
+        "after settle: candidate timers pending=0",
+        "caller listeners attached=0"
+      ]
+    },
+    {
+      "args": [
+        "/b",
+        40,
+        39,
+        true,
+        -1
+      ],
+      "expected": [
+        "fulfilled body:/b@39",
+        "fetch calls=1",
+        "internal signal not aborted",
+        "after settle: candidate timers pending=0",
+        "caller listeners attached=0"
+      ]
+    },
+    {
+      "args": [
+        "/c",
+        10,
+        5,
+        true,
+        5
+      ],
+      "expected": [
+        "rejected AbortError: user navigated away@5",
+        "fetch calls=1",
+        "internal aborted@5 with AbortError: user navigated away",
+        "after settle: candidate timers pending=0",
+        "caller listeners attached=0"
+      ]
+    },
+    {
+      "args": [
+        "/d",
+        1000,
+        -2000,
+        false,
+        1500
+      ],
+      "expected": [
+        "rejected TimeoutError: /d timed out after 1000ms@1000",
+        "fetch calls=1",
+        "internal aborted@1000 with TimeoutError: /d timed out after 1000ms",
+        "after settle: candidate timers pending=0",
+        "caller listeners attached=0"
+      ]
+    },
+    {
+      "args": [
+        "/e",
+        1,
+        0,
+        true,
+        -1
+      ],
+      "expected": [
+        "fulfilled body:/e@0",
+        "fetch calls=1",
+        "internal signal not aborted",
+        "after settle: candidate timers pending=0",
+        "caller listeners attached=0"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(1)",
+  "reference_space_complexity": "O(1)",
+  "optimal_approach": "Return new Promise((resolve, reject) => ...). Check signal.aborted first. Create the controller, define one finish(fn) helper guarded by a settled flag that clears the timer and calls signal.removeEventListener with the same listener function before resolving/rejecting. Register the abort listener, start the timer whose callback builds the TimeoutError, aborts the controller with it and finishes, then call fetchFn inside try/catch and route its outcome through finish.",
+  "common_mistakes": [
+    "Forgetting to clear the timer after a fast response (the timer later aborts an unrelated request or leaks).",
+    "Adding a new anonymous listener and then calling removeEventListener with a different function.",
+    "Calling fetchFn even though the caller's signal was already aborted.",
+    "Rejecting with a generic AbortError on timeout instead of a TimeoutError.",
+    "Letting a late fetch result overwrite an earlier timeout."
+  ],
+  "hints": [
+    "Keep the listener in a variable so the same function can be removed later."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "js_fetch_timeout_signal"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Asynchronous JavaScript",
+    "Promises"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "drivers": {
+    "javascript": "async function driveTimeout(url, timeoutMs, fetchDelay, honoursSignal, abortAt) {\n  let now = 0, seq = 0;\n  const timers = new Map();\n  const clock = {\n    setTimeout: (cb, ms) => { const id = ++seq; timers.set(id, { at: now + Math.max(0, ms || 0), cb, id, own: false }); return id; },\n    clearTimeout: (id) => { timers.delete(id); },\n  };\n  const own = (cb, ms) => { const id = ++seq; timers.set(id, { at: now + ms, cb, id, own: true }); };\n  const flush = async () => { for (let i = 0; i < 4; i++) await new Promise((r) => setImmediate(r)); };\n  const out = [];\n  let fetchCalls = 0;\n  let internalAbort = \"internal signal not aborted\";\n  const fetchFn = (u, init) => {\n    fetchCalls++;\n    const s = init && init.signal;\n    if (s) s.addEventListener(\"abort\", () => { internalAbort = \"internal aborted@\" + now + \" with \" + (s.reason && s.reason.name) + \": \" + (s.reason && s.reason.message); });\n    return new Promise((resolve, reject) => {\n      if (honoursSignal && s) s.addEventListener(\"abort\", () => reject(s.reason));\n      own(() => (fetchDelay < 0 ? reject(new Error(\"network down\")) : resolve(\"body:\" + u)), Math.abs(fetchDelay));\n    });\n  };\n  const caller = new AbortController();\n  let listeners = 0;\n  const sig = caller.signal;\n  const add = sig.addEventListener.bind(sig), remove = sig.removeEventListener.bind(sig);\n  const live = new Set();\n  sig.addEventListener = (type, fn, opts) => { if (type === \"abort\" && !live.has(fn)) { live.add(fn); listeners++; } return add(type, fn, opts); };\n  sig.removeEventListener = (type, fn, opts) => { if (type === \"abort\" && live.has(fn)) { live.delete(fn); listeners--; } return remove(type, fn, opts); };\n  const callerReason = new Error(\"user navigated away\");\n  callerReason.name = \"AbortError\";\n  if (abortAt === -2) caller.abort(callerReason);\n  else if (abortAt >= 0) own(() => caller.abort(callerReason), abortAt);\n  let outcome = \"pending\";\n  let p;\n  try {\n    p = fetchWithTimeout(fetchFn, url, { timeoutMs, signal: sig }, clock);\n  } catch (e) {\n    return [\"threw synchronously \" + e.name];\n  }\n  p.then((v) => { outcome = \"fulfilled \" + v + \"@\" + now; }, (e) => { outcome = \"rejected \" + (e && e.name) + \": \" + (e && e.message) + \"@\" + now; });\n  await flush();\n  while (timers.size) {\n    let next = null;\n    for (const t of timers.values()) if (!next || t.at < next.at || (t.at === next.at && t.id < next.id)) next = t;\n    timers.delete(next.id);\n    now = next.at;\n    next.cb();\n    await flush();\n    if (outcome !== \"pending\") out.push(\"after settle: candidate timers pending=\" + [...timers.values()].filter((t) => !t.own).length);\n  }\n  return [outcome, \"fetch calls=\" + fetchCalls, internalAbort, ...out.slice(0, 1), \"caller listeners attached=\" + listeners];\n}\n",
+    "typescript": "async function driveTimeout(url, timeoutMs, fetchDelay, honoursSignal, abortAt) {\n  let now = 0, seq = 0;\n  const timers = new Map();\n  const clock = {\n    setTimeout: (cb, ms) => { const id = ++seq; timers.set(id, { at: now + Math.max(0, ms || 0), cb, id, own: false }); return id; },\n    clearTimeout: (id) => { timers.delete(id); },\n  };\n  const own = (cb, ms) => { const id = ++seq; timers.set(id, { at: now + ms, cb, id, own: true }); };\n  const flush = async () => { for (let i = 0; i < 4; i++) await new Promise((r) => setImmediate(r)); };\n  const out = [];\n  let fetchCalls = 0;\n  let internalAbort = \"internal signal not aborted\";\n  const fetchFn = (u, init) => {\n    fetchCalls++;\n    const s = init && init.signal;\n    if (s) s.addEventListener(\"abort\", () => { internalAbort = \"internal aborted@\" + now + \" with \" + (s.reason && s.reason.name) + \": \" + (s.reason && s.reason.message); });\n    return new Promise((resolve, reject) => {\n      if (honoursSignal && s) s.addEventListener(\"abort\", () => reject(s.reason));\n      own(() => (fetchDelay < 0 ? reject(new Error(\"network down\")) : resolve(\"body:\" + u)), Math.abs(fetchDelay));\n    });\n  };\n  const caller = new AbortController();\n  let listeners = 0;\n  const sig = caller.signal;\n  const add = sig.addEventListener.bind(sig), remove = sig.removeEventListener.bind(sig);\n  const live = new Set();\n  sig.addEventListener = (type, fn, opts) => { if (type === \"abort\" && !live.has(fn)) { live.add(fn); listeners++; } return add(type, fn, opts); };\n  sig.removeEventListener = (type, fn, opts) => { if (type === \"abort\" && live.has(fn)) { live.delete(fn); listeners--; } return remove(type, fn, opts); };\n  const callerReason = new Error(\"user navigated away\");\n  callerReason.name = \"AbortError\";\n  if (abortAt === -2) caller.abort(callerReason);\n  else if (abortAt >= 0) own(() => caller.abort(callerReason), abortAt);\n  let outcome = \"pending\";\n  let p;\n  try {\n    p = fetchWithTimeout(fetchFn, url, { timeoutMs, signal: sig }, clock);\n  } catch (e) {\n    return [\"threw synchronously \" + e.name];\n  }\n  p.then((v) => { outcome = \"fulfilled \" + v + \"@\" + now; }, (e) => { outcome = \"rejected \" + (e && e.name) + \": \" + (e && e.message) + \"@\" + now; });\n  await flush();\n  while (timers.size) {\n    let next = null;\n    for (const t of timers.values()) if (!next || t.at < next.at || (t.at === next.at && t.id < next.id)) next = t;\n    timers.delete(next.id);\n    now = next.at;\n    next.cb();\n    await flush();\n    if (outcome !== \"pending\") out.push(\"after settle: candidate timers pending=\" + [...timers.values()].filter((t) => !t.own).length);\n  }\n  return [outcome, \"fetch calls=\" + fetchCalls, internalAbort, ...out.slice(0, 1), \"caller listeners attached=\" + listeners];\n}\n"
+  },
+  "starter_overrides": {
+    "javascript": "/**\n * @param {(url: string, init: {signal: AbortSignal}) => Promise<any>} fetchFn\n * @param {string} url\n * @param {{timeoutMs: number, signal?: AbortSignal}} options\n * @param {{setTimeout: Function, clearTimeout: Function}} timers\n * @returns {Promise<any>}\n */\nfunction fetchWithTimeout(fetchFn, url, { timeoutMs, signal }, timers) {\n  // TODO\n}\n",
+    "typescript": "type FetchFn<T> = (url: string, init: { signal: AbortSignal }) => Promise<T>;\ninterface Timers {\n  setTimeout(cb: () => void, ms: number): number;\n  clearTimeout(id: number): void;\n}\n\nfunction fetchWithTimeout<T>(fetchFn: FetchFn<T>, url: string, options: { timeoutMs: number; signal?: AbortSignal }, timers: Timers): Promise<T> {\n  // TODO\n  return fetchFn(url, { signal: new AbortController().signal });\n}\n"
+  }
+}

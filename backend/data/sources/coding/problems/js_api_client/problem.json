@@ -1,0 +1,348 @@
+{
+  "id": "js_api_client",
+  "title": "REST API Client Over fetch",
+  "kind": "function",
+  "statement": "Implement `createApiClient({ baseUrl, fetch, getToken, onUnauthorized })`, the small wrapper a front end uses for every REST call. It returns `{ get(path, query), post(path, body), put(path, body), delete(path) }`; each method is async. Also export the error class `ApiError extends Error` with fields `status`, `code` and `details` (and `name === \"ApiError\"`).\n\n**Request**\n- URL = `baseUrl` without trailing slashes + `\"/\"` + `path` without leading slashes, plus a query string for `get`: keys in insertion order, `null`/`undefined` values skipped, arrays become repeated keys, keys and values encoded with `encodeURIComponent`; no `?` if nothing remains.\n- `fetch(url, init)` is called with `init.method` (upper-case) and `init.headers`, a plain object with `Accept: \"application/json\"`, `Authorization: \"Bearer <token>\"` when `getToken()` returns a non-empty string, and for `post`/`put` `Content-Type: \"application/json\"` with `init.body = JSON.stringify(body)`.\n\n**Response** (`fetch` resolves with a standard `Response`):\n- 2xx: status 204 or an empty body -> `null`; a `Content-Type` containing `application/json` -> the parsed JSON; otherwise the text.\n- Non-2xx: throw `ApiError`. Read the body text; if it parses as JSON: with `{ error: { code, message } }` use them; with `{ message }` use that message and code `HTTP_<status>`; `details` is the parsed body. Otherwise code `HTTP_<status>`, message = the trimmed text cut to 200 characters, or the `statusText` if the text is empty, and `details` is `null`. For status 401 call `onUnauthorized()` (if given) before throwing.\n- If `fetch` itself rejects (network error), throw `ApiError` with status 0, code `NETWORK`, message = the original error's message, `details` null.\n\nThe hidden driver supplies a fake `fetch` that records each request and returns scripted responses, and reports the requests, results and errors.",
+  "description": null,
+  "input_format": "token: string ('' for none); responses: scripted responses in call order (`[status, contentType, body]`, status -1 = network failure); calls: list of `\"GET <path> <query JSON>\"`, `\"POST <path> <body JSON>\"`, `\"PUT ...\"`, `\"DELETE <path>\"`",
+  "output_format": "list of strings: for each call the request line and the result or error",
+  "constraints": "at most 100 calls",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 35,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "rest_api",
+  "topics": [
+    "rest_api",
+    "async_programming",
+    "strings"
+  ],
+  "signature": {
+    "function": "drive_client",
+    "params": [
+      {
+        "name": "token",
+        "type": "string"
+      },
+      {
+        "name": "responses",
+        "type": "json"
+      },
+      {
+        "name": "calls",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "javascript",
+    "typescript"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "tok123",
+        [
+          [
+            200,
+            "application/json",
+            "{\"id\":7,\"name\":\"Ann\"}"
+          ],
+          [
+            201,
+            "application/json; charset=utf-8",
+            "{\"id\":8}"
+          ]
+        ],
+        [
+          "GET /users/7 {\"expand\":[\"teams\",\"roles\"],\"draft\":null}",
+          "POST users {\"name\":\"Bo\"}"
+        ]
+      ],
+      "expected": [
+        "GET /users/7 {\"expand\":[\"teams\",\"roles\"],\"draft\":null}",
+        "  request GET https://api.example.com/users/7?expand=teams&expand=roles [Accept=application/json;Authorization=Bearer tok123]",
+        "  result {\"id\":7,\"name\":\"Ann\"}",
+        "POST users {\"name\":\"Bo\"}",
+        "  request POST https://api.example.com/users [Accept=application/json;Authorization=Bearer tok123;Content-Type=application/json] body={\"name\":\"Bo\"}",
+        "  result {\"id\":8}",
+        "onUnauthorized calls=0"
+      ],
+      "explanation": "Query arrays become repeated keys and null values are skipped; the POST sends JSON with Content-Type and the bearer token."
+    },
+    {
+      "args": [
+        "",
+        [
+          [
+            404,
+            "application/json",
+            "{\"error\":{\"code\":\"USER_NOT_FOUND\",\"message\":\"No user 9\"}}"
+          ],
+          [
+            500,
+            "text/html",
+            "  <h1>Oops</h1>  "
+          ],
+          [
+            -1,
+            "",
+            ""
+          ]
+        ],
+        [
+          "GET /users/9 {}",
+          "DELETE /users/1",
+          "GET /health {}"
+        ]
+      ],
+      "expected": [
+        "GET /users/9 {}",
+        "  request GET https://api.example.com/users/9 [Accept=application/json]",
+        "  error ApiError name=ApiError status=404 code=USER_NOT_FOUND message=\"No user 9\" details={\"error\":{\"code\":\"USER_NOT_FOUND\",\"message\":\"No user 9\"}}",
+        "DELETE /users/1",
+        "  request DELETE https://api.example.com/users/1 [Accept=application/json]",
+        "  error ApiError name=ApiError status=500 code=HTTP_500 message=\"<h1>Oops</h1>\" details=null",
+        "GET /health {}",
+        "  request GET https://api.example.com/health [Accept=application/json]",
+        "  error ApiError name=ApiError status=0 code=NETWORK message=\"fetch failed: ECONNRESET\" details=null",
+        "onUnauthorized calls=0"
+      ],
+      "explanation": "Error envelopes become ApiError fields; an HTML error page becomes the message; a network failure becomes status 0 / NETWORK."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "",
+        [
+          [
+            204,
+            "",
+            ""
+          ],
+          [
+            200,
+            "text/plain",
+            "pong"
+          ],
+          [
+            200,
+            "application/json",
+            ""
+          ]
+        ],
+        [
+          "DELETE /items/3",
+          "GET ping {}",
+          "GET /empty {}"
+        ]
+      ],
+      "expected": [
+        "DELETE /items/3",
+        "  request DELETE https://api.example.com/items/3 [Accept=application/json]",
+        "  result null",
+        "GET ping {}",
+        "  request GET https://api.example.com/ping [Accept=application/json]",
+        "  result text \"pong\"",
+        "GET /empty {}",
+        "  request GET https://api.example.com/empty [Accept=application/json]",
+        "  result null",
+        "onUnauthorized calls=0"
+      ]
+    },
+    {
+      "args": [
+        "t",
+        [
+          [
+            401,
+            "application/json",
+            "{\"message\":\"expired\"}"
+          ],
+          [
+            403,
+            "",
+            ""
+          ]
+        ],
+        [
+          "GET /me {}",
+          "PUT /me {\"x\":1}"
+        ]
+      ],
+      "expected": [
+        "GET /me {}",
+        "  request GET https://api.example.com/me [Accept=application/json;Authorization=Bearer t]",
+        "  error ApiError name=ApiError status=401 code=HTTP_401 message=\"expired\" details={\"message\":\"expired\"}",
+        "PUT /me {\"x\":1}",
+        "  request PUT https://api.example.com/me [Accept=application/json;Authorization=Bearer t;Content-Type=application/json] body={\"x\":1}",
+        "  error ApiError name=ApiError status=403 code=HTTP_403 message=\"Forbidden\" details=null",
+        "onUnauthorized calls=1"
+      ]
+    },
+    {
+      "args": [
+        "",
+        [
+          [
+            422,
+            "application/json",
+            "{\"error\":{\"code\":\"INVALID\",\"message\":\"bad email\"},\"fields\":{\"email\":\"taken\"}}"
+          ]
+        ],
+        [
+          "POST /signup {\"email\":\"a@b.c\"}"
+        ]
+      ],
+      "expected": [
+        "POST /signup {\"email\":\"a@b.c\"}",
+        "  request POST https://api.example.com/signup [Accept=application/json;Content-Type=application/json] body={\"email\":\"a@b.c\"}",
+        "  error ApiError name=ApiError status=422 code=INVALID message=\"bad email\" details={\"error\":{\"code\":\"INVALID\",\"message\":\"bad email\"},\"fields\":{\"email\":\"taken\"}}",
+        "onUnauthorized calls=0"
+      ]
+    },
+    {
+      "args": [
+        "",
+        [
+          [
+            200,
+            "application/json",
+            "[1,2,3]"
+          ]
+        ],
+        [
+          "GET /search {\"q\":\"café & bar\",\"page\":2,\"tags\":[\"a b\",\"c/d\"],\"flag\":true,\"n\":0,\"u\":null}"
+        ]
+      ],
+      "expected": [
+        "GET /search {\"q\":\"café & bar\",\"page\":2,\"tags\":[\"a b\",\"c/d\"],\"flag\":true,\"n\":0,\"u\":null}",
+        "  request GET https://api.example.com/search?q=caf%C3%A9%20%26%20bar&page=2&tags=a%20b&tags=c%2Fd&flag=true&n=0 [Accept=application/json]",
+        "  result [1,2,3]",
+        "onUnauthorized calls=0"
+      ]
+    },
+    {
+      "args": [
+        "",
+        [
+          [
+            502,
+            "application/json",
+            "{not json"
+          ],
+          [
+            503,
+            "text/plain",
+            "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          ]
+        ],
+        [
+          "GET /a {}",
+          "GET /b {}"
+        ]
+      ],
+      "expected": [
+        "GET /a {}",
+        "  request GET https://api.example.com/a [Accept=application/json]",
+        "  error ApiError name=ApiError status=502 code=HTTP_502 message=\"{not json\" details=null",
+        "GET /b {}",
+        "  request GET https://api.example.com/b [Accept=application/json]",
+        "  error ApiError name=ApiError status=503 code=HTTP_503 message=\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\" details=null",
+        "onUnauthorized calls=0"
+      ]
+    },
+    {
+      "args": [
+        "abc",
+        [
+          [
+            200,
+            "application/json",
+            "{\"ok\":true}"
+          ]
+        ],
+        [
+          "GET ///v1//nested/ {\"empty\":[]}"
+        ]
+      ],
+      "expected": [
+        "GET ///v1//nested/ {\"empty\":[]}",
+        "  request GET https://api.example.com/v1//nested/ [Accept=application/json;Authorization=Bearer abc]",
+        "  result {\"ok\":true}",
+        "onUnauthorized calls=0"
+      ]
+    },
+    {
+      "args": [
+        "",
+        [
+          [
+            200,
+            "application/problem+json",
+            "{\"weird\":1}"
+          ],
+          [
+            200,
+            "text/csv",
+            "a,b\n1,2"
+          ]
+        ],
+        [
+          "GET /x {}",
+          "GET /y {}"
+        ]
+      ],
+      "expected": [
+        "GET /x {}",
+        "  request GET https://api.example.com/x [Accept=application/json]",
+        "  result text \"{\\\"weird\\\":1}\"",
+        "GET /y {}",
+        "  request GET https://api.example.com/y [Accept=application/json]",
+        "  result text \"a,b\\n1,2\"",
+        "onUnauthorized calls=0"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(size of request + response) per call",
+  "reference_space_complexity": "O(size of response)",
+  "optimal_approach": "Write one async request(method, path, {query, body}) helper used by the four methods: build the URL with URLSearchParams-like manual encoding, assemble the headers object, await fetch inside try/catch to map network errors, then branch on response.ok. For errors read text once, try JSON.parse, and build the ApiError from the error envelope, the message field or the text/statusText.",
+  "common_mistakes": [
+    "Calling response.json() on a 204 or an empty body (throws).",
+    "Reading the body twice (text() then json()) on the same Response.",
+    "Leaking `?` or `key=null` into URLs.",
+    "Forgetting Content-Type for JSON bodies or sending an empty Authorization header.",
+    "Throwing a raw TypeError for network failures instead of a typed ApiError."
+  ],
+  "hints": [
+    "Read the body as text first, then decide whether it is JSON."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "js_api_client"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "REST API",
+    "HTTP"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "drivers": {
+    "javascript": "async function driveClient(token, responses, calls) {\n  const out = [];\n  let k = 0;\n  let unauthorized = 0;\n  const fakeFetch = async (url, init = {}) => {\n    const h = init.headers || {};\n    const hdr = Object.keys(h).sort().map((n) => n + \"=\" + h[n]).join(\";\");\n    out.push(\"  request \" + (init.method || \"GET\") + \" \" + url + \" [\" + hdr + \"]\" + (init.body !== undefined ? \" body=\" + init.body : \"\"));\n    const [status, type, body] = responses[k++] || [500, \"\", \"no scripted response\"];\n    if (status === -1) throw new TypeError(\"fetch failed: ECONNRESET\");\n    const headers = type ? { \"Content-Type\": type } : {};\n    const statusText = { 200: \"OK\", 201: \"Created\", 204: \"No Content\", 401: \"Unauthorized\", 403: \"Forbidden\", 404: \"Not Found\", 422: \"Unprocessable Content\", 500: \"Internal Server Error\", 502: \"Bad Gateway\", 503: \"Service Unavailable\" }[status] || \"\";\n    return new Response(status === 204 ? null : body, { status, statusText, headers });\n  };\n  const api = createApiClient({ baseUrl: \"https://api.example.com/\", fetch: fakeFetch, getToken: () => token, onUnauthorized: () => { unauthorized++; } });\n  for (const line of calls) {\n    const sp = line.indexOf(\" \");\n    const method = line.slice(0, sp);\n    const rest = line.slice(sp + 1);\n    const sp2 = rest.indexOf(\" \");\n    const path = sp2 < 0 ? rest : rest.slice(0, sp2);\n    const arg = sp2 < 0 ? undefined : JSON.parse(rest.slice(sp2 + 1));\n    out.push(line);\n    try {\n      let r;\n      if (method === \"GET\") r = await api.get(path, arg);\n      else if (method === \"POST\") r = await api.post(path, arg);\n      else if (method === \"PUT\") r = await api.put(path, arg);\n      else r = await api.delete(path);\n      out.push(\"  result \" + (typeof r === \"string\" ? \"text \" + JSON.stringify(r) : JSON.stringify(r)));\n    } catch (e) {\n      out.push(\"  error \" + (e instanceof ApiError ? \"ApiError\" : \"not ApiError\") + \" name=\" + e.name + \" status=\" + e.status + \" code=\" + e.code + \" message=\" + JSON.stringify(e.message) + \" details=\" + JSON.stringify(e.details));\n    }\n  }\n  out.push(\"onUnauthorized calls=\" + unauthorized);\n  return out;\n}\n",
+    "typescript": "async function driveClient(token, responses, calls) {\n  const out = [];\n  let k = 0;\n  let unauthorized = 0;\n  const fakeFetch = async (url, init = {}) => {\n    const h = init.headers || {};\n    const hdr = Object.keys(h).sort().map((n) => n + \"=\" + h[n]).join(\";\");\n    out.push(\"  request \" + (init.method || \"GET\") + \" \" + url + \" [\" + hdr + \"]\" + (init.body !== undefined ? \" body=\" + init.body : \"\"));\n    const [status, type, body] = responses[k++] || [500, \"\", \"no scripted response\"];\n    if (status === -1) throw new TypeError(\"fetch failed: ECONNRESET\");\n    const headers = type ? { \"Content-Type\": type } : {};\n    const statusText = { 200: \"OK\", 201: \"Created\", 204: \"No Content\", 401: \"Unauthorized\", 403: \"Forbidden\", 404: \"Not Found\", 422: \"Unprocessable Content\", 500: \"Internal Server Error\", 502: \"Bad Gateway\", 503: \"Service Unavailable\" }[status] || \"\";\n    return new Response(status === 204 ? null : body, { status, statusText, headers });\n  };\n  const api = createApiClient({ baseUrl: \"https://api.example.com/\", fetch: fakeFetch, getToken: () => token, onUnauthorized: () => { unauthorized++; } });\n  for (const line of calls) {\n    const sp = line.indexOf(\" \");\n    const method = line.slice(0, sp);\n    const rest = line.slice(sp + 1);\n    const sp2 = rest.indexOf(\" \");\n    const path = sp2 < 0 ? rest : rest.slice(0, sp2);\n    const arg = sp2 < 0 ? undefined : JSON.parse(rest.slice(sp2 + 1));\n    out.push(line);\n    try {\n      let r;\n      if (method === \"GET\") r = await api.get(path, arg);\n      else if (method === \"POST\") r = await api.post(path, arg);\n      else if (method === \"PUT\") r = await api.put(path, arg);\n      else r = await api.delete(path);\n      out.push(\"  result \" + (typeof r === \"string\" ? \"text \" + JSON.stringify(r) : JSON.stringify(r)));\n    } catch (e) {\n      out.push(\"  error \" + (e instanceof ApiError ? \"ApiError\" : \"not ApiError\") + \" name=\" + e.name + \" status=\" + e.status + \" code=\" + e.code + \" message=\" + JSON.stringify(e.message) + \" details=\" + JSON.stringify(e.details));\n    }\n  }\n  out.push(\"onUnauthorized calls=\" + unauthorized);\n  return out;\n}\n"
+  },
+  "starter_overrides": {
+    "javascript": "class ApiError extends Error {\n  constructor(message, { status, code, details = null } = {}) {\n    super(message);\n    this.name = \"ApiError\";\n    this.status = status;\n    this.code = code;\n    this.details = details;\n  }\n}\n\nfunction createApiClient({ baseUrl, fetch, getToken, onUnauthorized }) {\n  async function request(method, path, { query, body } = {}) {\n    // TODO\n  }\n  return {\n    get: (path, query) => request(\"GET\", path, { query }),\n    post: (path, body) => request(\"POST\", path, { body }),\n    put: (path, body) => request(\"PUT\", path, { body }),\n    delete: (path) => request(\"DELETE\", path),\n  };\n}\n",
+    "typescript": "class ApiError extends Error {\n  status: number;\n  code: string;\n  details: unknown;\n\n  constructor(message: string, { status, code, details = null }: { status: number; code: string; details?: unknown }) {\n    super(message);\n    this.name = \"ApiError\";\n    this.status = status;\n    this.code = code;\n    this.details = details;\n  }\n}\n\ntype FetchLike = (url: string, init: { method: string; headers: Record<string, string>; body?: string }) => Promise<Response>;\ninterface ClientOptions {\n  baseUrl: string;\n  fetch: FetchLike;\n  getToken?: () => string | null | undefined;\n  onUnauthorized?: () => void;\n}\n\nfunction createApiClient({ baseUrl, fetch, getToken, onUnauthorized }: ClientOptions) {\n  async function request(method: string, path: string, opts: { query?: Record<string, unknown>; body?: unknown } = {}): Promise<unknown> {\n    // TODO\n    return null;\n  }\n  return {\n    get: (path: string, query?: Record<string, unknown>) => request(\"GET\", path, { query }),\n    post: (path: string, body: unknown) => request(\"POST\", path, { body }),\n    put: (path: string, body: unknown) => request(\"PUT\", path, { body }),\n    delete: (path: string) => request(\"DELETE\", path),\n  };\n}\n"
+  }
+}

@@ -1,0 +1,219 @@
+{
+  "id": "ex_java_calculator_conundrum",
+  "title": "Java Exceptions: Calculator Conundrum",
+  "kind": "function",
+  "statement": "Implement a simple calculator with careful **exception handling**. The starter contains the unchecked exception class\n`IllegalOperationException` (constructors `(String message)` and `(String message, Throwable cause)`); keep it.\n\nImplement `String calculate(int operand1, int operand2, String operation)` in class `CalculatorConundrum`:\n\n- Supported operations are `\"+\"`, `\"*\"` and `\"/\"` (integer division). Return the text\n  `\"<operand1> <operation> <operand2> = <result>\"`, for example `\"22 + 25 = 47\"`.\n- `operation == null` -> throw `IllegalArgumentException` with message `\"Operation cannot be null\"`.\n- `operation` is empty -> throw `IllegalArgumentException` with message `\"Operation cannot be empty\"`.\n- Any other operation -> throw `IllegalOperationException` with message `\"Operation '<operation>' does not exist\"`.\n- Division by zero -> catch the `ArithmeticException` and throw `IllegalOperationException` with message\n  `\"Division by zero is not allowed\"` and the `ArithmeticException` as its **cause**.",
+  "input_format": "Implement the classes/methods described above in Java 17 (top-level types must not be public). A hidden test driver (class Driver) calls them; all observations are returned to the judge as strings.",
+  "output_format": "Behave as described; the driver checks return values, thrown exception types/messages and type relationships.",
+  "constraints": "Operands are 32-bit integers and results fit in 32 bits.",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 15,
+  "time_limit_ms": 3000,
+  "memory_limit_mb": 256,
+  "primary_topic": "java",
+  "topics": [
+    "java",
+    "strings"
+  ],
+  "signature": {
+    "function": "run_case",
+    "params": [
+      {
+        "name": "task",
+        "type": "string"
+      },
+      {
+        "name": "args",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "java"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "calculate",
+        [
+          "22",
+          "25",
+          "+"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "22 + 25 = 47"
+      ],
+      "explanation": "Addition is formatted as '<a> + <b> = <result>'."
+    },
+    {
+      "args": [
+        "calculate",
+        [
+          "33",
+          "0",
+          "/"
+        ]
+      ],
+      "expected": [
+        "IllegalOperationException",
+        "Division by zero is not allowed",
+        "ArithmeticException"
+      ],
+      "explanation": "Dividing by zero raises IllegalOperationException whose cause is the ArithmeticException."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "calculate",
+        [
+          "378961",
+          "399635",
+          "+"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "378961 + 399635 = 778596"
+      ]
+    },
+    {
+      "args": [
+        "calculate",
+        [
+          "3",
+          "21",
+          "*"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "3 * 21 = 63"
+      ]
+    },
+    {
+      "args": [
+        "calculate",
+        [
+          "72441",
+          "2048",
+          "*"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "72441 * 2048 = 148359168"
+      ]
+    },
+    {
+      "args": [
+        "calculate",
+        [
+          "72",
+          "9",
+          "/"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "72 / 9 = 8"
+      ]
+    },
+    {
+      "args": [
+        "calculate",
+        [
+          "1338800",
+          "83675",
+          "/"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "1338800 / 83675 = 16"
+      ]
+    },
+    {
+      "args": [
+        "calculate",
+        [
+          "3",
+          "78",
+          "**"
+        ]
+      ],
+      "expected": [
+        "IllegalOperationException",
+        "Operation '**' does not exist",
+        "no cause"
+      ]
+    },
+    {
+      "args": [
+        "calculate",
+        [
+          "66",
+          "65",
+          "<null>"
+        ]
+      ],
+      "expected": [
+        "IllegalArgumentException",
+        "Operation cannot be null"
+      ]
+    },
+    {
+      "args": [
+        "calculate",
+        [
+          "34",
+          "324",
+          ""
+        ]
+      ],
+      "expected": [
+        "IllegalArgumentException",
+        "Operation cannot be empty"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(1)",
+  "reference_space_complexity": "O(1)",
+  "optimal_approach": "Validate null and empty first, then switch on the operation. Perform the division inside try/catch(ArithmeticException e) and rethrow new IllegalOperationException(message, e) so the original exception is kept as the cause. Default branch throws IllegalOperationException with the formatted message.",
+  "common_mistakes": [
+    "Checking operation.isEmpty() before null (NullPointerException)",
+    "Throwing a new exception without chaining the ArithmeticException as cause",
+    "Pre-checking operand2 == 0 and never catching (no cause attached)",
+    "Using operation == \"+\" (reference comparison) instead of equals/switch"
+  ],
+  "hints": [
+    "new IllegalOperationException(\"Division by zero is not allowed\", e)"
+  ],
+  "source": {
+    "id": "exercism_java",
+    "url": "https://github.com/exercism/java/tree/e3b3258aae5cad75345f47f39d4c4840b6936170/exercises/concept/calculator-conundrum",
+    "attribution": "Adapted from exercism/java (calculator-conundrum), Copyright (c) Exercism, MIT License.",
+    "original_id": "java/calculator-conundrum@e3b3258aae5cad75345f47f39d4c4840b6936170",
+    "license_url": "https://github.com/exercism/java/blob/e3b3258aae5cad75345f47f39d4c4840b6936170/LICENSE"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Java"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "external",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "java": "class IllegalOperationException extends RuntimeException {\n    IllegalOperationException(String errorMessage) {\n        super(errorMessage);\n    }\n\n    IllegalOperationException(String errorMessage, Throwable cause) {\n        super(errorMessage, cause);\n    }\n}\n\nclass CalculatorConundrum {\n    public String calculate(int operand1, int operand2, String operation) {\n        throw new UnsupportedOperationException(\"Please implement the CalculatorConundrum.calculate() method\");\n    }\n}\n"
+  },
+  "drivers": {
+    "java": "class Driver {\n    static String[] runCase(String task, String[] args) {\n        String op = args[2].equals(\"<null>\") ? null : args[2];\n        try {\n            return new String[] {\"ok\", new CalculatorConundrum().calculate(Integer.parseInt(args[0]), Integer.parseInt(args[1]), op)};\n        } catch (IllegalOperationException e) {\n            return new String[] {\"IllegalOperationException\", String.valueOf(e.getMessage()),\n                                 e.getCause() == null ? \"no cause\" : e.getCause().getClass().getSimpleName()};\n        } catch (IllegalArgumentException e) {\n            return new String[] {\"IllegalArgumentException\", String.valueOf(e.getMessage())};\n        }\n    }\n}\n"
+  }
+}

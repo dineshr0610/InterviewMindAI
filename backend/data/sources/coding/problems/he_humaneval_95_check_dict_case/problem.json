@@ -1,0 +1,177 @@
+{
+  "id": "he_humaneval_95_check_dict_case",
+  "title": "Consistent Key Case",
+  "kind": "function",
+  "supersedes": [
+    "he_humaneval_95_check_dict_case"
+  ],
+  "statement": "Given a mapping `mapping` with string keys, return true if either all keys are lowercase or all keys are uppercase, otherwise return false. A key counts as lowercase if it contains at least one letter and no uppercase letters, and as uppercase if it contains at least one letter and no lowercase letters (digits and other characters are allowed). Return false for an empty mapping.",
+  "input_format": "mapping: object/dictionary with string keys and arbitrary values",
+  "output_format": "bool",
+  "constraints": "0 <= number of keys <= 10^4; keys are ASCII strings of length 0-100",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 10,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "hashing",
+  "topics": [
+    "hashing",
+    "strings",
+    "collections"
+  ],
+  "signature": {
+    "function": "check_dict_case",
+    "params": [
+      {
+        "name": "mapping",
+        "type": "json"
+      }
+    ],
+    "returns": "bool"
+  },
+  "languages": [
+    "python"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        {
+          "p": "pineapple",
+          "b": "banana"
+        }
+      ],
+      "expected": true,
+      "explanation": "Both keys are lowercase."
+    },
+    {
+      "args": [
+        {
+          "p": "pineapple",
+          "A": "banana",
+          "B": "banana"
+        }
+      ],
+      "expected": false,
+      "explanation": "'p' is lowercase while 'A' and 'B' are uppercase."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        {
+          "p": "pineapple",
+          "5": "banana",
+          "a": "apple"
+        }
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        {
+          "Name": "John",
+          "Age": "36",
+          "City": "Houston"
+        }
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        {
+          "STATE": "NC",
+          "ZIP": "12345"
+        }
+      ],
+      "expected": true
+    },
+    {
+      "args": [
+        {
+          "fruit": "Orange",
+          "taste": "Sweet"
+        }
+      ],
+      "expected": true
+    },
+    {
+      "args": [
+        {}
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        {
+          "a": 1
+        }
+      ],
+      "expected": true
+    },
+    {
+      "args": [
+        {
+          "ab1": "x",
+          "c_d": "y"
+        }
+      ],
+      "expected": true
+    },
+    {
+      "args": [
+        {
+          "123": "x"
+        }
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        {
+          "abc": 1,
+          "ABC": 2
+        }
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        {
+          "KEY_1": null,
+          "KEY2": [
+            1,
+            2
+          ]
+        }
+      ],
+      "expected": true
+    }
+  ],
+  "reference_time_complexity": "O(total key length)",
+  "reference_space_complexity": "O(1)",
+  "optimal_approach": "Return false for an empty mapping. Otherwise classify every key as lowercase, uppercase or neither, and return true only if all keys share the lowercase class or all share the uppercase class. A single pass that stops at the first mismatch suffices.",
+  "common_mistakes": [
+    "Returning true for an empty mapping (all() over nothing is true)",
+    "Treating keys without any letters (such as '123') as lowercase",
+    "Checking only the first key's case and not the rest",
+    "Inspecting the values instead of the keys"
+  ],
+  "source": {
+    "id": "openai_humaneval",
+    "url": "https://huggingface.co/datasets/openai/openai_humaneval",
+    "attribution": "Adapted from OpenAI HumanEval (MIT License, https://github.com/openai/human-eval).",
+    "original_id": "he_humaneval_95_check_dict_case",
+    "license_url": "https://github.com/openai/human-eval/blob/master/LICENSE"
+  },
+  "version": "2.1.0",
+  "skills": [
+    "Algorithms"
+  ],
+  "exercise_type": "dsa",
+  "content_type": "external",
+  "collected_on": "2026-12-01"
+}

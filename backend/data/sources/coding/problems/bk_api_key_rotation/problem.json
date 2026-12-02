@@ -1,0 +1,908 @@
+{
+  "id": "bk_api_key_rotation",
+  "title": "Hashed API Keys With Rotation Windows",
+  "kind": "function",
+  "statement": "A developer platform issues API keys to client applications. Keys are shown to the client once and the server stores only their **SHA-256 hash**, looking keys up by hash on every request. Clients rotate keys without downtime: after a rotation the previous key keeps working for a grace period.\n\nKey generation is deterministic in this exercise: the `n`-th key ever issued (counting from 1 across all clients) is `\"ak_<client>_<n>\"`. Its **fingerprint** is the first 12 hex characters (lower case) of the SHA-256 of the key's UTF-8 bytes.\n\nOperations (times non-decreasing):\n- `[\"create\", t, client]`: `\"exists\"` if the client already has an active key; otherwise issue a key -> `\"<key> <fingerprint>\"`.\n- `[\"rotate\", t, client, grace]`: the client must have an active key, otherwise `\"404\"`. Issue a new active key; the old active key becomes *deprecated* and stays valid while `t' < t + grace` (with `grace = 0` it is invalid immediately). A client keeps at most one deprecated key: if one already exists it is revoked now. Returns `\"<key> <fingerprint>\"`.\n- `[\"revoke\", t, client]`: invalidate all of the client's keys -> `\"revoked <count>\"` with the number of keys that were still valid (active or deprecated within grace).\n- `[\"auth\", t, key]`: `\"ok <client>\"` for the active key, `\"ok <client> deprecated\"` for a deprecated key within its grace period, otherwise `\"invalid\"`.\n\nThe lookup in `auth` must work from the presented key's hash; do not keep a map from plain keys to clients.",
+  "description": null,
+  "input_format": "ops: list of string rows as described",
+  "output_format": "list of answers, one per operation",
+  "constraints": "0 <= len(ops) <= 5000; 0 <= t <= 10^12; 0 <= grace <= 10^9; client names match [a-z0-9]+",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "authentication",
+  "topics": [
+    "authentication",
+    "hashing",
+    "secure_coding"
+  ],
+  "signature": {
+    "function": "key_service",
+    "params": [
+      {
+        "name": "ops",
+        "type": "string[][]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          [
+            "create",
+            "0",
+            "acme"
+          ],
+          [
+            "auth",
+            "1",
+            "ak_acme_1"
+          ],
+          [
+            "rotate",
+            "10",
+            "acme",
+            "60"
+          ],
+          [
+            "auth",
+            "20",
+            "ak_acme_1"
+          ],
+          [
+            "auth",
+            "70",
+            "ak_acme_1"
+          ],
+          [
+            "auth",
+            "70",
+            "ak_acme_2"
+          ]
+        ]
+      ],
+      "expected": [
+        "ak_acme_1 7e428dcd2291",
+        "ok acme",
+        "ak_acme_2 5793215fc22b",
+        "ok acme deprecated",
+        "invalid",
+        "ok acme"
+      ],
+      "explanation": "After rotation the old key keeps working (marked deprecated) until 10 + 60 = 70, when it becomes invalid; the new key is active."
+    },
+    {
+      "args": [
+        [
+          [
+            "create",
+            "0",
+            "acme"
+          ],
+          [
+            "create",
+            "0",
+            "acme"
+          ],
+          [
+            "rotate",
+            "0",
+            "zeta",
+            "5"
+          ],
+          [
+            "rotate",
+            "1",
+            "acme",
+            "100"
+          ],
+          [
+            "rotate",
+            "2",
+            "acme",
+            "100"
+          ],
+          [
+            "auth",
+            "3",
+            "ak_acme_1"
+          ],
+          [
+            "revoke",
+            "4",
+            "acme"
+          ],
+          [
+            "auth",
+            "5",
+            "ak_acme_4"
+          ]
+        ]
+      ],
+      "expected": [
+        "ak_acme_1 7e428dcd2291",
+        "exists",
+        "404",
+        "ak_acme_2 5793215fc22b",
+        "ak_acme_3 f95d4948dc3b",
+        "invalid",
+        "revoked 2",
+        "invalid"
+      ],
+      "explanation": "A client has one active key; zeta has none. The second rotation revokes key 1 immediately (only one deprecated key). Revoking counts the active key 4 and the deprecated key 3."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        []
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        [
+          [
+            "auth",
+            "0",
+            "ak_x_1"
+          ],
+          [
+            "revoke",
+            "0",
+            "x"
+          ],
+          [
+            "create",
+            "0",
+            "x"
+          ],
+          [
+            "auth",
+            "0",
+            "ak_x_2"
+          ],
+          [
+            "auth",
+            "0",
+            "AK_X_1"
+          ],
+          [
+            "auth",
+            "0",
+            "ak_x_1 "
+          ]
+        ]
+      ],
+      "expected": [
+        "invalid",
+        "revoked 0",
+        "ak_x_1 4a98c463bb36",
+        "invalid",
+        "invalid",
+        "invalid"
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            "create",
+            "0",
+            "a"
+          ],
+          [
+            "create",
+            "0",
+            "b"
+          ],
+          [
+            "auth",
+            "0",
+            "ak_b_2"
+          ],
+          [
+            "auth",
+            "0",
+            "ak_a_2"
+          ],
+          [
+            "rotate",
+            "5",
+            "a",
+            "0"
+          ],
+          [
+            "auth",
+            "5",
+            "ak_a_1"
+          ],
+          [
+            "revoke",
+            "6",
+            "a"
+          ],
+          [
+            "create",
+            "7",
+            "a"
+          ],
+          [
+            "auth",
+            "7",
+            "ak_a_4"
+          ]
+        ]
+      ],
+      "expected": [
+        "ak_a_1 63cc91a0de22",
+        "ak_b_2 088a6d3a3902",
+        "ok b",
+        "invalid",
+        "ak_a_3 9b33b95cb789",
+        "invalid",
+        "revoked 1",
+        "ak_a_4 e9f021ad5556",
+        "ok a"
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            "create",
+            "0",
+            "a"
+          ],
+          [
+            "rotate",
+            "0",
+            "a",
+            "10"
+          ],
+          [
+            "revoke",
+            "10",
+            "a"
+          ],
+          [
+            "rotate",
+            "11",
+            "a",
+            "10"
+          ],
+          [
+            "auth",
+            "11",
+            "ak_a_2"
+          ]
+        ]
+      ],
+      "expected": [
+        "ak_a_1 63cc91a0de22",
+        "ak_a_2 64547e6d1af2",
+        "revoked 1",
+        "404",
+        "invalid"
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            "create",
+            "0",
+            "a"
+          ],
+          [
+            "rotate",
+            "0",
+            "a",
+            "10"
+          ],
+          [
+            "revoke",
+            "9",
+            "a"
+          ],
+          [
+            "auth",
+            "9",
+            "ak_a_1"
+          ]
+        ]
+      ],
+      "expected": [
+        "ak_a_1 63cc91a0de22",
+        "ak_a_2 64547e6d1af2",
+        "revoked 2",
+        "invalid"
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            "create",
+            "0",
+            "c0"
+          ],
+          [
+            "create",
+            "0",
+            "c1"
+          ],
+          [
+            "create",
+            "0",
+            "c2"
+          ],
+          [
+            "create",
+            "0",
+            "c3"
+          ],
+          [
+            "create",
+            "0",
+            "c4"
+          ],
+          [
+            "create",
+            "0",
+            "c5"
+          ],
+          [
+            "create",
+            "0",
+            "c6"
+          ],
+          [
+            "create",
+            "0",
+            "c7"
+          ],
+          [
+            "create",
+            "0",
+            "c8"
+          ],
+          [
+            "create",
+            "0",
+            "c9"
+          ],
+          [
+            "rotate",
+            "0",
+            "c0",
+            "5"
+          ],
+          [
+            "rotate",
+            "1",
+            "c1",
+            "6"
+          ],
+          [
+            "rotate",
+            "2",
+            "c2",
+            "7"
+          ],
+          [
+            "rotate",
+            "3",
+            "c3",
+            "8"
+          ],
+          [
+            "rotate",
+            "4",
+            "c4",
+            "9"
+          ],
+          [
+            "rotate",
+            "5",
+            "c5",
+            "10"
+          ],
+          [
+            "rotate",
+            "6",
+            "c6",
+            "11"
+          ],
+          [
+            "rotate",
+            "7",
+            "c7",
+            "5"
+          ],
+          [
+            "rotate",
+            "8",
+            "c8",
+            "6"
+          ],
+          [
+            "rotate",
+            "9",
+            "c9",
+            "7"
+          ],
+          [
+            "rotate",
+            "10",
+            "c0",
+            "8"
+          ],
+          [
+            "rotate",
+            "11",
+            "c1",
+            "9"
+          ],
+          [
+            "rotate",
+            "12",
+            "c2",
+            "10"
+          ],
+          [
+            "rotate",
+            "13",
+            "c3",
+            "11"
+          ],
+          [
+            "rotate",
+            "14",
+            "c4",
+            "5"
+          ],
+          [
+            "rotate",
+            "15",
+            "c5",
+            "6"
+          ],
+          [
+            "rotate",
+            "16",
+            "c6",
+            "7"
+          ],
+          [
+            "rotate",
+            "17",
+            "c7",
+            "8"
+          ],
+          [
+            "rotate",
+            "18",
+            "c8",
+            "9"
+          ],
+          [
+            "rotate",
+            "19",
+            "c9",
+            "10"
+          ],
+          [
+            "rotate",
+            "20",
+            "c0",
+            "11"
+          ],
+          [
+            "rotate",
+            "21",
+            "c1",
+            "5"
+          ],
+          [
+            "rotate",
+            "22",
+            "c2",
+            "6"
+          ],
+          [
+            "rotate",
+            "23",
+            "c3",
+            "7"
+          ],
+          [
+            "rotate",
+            "24",
+            "c4",
+            "8"
+          ],
+          [
+            "rotate",
+            "25",
+            "c5",
+            "9"
+          ],
+          [
+            "rotate",
+            "26",
+            "c6",
+            "10"
+          ],
+          [
+            "rotate",
+            "27",
+            "c7",
+            "11"
+          ],
+          [
+            "rotate",
+            "28",
+            "c8",
+            "5"
+          ],
+          [
+            "rotate",
+            "29",
+            "c9",
+            "6"
+          ],
+          [
+            "auth",
+            "33",
+            "ak_c0_1"
+          ],
+          [
+            "auth",
+            "33",
+            "ak_c1_2"
+          ],
+          [
+            "auth",
+            "33",
+            "ak_c2_3"
+          ],
+          [
+            "auth",
+            "33",
+            "ak_c3_4"
+          ],
+          [
+            "auth",
+            "33",
+            "ak_c4_5"
+          ],
+          [
+            "auth",
+            "33",
+            "ak_c5_6"
+          ],
+          [
+            "auth",
+            "33",
+            "ak_c6_7"
+          ],
+          [
+            "auth",
+            "33",
+            "ak_c7_8"
+          ],
+          [
+            "auth",
+            "33",
+            "ak_c8_9"
+          ],
+          [
+            "auth",
+            "33",
+            "ak_c9_10"
+          ],
+          [
+            "auth",
+            "33",
+            "ak_c0_11"
+          ],
+          [
+            "auth",
+            "33",
+            "ak_c1_12"
+          ],
+          [
+            "auth",
+            "33",
+            "ak_c2_13"
+          ],
+          [
+            "auth",
+            "33",
+            "ak_c3_14"
+          ],
+          [
+            "auth",
+            "33",
+            "ak_c4_15"
+          ],
+          [
+            "auth",
+            "33",
+            "ak_c5_16"
+          ],
+          [
+            "auth",
+            "33",
+            "ak_c6_17"
+          ],
+          [
+            "auth",
+            "33",
+            "ak_c7_18"
+          ],
+          [
+            "auth",
+            "33",
+            "ak_c8_19"
+          ],
+          [
+            "auth",
+            "33",
+            "ak_c9_20"
+          ],
+          [
+            "auth",
+            "33",
+            "ak_c0_21"
+          ],
+          [
+            "auth",
+            "33",
+            "ak_c1_22"
+          ],
+          [
+            "auth",
+            "33",
+            "ak_c2_23"
+          ],
+          [
+            "auth",
+            "33",
+            "ak_c3_24"
+          ],
+          [
+            "auth",
+            "33",
+            "ak_c4_25"
+          ],
+          [
+            "auth",
+            "33",
+            "ak_c5_26"
+          ],
+          [
+            "auth",
+            "33",
+            "ak_c6_27"
+          ],
+          [
+            "auth",
+            "33",
+            "ak_c7_28"
+          ],
+          [
+            "auth",
+            "33",
+            "ak_c8_29"
+          ],
+          [
+            "auth",
+            "33",
+            "ak_c9_30"
+          ],
+          [
+            "auth",
+            "33",
+            "ak_c0_31"
+          ],
+          [
+            "auth",
+            "33",
+            "ak_c1_32"
+          ],
+          [
+            "auth",
+            "33",
+            "ak_c2_33"
+          ],
+          [
+            "auth",
+            "33",
+            "ak_c3_34"
+          ],
+          [
+            "auth",
+            "33",
+            "ak_c4_35"
+          ],
+          [
+            "auth",
+            "33",
+            "ak_c5_36"
+          ],
+          [
+            "auth",
+            "33",
+            "ak_c6_37"
+          ],
+          [
+            "auth",
+            "33",
+            "ak_c7_38"
+          ],
+          [
+            "auth",
+            "33",
+            "ak_c8_39"
+          ],
+          [
+            "auth",
+            "33",
+            "ak_c9_40"
+          ]
+        ]
+      ],
+      "expected": [
+        "ak_c0_1 125f3eacba29",
+        "ak_c1_2 49732f9a704d",
+        "ak_c2_3 ebaa4524d799",
+        "ak_c3_4 fd163d2609bf",
+        "ak_c4_5 ea4b424d0809",
+        "ak_c5_6 aa67e6faa137",
+        "ak_c6_7 980114ccf8af",
+        "ak_c7_8 3c1c66ba10b2",
+        "ak_c8_9 f6a39500b46d",
+        "ak_c9_10 5f35e0f163b2",
+        "ak_c0_11 3117ae49e03c",
+        "ak_c1_12 5ab30d78e5ed",
+        "ak_c2_13 0f1f39df15c5",
+        "ak_c3_14 36a1347bac5a",
+        "ak_c4_15 486a611f53d7",
+        "ak_c5_16 6931b5b811ad",
+        "ak_c6_17 fb33a57d91ff",
+        "ak_c7_18 0b0ec8e4bed0",
+        "ak_c8_19 44dc4278b2bd",
+        "ak_c9_20 d0bc6edf7bb6",
+        "ak_c0_21 9434f21b2be9",
+        "ak_c1_22 6932f086b937",
+        "ak_c2_23 e1b7a12a48f3",
+        "ak_c3_24 b9db975b3119",
+        "ak_c4_25 aa0470cf5081",
+        "ak_c5_26 147ef89e41ec",
+        "ak_c6_27 041352e99ffc",
+        "ak_c7_28 4a7493f076d2",
+        "ak_c8_29 62a74c63d1d2",
+        "ak_c9_30 ab187ad8d4e1",
+        "ak_c0_31 dd6895ca9644",
+        "ak_c1_32 aae2e64655d1",
+        "ak_c2_33 e5d657652399",
+        "ak_c3_34 82428c4793d1",
+        "ak_c4_35 c948ab41e850",
+        "ak_c5_36 dd64696db97a",
+        "ak_c6_37 8e871501f458",
+        "ak_c7_38 932f17edcf29",
+        "ak_c8_39 2c5ac436c7f5",
+        "ak_c9_40 f81bb908a09f",
+        "invalid",
+        "invalid",
+        "invalid",
+        "invalid",
+        "invalid",
+        "invalid",
+        "invalid",
+        "invalid",
+        "invalid",
+        "invalid",
+        "invalid",
+        "invalid",
+        "invalid",
+        "invalid",
+        "invalid",
+        "invalid",
+        "invalid",
+        "invalid",
+        "invalid",
+        "invalid",
+        "invalid",
+        "invalid",
+        "invalid",
+        "invalid",
+        "invalid",
+        "ok c5 deprecated",
+        "ok c6 deprecated",
+        "ok c7 deprecated",
+        "invalid",
+        "ok c9 deprecated",
+        "ok c0",
+        "ok c1",
+        "ok c2",
+        "ok c3",
+        "ok c4",
+        "ok c5",
+        "ok c6",
+        "ok c7",
+        "ok c8",
+        "ok c9"
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            "create",
+            "0",
+            "big"
+          ],
+          [
+            "rotate",
+            "999999999999",
+            "big",
+            "1000000000"
+          ],
+          [
+            "auth",
+            "1000999999998",
+            "ak_big_1"
+          ],
+          [
+            "auth",
+            "1000999999999",
+            "ak_big_1"
+          ]
+        ]
+      ],
+      "expected": [
+        "ak_big_1 ea7702f55d3b",
+        "ak_big_2 a958e7715707",
+        "ok big deprecated",
+        "invalid"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(L) per operation for hashing a key of length L",
+  "reference_space_complexity": "O(number of keys)",
+  "optimal_approach": "Keep a map from key hash to (client, state, valid_until) and per client the hashes of its active and deprecated key. Rotation demotes the active key with an expiry, revoking any previous deprecated key first. Authentication hashes the presented key, looks it up, and checks state and expiry; revocation counts keys that are still valid before invalidating them.",
+  "common_mistakes": [
+    "Storing plain keys (a database leak then exposes every credential).",
+    "Keeping several deprecated keys alive after repeated rotations.",
+    "Treating a deprecated key as valid at exactly t + grace.",
+    "Allowing create while an active key exists, or rotate without one.",
+    "Counting already-expired deprecated keys in the revoke result."
+  ],
+  "hints": [
+    "Python: hashlib.sha256(key.encode()).hexdigest(). Java: MessageDigest.getInstance(\"SHA-256\"). JavaScript: crypto.createHash(\"sha256\")."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "bk_api_key_rotation"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Authentication"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

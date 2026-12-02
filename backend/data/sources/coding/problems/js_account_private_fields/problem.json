@@ -1,0 +1,296 @@
+{
+  "id": "js_account_private_fields",
+  "title": "Wallet Class With Private State",
+  "kind": "function",
+  "statement": "Implement a class `Wallet` whose balance cannot be changed from outside.\n\n- `new Wallet(owner, opening = 0)`: `owner` must be a non-empty string (after trimming), otherwise throw `TypeError(\"owner required\")`; `opening` must be a finite number `>= 0`, otherwise throw `RangeError(\"invalid amount\")`. The instance has exactly one own enumerable property: `owner` (the trimmed name).\n- `balance` is a **getter only**: reading returns the current balance; assigning to it must fail (in strict mode that is a `TypeError`) and must not change anything.\n- `nickname` getter/setter: defaults to the owner; the setter trims the value and throws `RangeError(\"nickname empty\")` if nothing is left.\n- `deposit(amount)` / `withdraw(amount)`: `amount` must be a finite number `> 0`, otherwise `RangeError(\"invalid amount\")`. Withdrawing more than the balance throws `RangeError(\"insufficient funds\")`. Both return the wallet itself so calls can be chained, and each successful call appends `\"deposit:<amount>\"` / `\"withdraw:<amount>\"` to the history.\n- `history()` returns a **copy** of the history list (mutating it must not affect the wallet).\n- `toJSON()` returns `{ owner, balance }` so `JSON.stringify(wallet)` shows the balance.\n- `static fromJSON(text)` parses such a JSON string and returns a new wallet with that balance (its history is empty).\n- `static get created()` returns how many wallets have been constructed successfully so far (failed constructions do not count).\n\nThe hidden driver runs operation scripts against one current wallet and records what it observes (results, error names and messages, `Object.keys`, JSON, history and how much `Wallet.created` increased during the script).",
+  "description": null,
+  "input_format": "ops: list of operation strings, e.g. `\"new Ada 100\"`, `\"dep 50\"`, `\"wd 30\"`, `\"bal\"`, `\"setbal 999\"`, `\"nick  Bo \"`, `\"keys\"`, `\"json\"`, `\"hist\"`, `\"from <json>\"`, `\"created\"`",
+  "output_format": "list of strings, one observation per operation",
+  "constraints": "1 <= len(ops) <= 500; amounts are numbers with |x| <= 10^9",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 20,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "oop",
+  "topics": [
+    "oop",
+    "javascript"
+  ],
+  "signature": {
+    "function": "run_wallet",
+    "params": [
+      {
+        "name": "ops",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "javascript",
+    "typescript"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "new Ada 100",
+          "dep 50",
+          "wd 30",
+          "bal",
+          "setbal 999",
+          "bal",
+          "keys",
+          "json",
+          "hist"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "ok",
+        "bal=120",
+        "assign failed:TypeError",
+        "bal=120",
+        "keys=owner",
+        "{\"owner\":\"Ada\",\"balance\":120}",
+        "hist=[\"deposit:50\",\"withdraw:30\"]"
+      ],
+      "explanation": "Assigning to the getter-only `balance` throws a TypeError and the balance stays 120. Only `owner` is an own enumerable key."
+    },
+    {
+      "args": [
+        [
+          "new Ada 10",
+          "wd 11",
+          "dep -5",
+          "dep abc",
+          "chain",
+          "bal",
+          "nick",
+          "nick  Bo ",
+          "nick",
+          "nick    ",
+          "created"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "err=RangeError:insufficient funds",
+        "err=RangeError:invalid amount",
+        "err=RangeError:invalid amount",
+        "chained",
+        "bal=14",
+        "nick=Ada",
+        "set",
+        "nick=Bo",
+        "err=RangeError:nickname empty",
+        "created+1"
+      ],
+      "explanation": "Invalid amounts and overdrafts throw RangeErrors without changing the balance; `chain` runs `w.deposit(5).withdraw(2).deposit(1)`."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          "new  ",
+          "new Bob -1",
+          "new Bob NaN",
+          "created",
+          "new Bob",
+          "bal",
+          "created"
+        ]
+      ],
+      "expected": [
+        "err=TypeError:owner required",
+        "err=RangeError:invalid amount",
+        "err=RangeError:invalid amount",
+        "created+0",
+        "ok",
+        "bal=0",
+        "created+1"
+      ]
+    },
+    {
+      "args": [
+        [
+          "new Cy 0",
+          "hist",
+          "histmut",
+          "hist",
+          "dep 1.5",
+          "hist"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "hist=[]",
+        "mutated",
+        "hist=[]",
+        "ok",
+        "hist=[\"deposit:1.5\"]"
+      ]
+    },
+    {
+      "args": [
+        [
+          "new Dee 5",
+          "dep 5",
+          "from {\"owner\":\"Eli\",\"balance\":42}",
+          "bal",
+          "keys",
+          "hist",
+          "json",
+          "created"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "from:true",
+        "bal=42",
+        "keys=owner",
+        "hist=[]",
+        "{\"owner\":\"Eli\",\"balance\":42}",
+        "created+2"
+      ]
+    },
+    {
+      "args": [
+        [
+          "new Fay 1",
+          "wd 1",
+          "bal",
+          "wd 0",
+          "wd 1e-9",
+          "bal",
+          "hist"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "bal=0",
+        "err=RangeError:invalid amount",
+        "err=RangeError:insufficient funds",
+        "bal=0",
+        "hist=[\"withdraw:1\"]"
+      ]
+    },
+    {
+      "args": [
+        [
+          "new Gus 3",
+          "priv",
+          "nick Gustav",
+          "keys",
+          "json"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "own=owner;getter=true;setter=false",
+        "set",
+        "keys=owner",
+        "{\"owner\":\"Gus\",\"balance\":3}"
+      ]
+    },
+    {
+      "args": [
+        [
+          "new Hal 1",
+          "dep Infinity",
+          "dep 1e9",
+          "bal",
+          "wd 1000000000",
+          "bal"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "err=RangeError:invalid amount",
+        "ok",
+        "bal=1000000001",
+        "ok",
+        "bal=1"
+      ]
+    },
+    {
+      "args": [
+        [
+          "new Ivy 2",
+          "chain",
+          "chain",
+          "bal",
+          "hist"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "chained",
+        "chained",
+        "bal=10",
+        "hist=[\"deposit:5\",\"withdraw:2\",\"deposit:1\",\"deposit:5\",\"withdraw:2\",\"deposit:1\"]"
+      ]
+    },
+    {
+      "args": [
+        [
+          "new Jo 7",
+          "new Kim 8",
+          "created",
+          "bal",
+          "hist"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "created+2",
+        "bal=8",
+        "hist=[]"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(1) per operation (O(h) for history copies)",
+  "reference_space_complexity": "O(h) for h history entries",
+  "optimal_approach": "Store balance, nickname and history in private class fields (#balance, #nick, #history) so they are neither enumerable nor writable from outside. Expose balance through a getter without a setter, validate amounts in one private helper, return this from mutators, and keep a static private counter that is incremented only at the end of a successful constructor.",
+  "common_mistakes": [
+    "Storing the balance in a public field (`this.balance`) so it shows in Object.keys and can be overwritten.",
+    "Returning the internal history array, letting callers mutate it.",
+    "Incrementing the static counter before validation, so failed constructions are counted.",
+    "Forgetting to return `this` from deposit/withdraw, which breaks chaining.",
+    "Accepting NaN, Infinity or numeric strings as amounts."
+  ],
+  "hints": [
+    "Private fields are declared in the class body with `#name`.",
+    "A getter without a setter makes assignment throw in strict mode."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "js_account_private_fields"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "JavaScript"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "drivers": {
+    "javascript": "function runWallet(ops) {\n  const out = [];\n  const before = Wallet.created;\n  let w = null;\n  const num = (s) => (s === undefined ? undefined : Number(s));\n  for (const op of ops) {\n    const sp = op.indexOf(\" \");\n    const name = sp < 0 ? op : op.slice(0, sp);\n    const rest = sp < 0 ? undefined : op.slice(sp + 1);\n    try {\n      if (name === \"new\") {\n        const parts = (rest || \"\").split(\" \");\n        const amount = parts.length > 1 ? num(parts[parts.length - 1]) : undefined;\n        const owner = parts.length > 1 ? parts.slice(0, -1).join(\" \") : parts[0];\n        w = amount === undefined ? new Wallet(owner) : new Wallet(owner, amount);\n        out.push(\"ok\");\n      } else if (name === \"dep\") { out.push(w.deposit(num(rest)) === w ? \"ok\" : \"not chained\"); }\n      else if (name === \"wd\") { out.push(w.withdraw(num(rest)) === w ? \"ok\" : \"not chained\"); }\n      else if (name === \"bal\") { out.push(\"bal=\" + w.balance); }\n      else if (name === \"setbal\") {\n        try { w.balance = num(rest); out.push(\"assigned\"); } catch (e) { out.push(\"assign failed:\" + (e && e.name)); }\n      }\n      else if (name === \"nick\") {\n        if (rest === undefined) out.push(\"nick=\" + w.nickname);\n        else { w.nickname = rest; out.push(\"set\"); }\n      }\n      else if (name === \"keys\") { out.push(\"keys=\" + Object.keys(w).join(\",\")); }\n      else if (name === \"json\") { out.push(JSON.stringify(w)); }\n      else if (name === \"hist\") { out.push(\"hist=\" + JSON.stringify(w.history())); }\n      else if (name === \"histmut\") { const h = w.history(); h.push(\"hacked\"); h.length = h.length; out.push(\"mutated\"); }\n      else if (name === \"chain\") { w.deposit(5).withdraw(2).deposit(1); out.push(\"chained\"); }\n      else if (name === \"from\") { w = Wallet.fromJSON(rest); out.push(\"from:\" + (w instanceof Wallet)); }\n      else if (name === \"created\") { out.push(\"created+\" + (Wallet.created - before)); }\n      else if (name === \"priv\") {\n        const names = Object.getOwnPropertyNames(w).sort().join(\",\");\n        const desc = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(w), \"balance\");\n        out.push(\"own=\" + names + \";getter=\" + (!!desc && typeof desc.get === \"function\") + \";setter=\" + (!!desc && typeof desc.set === \"function\"));\n      }\n    } catch (e) {\n      out.push(\"err=\" + (e && e.name) + \":\" + (e && e.message));\n    }\n  }\n  return out;\n}\n",
+    "typescript": "function runWallet(ops) {\n  const out = [];\n  const before = Wallet.created;\n  let w = null;\n  const num = (s) => (s === undefined ? undefined : Number(s));\n  for (const op of ops) {\n    const sp = op.indexOf(\" \");\n    const name = sp < 0 ? op : op.slice(0, sp);\n    const rest = sp < 0 ? undefined : op.slice(sp + 1);\n    try {\n      if (name === \"new\") {\n        const parts = (rest || \"\").split(\" \");\n        const amount = parts.length > 1 ? num(parts[parts.length - 1]) : undefined;\n        const owner = parts.length > 1 ? parts.slice(0, -1).join(\" \") : parts[0];\n        w = amount === undefined ? new Wallet(owner) : new Wallet(owner, amount);\n        out.push(\"ok\");\n      } else if (name === \"dep\") { out.push(w.deposit(num(rest)) === w ? \"ok\" : \"not chained\"); }\n      else if (name === \"wd\") { out.push(w.withdraw(num(rest)) === w ? \"ok\" : \"not chained\"); }\n      else if (name === \"bal\") { out.push(\"bal=\" + w.balance); }\n      else if (name === \"setbal\") {\n        try { w.balance = num(rest); out.push(\"assigned\"); } catch (e) { out.push(\"assign failed:\" + (e && e.name)); }\n      }\n      else if (name === \"nick\") {\n        if (rest === undefined) out.push(\"nick=\" + w.nickname);\n        else { w.nickname = rest; out.push(\"set\"); }\n      }\n      else if (name === \"keys\") { out.push(\"keys=\" + Object.keys(w).join(\",\")); }\n      else if (name === \"json\") { out.push(JSON.stringify(w)); }\n      else if (name === \"hist\") { out.push(\"hist=\" + JSON.stringify(w.history())); }\n      else if (name === \"histmut\") { const h = w.history(); h.push(\"hacked\"); h.length = h.length; out.push(\"mutated\"); }\n      else if (name === \"chain\") { w.deposit(5).withdraw(2).deposit(1); out.push(\"chained\"); }\n      else if (name === \"from\") { w = Wallet.fromJSON(rest); out.push(\"from:\" + (w instanceof Wallet)); }\n      else if (name === \"created\") { out.push(\"created+\" + (Wallet.created - before)); }\n      else if (name === \"priv\") {\n        const names = Object.getOwnPropertyNames(w).sort().join(\",\");\n        const desc = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(w), \"balance\");\n        out.push(\"own=\" + names + \";getter=\" + (!!desc && typeof desc.get === \"function\") + \";setter=\" + (!!desc && typeof desc.set === \"function\"));\n      }\n    } catch (e) {\n      out.push(\"err=\" + (e && e.name) + \":\" + (e && e.message));\n    }\n  }\n  return out;\n}\n"
+  },
+  "starter_overrides": {
+    "javascript": "class Wallet {\n  constructor(owner, opening = 0) {\n    // TODO: validate, keep the balance private\n  }\n\n  get balance() {\n    // TODO\n  }\n\n  deposit(amount) {\n    // TODO\n  }\n\n  withdraw(amount) {\n    // TODO\n  }\n\n  history() {\n    // TODO\n  }\n\n  toJSON() {\n    // TODO\n  }\n\n  static fromJSON(text) {\n    // TODO\n  }\n\n  static get created() {\n    // TODO\n    return 0;\n  }\n}\n",
+    "typescript": "class Wallet {\n  owner: string;\n\n  constructor(owner: string, opening: number = 0) {\n    // TODO: validate, keep the balance private\n    this.owner = owner;\n  }\n\n  get balance(): number {\n    // TODO\n    return 0;\n  }\n\n  get nickname(): string {\n    return \"\";\n  }\n\n  set nickname(value: string) {\n    // TODO\n  }\n\n  deposit(amount: number): this {\n    return this;\n  }\n\n  withdraw(amount: number): this {\n    return this;\n  }\n\n  history(): string[] {\n    return [];\n  }\n\n  toJSON(): { owner: string; balance: number } {\n    return { owner: this.owner, balance: 0 };\n  }\n\n  static fromJSON(text: string): Wallet {\n    throw new Error(\"not implemented\");\n  }\n\n  static get created(): number {\n    return 0;\n  }\n}\n"
+  }
+}

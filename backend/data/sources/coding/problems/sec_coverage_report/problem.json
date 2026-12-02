@@ -1,0 +1,129 @@
+{
+  "id": "sec_coverage_report",
+  "title": "Test Coverage Summary",
+  "kind": "function",
+  "statement": "Summarise test coverage from a run's data.\n\n- `executable` lists the executable line numbers of a file (duplicates possible); `executed` lists line numbers that ran (may include non-executable lines and duplicates, which are ignored).\n- `branches` lists `[line, branch_id, taken_count]`; a branch is covered when `taken_count > 0`. `(line, branch_id)` pairs are unique.\n\nReturn four strings:\n1. `\"lines C/T P%\"` - covered executable lines, distinct executable lines, and the percentage.\n2. `\"branches C/T P%\"` - covered branches, all branches, percentage.\n3. `\"missed R\"` - missed executable lines as comma-separated ranges. A range is a maximal run of missed lines that are consecutive in the sorted list of executable lines (non-executable lines in between do not break a range), written `a-b`, or `a` for a single line. Use `-` if nothing is missed.\n4. `\"partial L\"` - ascending, comma-separated lines that have at least one covered and at least one uncovered branch, or `-`.\n\nPercentages are `floor(10000 * C / T) / 100` printed with exactly two decimals (e.g. `66.66`); use `100.00` when `T` is 0.",
+  "description": null,
+  "input_format": "executable: list of ints; executed: list of ints; branches: list of [line, branch_id, taken_count]",
+  "output_format": "list of four strings",
+  "constraints": "0 <= sizes <= 10^5; 1 <= line numbers <= 10^6; 0 <= taken_count <= 10^9",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 25,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "arrays",
+  "topics": ["arrays", "sorting", "testing"],
+  "signature": {
+    "function": "coverage_report",
+    "params": [
+      {
+        "name": "executable",
+        "type": "int[]"
+      },
+      {
+        "name": "executed",
+        "type": "int[]"
+      },
+      {
+        "name": "branches",
+        "type": "int[][]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [1, 2, 4, 5, 6, 9, 10],
+        [1, 2, 3, 10],
+        [[4, 0, 0], [4, 1, 0], [9, 0, 3], [9, 1, 0]]
+      ],
+      "expected": ["lines 3/7 42.85%", "branches 1/4 25.00%", "missed 4-9", "partial 9"],
+      "explanation": "Lines 4, 5, 6 and 9 were missed; 6 and 9 are adjacent executable lines, so they form one range 4-9. Line 9 has one taken and one untaken branch."
+    },
+    {
+      "args": [[3, 1, 2, 3], [1, 2, 3, 99], []],
+      "expected": ["lines 3/3 100.00%", "branches 0/0 100.00%", "missed -", "partial -"],
+      "explanation": "Duplicates are ignored, line 99 is not executable, there are no branches."
+    }
+  ],
+  "tests": [
+    {
+      "args": [[], [], []],
+      "expected": ["lines 0/0 100.00%", "branches 0/0 100.00%", "missed -", "partial -"]
+    },
+    {
+      "args": [
+        [],
+        [5],
+        [[5, 0, 1]]
+      ],
+      "expected": ["lines 0/0 100.00%", "branches 1/1 100.00%", "missed -", "partial -"]
+    },
+    {
+      "args": [
+        [1, 2, 3],
+        [],
+        [[1, 0, 0], [1, 1, 0], [2, 0, 0]]
+      ],
+      "expected": ["lines 0/3 0.00%", "branches 0/3 0.00%", "missed 1-3", "partial -"]
+    },
+    {
+      "args": [
+        [1, 2, 3],
+        [2],
+        [[2, 0, 1], [2, 1, 1], [2, 2, 0], [3, 0, 5]]
+      ],
+      "expected": ["lines 1/3 33.33%", "branches 3/4 75.00%", "missed 1,3", "partial 2"]
+    },
+    {
+      "args": [
+        [10, 20, 30, 40, 50],
+        [10, 30, 50],
+        [[30, 0, 1], [30, 1, 1000000000]]
+      ],
+      "expected": ["lines 3/5 60.00%", "branches 2/2 100.00%", "missed 20,40", "partial -"]
+    },
+    {
+      "args": [[1, 2, 3], [1, 2], []],
+      "expected": ["lines 2/3 66.66%", "branches 0/0 100.00%", "missed 3", "partial -"]
+    },
+    {
+      "args": [
+        [1, 2, 3, 4, 5, 6, 7, 8, 9],
+        [1, 2, 3, 4, 5, 6, 7, 8],
+        [[7, 0, 1], [7, 1, 0], [3, 0, 0], [3, 1, 2], [3, 2, 0]]
+      ],
+      "expected": ["lines 8/9 88.88%", "branches 2/5 40.00%", "missed 9", "partial 3,7"]
+    },
+    {
+      "args": [
+        [1000000, 999999, 5],
+        [999999],
+        [[5, 7, 0]]
+      ],
+      "expected": ["lines 1/3 33.33%", "branches 0/1 0.00%", "missed 5,1000000", "partial -"]
+    }
+  ],
+  "reference_time_complexity": "O(n log n)",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "De-duplicate and sort the executable lines, put the executed lines in a hash set, and count covered lines. Walk the sorted executable list once to build missed ranges, grouping by position in that list rather than numeric adjacency. Group branches by line to find partial lines. Format percentages with integer arithmetic (basis points) to avoid floating-point rounding surprises.",
+  "common_mistakes": ["Counting executed lines that are not executable, or duplicates.", "Breaking ranges at non-executable lines (only executable lines matter).", "Rounding percentages instead of truncating, or printing one decimal place.", "Dividing by zero when there are no executable lines or no branches.", "Reporting lines whose branches are all uncovered as partial."],
+  "hints": ["Work in basis points: floor(10000 * C / T), then print it as X.YY."],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "sec_coverage_report"
+  },
+  "version": "1.0.1",
+  "skills": ["Testing"],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

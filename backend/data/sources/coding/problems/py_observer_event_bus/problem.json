@@ -1,0 +1,289 @@
+{
+  "id": "py_observer_event_bus",
+  "title": "Observer Pattern: Prioritised Event Bus",
+  "kind": "function",
+  "statement": "Implement an in-process publish/subscribe `EventBus` (the **Observer** pattern) for a Python service.\n\n- `subscribe(event, handler, priority=0, once=False)` registers a callable `handler(event, payload)` and returns an\n  **unsubscribe function** (calling it more than once is harmless). The event name `\"*\"` subscribes to every event.\n- `publish(event, payload)` calls every handler subscribed to `event` **or** to `\"*\"`, ordered by priority (higher\n  first), then by subscription order (earliest first), and returns how many handlers were called.\n- `once=True` handlers are removed before they are called, so they run at most once even if they publish recursively.\n- Delivery is robust: if a handler raises an `Exception`, the bus records `(event, type(exc).__name__)` in the list\n  `bus.errors` and continues with the next handler (the failed call still counts as called).\n- The set of handlers is snapshotted when `publish` starts: handlers subscribed during a publish are not called for it,\n  but a handler **unsubscribed** during a publish (by an earlier handler) is skipped if it has not run yet.\n- Subscribing the same function twice creates two independent subscriptions.\n\nThe hidden checker runs operations: `\"sub ID EVENT PRIO [once]\"` subscribes a logging handler named `ID` (it records\n`ID<-EVENT:PAYLOAD`); handler ids starting with `boom` raise `RuntimeError`; ids `unsub:X` unsubscribe handler `X`, and\nids `add:X` subscribe a new handler `X` to the same event, when they run; ids `relay:E` publish event `E` with the same\npayload. `\"pub EVENT PAYLOAD\"` records `published N`, `\"off ID\"` calls the unsubscribe function returned for `ID`, and\n`\"errors\"` records the error list.\n",
+  "description": null,
+  "input_format": "ops: list of operation strings",
+  "output_format": "list of strings: handler log lines and operation results in the order they happened",
+  "constraints": "0 <= len(ops) <= 300; at most 100 subscriptions; priorities are integers in [-100, 100]; relay depth is bounded by the test design",
+  "difficulty": "medium",
+  "interview_level": "advanced",
+  "estimated_minutes": 40,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "oop",
+  "topics": [
+    "oop",
+    "python",
+    "backend_logic"
+  ],
+  "signature": {
+    "function": "run_bus",
+    "params": [
+      {
+        "name": "ops",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "python"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "sub a order.paid 0",
+          "sub b * 5",
+          "sub c order.paid 5",
+          "sub d order.paid 0 once",
+          "pub order.paid 42",
+          "pub order.paid 43",
+          "pub user.new 7"
+        ]
+      ],
+      "expected": [
+        "b<-order.paid:42",
+        "c<-order.paid:42",
+        "a<-order.paid:42",
+        "d<-order.paid:42",
+        "published 4",
+        "b<-order.paid:43",
+        "c<-order.paid:43",
+        "a<-order.paid:43",
+        "published 3",
+        "b<-user.new:7",
+        "published 1"
+      ],
+      "explanation": "Priority 5 handlers run first in subscription order (b, then c), then a and d. d was a once-handler, so the second publish reaches 3 handlers. Only the wildcard handler b receives user.new."
+    },
+    {
+      "args": [
+        [
+          "sub boom1 e 1",
+          "sub unsub:x e 0",
+          "sub x e -1",
+          "sub add:y e -2",
+          "pub e p1",
+          "pub e p2",
+          "off add:y",
+          "pub e p3",
+          "errors"
+        ]
+      ],
+      "expected": [
+        "boom1<-e:p1",
+        "unsub:x<-e:p1",
+        "add:y<-e:p1",
+        "published 3",
+        "boom1<-e:p2",
+        "unsub:x<-e:p2",
+        "y<-e:p2",
+        "add:y<-e:p2",
+        "published 4",
+        "off add:y",
+        "boom1<-e:p3",
+        "unsub:x<-e:p3",
+        "y<-e:p3",
+        "y<-e:p3",
+        "published 4",
+        "[['e', 'RuntimeError'], ['e', 'RuntimeError'], ['e', 'RuntimeError']]"
+      ],
+      "explanation": "boom1 fails but delivery continues. unsub:x removes x before it runs, so x is skipped. add:y subscribes y during the publish, so y only receives later events; each publish of add:y adds another y subscription. After off, add:y is gone."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          "pub nothing 1"
+        ]
+      ],
+      "expected": [
+        "published 0"
+      ]
+    },
+    {
+      "args": [
+        [
+          "sub a e 0",
+          "off a",
+          "off a",
+          "pub e 1"
+        ]
+      ],
+      "expected": [
+        "off a",
+        "off a",
+        "published 0"
+      ]
+    },
+    {
+      "args": [
+        [
+          "sub a e 0",
+          "sub a e 0",
+          "pub e 1",
+          "off a",
+          "pub e 2"
+        ]
+      ],
+      "expected": [
+        "a<-e:1",
+        "a<-e:1",
+        "published 2",
+        "off a",
+        "a<-e:2",
+        "published 1"
+      ]
+    },
+    {
+      "args": [
+        [
+          "sub relay:f e 0",
+          "sub g f 0",
+          "sub h f 0 once",
+          "sub w * -5",
+          "pub e x",
+          "pub f y"
+        ]
+      ],
+      "expected": [
+        "relay:f<-e:x",
+        "g<-f:x",
+        "h<-f:x",
+        "w<-f:x",
+        "published 3",
+        "w<-e:x",
+        "published 2",
+        "g<-f:y",
+        "w<-f:y",
+        "published 2"
+      ]
+    },
+    {
+      "args": [
+        [
+          "sub relay:e e 0 once",
+          "sub z e -1",
+          "pub e r"
+        ]
+      ],
+      "expected": [
+        "relay:e<-e:r",
+        "z<-e:r",
+        "published 1",
+        "z<-e:r",
+        "published 2"
+      ]
+    },
+    {
+      "args": [
+        [
+          "sub w * 3",
+          "sub s e 3",
+          "sub t e 4",
+          "sub v * 4",
+          "pub e 1",
+          "pub * 2"
+        ]
+      ],
+      "expected": [
+        "t<-e:1",
+        "v<-e:1",
+        "w<-e:1",
+        "s<-e:1",
+        "published 4",
+        "v<-*:2",
+        "w<-*:2",
+        "published 2"
+      ]
+    },
+    {
+      "args": [
+        [
+          "sub boom e 0",
+          "sub boom2 * 0",
+          "pub e 1",
+          "pub q 2",
+          "errors"
+        ]
+      ],
+      "expected": [
+        "boom<-e:1",
+        "boom2<-e:1",
+        "published 2",
+        "boom2<-q:2",
+        "published 1",
+        "[['e', 'RuntimeError'], ['e', 'RuntimeError'], ['q', 'RuntimeError']]"
+      ]
+    },
+    {
+      "args": [
+        [
+          "sub a e -100",
+          "sub b e 100",
+          "sub c e 0 once",
+          "sub d e 0",
+          "pub e 1",
+          "pub e 2",
+          "off b",
+          "pub e 3"
+        ]
+      ],
+      "expected": [
+        "b<-e:1",
+        "c<-e:1",
+        "d<-e:1",
+        "a<-e:1",
+        "published 4",
+        "b<-e:2",
+        "d<-e:2",
+        "a<-e:2",
+        "published 3",
+        "off b",
+        "d<-e:3",
+        "a<-e:3",
+        "published 2"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(h log h) per publish for h matching handlers",
+  "reference_space_complexity": "O(total subscriptions)",
+  "optimal_approach": "Store subscriptions as small records (sequence number, priority, handler, once flag, active flag) in a per-event list. publish collects the records for the event and '*', sorts by (-priority, seq) to snapshot the order, and for each still-active record deactivates once-records before calling, then calls the handler inside try/except Exception, recording failures. The unsubscribe closure marks its record inactive and removes it from the list, so later handlers in the same snapshot see it as inactive.",
+  "common_mistakes": [
+    "Keying subscriptions by handler function, so subscribing the same function twice collapses into one.",
+    "Iterating the live list while handlers subscribe or unsubscribe, causing skipped or repeated calls.",
+    "Removing a once-handler after calling it, so a recursive publish calls it again.",
+    "Letting one failing handler abort delivery to the remaining handlers.",
+    "Ordering wildcard handlers separately (all specific first) instead of merging by priority and subscription order."
+  ],
+  "hints": [
+    "A global counter gives every subscription a sequence number for stable ordering."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "py_observer_event_bus"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Python",
+    "Design Patterns"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "python": "class EventBus:\n    def __init__(self):\n        self.errors = []\n\n    def subscribe(self, event, handler, priority=0, once=False):\n        \"\"\"Register handler(event, payload); return an unsubscribe function.\"\"\"\n        pass\n\n    def publish(self, event, payload):\n        \"\"\"Deliver to matching handlers; return how many were called.\"\"\"\n        pass\n"
+  },
+  "drivers": {
+    "python": "def run_bus(ops):\n    bus = EventBus()\n    out = []\n    offs = {}\n\n    def make(hid, event):\n        def handler(ev, payload):\n            out.append(\"%s<-%s:%s\" % (hid, ev, payload))\n            if hid.startswith(\"boom\"):\n                raise RuntimeError(\"boom\")\n            if hid.startswith(\"unsub:\"):\n                offs[hid[6:]]()\n            if hid.startswith(\"add:\"):\n                offs[hid[4:]] = bus.subscribe(event, make(hid[4:], event))\n            if hid.startswith(\"relay:\"):\n                out.append(\"published %d\" % bus.publish(hid[6:], payload))\n        return handler\n\n    for op in ops:\n        p = op.split()\n        if p[0] == \"sub\":\n            offs[p[1]] = bus.subscribe(p[2], make(p[1], p[2]), priority=int(p[3]), once=len(p) > 4)\n        elif p[0] == \"pub\":\n            out.append(\"published %d\" % bus.publish(p[1], p[2]))\n        elif p[0] == \"off\":\n            offs[p[1]]()\n            out.append(\"off \" + p[1])\n        elif p[0] == \"errors\":\n            out.append(repr([list(e) for e in bus.errors]))\n    return out\n"
+  }
+}

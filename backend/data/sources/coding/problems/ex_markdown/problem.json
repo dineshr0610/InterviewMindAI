@@ -1,0 +1,167 @@
+{
+  "id": "ex_markdown",
+  "title": "Markdown to HTML",
+  "kind": "function",
+  "statement": "Convert a small subset of Markdown to HTML. The input is a string of lines separated by `\\n`; return the HTML as one\nstring with no newlines.\n\n- A line starting with 1 to 6 `#` characters followed by a space is a header: `## Title` becomes `<h2>Title</h2>`.\n  Seven or more `#` is not a header.\n- A line starting with `* ` is a list item `<li>...</li>`; consecutive list items are wrapped together in one\n  `<ul>...</ul>`.\n- Any other line is a paragraph `<p>...</p>`.\n- Inside paragraphs and list items, `__text__` becomes `<strong>text</strong>` and `_text_` becomes `<em>text</em>`\n  (bold is processed first). Other characters such as `#` or `*` inside text are kept as-is.",
+  "input_format": "markdown: string",
+  "output_format": "string (HTML)",
+  "constraints": "1 <= length of markdown <= 10^4",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "strings",
+  "topics": [
+    "strings",
+    "text_processing"
+  ],
+  "signature": {
+    "function": "parse",
+    "params": [
+      {
+        "name": "markdown",
+        "type": "string"
+      }
+    ],
+    "returns": "string"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "This will be a paragraph"
+      ],
+      "expected": "<p>This will be a paragraph</p>",
+      "explanation": "Parses normal text as a paragraph."
+    },
+    {
+      "args": [
+        "_This will be italic_"
+      ],
+      "expected": "<p><em>This will be italic</em></p>",
+      "explanation": "Parsing italics."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "__This will be bold__"
+      ],
+      "expected": "<p><strong>This will be bold</strong></p>"
+    },
+    {
+      "args": [
+        "This will _be_ __mixed__"
+      ],
+      "expected": "<p>This will <em>be</em> <strong>mixed</strong></p>"
+    },
+    {
+      "args": [
+        "# This will be an h1"
+      ],
+      "expected": "<h1>This will be an h1</h1>"
+    },
+    {
+      "args": [
+        "## This will be an h2"
+      ],
+      "expected": "<h2>This will be an h2</h2>"
+    },
+    {
+      "args": [
+        "### This will be an h3"
+      ],
+      "expected": "<h3>This will be an h3</h3>"
+    },
+    {
+      "args": [
+        "#### This will be an h4"
+      ],
+      "expected": "<h4>This will be an h4</h4>"
+    },
+    {
+      "args": [
+        "##### This will be an h5"
+      ],
+      "expected": "<h5>This will be an h5</h5>"
+    },
+    {
+      "args": [
+        "###### This will be an h6"
+      ],
+      "expected": "<h6>This will be an h6</h6>"
+    },
+    {
+      "args": [
+        "####### This will not be an h7"
+      ],
+      "expected": "<p>####### This will not be an h7</p>"
+    },
+    {
+      "args": [
+        "* Item 1\n* Item 2"
+      ],
+      "expected": "<ul><li>Item 1</li><li>Item 2</li></ul>"
+    },
+    {
+      "args": [
+        "# Header!\n* __Bold Item__\n* _Italic Item_"
+      ],
+      "expected": "<h1>Header!</h1><ul><li><strong>Bold Item</strong></li><li><em>Italic Item</em></li></ul>"
+    },
+    {
+      "args": [
+        "# This is a header with # and * in the text"
+      ],
+      "expected": "<h1>This is a header with # and * in the text</h1>"
+    },
+    {
+      "args": [
+        "* Item 1 with a # in the text\n* Item 2 with * in the text"
+      ],
+      "expected": "<ul><li>Item 1 with a # in the text</li><li>Item 2 with * in the text</li></ul>"
+    },
+    {
+      "args": [
+        "This is a paragraph with # and * in the text"
+      ],
+      "expected": "<p>This is a paragraph with # and * in the text</p>"
+    },
+    {
+      "args": [
+        "# Start a list\n* Item 1\n* Item 2\nEnd a list"
+      ],
+      "expected": "<h1>Start a list</h1><ul><li>Item 1</li><li>Item 2</li></ul><p>End a list</p>"
+    }
+  ],
+  "reference_time_complexity": "O(n)",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Process line by line with a flag that tracks whether a <ul> is open. Classify each line as header (count leading '#', 1-6, followed by a space), list item, or paragraph; open/close the list when the line kind changes; apply the inline bold then italic replacements to the line text; close an open list at the end.",
+  "common_mistakes": [
+    "Wrapping each list item in its own <ul>",
+    "Forgetting to close the list before a following paragraph or at the end of input",
+    "Treating '#######' as an h7",
+    "Processing italic before bold so '__x__' becomes nested <em> tags"
+  ],
+  "hints": [
+    "Keep 'inside list' state across lines.",
+    "Use non-greedy patterns for __...__ and _..._."
+  ],
+  "source": {
+    "id": "exercism_problem_specifications",
+    "url": "https://github.com/exercism/problem-specifications/tree/58a752d5d7678acddf1e8b11009319eaec364520/exercises/markdown",
+    "attribution": "Adapted from exercism/problem-specifications (markdown), Copyright (c) Exercism, MIT License.",
+    "original_id": "problem-specifications/markdown@58a752d5d7678acddf1e8b11009319eaec364520",
+    "license_url": "https://github.com/exercism/problem-specifications/blob/58a752d5d7678acddf1e8b11009319eaec364520/LICENSE"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Algorithms"
+  ],
+  "exercise_type": "practical",
+  "content_type": "external",
+  "collected_on": "2026-12-01"
+}

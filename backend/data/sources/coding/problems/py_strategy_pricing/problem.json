@@ -1,0 +1,613 @@
+{
+  "id": "py_strategy_pricing",
+  "title": "Checkout With Interchangeable Pricing Strategies",
+  "kind": "function",
+  "statement": "Refactor a checkout whose `if promo == ...` chain keeps growing into the **Strategy pattern**. All money is in integer cents.\n\n- `PricingStrategy(ABC)` with one abstract method `price(items) -> int`, where `items` is a list of\n  `(sku, unit_cents, qty)` tuples.\n- `RegularPricing()`: the plain subtotal `sum(unit_cents * qty)`.\n- `PercentOff(percent, min_subtotal=0)`: if the subtotal is at least `min_subtotal`, subtract `percent`% of it, where the\n  discount is rounded **down** to whole cents; otherwise the subtotal.\n- `BuyXGetYFree(sku, x, y)`: for that sku, in every complete group of `x + y` units, `y` units are free; other skus pay\n  normally.\n- `TieredDiscount(tiers)`: `tiers` is a list of `(threshold_cents, percent)`; apply the percent of the tier with the\n  **highest threshold not exceeding** the subtotal (no tier applies → no discount); discount rounded down.\n- `Checkout(strategy)`: `add(sku, unit_cents, qty)` adds a line; adding an existing sku again increases its quantity\n  (the unit price must match, otherwise `ValueError`); `qty <= 0` or `unit_cents < 0` raise `ValueError`.\n  `items()` returns the lines as `(sku, unit_cents, qty)` tuples in first-added order; `total()` asks the current strategy;\n  `set_strategy(s)` swaps it; `cheapest(strategies)` returns the index of the strategy giving the lowest total for the\n  current items (first one on ties). `Checkout` must work with **any** `PricingStrategy` subclass — the checker adds its\n  own (a flat fee per item line) — and raises `TypeError` if given something that is not a `PricingStrategy`.\n\nThe hidden checker builds a checkout from `lines` (`[sku, unit_cents, qty]`, recording `ValueError` for rejected lines),\nthen reports the total under each strategy spec (`[\"regular\"]`, `[\"percent\", p, min]`, `[\"bogo\", sku, x, y]`,\n`[\"tiered\", [[t, p], ...]]`, `[\"flat\", fee]` — the checker's own strategy, `[\"bad\"]` — a non-strategy object) and the\nindex returned by `cheapest` for the valid ones.\n",
+  "description": null,
+  "input_format": "lines: list of [sku, unit_cents, qty]; specs: list of strategy specs",
+  "output_format": "object {\"lines\": per-line \"ok\"/\"ValueError\", \"items\": final lines, \"totals\": total or \"TypeError\" per spec, \"cheapest\": index into the valid specs}",
+  "constraints": "0 <= len(lines) <= 100; 0 <= unit_cents <= 10^6; qty <= 1000; 0 <= percent <= 100; 1 <= len(specs) <= 10",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 35,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "oop",
+  "topics": [
+    "oop",
+    "python",
+    "backend_logic"
+  ],
+  "signature": {
+    "function": "run_checkout",
+    "params": [
+      {
+        "name": "lines",
+        "type": "json"
+      },
+      {
+        "name": "specs",
+        "type": "json"
+      }
+    ],
+    "returns": "json"
+  },
+  "languages": [
+    "python"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          [
+            "TEA",
+            450,
+            3
+          ],
+          [
+            "MUG",
+            1299,
+            1
+          ],
+          [
+            "TEA",
+            450,
+            2
+          ]
+        ],
+        [
+          [
+            "regular"
+          ],
+          [
+            "percent",
+            10,
+            5000
+          ],
+          [
+            "bogo",
+            "TEA",
+            2,
+            1
+          ],
+          [
+            "tiered",
+            [
+              [
+                0,
+                0
+              ],
+              [
+                4000,
+                5
+              ],
+              [
+                10000,
+                12
+              ]
+            ]
+          ],
+          [
+            "flat",
+            99
+          ]
+        ]
+      ],
+      "expected": {
+        "lines": [
+          "ok",
+          "ok",
+          "ok"
+        ],
+        "items": [
+          [
+            "TEA",
+            450,
+            5
+          ],
+          [
+            "MUG",
+            1299,
+            1
+          ]
+        ],
+        "totals": [
+          3549,
+          3549,
+          3099,
+          3549,
+          3747
+        ],
+        "cheapest": 2,
+        "constructor": "TypeError"
+      },
+      "explanation": "Items merge to TEA x5 and MUG x1: subtotal 3549. PercentOff needs 5000 so it does not apply. Buy-2-get-1 makes one TEA free (one complete group of 3): 3099. The 0-cent tier applies (0%). The checker's flat fee adds 99 per line: 3747. The cheapest is index 2."
+    },
+    {
+      "args": [
+        [
+          [
+            "TEA",
+            450,
+            30
+          ],
+          [
+            "TEA",
+            500,
+            1
+          ],
+          [
+            "CUP",
+            100,
+            0
+          ]
+        ],
+        [
+          [
+            "regular"
+          ],
+          [
+            "percent",
+            10,
+            5000
+          ],
+          [
+            "bogo",
+            "TEA",
+            2,
+            1
+          ],
+          [
+            "tiered",
+            [
+              [
+                0,
+                0
+              ],
+              [
+                4000,
+                5
+              ],
+              [
+                10000,
+                12
+              ]
+            ]
+          ],
+          [
+            "flat",
+            99
+          ],
+          [
+            "bad"
+          ]
+        ]
+      ],
+      "expected": {
+        "lines": [
+          "ok",
+          "ValueError",
+          "ValueError"
+        ],
+        "items": [
+          [
+            "TEA",
+            450,
+            30
+          ]
+        ],
+        "totals": [
+          13500,
+          12150,
+          9000,
+          11880,
+          13599,
+          "TypeError"
+        ],
+        "cheapest": 2,
+        "constructor": "TypeError"
+      },
+      "explanation": "The second TEA line has a different unit price and the CUP line has qty 0: both are rejected. Subtotal 13500: 10% off gives 12150, bogo frees 10 teas (9000), the 12% tier gives 11880. A non-strategy is rejected with TypeError."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [],
+        [
+          [
+            "regular"
+          ],
+          [
+            "percent",
+            50,
+            0
+          ],
+          [
+            "flat",
+            10
+          ]
+        ]
+      ],
+      "expected": {
+        "lines": [],
+        "items": [],
+        "totals": [
+          0,
+          0,
+          0
+        ],
+        "cheapest": 0,
+        "constructor": "TypeError"
+      }
+    },
+    {
+      "args": [
+        [
+          [
+            "A",
+            333,
+            1
+          ]
+        ],
+        [
+          [
+            "percent",
+            15,
+            333
+          ],
+          [
+            "percent",
+            15,
+            334
+          ],
+          [
+            "tiered",
+            [
+              [
+                334,
+                50
+              ]
+            ]
+          ],
+          [
+            "tiered",
+            []
+          ]
+        ]
+      ],
+      "expected": {
+        "lines": [
+          "ok"
+        ],
+        "items": [
+          [
+            "A",
+            333,
+            1
+          ]
+        ],
+        "totals": [
+          284,
+          333,
+          333,
+          333
+        ],
+        "cheapest": 0,
+        "constructor": "TypeError"
+      }
+    },
+    {
+      "args": [
+        [
+          [
+            "A",
+            100,
+            7
+          ],
+          [
+            "B",
+            50,
+            7
+          ]
+        ],
+        [
+          [
+            "bogo",
+            "A",
+            3,
+            1
+          ],
+          [
+            "bogo",
+            "A",
+            1,
+            1
+          ],
+          [
+            "bogo",
+            "C",
+            1,
+            1
+          ],
+          [
+            "bogo",
+            "B",
+            6,
+            2
+          ]
+        ]
+      ],
+      "expected": {
+        "lines": [
+          "ok",
+          "ok"
+        ],
+        "items": [
+          [
+            "A",
+            100,
+            7
+          ],
+          [
+            "B",
+            50,
+            7
+          ]
+        ],
+        "totals": [
+          950,
+          750,
+          1050,
+          1050
+        ],
+        "cheapest": 1,
+        "constructor": "TypeError"
+      }
+    },
+    {
+      "args": [
+        [
+          [
+            "X",
+            1000,
+            1
+          ]
+        ],
+        [
+          [
+            "regular"
+          ],
+          [
+            "percent",
+            0,
+            0
+          ],
+          [
+            "flat",
+            0
+          ]
+        ]
+      ],
+      "expected": {
+        "lines": [
+          "ok"
+        ],
+        "items": [
+          [
+            "X",
+            1000,
+            1
+          ]
+        ],
+        "totals": [
+          1000,
+          1000,
+          1000
+        ],
+        "cheapest": 0,
+        "constructor": "TypeError"
+      }
+    },
+    {
+      "args": [
+        [
+          [
+            "A",
+            999,
+            1
+          ],
+          [
+            "B",
+            -1,
+            1
+          ],
+          [
+            "C",
+            0,
+            5
+          ]
+        ],
+        [
+          [
+            "percent",
+            100,
+            0
+          ],
+          [
+            "tiered",
+            [
+              [
+                999,
+                1
+              ],
+              [
+                500,
+                10
+              ],
+              [
+                100,
+                90
+              ]
+            ]
+          ]
+        ]
+      ],
+      "expected": {
+        "lines": [
+          "ok",
+          "ValueError",
+          "ok"
+        ],
+        "items": [
+          [
+            "A",
+            999,
+            1
+          ],
+          [
+            "C",
+            0,
+            5
+          ]
+        ],
+        "totals": [
+          0,
+          990
+        ],
+        "cheapest": 0,
+        "constructor": "TypeError"
+      }
+    },
+    {
+      "args": [
+        [
+          [
+            "A",
+            1000000,
+            1000
+          ],
+          [
+            "B",
+            1,
+            1
+          ]
+        ],
+        [
+          [
+            "tiered",
+            [
+              [
+                1000000000,
+                7
+              ]
+            ]
+          ],
+          [
+            "percent",
+            33,
+            0
+          ]
+        ]
+      ],
+      "expected": {
+        "lines": [
+          "ok",
+          "ok"
+        ],
+        "items": [
+          [
+            "A",
+            1000000,
+            1000
+          ],
+          [
+            "B",
+            1,
+            1
+          ]
+        ],
+        "totals": [
+          930000001,
+          670000001
+        ],
+        "cheapest": 1,
+        "constructor": "TypeError"
+      }
+    },
+    {
+      "args": [
+        [
+          [
+            "A",
+            10,
+            1
+          ]
+        ],
+        [
+          [
+            "bad"
+          ],
+          [
+            "regular"
+          ]
+        ]
+      ],
+      "expected": {
+        "lines": [
+          "ok"
+        ],
+        "items": [
+          [
+            "A",
+            10,
+            1
+          ]
+        ],
+        "totals": [
+          "TypeError",
+          10
+        ],
+        "cheapest": 0,
+        "constructor": "TypeError"
+      }
+    }
+  ],
+  "reference_time_complexity": "O(n) per total for n item lines (O(n + t) for t tiers)",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Each strategy is a small class implementing price(items); a shared helper computes the subtotal. Discounts use integer arithmetic (subtotal * percent // 100) so they round down. Checkout keeps an insertion-ordered dict sku -> [unit, qty], validates input in add, checks isinstance(strategy, PricingStrategy) in __init__/set_strategy, and only ever calls strategy.price(self.items()), so new strategies need no Checkout changes. cheapest evaluates each strategy and picks the first minimum.",
+  "common_mistakes": [
+    "Branching on the strategy type inside Checkout instead of delegating to price().",
+    "Rounding discounts with round() or floats instead of flooring integer cents.",
+    "Counting free units per line instead of complete groups of x + y.",
+    "Choosing the first tier that matches instead of the highest threshold not exceeding the subtotal.",
+    "Merging repeated skus without checking that the unit price matches."
+  ],
+  "hints": [
+    "min(range(len(totals)), key=totals.__getitem__) returns the first index of the minimum."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "py_strategy_pricing"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Python",
+    "Object Oriented Programming",
+    "Design Patterns"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "python": "from abc import ABC, abstractmethod\n\n\nclass PricingStrategy(ABC):\n    @abstractmethod\n    def price(self, items):\n        \"\"\"items: list of (sku, unit_cents, qty); return the total in cents.\"\"\"\n\n\nclass RegularPricing(PricingStrategy):\n    pass\n\n\nclass PercentOff(PricingStrategy):\n    pass\n\n\nclass BuyXGetYFree(PricingStrategy):\n    pass\n\n\nclass TieredDiscount(PricingStrategy):\n    pass\n\n\nclass Checkout:\n    def __init__(self, strategy):\n        pass\n"
+  },
+  "drivers": {
+    "python": "class _FlatFee(PricingStrategy):\n    def __init__(self, fee):\n        self.fee = fee\n\n    def price(self, items):\n        return sum(u * q for _, u, q in items) + self.fee * len(items)\n\n\nclass _NotAStrategy:\n    def price(self, items):\n        return 0\n\n\ndef _make(spec):\n    kind = spec[0]\n    if kind == \"regular\":\n        return RegularPricing()\n    if kind == \"percent\":\n        return PercentOff(spec[1], spec[2])\n    if kind == \"bogo\":\n        return BuyXGetYFree(spec[1], spec[2], spec[3])\n    if kind == \"tiered\":\n        return TieredDiscount([tuple(t) for t in spec[1]])\n    if kind == \"flat\":\n        return _FlatFee(spec[1])\n    return _NotAStrategy()\n\n\ndef run_checkout(lines, specs):\n    co = Checkout(RegularPricing())\n    added = []\n    for sku, unit, qty in lines:\n        try:\n            co.add(sku, unit, qty)\n            added.append(\"ok\")\n        except ValueError:\n            added.append(\"ValueError\")\n    totals, valid = [], []\n    for spec in specs:\n        strategy = _make(spec)\n        try:\n            co.set_strategy(strategy)\n            totals.append(co.total())\n            valid.append(strategy)\n        except TypeError:\n            totals.append(\"TypeError\")\n    try:\n        Checkout(_NotAStrategy())\n        ctor = \"accepted\"\n    except TypeError:\n        ctor = \"TypeError\"\n    return {\"lines\": added, \"items\": [list(i) for i in co.items()], \"totals\": totals,\n            \"cheapest\": co.cheapest(valid) if valid else None, \"constructor\": ctor}\n"
+  }
+}

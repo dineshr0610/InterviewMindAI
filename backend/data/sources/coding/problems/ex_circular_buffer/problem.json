@@ -1,0 +1,311 @@
+{
+  "id": "ex_circular_buffer",
+  "title": "Circular Buffer",
+  "kind": "function",
+  "statement": "Simulate a fixed-capacity circular (ring) buffer of integers. Apply the operations in order and return one result\nstring per operation:\n\n- `\"write <n>\"`: if the buffer is full, return `\"full\"` and change nothing; otherwise append n as the newest element and\n  return `\"ok\"`.\n- `\"overwrite <n>\"`: like write, but when the buffer is full the **oldest** element is dropped to make room; always\n  returns `\"ok\"`.\n- `\"read\"`: remove and return the oldest element as a decimal string, or `\"empty\"` if the buffer is empty.\n- `\"clear\"`: remove every element; returns `\"ok\"`.\n\nAim for O(1) per operation using a fixed array with head index and size, rather than shifting elements.",
+  "input_format": "capacity: int, operations: string[]",
+  "output_format": "string[]: one result per operation",
+  "constraints": "1 <= capacity <= 10^5; 0 <= number of operations <= 10^5; values fit in 32-bit integers",
+  "difficulty": "easy",
+  "interview_level": "intermediate",
+  "estimated_minutes": 25,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "queues",
+  "topics": [
+    "queues",
+    "arrays",
+    "simulation"
+  ],
+  "signature": {
+    "function": "run_buffer",
+    "params": [
+      {
+        "name": "capacity",
+        "type": "int"
+      },
+      {
+        "name": "operations",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        1,
+        [
+          "read"
+        ]
+      ],
+      "expected": [
+        "empty"
+      ],
+      "explanation": "Reading empty buffer should fail."
+    },
+    {
+      "args": [
+        1,
+        [
+          "write 1",
+          "read"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "1"
+      ],
+      "explanation": "Can read an item just written."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        1,
+        [
+          "write 1",
+          "read",
+          "read"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "1",
+        "empty"
+      ]
+    },
+    {
+      "args": [
+        2,
+        [
+          "write 1",
+          "write 2",
+          "read",
+          "read"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "1",
+        "2"
+      ]
+    },
+    {
+      "args": [
+        1,
+        [
+          "write 1",
+          "write 2"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "full"
+      ]
+    },
+    {
+      "args": [
+        1,
+        [
+          "write 1",
+          "read",
+          "write 2",
+          "read"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "1",
+        "ok",
+        "2"
+      ]
+    },
+    {
+      "args": [
+        3,
+        [
+          "write 1",
+          "write 2",
+          "read",
+          "write 3",
+          "read",
+          "read"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "1",
+        "ok",
+        "2",
+        "3"
+      ]
+    },
+    {
+      "args": [
+        1,
+        [
+          "write 1",
+          "clear",
+          "read"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "empty"
+      ]
+    },
+    {
+      "args": [
+        1,
+        [
+          "write 1",
+          "clear",
+          "write 2",
+          "read"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "ok",
+        "2"
+      ]
+    },
+    {
+      "args": [
+        1,
+        [
+          "clear",
+          "write 1",
+          "read"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "1"
+      ]
+    },
+    {
+      "args": [
+        2,
+        [
+          "write 1",
+          "overwrite 2",
+          "read",
+          "read"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "1",
+        "2"
+      ]
+    },
+    {
+      "args": [
+        2,
+        [
+          "write 1",
+          "write 2",
+          "overwrite 3",
+          "read",
+          "read"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "ok",
+        "2",
+        "3"
+      ]
+    },
+    {
+      "args": [
+        3,
+        [
+          "write 1",
+          "write 2",
+          "write 3",
+          "read",
+          "write 4",
+          "overwrite 5",
+          "read",
+          "read",
+          "read"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "ok",
+        "1",
+        "ok",
+        "ok",
+        "3",
+        "4",
+        "5"
+      ]
+    },
+    {
+      "args": [
+        2,
+        [
+          "clear",
+          "write 1",
+          "write 2",
+          "overwrite 3",
+          "overwrite 4",
+          "read",
+          "read",
+          "read"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "ok",
+        "ok",
+        "ok",
+        "3",
+        "4",
+        "empty"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(1) per operation",
+  "reference_space_complexity": "O(capacity)",
+  "optimal_approach": "Keep an array of size capacity, the index of the oldest element and the current size. Write stores at (head + size) % capacity; overwrite on a full buffer stores at head and advances head; read returns array[head], advances head and decrements size; clear resets size (and head).",
+  "common_mistakes": [
+    "Overwrite replacing the newest instead of the oldest element",
+    "Read returning the newest element (stack behaviour)",
+    "Forgetting that clear must make the buffer writable again",
+    "Shifting the array on every read (O(n) per operation)"
+  ],
+  "hints": [
+    "Track head and size; the tail is derived as (head + size) % capacity."
+  ],
+  "source": {
+    "id": "exercism_problem_specifications",
+    "url": "https://github.com/exercism/problem-specifications/tree/58a752d5d7678acddf1e8b11009319eaec364520/exercises/circular-buffer",
+    "attribution": "Adapted from exercism/problem-specifications (circular-buffer), Copyright (c) Exercism, MIT License.",
+    "original_id": "problem-specifications/circular-buffer@58a752d5d7678acddf1e8b11009319eaec364520",
+    "license_url": "https://github.com/exercism/problem-specifications/blob/58a752d5d7678acddf1e8b11009319eaec364520/LICENSE"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Data Structures"
+  ],
+  "exercise_type": "dsa",
+  "content_type": "external",
+  "collected_on": "2026-12-01"
+}

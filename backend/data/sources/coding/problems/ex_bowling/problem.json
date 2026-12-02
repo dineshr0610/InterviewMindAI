@@ -1,0 +1,807 @@
+{
+  "id": "ex_bowling",
+  "title": "Bowling Score Validator",
+  "kind": "function",
+  "statement": "Given the list of rolls of one player's ten-pin bowling game (the number of pins knocked down by each ball), return the\nfinal score, or `-1` if the list is not exactly one valid, complete game.\n\nScoring: a game has 10 frames. In frames 1-9 a player rolls up to two balls:\n\n- **open frame**: fewer than 10 pins in two balls; score = pins knocked down.\n- **spare**: all 10 pins in two balls; score = 10 + the pins of the next roll.\n- **strike**: all 10 pins with the first ball (the frame has one roll); score = 10 + the pins of the next two rolls.\n\nIn the 10th frame a strike earns two bonus rolls and a spare earns one bonus roll; bonus rolls only count toward the\n10th frame. After a strike in the 10th frame the pins are reset only if the first bonus roll is also a strike, so the two\nbonus rolls together cannot exceed 10 pins unless the first one is a strike.\n\nThe game is invalid (`-1`) if a roll is negative or greater than 10, two rolls of one frame exceed 10 pins (including the\nbonus-roll rule above), the game is not finished (fewer frames or missing bonus rolls), or there are rolls after the game\nis over. An empty list is an unstarted game and is invalid.",
+  "input_format": "rolls: int[]",
+  "output_format": "int: the score (0-300) or -1",
+  "constraints": "0 <= length of rolls <= 30; -10 <= roll <= 20",
+  "difficulty": "medium",
+  "interview_level": "advanced",
+  "estimated_minutes": 40,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "simulation",
+  "topics": [
+    "simulation",
+    "arrays"
+  ],
+  "signature": {
+    "function": "score",
+    "params": [
+      {
+        "name": "rolls",
+        "type": "int[]"
+      }
+    ],
+    "returns": "int"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "expected": 0,
+      "explanation": "Should be able to score a game with all zeros."
+    },
+    {
+      "args": [
+        [
+          3,
+          6,
+          3,
+          6,
+          3,
+          6,
+          3,
+          6,
+          3,
+          6,
+          3,
+          6,
+          3,
+          6,
+          3,
+          6,
+          3,
+          6,
+          3,
+          6
+        ]
+      ],
+      "expected": 90,
+      "explanation": "Should be able to score a game with no strikes or spares."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          6,
+          4,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "expected": 10
+    },
+    {
+      "args": [
+        [
+          6,
+          4,
+          3,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "expected": 16
+    },
+    {
+      "args": [
+        [
+          5,
+          5,
+          3,
+          7,
+          4,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "expected": 31
+    },
+    {
+      "args": [
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          7,
+          3,
+          7
+        ]
+      ],
+      "expected": 17
+    },
+    {
+      "args": [
+        [
+          10,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "expected": 10
+    },
+    {
+      "args": [
+        [
+          10,
+          5,
+          3,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "expected": 26
+    },
+    {
+      "args": [
+        [
+          10,
+          10,
+          10,
+          5,
+          3,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "expected": 81
+    },
+    {
+      "args": [
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          10,
+          7,
+          1
+        ]
+      ],
+      "expected": 18
+    },
+    {
+      "args": [
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          10,
+          7,
+          3
+        ]
+      ],
+      "expected": 20
+    },
+    {
+      "args": [
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          10,
+          10,
+          10
+        ]
+      ],
+      "expected": 30
+    },
+    {
+      "args": [
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          10,
+          10,
+          0,
+          1
+        ]
+      ],
+      "expected": 31
+    },
+    {
+      "args": [
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          7,
+          3,
+          10
+        ]
+      ],
+      "expected": 20
+    },
+    {
+      "args": [
+        [
+          10,
+          10,
+          10,
+          10,
+          10,
+          10,
+          10,
+          10,
+          10,
+          10,
+          10,
+          10
+        ]
+      ],
+      "expected": 300
+    },
+    {
+      "args": [
+        [
+          -1
+        ]
+      ],
+      "expected": -1
+    },
+    {
+      "args": [
+        [
+          11
+        ]
+      ],
+      "expected": -1
+    },
+    {
+      "args": [
+        [
+          5,
+          6
+        ]
+      ],
+      "expected": -1
+    },
+    {
+      "args": [
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          10,
+          11
+        ]
+      ],
+      "expected": -1
+    },
+    {
+      "args": [
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          10,
+          5,
+          6
+        ]
+      ],
+      "expected": -1
+    },
+    {
+      "args": [
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          10,
+          10,
+          6
+        ]
+      ],
+      "expected": 26
+    },
+    {
+      "args": [
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          10,
+          6,
+          10
+        ]
+      ],
+      "expected": -1
+    },
+    {
+      "args": [
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          10,
+          10,
+          11
+        ]
+      ],
+      "expected": -1
+    },
+    {
+      "args": [
+        []
+      ],
+      "expected": -1
+    },
+    {
+      "args": [
+        [
+          0,
+          0
+        ]
+      ],
+      "expected": -1
+    },
+    {
+      "args": [
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "expected": -1
+    },
+    {
+      "args": [
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          10
+        ]
+      ],
+      "expected": -1
+    },
+    {
+      "args": [
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          10,
+          10
+        ]
+      ],
+      "expected": -1
+    },
+    {
+      "args": [
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          7,
+          3
+        ]
+      ],
+      "expected": -1
+    },
+    {
+      "args": [
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          7,
+          3,
+          2,
+          2
+        ]
+      ],
+      "expected": -1
+    },
+    {
+      "args": [
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          10,
+          3,
+          2,
+          2
+        ]
+      ],
+      "expected": -1
+    }
+  ],
+  "reference_time_complexity": "O(n)",
+  "reference_space_complexity": "O(1)",
+  "optimal_approach": "Walk the rolls frame by frame with an index. For frames 1-9 validate the pin count of the frame, add 10 plus the next two (strike) or next one (spare) rolls when available, and advance by 1 or 2. For frame 10 read the required number of rolls (2, or 3 after a strike/spare) and validate the reset rules for bonus balls. Finally the index must equal the length of the list; any missing roll or bounds violation returns -1.",
+  "common_mistakes": [
+    "Treating 10 pins in the second ball of a frame as a strike",
+    "Allowing bonus rolls of a 10th-frame strike to total more than 10 when the first bonus is not a strike",
+    "Scoring incomplete games or games with extra rolls",
+    "Reading past the end of the list when computing a strike bonus"
+  ],
+  "hints": [
+    "Track the index of the first roll of each frame.",
+    "Validate the 10th frame separately; it has its own pin-reset rules."
+  ],
+  "source": {
+    "id": "exercism_problem_specifications",
+    "url": "https://github.com/exercism/problem-specifications/tree/58a752d5d7678acddf1e8b11009319eaec364520/exercises/bowling",
+    "attribution": "Adapted from exercism/problem-specifications (bowling), Copyright (c) Exercism, MIT License.",
+    "original_id": "problem-specifications/bowling@58a752d5d7678acddf1e8b11009319eaec364520",
+    "license_url": "https://github.com/exercism/problem-specifications/blob/58a752d5d7678acddf1e8b11009319eaec364520/LICENSE"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Algorithms"
+  ],
+  "exercise_type": "practical",
+  "content_type": "external",
+  "collected_on": "2026-12-01"
+}

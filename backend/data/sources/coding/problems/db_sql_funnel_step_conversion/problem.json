@@ -1,0 +1,131 @@
+{
+  "id": "db_sql_funnel_step_conversion",
+  "title": "Ordered Checkout Funnel Conversion",
+  "kind": "sql",
+  "statement": "Product wants the conversion of the checkout funnel `view -> cart -> checkout -> purchase`. Write one query (SQLite dialect).\n\nA user **reaches** `view` at their earliest `view` event. They reach each later step at their earliest event of that step whose `event_time` is **at or after** the time they reached the previous step; steps cannot be skipped. Other step values are ignored.\n\nReturn exactly four rows, sorted by `step_no`:\n\n- `step_no` (1-4) and `step`\n- `users`: number of users who reached the step\n- `pct_of_previous`: `100 * users / users of the previous step`, `ROUND(..., 1)`; `NULL` for step 1 and whenever the previous step has 0 users",
+  "description": null,
+  "input_format": "Table `funnel_events(event_id, user_id, step, event_time)`.",
+  "output_format": "Columns: step_no, step, users, pct_of_previous; always 4 rows sorted by step_no.",
+  "constraints": "At most 5000000 events. Timestamps are 'YYYY-MM-DD HH:MM:SS' text.",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 25,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "sql_subqueries",
+  "topics": ["sql_subqueries", "sql_aggregation", "sql_window_functions"],
+  "sql": {
+    "schema": "CREATE TABLE funnel_events (\n  event_id INTEGER PRIMARY KEY,\n  user_id INTEGER NOT NULL,\n  step TEXT NOT NULL,           -- 'view', 'cart', 'checkout', 'purchase' (other values may appear)\n  event_time TEXT NOT NULL      -- 'YYYY-MM-DD HH:MM:SS'\n);"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "sql_rows",
+    "order_matters": true
+  },
+  "examples": [
+    {
+      "data": "INSERT INTO funnel_events (event_id, user_id, step, event_time) VALUES\n  (1, 1, 'view', '2026-05-01 10:00:00'),\n  (2, 1, 'cart', '2026-05-01 10:05:00'),\n  (3, 1, 'checkout', '2026-05-01 10:09:00'),\n  (4, 1, 'purchase', '2026-05-01 10:12:00'),\n  (5, 2, 'view', '2026-05-01 11:00:00'),\n  (6, 2, 'cart', '2026-05-01 11:02:00'),\n  (7, 2, 'cart', '2026-05-01 11:03:00'),\n  (8, 3, 'cart', '2026-05-01 09:00:00'),\n  (9, 3, 'view', '2026-05-01 09:10:00'),\n  (10, 3, 'checkout', '2026-05-01 09:20:00'),\n  (11, 4, 'view', '2026-05-01 12:00:00');",
+      "expected": {
+        "columns": ["step_no", "step", "users", "pct_of_previous"],
+        "rows": [
+          [1, "view", 4, null],
+          [2, "cart", 2, 50.0],
+          [3, "checkout", 1, 50.0],
+          [4, "purchase", 1, 100.0]
+        ]
+      },
+      "explanation": "4 users viewed. Users 1 and 2 reached cart (2/4 = 50.0%). User 3 added to cart only before viewing, so the cart step does not count and the later checkout is unreachable. Only user 1 reached checkout (50.0%) and purchase (100.0%)."
+    },
+    {
+      "data": "INSERT INTO funnel_events (event_id, user_id, step, event_time) VALUES\n  (1, 5, 'view', '2026-05-01 08:00:00'),\n  (2, 5, 'checkout', '2026-05-01 08:01:00'),\n  (3, 5, 'purchase', '2026-05-01 08:02:00'),\n  (4, 6, 'view', '2026-05-01 08:00:00'),\n  (5, 6, 'cart', '2026-05-01 08:00:00');",
+      "expected": {
+        "columns": ["step_no", "step", "users", "pct_of_previous"],
+        "rows": [
+          [1, "view", 2, null],
+          [2, "cart", 1, 50.0],
+          [3, "checkout", 0, 0.0],
+          [4, "purchase", 0, null]
+        ]
+      },
+      "explanation": "Steps cannot be skipped: user 5 never added to cart, so the checkout and purchase do not count. User 6's cart event at the same second as the view counts (at or after). With 0 users at checkout, purchase's pct_of_previous is NULL (no division by zero)."
+    }
+  ],
+  "tests": [
+    {
+      "data": "",
+      "expected": {
+        "columns": ["step_no", "step", "users", "pct_of_previous"],
+        "rows": [
+          [1, "view", 0, null],
+          [2, "cart", 0, null],
+          [3, "checkout", 0, null],
+          [4, "purchase", 0, null]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO funnel_events (event_id, user_id, step, event_time) VALUES\n  (1, 1, 'purchase', '2026-05-01 07:00:00'),\n  (2, 1, 'checkout', '2026-05-01 06:00:00'),\n  (3, 1, 'cart', '2026-05-01 05:00:00'),\n  (4, 1, 'view', '2026-05-01 04:00:00'),\n  (5, 1, 'wishlist', '2026-05-01 04:30:00'),\n  (6, 2, 'view', '2026-05-01 04:00:00'),\n  (7, 2, 'cart', '2026-05-01 05:00:00'),\n  (8, 2, 'checkout', '2026-05-01 06:00:00'),\n  (9, 2, 'purchase', '2026-05-01 05:30:00');",
+      "expected": {
+        "columns": ["step_no", "step", "users", "pct_of_previous"],
+        "rows": [
+          [1, "view", 2, null],
+          [2, "cart", 2, 100.0],
+          [3, "checkout", 2, 100.0],
+          [4, "purchase", 1, 50.0]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO funnel_events (event_id, user_id, step, event_time) VALUES\n  (1, 1, 'view', '2026-05-01 10:07:00'),\n  (2, 1, 'cart', '2026-05-01 11:07:00'),\n  (3, 1, 'checkout', '2026-05-01 12:07:00'),\n  (4, 1, 'purchase', '2026-05-01 13:07:00'),\n  (5, 2, 'view', '2026-05-01 10:14:00'),\n  (6, 2, 'cart', '2026-05-01 11:14:00'),\n  (7, 2, 'checkout', '2026-05-01 12:14:00'),\n  (8, 2, 'purchase', '2026-05-01 13:14:00'),\n  (9, 3, 'view', '2026-05-01 10:21:00'),\n  (10, 3, 'cart', '2026-05-01 11:21:00'),\n  (11, 3, 'checkout', '2026-05-01 12:21:00'),\n  (12, 3, 'purchase', '2026-05-01 13:21:00'),\n  (13, 4, 'view', '2026-05-01 10:28:00'),\n  (14, 4, 'cart', '2026-05-01 11:28:00'),\n  (15, 4, 'checkout', '2026-05-01 12:28:00'),\n  (16, 4, 'purchase', '2026-05-01 13:28:00'),\n  (17, 5, 'view', '2026-05-01 10:35:00'),\n  (18, 5, 'cart', '2026-05-01 11:35:00'),\n  (19, 5, 'checkout', '2026-05-01 12:35:00'),\n  (20, 5, 'purchase', '2026-05-01 13:35:00'),\n  (21, 6, 'view', '2026-05-01 10:42:00'),\n  (22, 6, 'cart', '2026-05-01 11:42:00'),\n  (23, 6, 'checkout', '2026-05-01 12:42:00'),\n  (24, 6, 'purchase', '2026-05-01 13:42:00'),\n  (25, 8, 'view', '2026-05-01 10:56:00'),\n  (26, 8, 'cart', '2026-05-01 11:56:00'),\n  (27, 8, 'checkout', '2026-05-01 12:56:00'),\n  (28, 8, 'purchase', '2026-05-01 13:56:00'),\n  (29, 9, 'view', '2026-05-01 10:03:00'),\n  (30, 9, 'cart', '2026-05-01 11:03:00'),\n  (31, 9, 'checkout', '2026-05-01 12:03:00'),\n  (32, 9, 'purchase', '2026-05-01 13:03:00'),\n  (33, 10, 'view', '2026-05-01 10:10:00'),\n  (34, 10, 'cart', '2026-05-01 11:10:00'),\n  (35, 10, 'checkout', '2026-05-01 12:10:00'),\n  (36, 10, 'purchase', '2026-05-01 13:10:00'),\n  (37, 11, 'view', '2026-05-01 10:17:00'),\n  (38, 11, 'cart', '2026-05-01 11:17:00'),\n  (39, 11, 'checkout', '2026-05-01 12:17:00'),\n  (40, 11, 'purchase', '2026-05-01 13:17:00'),\n  (41, 12, 'view', '2026-05-01 10:24:00'),\n  (42, 12, 'cart', '2026-05-01 11:24:00'),\n  (43, 12, 'checkout', '2026-05-01 12:24:00'),\n  (44, 12, 'purchase', '2026-05-01 13:24:00'),\n  (45, 13, 'view', '2026-05-01 10:31:00'),\n  (46, 13, 'cart', '2026-05-01 11:31:00'),\n  (47, 13, 'checkout', '2026-05-01 12:31:00'),\n  (48, 13, 'purchase', '2026-05-01 13:31:00'),\n  (49, 15, 'view', '2026-05-01 10:45:00'),\n  (50, 15, 'cart', '2026-05-01 11:45:00'),\n  (51, 15, 'checkout', '2026-05-01 12:45:00'),\n  (52, 15, 'purchase', '2026-05-01 13:45:00'),\n  (53, 16, 'view', '2026-05-01 10:52:00'),\n  (54, 16, 'cart', '2026-05-01 11:52:00'),\n  (55, 16, 'checkout', '2026-05-01 12:52:00'),\n  (56, 16, 'purchase', '2026-05-01 13:52:00'),\n  (57, 17, 'view', '2026-05-01 10:59:00'),\n  (58, 17, 'cart', '2026-05-01 11:59:00'),\n  (59, 17, 'checkout', '2026-05-01 12:59:00'),\n  (60, 17, 'purchase', '2026-05-01 13:59:00'),\n  (61, 18, 'view', '2026-05-01 10:06:00'),\n  (62, 18, 'cart', '2026-05-01 11:06:00'),\n  (63, 18, 'checkout', '2026-05-01 12:06:00'),\n  (64, 18, 'purchase', '2026-05-01 13:06:00'),\n  (65, 19, 'view', '2026-05-01 10:13:00'),\n  (66, 19, 'cart', '2026-05-01 11:13:00'),\n  (67, 19, 'checkout', '2026-05-01 12:13:00'),\n  (68, 19, 'purchase', '2026-05-01 13:13:00'),\n  (69, 20, 'view', '2026-05-01 10:20:00'),\n  (70, 20, 'cart', '2026-05-01 11:20:00'),\n  (71, 20, 'checkout', '2026-05-01 12:20:00'),\n  (72, 20, 'purchase', '2026-05-01 13:20:00'),\n  (73, 22, 'view', '2026-05-01 10:34:00'),\n  (74, 22, 'cart', '2026-05-01 11:34:00'),\n  (75, 22, 'checkout', '2026-05-01 12:34:00'),\n  (76, 22, 'purchase', '2026-05-01 13:34:00'),\n  (77, 23, 'view', '2026-05-01 10:41:00'),\n  (78, 23, 'cart', '2026-05-01 11:41:00'),\n  (79, 23, 'checkout', '2026-05-01 12:41:00'),\n  (80, 23, 'purchase', '2026-05-01 13:41:00'),\n  (81, 24, 'view', '2026-05-01 10:48:00'),\n  (82, 24, 'cart', '2026-05-01 11:48:00'),\n  (83, 24, 'checkout', '2026-05-01 12:48:00'),\n  (84, 24, 'purchase', '2026-05-01 13:48:00'),\n  (85, 25, 'view', '2026-05-01 10:55:00'),\n  (86, 25, 'cart', '2026-05-01 11:55:00'),\n  (87, 25, 'checkout', '2026-05-01 12:55:00'),\n  (88, 25, 'purchase', '2026-05-01 13:55:00'),\n  (89, 26, 'view', '2026-05-01 10:02:00'),\n  (90, 26, 'cart', '2026-05-01 11:02:00'),\n  (91, 26, 'checkout', '2026-05-01 12:02:00'),\n  (92, 26, 'purchase', '2026-05-01 13:02:00'),\n  (93, 27, 'view', '2026-05-01 10:09:00'),\n  (94, 27, 'cart', '2026-05-01 11:09:00'),\n  (95, 27, 'checkout', '2026-05-01 12:09:00'),\n  (96, 27, 'purchase', '2026-05-01 13:09:00'),\n  (97, 29, 'view', '2026-05-01 10:23:00'),\n  (98, 29, 'cart', '2026-05-01 11:23:00'),\n  (99, 29, 'checkout', '2026-05-01 12:23:00'),\n  (100, 29, 'purchase', '2026-05-01 13:23:00');",
+      "expected": {
+        "columns": ["step_no", "step", "users", "pct_of_previous"],
+        "rows": [
+          [1, "view", 25, null],
+          [2, "cart", 25, 100.0],
+          [3, "checkout", 25, 100.0],
+          [4, "purchase", 25, 100.0]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO funnel_events (event_id, user_id, step, event_time) VALUES\n  (1, 1, 'cart', '2026-05-01 10:00:00'),\n  (2, 1, 'checkout', '2026-05-01 10:01:00'),\n  (3, 2, 'purchase', '2026-05-01 10:00:00');",
+      "expected": {
+        "columns": ["step_no", "step", "users", "pct_of_previous"],
+        "rows": [
+          [1, "view", 0, null],
+          [2, "cart", 0, null],
+          [3, "checkout", 0, null],
+          [4, "purchase", 0, null]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO funnel_events (event_id, user_id, step, event_time) VALUES\n  (1, 1, 'view', '2026-05-01 10:00:00'),\n  (2, 1, 'cart', '2026-05-01 09:00:00'),\n  (3, 1, 'view', '2026-05-01 08:00:00'),\n  (4, 2, 'view', '2026-05-01 10:00:00'),\n  (5, 2, 'view', '2026-05-01 10:30:00'),\n  (6, 2, 'cart', '2026-05-01 10:15:00');",
+      "expected": {
+        "columns": ["step_no", "step", "users", "pct_of_previous"],
+        "rows": [
+          [1, "view", 2, null],
+          [2, "cart", 2, 100.0],
+          [3, "checkout", 0, 0.0],
+          [4, "purchase", 0, null]
+        ]
+      }
+    }
+  ],
+  "reference_time_complexity": "O(n log n)",
+  "reference_space_complexity": "O(u)",
+  "optimal_approach": "Chain one CTE per step: each joins the events of its step to the users who reached the previous step and keeps MIN(event_time) among events at or after the previous step's time. Count each CTE with scalar subqueries assembled by UNION ALL into four fixed rows (so empty steps still appear with 0), then LAG(users) gives the previous step's count for the percentage, guarded against 0.",
+  "common_mistakes": ["Counting users who have each step anywhere in their history, ignoring order.", "Requiring the next step to happen after the user's LAST event of the previous step instead of the first.", "Dropping steps with 0 users (an aggregate over no rows produces no group).", "Dividing by zero (SQLite returns NULL, other engines fail) instead of handling it explicitly."],
+  "hints": ["Build the funnel one step at a time, each CTE feeding the next."],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "db_sql_funnel_step_conversion"
+  },
+  "version": "1.0.0",
+  "skills": ["SQL", "Data Analysis"],
+  "exercise_type": "sql",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

@@ -1,0 +1,138 @@
+{
+  "id": "mbpp_11_remove_occ",
+  "title": "Remove First and Last Occurrence",
+  "kind": "function",
+  "supersedes": [
+    "mbpp_11_remove_Occ"
+  ],
+  "statement": "Given a string `s` and a single character `ch`, remove the first and the last occurrence of `ch` from `s` and return the result. If `ch` occurs exactly once, remove that one occurrence; if it does not occur, return `s` unchanged.",
+  "input_format": "s: string; ch: string of length 1",
+  "output_format": "string",
+  "constraints": "0 <= len(s) <= 10^5; len(ch) == 1; ASCII characters",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 8,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "strings",
+  "topics": [
+    "strings",
+    "two_pointers"
+  ],
+  "signature": {
+    "function": "remove_occ",
+    "params": [
+      {
+        "name": "s",
+        "type": "string"
+      },
+      {
+        "name": "ch",
+        "type": "string"
+      }
+    ],
+    "returns": "string"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "hello",
+        "l"
+      ],
+      "expected": "heo",
+      "explanation": "The first 'l' is at index 2 and the last at index 3; removing both leaves 'heo'."
+    },
+    {
+      "args": [
+        "abcda",
+        "a"
+      ],
+      "expected": "bcd",
+      "explanation": "The leading and trailing 'a' are removed."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "PHP",
+        "P"
+      ],
+      "expected": "H"
+    },
+    {
+      "args": [
+        "hello",
+        "z"
+      ],
+      "expected": "hello"
+    },
+    {
+      "args": [
+        "a",
+        "a"
+      ],
+      "expected": ""
+    },
+    {
+      "args": [
+        "banana",
+        "a"
+      ],
+      "expected": "bnan"
+    },
+    {
+      "args": [
+        "aaa",
+        "a"
+      ],
+      "expected": "a"
+    },
+    {
+      "args": [
+        "",
+        "x"
+      ],
+      "expected": ""
+    },
+    {
+      "args": [
+        "xyz",
+        "y"
+      ],
+      "expected": "xz"
+    },
+    {
+      "args": [
+        "Aa",
+        "a"
+      ],
+      "expected": "A"
+    }
+  ],
+  "reference_time_complexity": "O(n)",
+  "reference_space_complexity": "O(n) for the result string",
+  "optimal_approach": "Find the index of the first occurrence and the index of the last occurrence (for example with indexOf / lastIndexOf). Build the result by copying every character except those two positions; when they coincide, only one character is dropped, and when ch is absent the string is returned unchanged.",
+  "common_mistakes": [
+    "Removing all occurrences instead of just the first and last",
+    "Removing the same character twice (or a neighbour) when ch occurs only once",
+    "Computing the last index on the original string and then applying it after the first removal, shifting it by one",
+    "Throwing an error when ch does not occur"
+  ],
+  "source": {
+    "id": "google_mbpp",
+    "url": "https://huggingface.co/datasets/google-research-datasets/mbpp",
+    "attribution": "Adapted from Google Research MBPP Sanitized (CC-BY-4.0, https://huggingface.co/datasets/google-research-datasets/mbpp).",
+    "original_id": "mbpp_11_remove_Occ",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  "version": "2.1.0",
+  "skills": [
+    "Algorithms"
+  ],
+  "exercise_type": "dsa",
+  "content_type": "external",
+  "collected_on": "2026-12-01"
+}

@@ -1,0 +1,233 @@
+{
+  "id": "ex_tournament",
+  "title": "League Table Tally",
+  "kind": "function",
+  "statement": "Tally the results of a small football competition and return the league table as lines of text.\n\nEach input row has the form `team one;team two;result` where `result` is `win`, `loss` or `draw` from the point of view\nof team one. A win gives 3 points, a draw 1 and a loss 0.\n\nThe table starts with the header `Team                           | MP |  W |  D |  L |  P` followed by one line per\nteam: the team name left-aligned in a 31-character column, then matches played, won, drawn, lost and points, each\nright-aligned in a 2-character column, separated by ` | `. For example:\n`Allegoric Alaskans             |  3 |  2 |  0 |  1 |  6`.\n\nOrder teams by points (descending), breaking ties by team name (ascending). With no results the table is just the header.",
+  "input_format": "rows: string[]",
+  "output_format": "string[]: header followed by one line per team",
+  "constraints": "0 <= number of rows <= 1000; team names are at most 30 characters and contain no ';'",
+  "difficulty": "easy",
+  "interview_level": "intermediate",
+  "estimated_minutes": 25,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "hashing",
+  "topics": [
+    "hashing",
+    "sorting",
+    "strings"
+  ],
+  "signature": {
+    "function": "tally",
+    "params": [
+      {
+        "name": "rows",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        []
+      ],
+      "expected": [
+        "Team                           | MP |  W |  D |  L |  P"
+      ],
+      "explanation": "Just the header if no input."
+    },
+    {
+      "args": [
+        [
+          "Allegoric Alaskans;Blithering Badgers;win"
+        ]
+      ],
+      "expected": [
+        "Team                           | MP |  W |  D |  L |  P",
+        "Allegoric Alaskans             |  1 |  1 |  0 |  0 |  3",
+        "Blithering Badgers             |  1 |  0 |  0 |  1 |  0"
+      ],
+      "explanation": "A win is three points, a loss is zero points."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          "Blithering Badgers;Allegoric Alaskans;loss"
+        ]
+      ],
+      "expected": [
+        "Team                           | MP |  W |  D |  L |  P",
+        "Allegoric Alaskans             |  1 |  1 |  0 |  0 |  3",
+        "Blithering Badgers             |  1 |  0 |  0 |  1 |  0"
+      ]
+    },
+    {
+      "args": [
+        [
+          "Blithering Badgers;Allegoric Alaskans;win"
+        ]
+      ],
+      "expected": [
+        "Team                           | MP |  W |  D |  L |  P",
+        "Blithering Badgers             |  1 |  1 |  0 |  0 |  3",
+        "Allegoric Alaskans             |  1 |  0 |  0 |  1 |  0"
+      ]
+    },
+    {
+      "args": [
+        [
+          "Allegoric Alaskans;Blithering Badgers;draw"
+        ]
+      ],
+      "expected": [
+        "Team                           | MP |  W |  D |  L |  P",
+        "Allegoric Alaskans             |  1 |  0 |  1 |  0 |  1",
+        "Blithering Badgers             |  1 |  0 |  1 |  0 |  1"
+      ]
+    },
+    {
+      "args": [
+        [
+          "Allegoric Alaskans;Blithering Badgers;win",
+          "Allegoric Alaskans;Blithering Badgers;win"
+        ]
+      ],
+      "expected": [
+        "Team                           | MP |  W |  D |  L |  P",
+        "Allegoric Alaskans             |  2 |  2 |  0 |  0 |  6",
+        "Blithering Badgers             |  2 |  0 |  0 |  2 |  0"
+      ]
+    },
+    {
+      "args": [
+        [
+          "Allegoric Alaskans;Blithering Badgers;loss",
+          "Allegoric Alaskans;Blithering Badgers;win"
+        ]
+      ],
+      "expected": [
+        "Team                           | MP |  W |  D |  L |  P",
+        "Allegoric Alaskans             |  2 |  1 |  0 |  1 |  3",
+        "Blithering Badgers             |  2 |  1 |  0 |  1 |  3"
+      ]
+    },
+    {
+      "args": [
+        [
+          "Allegoric Alaskans;Blithering Badgers;win",
+          "Blithering Badgers;Courageous Californians;win",
+          "Courageous Californians;Allegoric Alaskans;loss"
+        ]
+      ],
+      "expected": [
+        "Team                           | MP |  W |  D |  L |  P",
+        "Allegoric Alaskans             |  2 |  2 |  0 |  0 |  6",
+        "Blithering Badgers             |  2 |  1 |  0 |  1 |  3",
+        "Courageous Californians        |  2 |  0 |  0 |  2 |  0"
+      ]
+    },
+    {
+      "args": [
+        [
+          "Allegoric Alaskans;Blithering Badgers;win",
+          "Devastating Donkeys;Courageous Californians;draw",
+          "Devastating Donkeys;Allegoric Alaskans;win",
+          "Courageous Californians;Blithering Badgers;loss",
+          "Blithering Badgers;Devastating Donkeys;loss",
+          "Allegoric Alaskans;Courageous Californians;win"
+        ]
+      ],
+      "expected": [
+        "Team                           | MP |  W |  D |  L |  P",
+        "Devastating Donkeys            |  3 |  2 |  1 |  0 |  7",
+        "Allegoric Alaskans             |  3 |  2 |  0 |  1 |  6",
+        "Blithering Badgers             |  3 |  1 |  0 |  2 |  3",
+        "Courageous Californians        |  3 |  0 |  1 |  2 |  1"
+      ]
+    },
+    {
+      "args": [
+        [
+          "Allegoric Alaskans;Blithering Badgers;loss",
+          "Devastating Donkeys;Allegoric Alaskans;loss",
+          "Courageous Californians;Blithering Badgers;draw",
+          "Allegoric Alaskans;Courageous Californians;win"
+        ]
+      ],
+      "expected": [
+        "Team                           | MP |  W |  D |  L |  P",
+        "Allegoric Alaskans             |  3 |  2 |  0 |  1 |  6",
+        "Blithering Badgers             |  2 |  1 |  1 |  0 |  4",
+        "Courageous Californians        |  2 |  0 |  1 |  1 |  1",
+        "Devastating Donkeys            |  1 |  0 |  0 |  1 |  0"
+      ]
+    },
+    {
+      "args": [
+        [
+          "Courageous Californians;Devastating Donkeys;win",
+          "Allegoric Alaskans;Blithering Badgers;win",
+          "Devastating Donkeys;Allegoric Alaskans;loss",
+          "Courageous Californians;Blithering Badgers;win",
+          "Blithering Badgers;Devastating Donkeys;draw",
+          "Allegoric Alaskans;Courageous Californians;draw"
+        ]
+      ],
+      "expected": [
+        "Team                           | MP |  W |  D |  L |  P",
+        "Allegoric Alaskans             |  3 |  2 |  1 |  0 |  7",
+        "Courageous Californians        |  3 |  2 |  1 |  0 |  7",
+        "Blithering Badgers             |  3 |  0 |  1 |  2 |  1",
+        "Devastating Donkeys            |  3 |  0 |  1 |  2 |  1"
+      ]
+    },
+    {
+      "args": [
+        [
+          "Devastating Donkeys;Blithering Badgers;win",
+          "Devastating Donkeys;Blithering Badgers;win",
+          "Devastating Donkeys;Blithering Badgers;win",
+          "Devastating Donkeys;Blithering Badgers;win",
+          "Blithering Badgers;Devastating Donkeys;win"
+        ]
+      ],
+      "expected": [
+        "Team                           | MP |  W |  D |  L |  P",
+        "Devastating Donkeys            |  5 |  4 |  0 |  1 | 12",
+        "Blithering Badgers             |  5 |  1 |  0 |  4 |  3"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(n + t log t)",
+  "reference_space_complexity": "O(t)",
+  "optimal_approach": "Accumulate [played, won, drawn, lost, points] per team in a hash map while reading each row, crediting both teams. Sort the teams by (-points, name) and format each line with fixed-width padding.",
+  "common_mistakes": [
+    "Only crediting the first team in a row",
+    "Sorting ties by insertion order instead of name",
+    "Wrong padding widths (name column is 31 wide including the trailing space)",
+    "Inverting the meaning of 'loss' for the second team"
+  ],
+  "hints": [
+    "Format: name padded to 30, then '| ' + each number padded to 2, joined by ' | '."
+  ],
+  "source": {
+    "id": "exercism_problem_specifications",
+    "url": "https://github.com/exercism/problem-specifications/tree/58a752d5d7678acddf1e8b11009319eaec364520/exercises/tournament",
+    "attribution": "Adapted from exercism/problem-specifications (tournament), Copyright (c) Exercism, MIT License.",
+    "original_id": "problem-specifications/tournament@58a752d5d7678acddf1e8b11009319eaec364520",
+    "license_url": "https://github.com/exercism/problem-specifications/blob/58a752d5d7678acddf1e8b11009319eaec364520/LICENSE"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Data Structures"
+  ],
+  "exercise_type": "practical",
+  "content_type": "external",
+  "collected_on": "2026-12-01"
+}

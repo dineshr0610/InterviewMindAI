@@ -1,0 +1,690 @@
+{
+  "id": "dv_k8s_deployment_lint",
+  "title": "Kubernetes Deployment Manifest Linter",
+  "kind": "function",
+  "statement": "Write the policy check a CI pipeline runs on Kubernetes `Deployment` manifests before `kubectl apply`. The manifest is given as parsed JSON (the same structure as the YAML). Nothing is sent to a cluster. Return every violation as a string, sorted ascending, without duplicates (an empty list means the manifest passes).\n\n1. `spec.selector.matchLabels` must be a non-empty object and every key/value in it must appear in `spec.template.metadata.labels` (otherwise the Deployment would not own its pods): `spec.selector: matchLabels must be non-empty and match the template labels`.\n2. `spec.template.spec.containers` must be a non-empty list: `spec.template.spec.containers: at least one container is required`.\n\nFor every container, with `P = containers[<name>]` (`?` if it has no name):\n\n3. The image must contain a digest (`@`) or a tag other than `latest`. The tag is the text after the last `:` that comes after the last `/` (so a registry port is not a tag): `P.image: pin a tag other than latest or a digest`.\n4. For `requests` and `limits` (under `resources`), both `cpu` and `memory` must be present: `P.resources.<requests|limits>.<cpu|memory>: missing`. Quantities may be JSON strings or numbers (use their decimal text). CPU is an integer followed by `m` (millicores) or a decimal number with at most 3 fractional digits (cores, `0.5` = 500m). Memory is an integer with an optional suffix `k M G T` (powers of 1000) or `Ki Mi Gi Ti` (powers of 1024). Anything else: `P.resources.<kind>.<cpu|memory>: invalid quantity <value as written>`.\n5. If both a valid request and a valid limit exist for a resource, the request must not exceed the limit: `P.resources: <cpu|memory> request exceeds limit`.\n6. A `containerPort` may appear only once in `ports`: `P.ports: duplicate containerPort <port>`.\n7. `livenessProbe` and `readinessProbe` must both exist: `P.<probe>: missing`. If a probe's `httpGet.port` or `tcpSocket.port` is a string, it must be the `name` of one of the container's ports: `P.<probe>: unknown port name <port>`.",
+  "input_format": "manifest: a Deployment as a JSON object.",
+  "output_format": "sorted list of distinct violation strings.",
+  "constraints": "At most 20 containers with at most 20 ports each; integers in quantities have at most 15 digits.",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 35,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "containers",
+  "topics": ["containers", "config_processing", "input_validation"],
+  "signature": {
+    "function": "lint_deployment",
+    "params": [
+      {
+        "name": "manifest",
+        "type": "json"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": ["python", "javascript", "typescript"],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        {
+          "apiVersion": "apps/v1",
+          "kind": "Deployment",
+          "metadata": {
+            "name": "web"
+          },
+          "spec": {
+            "replicas": 3,
+            "selector": {
+              "matchLabels": {
+                "app": "web"
+              }
+            },
+            "template": {
+              "metadata": {
+                "labels": {
+                  "app": "web",
+                  "tier": "front"
+                }
+              },
+              "spec": {
+                "containers": [
+                  {
+                    "name": "web",
+                    "image": "registry.local:5000/shop/web:1.4.2",
+                    "ports": [
+                      {
+                        "name": "http",
+                        "containerPort": 8080
+                      }
+                    ],
+                    "resources": {
+                      "requests": {
+                        "cpu": "250m",
+                        "memory": "256Mi"
+                      },
+                      "limits": {
+                        "cpu": "1",
+                        "memory": "512Mi"
+                      }
+                    },
+                    "livenessProbe": {
+                      "httpGet": {
+                        "path": "/healthz",
+                        "port": "http"
+                      }
+                    },
+                    "readinessProbe": {
+                      "httpGet": {
+                        "path": "/ready",
+                        "port": 8080
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "expected": [],
+      "explanation": "A well-formed Deployment: the selector is a subset of the labels, the image is pinned, resources are complete and probes reference a defined port."
+    },
+    {
+      "args": [
+        {
+          "apiVersion": "apps/v1",
+          "kind": "Deployment",
+          "metadata": {
+            "name": "web"
+          },
+          "spec": {
+            "replicas": 3,
+            "selector": {
+              "matchLabels": {
+                "app": "api"
+              }
+            },
+            "template": {
+              "metadata": {
+                "labels": {
+                  "app": "web"
+                }
+              },
+              "spec": {
+                "containers": [
+                  {
+                    "name": "api",
+                    "image": "nginx",
+                    "ports": [
+                      {
+                        "name": "http",
+                        "containerPort": 8080
+                      }
+                    ],
+                    "resources": {
+                      "requests": {
+                        "cpu": "2",
+                        "memory": "1Gi"
+                      },
+                      "limits": {
+                        "cpu": "1500m",
+                        "memory": "1G"
+                      }
+                    },
+                    "livenessProbe": {
+                      "tcpSocket": {
+                        "port": "grpc"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "expected": ["containers[api].image: pin a tag other than latest or a digest", "containers[api].livenessProbe: unknown port name grpc", "containers[api].readinessProbe: missing", "containers[api].resources: cpu request exceeds limit", "containers[api].resources: memory request exceeds limit", "spec.selector: matchLabels must be non-empty and match the template labels"],
+      "explanation": "Selector app=api does not match label app=web; `nginx` has no tag; 2 cores > 1500m and 1Gi (1073741824) > 1G (10^9); the readiness probe is missing and the liveness probe uses an undefined port name."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        {}
+      ],
+      "expected": ["spec.selector: matchLabels must be non-empty and match the template labels", "spec.template.spec.containers: at least one container is required"]
+    },
+    {
+      "args": [
+        {
+          "apiVersion": "apps/v1",
+          "kind": "Deployment",
+          "metadata": {
+            "name": "web"
+          },
+          "spec": {
+            "replicas": 3,
+            "selector": {
+              "matchLabels": {}
+            },
+            "template": {
+              "metadata": {
+                "labels": {
+                  "app": "web",
+                  "tier": "front"
+                }
+              },
+              "spec": {
+                "containers": []
+              }
+            }
+          }
+        }
+      ],
+      "expected": ["spec.selector: matchLabels must be non-empty and match the template labels", "spec.template.spec.containers: at least one container is required"]
+    },
+    {
+      "args": [
+        {
+          "apiVersion": "apps/v1",
+          "kind": "Deployment",
+          "metadata": {
+            "name": "web"
+          },
+          "spec": {
+            "replicas": 3,
+            "selector": {
+              "matchLabels": {
+                "app": "web"
+              }
+            },
+            "template": {
+              "metadata": {
+                "labels": {
+                  "app": "web",
+                  "tier": "front"
+                }
+              },
+              "spec": {
+                "containers": [
+                  {
+                    "name": "web",
+                    "image": "nginx:latest",
+                    "ports": [
+                      {
+                        "name": "http",
+                        "containerPort": 8080
+                      }
+                    ],
+                    "resources": {
+                      "requests": {
+                        "cpu": "250m",
+                        "memory": "256Mi"
+                      },
+                      "limits": {
+                        "cpu": "1",
+                        "memory": "512Mi"
+                      }
+                    },
+                    "livenessProbe": {
+                      "httpGet": {
+                        "path": "/healthz",
+                        "port": "http"
+                      }
+                    },
+                    "readinessProbe": {
+                      "httpGet": {
+                        "path": "/ready",
+                        "port": 8080
+                      }
+                    }
+                  },
+                  {
+                    "name": "side",
+                    "image": "busybox@sha256:abc",
+                    "ports": [
+                      {
+                        "containerPort": 80
+                      },
+                      {
+                        "containerPort": 80
+                      },
+                      {
+                        "name": "m",
+                        "containerPort": 9090
+                      },
+                      {
+                        "containerPort": 80
+                      }
+                    ],
+                    "resources": {
+                      "requests": {
+                        "cpu": "250m",
+                        "memory": "256Mi"
+                      },
+                      "limits": {
+                        "cpu": "1",
+                        "memory": "512Mi"
+                      }
+                    },
+                    "livenessProbe": {
+                      "httpGet": {
+                        "path": "/healthz",
+                        "port": "http"
+                      }
+                    },
+                    "readinessProbe": {
+                      "httpGet": {
+                        "path": "/ready",
+                        "port": 8080
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "expected": ["containers[side].livenessProbe: unknown port name http", "containers[side].ports: duplicate containerPort 80", "containers[web].image: pin a tag other than latest or a digest"]
+    },
+    {
+      "args": [
+        {
+          "apiVersion": "apps/v1",
+          "kind": "Deployment",
+          "metadata": {
+            "name": "web"
+          },
+          "spec": {
+            "replicas": 3,
+            "selector": {
+              "matchLabels": {
+                "app": "web"
+              }
+            },
+            "template": {
+              "metadata": {
+                "labels": {
+                  "app": "web",
+                  "tier": "front"
+                }
+              },
+              "spec": {
+                "containers": [
+                  {
+                    "name": "web",
+                    "image": "registry.local:5000/shop/web:1.4.2",
+                    "ports": [
+                      {
+                        "name": "http",
+                        "containerPort": 8080
+                      }
+                    ],
+                    "resources": {
+                      "requests": {
+                        "cpu": "0.25",
+                        "memory": 268435456
+                      },
+                      "limits": {
+                        "cpu": 1,
+                        "memory": "256Mi"
+                      }
+                    },
+                    "livenessProbe": {
+                      "httpGet": {
+                        "path": "/healthz",
+                        "port": "http"
+                      }
+                    },
+                    "readinessProbe": {
+                      "httpGet": {
+                        "path": "/ready",
+                        "port": 8080
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        {
+          "apiVersion": "apps/v1",
+          "kind": "Deployment",
+          "metadata": {
+            "name": "web"
+          },
+          "spec": {
+            "replicas": 3,
+            "selector": {
+              "matchLabels": {
+                "app": "web"
+              }
+            },
+            "template": {
+              "metadata": {
+                "labels": {
+                  "app": "web",
+                  "tier": "front"
+                }
+              },
+              "spec": {
+                "containers": [
+                  {
+                    "name": "web",
+                    "image": "registry.local:5000/shop/web:1.4.2",
+                    "ports": [
+                      {
+                        "name": "http",
+                        "containerPort": 8080
+                      }
+                    ],
+                    "resources": {
+                      "requests": {
+                        "cpu": "0.2505",
+                        "memory": "256MiB"
+                      },
+                      "limits": {
+                        "cpu": "abc",
+                        "memory": "-1"
+                      }
+                    },
+                    "livenessProbe": {
+                      "httpGet": {
+                        "path": "/healthz",
+                        "port": "http"
+                      }
+                    },
+                    "readinessProbe": {
+                      "httpGet": {
+                        "path": "/ready",
+                        "port": 8080
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "expected": ["containers[web].resources.limits.cpu: invalid quantity abc", "containers[web].resources.limits.memory: invalid quantity -1", "containers[web].resources.requests.cpu: invalid quantity 0.2505", "containers[web].resources.requests.memory: invalid quantity 256MiB"]
+    },
+    {
+      "args": [
+        {
+          "apiVersion": "apps/v1",
+          "kind": "Deployment",
+          "metadata": {
+            "name": "web"
+          },
+          "spec": {
+            "replicas": 3,
+            "selector": {
+              "matchLabels": {
+                "app": "web"
+              }
+            },
+            "template": {
+              "metadata": {
+                "labels": {
+                  "app": "web",
+                  "tier": "front"
+                }
+              },
+              "spec": {
+                "containers": [
+                  {
+                    "name": "web",
+                    "image": "registry.local:5000/shop/web:1.4.2",
+                    "ports": [
+                      {
+                        "name": "http",
+                        "containerPort": 8080
+                      }
+                    ],
+                    "resources": {
+                      "limits": {
+                        "cpu": "100m"
+                      }
+                    },
+                    "livenessProbe": {
+                      "httpGet": {
+                        "path": "/healthz",
+                        "port": "http"
+                      }
+                    },
+                    "readinessProbe": {
+                      "httpGet": {
+                        "path": "/ready",
+                        "port": 8080
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "expected": ["containers[web].resources.limits.memory: missing", "containers[web].resources.requests.cpu: missing", "containers[web].resources.requests.memory: missing"]
+    },
+    {
+      "args": [
+        {
+          "apiVersion": "apps/v1",
+          "kind": "Deployment",
+          "metadata": {
+            "name": "web"
+          },
+          "spec": {
+            "replicas": 3,
+            "selector": {
+              "matchLabels": {
+                "app": "web"
+              }
+            },
+            "template": {
+              "metadata": {
+                "labels": {
+                  "app": "web",
+                  "tier": "front"
+                }
+              },
+              "spec": {
+                "containers": [
+                  {
+                    "image": "localhost:5000/app",
+                    "ports": [
+                      {
+                        "name": "http",
+                        "containerPort": 8080
+                      }
+                    ],
+                    "resources": {
+                      "requests": {
+                        "cpu": "250m",
+                        "memory": "256Mi"
+                      },
+                      "limits": {
+                        "cpu": "1",
+                        "memory": "512Mi"
+                      }
+                    },
+                    "livenessProbe": {
+                      "httpGet": {
+                        "port": "metrics"
+                      }
+                    },
+                    "readinessProbe": {
+                      "exec": {
+                        "command": ["true"]
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "expected": ["containers[?].image: pin a tag other than latest or a digest", "containers[?].livenessProbe: unknown port name metrics"]
+    },
+    {
+      "args": [
+        {
+          "apiVersion": "apps/v1",
+          "kind": "Deployment",
+          "metadata": {
+            "name": "web"
+          },
+          "spec": {
+            "replicas": 3,
+            "selector": {
+              "matchLabels": {
+                "app": "web",
+                "tier": "front"
+              }
+            },
+            "template": {
+              "metadata": {
+                "labels": {
+                  "app": "web",
+                  "tier": "front"
+                }
+              },
+              "spec": {
+                "containers": [
+                  {
+                    "name": "web",
+                    "image": "registry.local:5000/shop/web:1.4.2",
+                    "ports": [
+                      {
+                        "name": "http",
+                        "containerPort": 8080
+                      }
+                    ],
+                    "resources": {
+                      "requests": {
+                        "cpu": "1001m",
+                        "memory": "1000k"
+                      },
+                      "limits": {
+                        "cpu": "1.001",
+                        "memory": "1M"
+                      }
+                    },
+                    "livenessProbe": {
+                      "httpGet": {
+                        "path": "/healthz",
+                        "port": "http"
+                      }
+                    },
+                    "readinessProbe": {
+                      "httpGet": {
+                        "path": "/ready",
+                        "port": 8080
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        {
+          "apiVersion": "apps/v1",
+          "kind": "Deployment",
+          "metadata": {
+            "name": "web"
+          },
+          "spec": {
+            "replicas": 3,
+            "selector": {
+              "matchLabels": {
+                "app": "web",
+                "tier": "back"
+              }
+            },
+            "template": {
+              "metadata": {
+                "labels": {
+                  "app": "web",
+                  "tier": "front"
+                }
+              },
+              "spec": {
+                "containers": [
+                  {
+                    "name": "web",
+                    "image": "registry.local:5000/shop/web:1.4.2",
+                    "ports": [
+                      {
+                        "name": "http",
+                        "containerPort": 8080
+                      }
+                    ],
+                    "resources": {
+                      "requests": {
+                        "cpu": "1.0015",
+                        "memory": "2Ti"
+                      },
+                      "limits": {
+                        "cpu": "1.5",
+                        "memory": "2199023255551"
+                      }
+                    },
+                    "livenessProbe": {
+                      "httpGet": {
+                        "path": "/healthz",
+                        "port": "http"
+                      }
+                    },
+                    "readinessProbe": {
+                      "httpGet": {
+                        "path": "/ready",
+                        "port": 8080
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "expected": ["containers[web].resources.requests.cpu: invalid quantity 1.0015", "containers[web].resources: memory request exceeds limit", "spec.selector: matchLabels must be non-empty and match the template labels"]
+    }
+  ],
+  "reference_time_complexity": "O(C * P)",
+  "reference_space_complexity": "O(C * P)",
+  "optimal_approach": "Navigate the nested object defensively (missing keys behave like empty objects), check the selector as a subset of the template labels, and for each container run the image, resources, ports and probe checks. Parse CPU into integer millicores and memory into integer bytes (avoid floats so `0.1` vs `100m` compares exactly), collect messages in a set and sort them.",
+  "common_mistakes": ["Comparing quantities as strings (`\"500m\" > \"1\"`) or with floats.", "Treating `Mi` and `M` as the same unit.", "Requiring the selector to equal the labels instead of being a subset.", "Reading the registry port in `registry:5000/app` as the image tag.", "Crashing on manifests where whole sections are missing."],
+  "hints": ["Normalise CPU to millicores and memory to bytes before comparing."],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "dv_k8s_deployment_lint"
+  },
+  "version": "1.0.0",
+  "skills": ["Kubernetes", "Containerization"],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

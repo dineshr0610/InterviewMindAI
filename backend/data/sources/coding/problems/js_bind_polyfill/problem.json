@@ -1,0 +1,191 @@
+{
+  "id": "js_bind_polyfill",
+  "title": "Write Your Own Function Bind",
+  "kind": "function",
+  "statement": "Implement `bindFn(fn, thisArg, ...presetArgs)`, a re-implementation of `Function.prototype.bind`. **`Function.prototype.bind` is disabled while the hidden tests run** (calling it throws), so build the bound function yourself; `call`, `apply` and `Reflect` are available.\n\nThe returned function `bound` must behave like a natively bound function:\n- `bound(...args)` calls `fn` with `this === thisArg` (exactly, also when `thisArg` is `null`, `undefined` or a primitive: the code runs in strict mode, so no boxing happens) and arguments `[...presetArgs, ...args]`, and returns `fn`'s result.\n- `new bound(...args)` ignores `thisArg` and constructs `fn` with `[...presetArgs, ...args]`: the result is an instance of `fn` (so `fn.prototype` methods work), and if `fn` explicitly returns an object, that object is the result. `fn` may also be a `class`.\n- `bound.name` is `\"bound \" + fn.name` and `bound.length` is `max(0, fn.length - presetArgs.length)`.\n- Binding an already bound function keeps the **first** `this` and concatenates the preset arguments.\n\nThe hidden driver runs named scenarios and returns its observations as strings. Scenarios include greeting functions that read `this.name`, `Point`-style constructors, constructors that return an object or a primitive, classes, rebinding, and functions that read `arguments`.",
+  "description": null,
+  "input_format": "scenario: the name of a hidden driver scenario",
+  "output_format": "list of strings: the driver's observations for that scenario",
+  "constraints": "presetArgs has at most 10 values; fn is a normal function or a class",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "javascript",
+  "topics": [
+    "javascript",
+    "functional",
+    "oop"
+  ],
+  "signature": {
+    "function": "run_bind",
+    "params": [
+      {
+        "name": "scenario",
+        "type": "string"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "javascript",
+    "typescript"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "basic"
+      ],
+      "expected": [
+        "Hi, Ada!",
+        "Hi, Ada?",
+        "Hi, Ada."
+      ],
+      "explanation": "`bindFn(greet, {name: 'Ada'}, 'Hi')` returns `'Hi, Ada!'` for `('!')`, and `.call` with another object cannot change the bound `this`."
+    },
+    {
+      "args": [
+        "new"
+      ],
+      "expected": [
+        "3",
+        "-4",
+        "7",
+        "true",
+        "true",
+        "{\"x\":99}"
+      ],
+      "explanation": "`new BoundPoint(-4)` with preset `3` builds a real `Point` (x=3, y=-4), its prototype method works and the ignored thisArg object is untouched."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "meta"
+      ],
+      "expected": [
+        "2",
+        "bound sum3",
+        "0",
+        "6",
+        "\"bound \"",
+        "bound bound sum3",
+        "1"
+      ]
+    },
+    {
+      "args": [
+        "return_object"
+      ],
+      "expected": [
+        "{\"made\":\"x\"}",
+        "false",
+        "{\"a\":\"y\"}",
+        "true"
+      ]
+    },
+    {
+      "args": [
+        "null_this"
+      ],
+      "expected": [
+        "null",
+        "undefined",
+        "number:7",
+        "string:s",
+        "boolean:false"
+      ]
+    },
+    {
+      "args": [
+        "rebind"
+      ],
+      "expected": [
+        "1|a,b,c",
+        "1|a,z",
+        "1|a,b"
+      ]
+    },
+    {
+      "args": [
+        "arguments"
+      ],
+      "expected": [
+        "15/5",
+        "0/0",
+        "10/1",
+        "NaN/2"
+      ]
+    },
+    {
+      "args": [
+        "identity"
+      ],
+      "expected": [
+        "true",
+        "true",
+        "true",
+        "function"
+      ]
+    },
+    {
+      "args": [
+        "class"
+      ],
+      "expected": [
+        "eve:30",
+        "true",
+        "TypeError"
+      ]
+    },
+    {
+      "args": [
+        "bind_disabled"
+      ],
+      "expected": [
+        "yes",
+        "42",
+        "9"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(p + a) per call for p preset and a call arguments",
+  "reference_space_complexity": "O(p)",
+  "optimal_approach": "Return a regular function that checks new.target: when it is set, construct with Reflect.construct(fn, [...preset, ...args], new.target === bound ? fn : new.target) so prototypes, classes and object-returning constructors all behave natively; otherwise return fn.apply(thisArg, [...preset, ...args]). Fix name and length with Object.defineProperty because both are non-writable on functions.",
+  "common_mistakes": [
+    "Returning an arrow function, which cannot be used with `new`.",
+    "Using `this instanceof bound` instead of new.target, which misfires when the bound function is called as a method of one of its own instances.",
+    "Calling fn.apply on a class during `new`, which throws 'cannot be invoked without new'.",
+    "Assigning bound.name = ... directly (silently ignored or a TypeError in strict mode).",
+    "Boxing or replacing a null/primitive thisArg with globalThis."
+  ],
+  "hints": [
+    "Inside a regular function, `new.target` tells you whether it was called with `new`.",
+    "Reflect.construct(target, args) runs a constructor the same way `new` does."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "js_bind_polyfill"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "JavaScript"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "drivers": {
+    "javascript": "function runBind(scenario) {\n  const saved = Function.prototype.bind;\n  Object.defineProperty(Function.prototype, \"bind\", { value: function () { throw new Error(\"bind is disabled\"); }, writable: true, configurable: true });\n  try {\n    return bindScenario(scenario).map(String);\n  } finally {\n    Object.defineProperty(Function.prototype, \"bind\", { value: saved, writable: true, configurable: true });\n  }\n}\nfunction bindScenario(s) {\n  if (s === \"basic\") {\n    function greet(greeting, punct) { return greeting + \", \" + this.name + punct; }\n    const b = bindFn(greet, { name: \"Ada\" }, \"Hi\");\n    return [b(\"!\"), b.call({ name: \"Bob\" }, \"?\"), b.apply({ name: \"Cy\" }, [\".\"])];\n  }\n  if (s === \"meta\") {\n    function sum3(a, b, c) { return a + b + c; }\n    const b1 = bindFn(sum3, null, 1);\n    const b4 = bindFn(sum3, null, 1, 2, 3, 4);\n    const anon = bindFn(function () {}, null);\n    return [b1.length, b1.name, b4.length, b1(2, 3), JSON.stringify(anon.name), bindFn(b1, null, 2).name, bindFn(b1, null, 2).length];\n  }\n  if (s === \"new\") {\n    function Point(x, y) { this.x = x; this.y = y; }\n    Point.prototype.norm1 = function () { return Math.abs(this.x) + Math.abs(this.y); };\n    const ignored = { x: 99 };\n    const BP = bindFn(Point, ignored, 3);\n    const p = new BP(-4);\n    return [p.x, p.y, p.norm1(), p instanceof Point, Object.getPrototypeOf(p) === Point.prototype, JSON.stringify(ignored)];\n  }\n  if (s === \"return_object\") {\n    function Factory(v) { this.a = v; return { made: v }; }\n    function Prim(v) { this.a = v; return 5; }\n    const o1 = new (bindFn(Factory, null, \"x\"))();\n    const o2 = new (bindFn(Prim, null))(\"y\");\n    return [JSON.stringify(o1), o1 instanceof Factory, JSON.stringify(o2), o2 instanceof Prim];\n  }\n  if (s === \"null_this\") {\n    function who() { return this === null ? \"null\" : this === undefined ? \"undefined\" : typeof this + \":\" + String(this); }\n    return [bindFn(who, null)(), bindFn(who, undefined)(), bindFn(who, 7)(), bindFn(who, \"s\")(), bindFn(who, false)()];\n  }\n  if (s === \"rebind\") {\n    function show(...rest) { return this.n + \"|\" + rest.join(\",\"); }\n    const b1 = bindFn(show, { n: 1 }, \"a\");\n    const b2 = bindFn(b1, { n: 2 }, \"b\");\n    return [b2(\"c\"), b1(\"z\"), bindFn(b2, { n: 3 })()];\n  }\n  if (s === \"arguments\") {\n    function total() { let sum = 0; for (const v of arguments) sum += v; return sum + \"/\" + arguments.length; }\n    return [bindFn(total, null, 1, 2)(3, 4, 5), bindFn(total, null)(), bindFn(total, null, 10)(), bindFn(total, null)(undefined, 1)];\n  }\n  if (s === \"identity\") {\n    const ctx = { tag: \"ctx\" };\n    function self() { return this; }\n    const b = bindFn(self, ctx);\n    const holder = { b };\n    return [b() === ctx, holder.b() === ctx, b.call(holder) === ctx, typeof b];\n  }\n  if (s === \"class\") {\n    class Account {\n      constructor(owner, balance) { this.owner = owner; this.balance = balance; }\n      describe() { return this.owner + \":\" + this.balance; }\n    }\n    const Bound = bindFn(Account, { owner: \"nobody\" }, \"eve\");\n    const acc = new Bound(30);\n    let plainCall;\n    try { Bound(1); plainCall = \"no error\"; } catch (e) { plainCall = e.name; }\n    return [acc.describe(), acc instanceof Account, plainCall];\n  }\n  if (s === \"bind_disabled\") {\n    let threw;\n    try { (function () {}).bind(null); threw = \"no\"; } catch (e) { threw = \"yes\"; }\n    function add(a, b) { return a + b; }\n    return [threw, bindFn(add, null, 40)(2), bindFn(Math.max, null, 3)(9, 1)];\n  }\n  return [\"unknown scenario\"];\n}\n",
+    "typescript": "function runBind(scenario) {\n  const saved = Function.prototype.bind;\n  Object.defineProperty(Function.prototype, \"bind\", { value: function () { throw new Error(\"bind is disabled\"); }, writable: true, configurable: true });\n  try {\n    return bindScenario(scenario).map(String);\n  } finally {\n    Object.defineProperty(Function.prototype, \"bind\", { value: saved, writable: true, configurable: true });\n  }\n}\nfunction bindScenario(s) {\n  if (s === \"basic\") {\n    function greet(greeting, punct) { return greeting + \", \" + this.name + punct; }\n    const b = bindFn(greet, { name: \"Ada\" }, \"Hi\");\n    return [b(\"!\"), b.call({ name: \"Bob\" }, \"?\"), b.apply({ name: \"Cy\" }, [\".\"])];\n  }\n  if (s === \"meta\") {\n    function sum3(a, b, c) { return a + b + c; }\n    const b1 = bindFn(sum3, null, 1);\n    const b4 = bindFn(sum3, null, 1, 2, 3, 4);\n    const anon = bindFn(function () {}, null);\n    return [b1.length, b1.name, b4.length, b1(2, 3), JSON.stringify(anon.name), bindFn(b1, null, 2).name, bindFn(b1, null, 2).length];\n  }\n  if (s === \"new\") {\n    function Point(x, y) { this.x = x; this.y = y; }\n    Point.prototype.norm1 = function () { return Math.abs(this.x) + Math.abs(this.y); };\n    const ignored = { x: 99 };\n    const BP = bindFn(Point, ignored, 3);\n    const p = new BP(-4);\n    return [p.x, p.y, p.norm1(), p instanceof Point, Object.getPrototypeOf(p) === Point.prototype, JSON.stringify(ignored)];\n  }\n  if (s === \"return_object\") {\n    function Factory(v) { this.a = v; return { made: v }; }\n    function Prim(v) { this.a = v; return 5; }\n    const o1 = new (bindFn(Factory, null, \"x\"))();\n    const o2 = new (bindFn(Prim, null))(\"y\");\n    return [JSON.stringify(o1), o1 instanceof Factory, JSON.stringify(o2), o2 instanceof Prim];\n  }\n  if (s === \"null_this\") {\n    function who() { return this === null ? \"null\" : this === undefined ? \"undefined\" : typeof this + \":\" + String(this); }\n    return [bindFn(who, null)(), bindFn(who, undefined)(), bindFn(who, 7)(), bindFn(who, \"s\")(), bindFn(who, false)()];\n  }\n  if (s === \"rebind\") {\n    function show(...rest) { return this.n + \"|\" + rest.join(\",\"); }\n    const b1 = bindFn(show, { n: 1 }, \"a\");\n    const b2 = bindFn(b1, { n: 2 }, \"b\");\n    return [b2(\"c\"), b1(\"z\"), bindFn(b2, { n: 3 })()];\n  }\n  if (s === \"arguments\") {\n    function total() { let sum = 0; for (const v of arguments) sum += v; return sum + \"/\" + arguments.length; }\n    return [bindFn(total, null, 1, 2)(3, 4, 5), bindFn(total, null)(), bindFn(total, null, 10)(), bindFn(total, null)(undefined, 1)];\n  }\n  if (s === \"identity\") {\n    const ctx = { tag: \"ctx\" };\n    function self() { return this; }\n    const b = bindFn(self, ctx);\n    const holder = { b };\n    return [b() === ctx, holder.b() === ctx, b.call(holder) === ctx, typeof b];\n  }\n  if (s === \"class\") {\n    class Account {\n      constructor(owner, balance) { this.owner = owner; this.balance = balance; }\n      describe() { return this.owner + \":\" + this.balance; }\n    }\n    const Bound = bindFn(Account, { owner: \"nobody\" }, \"eve\");\n    const acc = new Bound(30);\n    let plainCall;\n    try { Bound(1); plainCall = \"no error\"; } catch (e) { plainCall = e.name; }\n    return [acc.describe(), acc instanceof Account, plainCall];\n  }\n  if (s === \"bind_disabled\") {\n    let threw;\n    try { (function () {}).bind(null); threw = \"no\"; } catch (e) { threw = \"yes\"; }\n    function add(a, b) { return a + b; }\n    return [threw, bindFn(add, null, 40)(2), bindFn(Math.max, null, 3)(9, 1)];\n  }\n  return [\"unknown scenario\"];\n}\n"
+  },
+  "starter_overrides": {
+    "javascript": "/**\n * Re-implement Function.prototype.bind (which is disabled during the tests).\n * @param {Function} fn\n * @param {*} thisArg\n * @param {...*} presetArgs\n * @returns {Function}\n */\nfunction bindFn(fn, thisArg, ...presetArgs) {\n  // TODO\n}\n",
+    "typescript": "function bindFn(fn: (...args: any[]) => any, thisArg: unknown, ...presetArgs: unknown[]): (...args: any[]) => any {\n  // TODO: Function.prototype.bind is disabled during the tests\n  throw new Error(\"not implemented\");\n}\n"
+  }
+}

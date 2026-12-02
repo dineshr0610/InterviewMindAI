@@ -1,0 +1,73 @@
+{
+  "collection": "orders",
+  "aggregate": [
+    {
+      "$match": {
+        "status": {
+          "$ne": "cancelled"
+        }
+      }
+    },
+    {
+      "$addFields": {
+        "amount": {
+          "$ifNull": [
+            "$total",
+            0
+          ]
+        }
+      }
+    },
+    {
+      "$addFields": {
+        "tier": {
+          "$cond": {
+            "if": {
+              "$gte": [
+                "$amount",
+                500
+              ]
+            },
+            "then": "premium",
+            "else": {
+              "$cond": {
+                "if": {
+                  "$gte": [
+                    "$amount",
+                    100
+                  ]
+                },
+                "then": "high",
+                "else": "standard"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "$group": {
+        "_id": "$tier",
+        "orders": {
+          "$sum": 1
+        },
+        "revenue": {
+          "$sum": "$amount"
+        }
+      }
+    },
+    {
+      "$project": {
+        "_id": 0,
+        "tier": "$_id",
+        "orders": 1,
+        "revenue": 1
+      }
+    },
+    {
+      "$sort": {
+        "tier": 1
+      }
+    }
+  ]
+}

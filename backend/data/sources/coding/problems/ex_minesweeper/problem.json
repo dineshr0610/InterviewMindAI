@@ -1,0 +1,227 @@
+{
+  "id": "ex_minesweeper",
+  "title": "Minesweeper Annotation",
+  "kind": "function",
+  "statement": "`minefield` is a rectangular board where '*' is a mine and ' ' is an empty square. Return the board with every empty square replaced by the number of mines among its up to 8 neighbours (horizontal, vertical and diagonal). Empty squares with no neighbouring mines stay ' ', and mines are unchanged.",
+  "input_format": "minefield: string[] (all rows the same length)",
+  "output_format": "string[]",
+  "constraints": "0 <= rows, columns <= 100; characters are only '*' and ' '",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 15,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "matrices",
+  "topics": [
+    "matrices",
+    "simulation"
+  ],
+  "signature": {
+    "function": "annotate",
+    "params": [
+      {
+        "name": "minefield",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "   ",
+          " * ",
+          "   "
+        ]
+      ],
+      "expected": [
+        "111",
+        "1*1",
+        "111"
+      ],
+      "explanation": "Every empty cell touches the single mine in the centre."
+    },
+    {
+      "args": [
+        [
+          " * * "
+        ]
+      ],
+      "expected": [
+        "1*2*1"
+      ],
+      "explanation": "The middle cell touches two mines; the edge cells touch one each."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        []
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        [
+          ""
+        ]
+      ],
+      "expected": [
+        ""
+      ]
+    },
+    {
+      "args": [
+        [
+          "   ",
+          "   ",
+          "   "
+        ]
+      ],
+      "expected": [
+        "   ",
+        "   ",
+        "   "
+      ]
+    },
+    {
+      "args": [
+        [
+          "***",
+          "***",
+          "***"
+        ]
+      ],
+      "expected": [
+        "***",
+        "***",
+        "***"
+      ]
+    },
+    {
+      "args": [
+        [
+          "***",
+          "* *",
+          "***"
+        ]
+      ],
+      "expected": [
+        "***",
+        "*8*",
+        "***"
+      ]
+    },
+    {
+      "args": [
+        [
+          "*   *"
+        ]
+      ],
+      "expected": [
+        "*1 1*"
+      ]
+    },
+    {
+      "args": [
+        [
+          " ",
+          "*",
+          " ",
+          "*",
+          " "
+        ]
+      ],
+      "expected": [
+        "1",
+        "*",
+        "2",
+        "*",
+        "1"
+      ]
+    },
+    {
+      "args": [
+        [
+          "*",
+          " ",
+          " ",
+          " ",
+          "*"
+        ]
+      ],
+      "expected": [
+        "*",
+        "1",
+        " ",
+        "1",
+        "*"
+      ]
+    },
+    {
+      "args": [
+        [
+          "  *  ",
+          "  *  ",
+          "*****",
+          "  *  ",
+          "  *  "
+        ]
+      ],
+      "expected": [
+        " 2*2 ",
+        "25*52",
+        "*****",
+        "25*52",
+        " 2*2 "
+      ]
+    },
+    {
+      "args": [
+        [
+          " *  * ",
+          "  *   ",
+          "    * ",
+          "   * *",
+          " *  * ",
+          "      "
+        ]
+      ],
+      "expected": [
+        "1*22*1",
+        "12*322",
+        " 123*2",
+        "112*4*",
+        "1*22*2",
+        "111111"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(R * C)",
+  "reference_space_complexity": "O(R * C)",
+  "optimal_approach": "For each empty square, count mines in the 3x3 neighbourhood while bounds-checking rows and columns, then write the digit or keep a space when the count is zero. Build new rows instead of modifying the board in place so counts are not affected by earlier writes.",
+  "common_mistakes": [
+    "Index errors at the board edges",
+    "Writing '0' instead of leaving the square blank",
+    "Counting a mine square itself or annotating mine squares",
+    "Failing on an empty board or a board of empty rows"
+  ],
+  "source": {
+    "id": "exercism_problem_specifications",
+    "url": "https://github.com/exercism/problem-specifications/tree/main/exercises/minesweeper",
+    "attribution": "Adapted from exercism/problem-specifications (minesweeper), Copyright (c) 2014, 2019, 2021 Exercism, MIT License.",
+    "original_id": "minesweeper@58a752d5d7678acddf1e8b11009319eaec364520 (fetched 2026-12-01)",
+    "license_url": "https://github.com/exercism/problem-specifications/blob/main/LICENSE"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Algorithms"
+  ],
+  "exercise_type": "practical",
+  "content_type": "external",
+  "collected_on": "2026-12-01"
+}

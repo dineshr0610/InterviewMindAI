@@ -1,0 +1,257 @@
+{
+  "id": "ex_java_logs_logs_logs",
+  "title": "Java Enums: Log Levels",
+  "kind": "function",
+  "statement": "Process log lines of the form `\"[<LVL>]: <MESSAGE>\"` with a Java **enum**.\n\n1. Define `enum LogLevel` with the constants `TRACE`, `DEBUG`, `INFO`, `WARNING`, `ERROR`, `FATAL` and `UNKNOWN`.\n2. `new LogLine(String logLine)` and `LogLevel getLogLevel()`: map the three-letter level `TRC`, `DBG`, `INF`, `WRN`,\n   `ERR`, `FTL` to the matching constant; any other code gives `UNKNOWN`.\n3. `String getOutputForShortLog()` returns `\"<code>:<MESSAGE>\"` where the code of each level is: UNKNOWN 0, TRACE 1,\n   DEBUG 2, INFO 4, WARNING 5, ERROR 6, FATAL 42, and the message is the text after `\"]: \"`.\n\nStore the level code and the short label inside the enum (fields + constructor) rather than in a switch scattered over\nthe code.",
+  "input_format": "Implement the classes/methods described above in Java 17 (top-level types must not be public). A hidden test driver (class Driver) calls them; all observations are returned to the judge as strings.",
+  "output_format": "Behave as described; the driver checks return values, thrown exception types/messages and type relationships.",
+  "constraints": "Log lines are at most 1000 characters and always contain '[', ']: '.",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 15,
+  "time_limit_ms": 3000,
+  "memory_limit_mb": 256,
+  "primary_topic": "java",
+  "topics": [
+    "java",
+    "strings"
+  ],
+  "signature": {
+    "function": "run_case",
+    "params": [
+      {
+        "name": "task",
+        "type": "string"
+      },
+      {
+        "name": "args",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "java"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "level",
+        [
+          "[TRC]: Line 84 - System.out.println(\"Hello World\");"
+        ]
+      ],
+      "expected": [
+        "TRACE"
+      ],
+      "explanation": "[TRC] parses to LogLevel.TRACE."
+    },
+    {
+      "args": [
+        "short",
+        [
+          "[ABC]: Cache warmed in 120 ms"
+        ]
+      ],
+      "expected": [
+        "0:Cache warmed in 120 ms"
+      ],
+      "explanation": "An unknown level encodes as 0; the short format is '<code>:<message>'."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "level",
+        [
+          "[INF]: Timezone changed"
+        ]
+      ],
+      "expected": [
+        "INFO"
+      ]
+    },
+    {
+      "args": [
+        "level",
+        [
+          "[WRN]: Timezone not set"
+        ]
+      ],
+      "expected": [
+        "WARNING"
+      ]
+    },
+    {
+      "args": [
+        "level",
+        [
+          "[ERR]: Disk full"
+        ]
+      ],
+      "expected": [
+        "ERROR"
+      ]
+    },
+    {
+      "args": [
+        "level",
+        [
+          "[FTL]: Not enough memory"
+        ]
+      ],
+      "expected": [
+        "FATAL"
+      ]
+    },
+    {
+      "args": [
+        "level",
+        [
+          "[XYZ]: Gibberish message.. beep boop.."
+        ]
+      ],
+      "expected": [
+        "UNKNOWN"
+      ]
+    },
+    {
+      "args": [
+        "level",
+        [
+          "[ABC]: Gibberish message.. beep boop.."
+        ]
+      ],
+      "expected": [
+        "UNKNOWN"
+      ]
+    },
+    {
+      "args": [
+        "level",
+        [
+          "[DBG]: ; expected"
+        ]
+      ],
+      "expected": [
+        "DEBUG"
+      ]
+    },
+    {
+      "args": [
+        "short",
+        [
+          "[TRC]: Request id 42 accepted"
+        ]
+      ],
+      "expected": [
+        "1:Request id 42 accepted"
+      ]
+    },
+    {
+      "args": [
+        "short",
+        [
+          "[DBG]: Retrying connection to replica"
+        ]
+      ],
+      "expected": [
+        "2:Retrying connection to replica"
+      ]
+    },
+    {
+      "args": [
+        "short",
+        [
+          "[INF]: Config reloaded from disk"
+        ]
+      ],
+      "expected": [
+        "4:Config reloaded from disk"
+      ]
+    },
+    {
+      "args": [
+        "short",
+        [
+          "[WRN]: Queue depth above threshold"
+        ]
+      ],
+      "expected": [
+        "5:Queue depth above threshold"
+      ]
+    },
+    {
+      "args": [
+        "short",
+        [
+          "[ERR]: Payment service timed out"
+        ]
+      ],
+      "expected": [
+        "6:Payment service timed out"
+      ]
+    },
+    {
+      "args": [
+        "short",
+        [
+          "[FTL]: Shutting down worker pool"
+        ]
+      ],
+      "expected": [
+        "42:Shutting down worker pool"
+      ]
+    },
+    {
+      "args": [
+        "enum_constants",
+        []
+      ],
+      "expected": [
+        "DEBUG",
+        "ERROR",
+        "FATAL",
+        "INFO",
+        "TRACE",
+        "UNKNOWN",
+        "WARNING"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(L) per line",
+  "reference_space_complexity": "O(L)",
+  "optimal_approach": "Give each enum constant two fields - its three-letter tag and its numeric code - set through a private constructor. Parsing loops over LogLevel.values() (or a static map) to find the tag between '[' and ']', defaulting to UNKNOWN. The short format concatenates the level's code, ':' and the substring after ']: '.",
+  "common_mistakes": [
+    "Using ordinal() as the code (INFO is 4 and FATAL 42, not consecutive)",
+    "Including the space after the colon in the short output",
+    "Throwing for unknown levels instead of returning UNKNOWN",
+    "Missing the UNKNOWN constant"
+  ],
+  "hints": [
+    "Enum constants can carry constructor arguments: TRACE(\"TRC\", 1)."
+  ],
+  "source": {
+    "id": "exercism_java",
+    "url": "https://github.com/exercism/java/tree/e3b3258aae5cad75345f47f39d4c4840b6936170/exercises/concept/logs-logs-logs",
+    "attribution": "Adapted from exercism/java (logs-logs-logs), Copyright (c) Exercism, MIT License.",
+    "original_id": "java/logs-logs-logs@e3b3258aae5cad75345f47f39d4c4840b6936170",
+    "license_url": "https://github.com/exercism/java/blob/e3b3258aae5cad75345f47f39d4c4840b6936170/LICENSE"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Java"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "external",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "java": "enum LogLevel {\n    // TODO: add the constants\n}\n\nclass LogLine {\n\n    LogLine(String logLine) {\n    }\n\n    LogLevel getLogLevel() {\n        throw new UnsupportedOperationException(\"Please implement the getLogLevel() method\");\n    }\n\n    String getOutputForShortLog() {\n        throw new UnsupportedOperationException(\"Please implement the getOutputForShortLog() method\");\n    }\n}\n"
+  },
+  "drivers": {
+    "java": "class Driver {\n    static String[] runCase(String task, String[] args) {\n        switch (task) {\n            case \"level\":\n                return new String[] {new LogLine(args[0]).getLogLevel().name()};\n            case \"short\":\n                return new String[] {new LogLine(args[0]).getOutputForShortLog()};\n            case \"enum_constants\": {\n                java.util.List<String> names = new java.util.ArrayList<>();\n                for (LogLevel l : LogLevel.values()) names.add(l.name());\n                java.util.Collections.sort(names);\n                return names.toArray(new String[0]);\n            }\n        }\n        throw new IllegalArgumentException(task);\n    }\n}\n"
+  }
+}

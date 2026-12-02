@@ -1,0 +1,375 @@
+{
+  "id": "ex_js_translation_service",
+  "title": "JavaScript Promises: Translation Service",
+  "kind": "function",
+  "statement": "Build a `TranslationService` on top of an unreliable translation API, using **promises** (and `async`/`await` if you\nlike). The service is created as `new TranslationService(api)`; the API object offers:\n\n- `api.fetch(text)` returns a promise resolving to `{ translation, quality }` if the translation is stored, or\n  rejecting with `NotAvailable` (not stored yet, but can be requested) or `Untranslatable`.\n- `api.request(text, callback)` asks the API to translate and store `text`; it calls `callback(undefined)` on success\n  and `callback(error)` on failure (the API is flaky and fails often - it is fine to try again). Requesting a text that\n  is **already available** gets your client banned (`AbusiveClientError` for this and every later call).\n\nImplement the methods:\n\n1. `free(text)` - resolve with the stored translation (ignore quality); forward any API error unchanged.\n2. `batch(texts)` - resolve with all translations **in input order** using the free service, or reject with the first\n   error; reject with `BatchIsEmpty` for an empty array.\n3. `request(text)` - wrap `api.request` in a promise; on failure retry, making **at most 3 calls in total**; resolve\n   with `undefined` on success, otherwise reject with the last error.\n4. `premium(text, minimumQuality)` - fetch the translation; if it is not available, `request` it and then fetch it.\n   Reject with `QualityThresholdNotMet` if the quality is below `minimumQuality`; forward other errors.\n\nThe starter defines the `BatchIsEmpty` and `QualityThresholdNotMet` error classes; keep them. The API error classes\n(`NotAvailable`, `Untranslatable`, `ConnectionError`, `AbusiveClientError`) are provided by the environment.",
+  "input_format": "Implement the functions/classes described above in JavaScript (plain script, no import/export). A hidden test driver calls them; values that are undefined are reported as null.",
+  "output_format": "Return values as described; the driver checks values, object identity, thrown error classes and side effects.",
+  "constraints": "Each scenario uses a fresh API; at most 10 texts per batch.",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 35,
+  "time_limit_ms": 4000,
+  "memory_limit_mb": 256,
+  "primary_topic": "async_programming",
+  "topics": [
+    "async_programming",
+    "javascript",
+    "oop"
+  ],
+  "signature": {
+    "function": "run_case",
+    "params": [
+      {
+        "name": "task",
+        "type": "string"
+      },
+      {
+        "name": "args",
+        "type": "json"
+      }
+    ],
+    "returns": "json"
+  },
+  "languages": [
+    "javascript"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "scenario",
+        [
+          "free",
+          "free",
+          "jIyaj"
+        ]
+      ],
+      "expected": {
+        "status": "resolved",
+        "value": "I understand"
+      },
+      "explanation": "The translation is stored, so free() resolves with it."
+    },
+    {
+      "args": [
+        "scenario",
+        [
+          "batch",
+          "batch",
+          []
+        ]
+      ],
+      "expected": {
+        "status": "rejected",
+        "error": "BatchIsEmpty"
+      },
+      "explanation": "An empty batch rejects with BatchIsEmpty."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "scenario",
+        [
+          "free",
+          "free",
+          "jIyajbe’"
+        ]
+      ],
+      "expected": {
+        "status": "rejected",
+        "error": "NotAvailable"
+      }
+    },
+    {
+      "args": [
+        "scenario",
+        [
+          "free",
+          "free",
+          "majQa’"
+        ]
+      ],
+      "expected": {
+        "status": "rejected",
+        "error": "Untranslatable"
+      }
+    },
+    {
+      "args": [
+        "scenario",
+        [
+          "batch",
+          "batch",
+          [
+            "jIyaj",
+            "majQa’"
+          ]
+        ]
+      ],
+      "expected": {
+        "status": "resolved",
+        "value": [
+          "I understand",
+          "Well done!"
+        ]
+      }
+    },
+    {
+      "args": [
+        "scenario",
+        [
+          "batch",
+          "batch",
+          [
+            "majQa’",
+            "jIyaj"
+          ]
+        ]
+      ],
+      "expected": {
+        "status": "resolved",
+        "value": [
+          "Well done!",
+          "I understand"
+        ]
+      }
+    },
+    {
+      "args": [
+        "scenario",
+        [
+          "batch",
+          "batch",
+          [
+            "jIyaj"
+          ]
+        ]
+      ],
+      "expected": {
+        "status": "resolved",
+        "value": [
+          "I understand"
+        ]
+      }
+    },
+    {
+      "args": [
+        "scenario",
+        [
+          "batch",
+          "batch",
+          [
+            "jIyaj",
+            "jIyajbe’",
+            "majQa’"
+          ]
+        ]
+      ],
+      "expected": {
+        "status": "rejected",
+        "error": "NotAvailable"
+      }
+    },
+    {
+      "args": [
+        "scenario",
+        [
+          "request",
+          "request",
+          "majQa’"
+        ]
+      ],
+      "expected": {
+        "status": "resolved",
+        "value": null
+      }
+    },
+    {
+      "args": [
+        "scenario",
+        [
+          "request",
+          "request",
+          "foo"
+        ]
+      ],
+      "expected": {
+        "status": "rejected",
+        "error": "Untranslatable"
+      }
+    },
+    {
+      "args": [
+        "scenario",
+        [
+          "request",
+          "request",
+          "jIyajbe’"
+        ]
+      ],
+      "expected": {
+        "status": "resolved",
+        "value": null
+      }
+    },
+    {
+      "args": [
+        "scenario",
+        [
+          "request",
+          "request",
+          "ghobe’"
+        ]
+      ],
+      "expected": {
+        "status": "rejected",
+        "error": "ConnectionError"
+      }
+    },
+    {
+      "args": [
+        "scenario",
+        [
+          "premium",
+          "premium",
+          "majQa’",
+          0
+        ]
+      ],
+      "expected": {
+        "status": "resolved",
+        "value": "Well done"
+      }
+    },
+    {
+      "args": [
+        "scenario",
+        [
+          "premium",
+          "premium",
+          "jIyajbe’",
+          0
+        ]
+      ],
+      "expected": {
+        "status": "resolved",
+        "value": "I don't understand"
+      }
+    },
+    {
+      "args": [
+        "scenario",
+        [
+          "premium",
+          "premium",
+          "foo",
+          0
+        ]
+      ],
+      "expected": {
+        "status": "rejected",
+        "error": "Untranslatable"
+      }
+    },
+    {
+      "args": [
+        "scenario",
+        [
+          "premium",
+          "premium",
+          "ghobe’",
+          0
+        ]
+      ],
+      "expected": {
+        "status": "rejected",
+        "error": "ConnectionError"
+      }
+    },
+    {
+      "args": [
+        "scenario",
+        [
+          "premium",
+          "premium",
+          "‘arlogh Qoylu’pu’?",
+          40
+        ]
+      ],
+      "expected": {
+        "status": "resolved",
+        "value": "What time is it?"
+      }
+    },
+    {
+      "args": [
+        "scenario",
+        [
+          "premium",
+          "premium",
+          "majQa’",
+          100
+        ]
+      ],
+      "expected": {
+        "status": "rejected",
+        "error": "QualityThresholdNotMet"
+      }
+    },
+    {
+      "args": [
+        "scenario",
+        [
+          "premium",
+          "premium",
+          "‘arlogh Qoylu’pu’?",
+          100
+        ]
+      ],
+      "expected": {
+        "status": "rejected",
+        "error": "QualityThresholdNotMet"
+      }
+    }
+  ],
+  "reference_time_complexity": "O(n) API calls for a batch of n texts",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "free returns api.fetch(text).then(r => r.translation). batch checks for an empty array, then Promise.all(texts.map(t => this.free(t))) keeps order and rejects on the first failure. request wraps the callback API in new Promise and retries recursively or in a loop up to three attempts. premium chains fetch -> catch(NotAvailable-like failure) -> request -> fetch, then compares quality and throws QualityThresholdNotMet.",
+  "common_mistakes": [
+    "Calling api.request when the translation is already available (the client gets banned)",
+    "Retrying more than twice (4+ calls) or not retrying at all",
+    "Collecting batch results in completion order instead of input order",
+    "Forgetting to return/await the inner promise so errors are swallowed",
+    "Checking the quality before the request-then-fetch path, or not at all after it"
+  ],
+  "hints": [
+    "Promise.all preserves order.",
+    "new Promise((resolve, reject) => api.request(text, err => err ? reject(err) : resolve()))"
+  ],
+  "source": {
+    "id": "exercism_javascript",
+    "url": "https://github.com/exercism/javascript/tree/e9f371a689e9393d0903b944da8a2d3deb4a7841/exercises/concept/translation-service",
+    "attribution": "Adapted from exercism/javascript (translation-service), Copyright (c) Exercism, MIT License.",
+    "original_id": "javascript/translation-service@e9f371a689e9393d0903b944da8a2d3deb4a7841",
+    "license_url": "https://github.com/exercism/javascript/blob/e9f371a689e9393d0903b944da8a2d3deb4a7841/LICENSE"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "JavaScript",
+    "Asynchronous JavaScript",
+    "Promises"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "external",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "javascript": "class TranslationService {\n  /**\n   * @param {ExternalApi} api\n   */\n  constructor(api) {\n    this.api = api;\n  }\n\n  free(text) {\n    throw new Error(\"Implement the free function\");\n  }\n\n  batch(texts) {\n    throw new Error(\"Implement the batch function\");\n  }\n\n  request(text) {\n    throw new Error(\"Implement the request function\");\n  }\n\n  premium(text, minimumQuality) {\n    throw new Error(\"Implement the premium function\");\n  }\n}\n\nclass QualityThresholdNotMet extends Error {\n  constructor(text) {\n    super(`The translation of ${text} does not meet the requested quality threshold.`);\n    this.text = text;\n  }\n}\n\nclass BatchIsEmpty extends Error {\n  constructor() {\n    super(\"Requested a batch translation, but there are no texts in the batch.\");\n  }\n}\n"
+  },
+  "drivers": {
+    "javascript": "class NotAvailable extends Error {\n  constructor(text) { super(`The requested text \"${text}\" has not been translated yet.`); this.name = \"NotAvailable\"; }\n}\nclass Untranslatable extends Error {\n  constructor() { super(\"jIyajbe’\"); this.name = \"Untranslatable\"; }\n}\nclass ConnectionError extends Error {\n  constructor(message) { super(message); this.name = \"ConnectionError\"; }\n}\nclass AbusiveClientError extends Error {\n  constructor() { super(\"Your client has been rejected because of abusive behaviour.\"); this.name = \"AbusiveClientError\"; }\n}\n\nclass ExternalApi {\n  constructor(values = {}) { this.values = JSON.parse(JSON.stringify(values)); this.abusive = false; }\n  register(value, translation, quality = undefined) {\n    if (this.values[value] === undefined) this.values[value] = [];\n    this.values[value].push(translation ? { translation, quality } : null);\n    return this;\n  }\n  fetch(text) {\n    const delay = 1 + ((text.length * 7) % 5);\n    return new Promise((resolve, reject) => setTimeout(() => {\n      if (this.abusive) return reject(new AbusiveClientError());\n      if (this.values[text] && this.values[text][0]) return resolve({ ...this.values[text][0] });\n      if (this.values[text]) return reject(new NotAvailable(text));\n      reject(new Untranslatable());\n    }, delay));\n  }\n  request(text, callback) {\n    if (typeof callback !== \"function\") throw new TypeError(\"request(text, callback) needs a callback\");\n    if (this.values[text] && this.values[text][0]) { this.abusive = true; callback(new AbusiveClientError()); return; }\n    if (this.values[text]) {\n      setTimeout(() => {\n        this.values[text].shift();\n        callback(this.values[text][0] ? undefined : new ConnectionError(\"Error code 4711\"));\n      }, 1);\n      return;\n    }\n    callback(new Untranslatable());\n  }\n}\n\nfunction makeApi(setup) {\n  const q = \"’\", lq = \"‘\";\n  if (setup === \"free\") return new ExternalApi().register(\"jIyaj\", \"I understand\", 100)\n    .register(\"jIyajbe\" + q, null).register(\"jIyajbe\" + q, \"I don't understand\", 100);\n  if (setup === \"batch\") return new ExternalApi({ [\"jIyajbe\" + q]: [] })\n    .register(\"jIyaj\", \"I understand\", 100).register(\"majQa\" + q, \"Well done!\", 100);\n  if (setup === \"request\") {\n    const api = new ExternalApi().register(\"majQa\" + q, null).register(\"majQa\" + q, \"Well done!\", 100);\n    for (let i = 0; i < 3; i++) api.register(\"jIyajbe\" + q, null);\n    api.register(\"jIyajbe\" + q, \"I don't understand\", 100);\n    for (let i = 0; i < 4; i++) api.register(\"ghobe\" + q, null);\n    return api.register(\"ghobe\" + q, \"No!\", 100);\n  }\n  const api = new ExternalApi().register(\"majQa\" + q, \"Well done\", 90)\n    .register(\"jIyajbe\" + q, null).register(\"jIyajbe\" + q, \"I don't understand\", 100);\n  for (let i = 0; i < 4; i++) api.register(\"ghobe\" + q, null);\n  return api.register(\"ghobe\" + q, \"No!\", 100)\n    .register(lq + \"arlogh Qoylu\" + q + \"pu\" + q + \"?\", null)\n    .register(lq + \"arlogh Qoylu\" + q + \"pu\" + q + \"?\", \"What time is it?\", 75);\n}\n\nfunction errorName(e) {\n  const known = [[\"NotAvailable\", NotAvailable], [\"Untranslatable\", Untranslatable], [\"ConnectionError\", ConnectionError],\n    [\"AbusiveClientError\", AbusiveClientError], [\"BatchIsEmpty\", BatchIsEmpty], [\"QualityThresholdNotMet\", QualityThresholdNotMet]];\n  for (const [name, C] of known) if (e instanceof C) return name;\n  return \"other: \" + String(e && e.name);\n}\n\nasync function runCase(task, args) {\n  const [setup, method, ...params] = args;\n  const service = new TranslationService(makeApi(setup));\n  try {\n    const value = await service[method](...params);\n    return { status: \"resolved\", value: value === undefined ? null : value };\n  } catch (e) {\n    return { status: \"rejected\", error: errorName(e) };\n  }\n}\n"
+  }
+}

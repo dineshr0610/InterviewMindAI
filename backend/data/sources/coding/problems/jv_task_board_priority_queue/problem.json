@@ -1,0 +1,266 @@
+{
+  "id": "jv_task_board_priority_queue",
+  "title": "Task Board With PriorityQueue and Lazy Cancellation",
+  "kind": "function",
+  "statement": "An operations team keeps a board of pending jobs. Implement `class TaskBoard` (declare top-level types without `public`) using `java.util.PriorityQueue`:\n\n- `void add(String id, int priority)` — a higher `priority` is served first; among equal priorities the task **added earlier** is served first. Adding an id that is currently on the board throws `IllegalArgumentException`. An id that was cancelled or already served may be added again (it then counts as a new, later addition).\n- `boolean cancel(String id)` — removes a task that is on the board; `false` if it is not on the board.\n- `String next()` — removes and returns the id of the task to serve, or `null` if the board is empty.\n- `String peek()` — like `next()` without removing.\n- `int size()` — the number of tasks on the board.\n\n`add`, `next` and `peek` must be O(log n) amortised; `cancel` must not scan the queue (hint: lazy deletion).\n\nA hidden driver returns one line per op: `\"add <id> <p>\"` -> `\"ok\"` or `\"dup\"` (when `IllegalArgumentException` is thrown); `\"cancel <id>\"` -> `\"true\"`/`\"false\"`; `\"next\"`/`\"peek\"` -> the id or `\"none\"`; `\"size\"` -> the size; and `\"bulk <n> <seed>\"` -> a stress run on a **fresh** board: with `x = seed` and `next() = x = (x * 1103515245 + 12345) mod 2^31` it adds `\"t<i>\"` with priority `next() mod 1000` for `i = 0..n-1`, cancels every `\"t<i>\"` with `i mod 3 == 0`, then calls `next()` on the board until it is empty and returns `\"bulk <served> <checksum>\"` where `checksum` is the sum of `position * (i + 1)` over the served tasks (`position` = 1, 2, 3, ... in serving order).",
+  "description": null,
+  "input_format": "ops: list of operation strings (ids contain no spaces)",
+  "output_format": "list of strings, one per operation",
+  "constraints": "1 <= len(ops) <= 2000; -10^9 <= priority <= 10^9; bulk n <= 100000",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 4000,
+  "memory_limit_mb": 256,
+  "primary_topic": "heaps",
+  "topics": [
+    "heaps",
+    "java",
+    "collections"
+  ],
+  "signature": {
+    "function": "run_task_board",
+    "params": [
+      {
+        "name": "ops",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "java"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "add deploy 5",
+          "add backup 9",
+          "add report 5",
+          "peek",
+          "next",
+          "next",
+          "size"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "ok",
+        "backup",
+        "backup",
+        "deploy",
+        "1"
+      ],
+      "explanation": "backup has the highest priority; deploy and report tie at 5 and deploy was added first."
+    },
+    {
+      "args": [
+        [
+          "add a 1",
+          "add a 2",
+          "cancel a",
+          "cancel a",
+          "add a 3",
+          "add b 3",
+          "next",
+          "next",
+          "next"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "dup",
+        "true",
+        "false",
+        "ok",
+        "ok",
+        "a",
+        "b",
+        "none"
+      ],
+      "explanation": "Adding a twice while it is on the board is rejected; after cancelling, a can be re-added and is then served before b (added earlier)."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          "next",
+          "peek",
+          "size",
+          "cancel ghost"
+        ]
+      ],
+      "expected": [
+        "none",
+        "none",
+        "0",
+        "false"
+      ]
+    },
+    {
+      "args": [
+        [
+          "add x 1",
+          "add y 1",
+          "cancel x",
+          "add x 1",
+          "next",
+          "next",
+          "next"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "true",
+        "ok",
+        "y",
+        "x",
+        "none"
+      ]
+    },
+    {
+      "args": [
+        [
+          "add hi 2000000000",
+          "add lo -2000000000",
+          "add mid 0",
+          "next",
+          "next",
+          "next"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "ok",
+        "hi",
+        "mid",
+        "lo"
+      ]
+    },
+    {
+      "args": [
+        [
+          "add a 5",
+          "add b 5",
+          "cancel a",
+          "peek",
+          "size",
+          "add a 6",
+          "peek",
+          "next",
+          "peek",
+          "size"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "true",
+        "b",
+        "1",
+        "ok",
+        "a",
+        "a",
+        "b",
+        "1"
+      ]
+    },
+    {
+      "args": [
+        [
+          "add q 1",
+          "next",
+          "add q 1",
+          "add q 1",
+          "size",
+          "next",
+          "next"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "q",
+        "ok",
+        "dup",
+        "1",
+        "q",
+        "none"
+      ]
+    },
+    {
+      "args": [
+        [
+          "bulk 1 5"
+        ]
+      ],
+      "expected": [
+        "bulk 0 0"
+      ]
+    },
+    {
+      "args": [
+        [
+          "bulk 100000 777"
+        ]
+      ],
+      "expected": [
+        "bulk 66666 110961223892368"
+      ]
+    },
+    {
+      "args": [
+        [
+          "bulk 30 1",
+          "add z 0",
+          "peek"
+        ]
+      ],
+      "expected": [
+        "bulk 20 3308",
+        "ok",
+        "z"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(log n) amortised per operation",
+  "reference_space_complexity": "O(n + cancelled entries still in the heap)",
+  "optimal_approach": "Give every addition a monotonically increasing sequence number and push an immutable entry (id, priority, seq) into a PriorityQueue ordered by priority descending, then seq ascending. Keep a HashMap from active id to its current seq. cancel just removes the id from the map. next/peek pop (or look at) the head while the head's seq is not the active seq of its id, discarding stale entries, so every entry is discarded at most once.",
+  "common_mistakes": [
+    "Using PriorityQueue.remove(Object) for cancel, which is O(n) per call and times out on the bulk run.",
+    "Breaking ties by id instead of insertion order.",
+    "Treating a re-added id's old, cancelled heap entry as live (sequence numbers prevent this).",
+    "Comparing priorities with subtraction (overflow for extreme priorities).",
+    "Letting peek return a cancelled task."
+  ],
+  "hints": [
+    "Store a sequence number with each heap entry and remember the live sequence number per id."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "jv_task_board_priority_queue"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Java",
+    "Data Structures"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "java": "import java.util.*;\n\nclass TaskBoard {\n    void add(String id, int priority) {\n        // TODO\n    }\n\n    boolean cancel(String id) {\n        return false;\n    }\n\n    String next() {\n        return null;\n    }\n\n    String peek() {\n        return null;\n    }\n\n    int size() {\n        return 0;\n    }\n}\n"
+  },
+  "drivers": {
+    "java": "class Driver {\n  static String[] runTaskBoard(String[] ops) {\n    TaskBoard b = new TaskBoard();\n    String[] out = new String[ops.length];\n    for (int i = 0; i < ops.length; i++) {\n      String[] p = ops[i].split(\" \");\n      switch (p[0]) {\n        case \"add\":\n          try { b.add(p[1], Integer.parseInt(p[2])); out[i] = \"ok\"; } catch (IllegalArgumentException e) { out[i] = \"dup\"; }\n          break;\n        case \"cancel\": out[i] = String.valueOf(b.cancel(p[1])); break;\n        case \"next\": { String s = b.next(); out[i] = s == null ? \"none\" : s; break; }\n        case \"peek\": { String s = b.peek(); out[i] = s == null ? \"none\" : s; break; }\n        case \"size\": out[i] = String.valueOf(b.size()); break;\n        default: out[i] = bulk(Integer.parseInt(p[1]), Long.parseLong(p[2]));\n      }\n    }\n    return out;\n  }\n\n  private static long x;\n  private static long next() { x = (x * 1103515245L + 12345L) % 2147483648L; return x; }\n\n  static String bulk(int n, long seed) {\n    x = seed;\n    TaskBoard b = new TaskBoard();\n    for (int i = 0; i < n; i++) b.add(\"t\" + i, (int) (next() % 1000));\n    for (int i = 0; i < n; i += 3) b.cancel(\"t\" + i);\n    long served = 0, checksum = 0;\n    String s;\n    while ((s = b.next()) != null) { served++; checksum += served * (Long.parseLong(s.substring(1)) + 1); }\n    return \"bulk \" + served + \" \" + checksum;\n  }\n}\n"
+  }
+}

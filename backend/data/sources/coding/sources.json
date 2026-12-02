@@ -1,0 +1,233 @@
+{
+  "dataset": "InterviewMind coding problem sources",
+  "dataset_version": "2026.12.1",
+  "notes": "Every problem references one of these sources. Only sources with redistribution 'allowed' and a permitted licence may contribute problem content; others are recorded for provenance/reference only. Licence terms were checked on 2026-12-01.",
+  "sources": [
+    {
+      "id": "interviewmind_curated",
+      "name": "InterviewMind curated problems",
+      "url": null,
+      "license": "project-internal",
+      "redistribution": "allowed",
+      "requires_attribution": false,
+      "trust_level": "project_curated",
+      "attribution": "Written for InterviewMind. Statements, examples, hidden tests and reference solutions are original; classic interview patterns (e.g. two-sum, interval merging) are common knowledge and not copied from any problem bank.",
+      "notes": "Hidden tests are hand-written; expected outputs are verified by executing reference solutions in the sandbox, cross-checked in two or more languages where noted in verification.json."
+    },
+    {
+      "id": "exercism_problem_specifications",
+      "name": "Exercism problem-specifications",
+      "url": "https://github.com/exercism/problem-specifications",
+      "license": "MIT",
+      "redistribution": "allowed",
+      "requires_attribution": true,
+      "trust_level": "public_derived",
+      "attribution": "Problem descriptions and test data adapted from exercism/problem-specifications (commit 58a752d5d7678acddf1e8b11009319eaec364520, fetched 2026-12-01), Copyright (c) 2014, 2019, 2021 Exercism, MIT License.",
+      "notes": "canonical-data.json provides language-neutral inputs and expected outputs. Error-path cases are excluded. Reference solutions are written for InterviewMind (the repository contains no solutions).",
+      "license_url": "https://github.com/exercism/problem-specifications/blob/main/LICENSE"
+    },
+    {
+      "id": "openai_humaneval",
+      "name": "OpenAI HumanEval",
+      "url": "https://github.com/openai/human-eval",
+      "license": "MIT",
+      "redistribution": "allowed",
+      "requires_attribution": true,
+      "trust_level": "public_derived",
+      "attribution": "Adapted from OpenAI HumanEval, Copyright (c) OpenAI, MIT License.",
+      "notes": "Present in Supabase from an earlier import (migrations 008/009, not in this repository). Widely used as an LLM benchmark, so solutions are likely memorised by AI assistants; kept but weighted as practice material.",
+      "license_url": "https://github.com/openai/human-eval/blob/master/LICENSE"
+    },
+    {
+      "id": "google_mbpp",
+      "name": "Google MBPP (Mostly Basic Python Problems)",
+      "url": "https://github.com/google-research/google-research/tree/master/mbpp",
+      "license": "CC-BY-4.0",
+      "redistribution": "allowed",
+      "requires_attribution": true,
+      "trust_level": "public_derived",
+      "attribution": "Adapted from MBPP by Google Research, CC BY 4.0.",
+      "notes": "Present in Supabase from an earlier import (migrations 008/009, not in this repository).",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/"
+    },
+    {
+      "id": "leetcode",
+      "name": "LeetCode",
+      "url": "https://leetcode.com/terms/",
+      "license": "proprietary",
+      "redistribution": "not_allowed",
+      "requires_attribution": false,
+      "trust_level": "unknown",
+      "attribution": null,
+      "notes": "Terms prohibit copying problem content. Not imported. Classic patterns may be re-implemented with original statements and tests."
+    },
+    {
+      "id": "hackerrank",
+      "name": "HackerRank",
+      "url": "https://www.hackerrank.com/terms-of-service",
+      "license": "proprietary",
+      "redistribution": "not_allowed",
+      "requires_attribution": false,
+      "trust_level": "unknown",
+      "attribution": null,
+      "notes": "Terms prohibit copying problem content. Not imported."
+    },
+    {
+      "id": "codeforces",
+      "name": "Codeforces",
+      "url": "https://codeforces.com/apiHelp",
+      "license": "proprietary",
+      "redistribution": "not_allowed",
+      "requires_attribution": false,
+      "trust_level": "unknown",
+      "attribution": null,
+      "notes": "The public API exposes problem metadata (name, rating, tags), not statements or tests; statements are copyrighted by their authors. Only metadata could be stored; not imported in this version."
+    },
+    {
+      "id": "atcoder",
+      "name": "AtCoder",
+      "url": "https://atcoder.jp/tos",
+      "license": "proprietary",
+      "redistribution": "not_allowed",
+      "requires_attribution": false,
+      "trust_level": "unknown",
+      "attribution": null,
+      "notes": "Statements and test data are copyrighted; redistribution is not granted. Not imported."
+    },
+    {
+      "id": "project_euler",
+      "name": "Project Euler",
+      "url": "https://projecteuler.net/copyright",
+      "license": "CC-BY-NC-SA-4.0",
+      "redistribution": "not_allowed",
+      "requires_attribution": true,
+      "trust_level": "unknown",
+      "attribution": null,
+      "notes": "Non-commercial share-alike; the site also asks that answers not be published. Not imported."
+    },
+    {
+      "id": "exercism_python",
+      "name": "Exercism python track",
+      "url": "https://github.com/exercism/python",
+      "license": "MIT",
+      "license_url": "https://github.com/exercism/python/blob/main/LICENSE",
+      "redistribution": "allowed",
+      "requires_attribution": true,
+      "trust_level": "public_derived",
+      "attribution": "Adapted from exercism/python, Copyright (c) Exercism, MIT License.",
+      "notes": "Concept/practice exercise instructions and tests are MIT-licensed at repository level (verified 2026-12-01, licence research). Reference solutions are written for InterviewMind; the track's exemplar solutions are not copied. Each problem pins the fetched commit in source.original_id."
+    },
+    {
+      "id": "exercism_javascript",
+      "name": "Exercism javascript track",
+      "url": "https://github.com/exercism/javascript",
+      "license": "MIT",
+      "license_url": "https://github.com/exercism/javascript/blob/main/LICENSE",
+      "redistribution": "allowed",
+      "requires_attribution": true,
+      "trust_level": "public_derived",
+      "attribution": "Adapted from exercism/javascript, Copyright (c) Exercism, MIT License.",
+      "notes": "Concept/practice exercise instructions and tests are MIT-licensed at repository level (verified 2026-12-01, licence research). Reference solutions are written for InterviewMind; the track's exemplar solutions are not copied. Each problem pins the fetched commit in source.original_id."
+    },
+    {
+      "id": "exercism_java",
+      "name": "Exercism java track",
+      "url": "https://github.com/exercism/java",
+      "license": "MIT",
+      "license_url": "https://github.com/exercism/java/blob/main/LICENSE",
+      "redistribution": "allowed",
+      "requires_attribution": true,
+      "trust_level": "public_derived",
+      "attribution": "Adapted from exercism/java, Copyright (c) Exercism, MIT License.",
+      "notes": "Concept/practice exercise instructions and tests are MIT-licensed at repository level (verified 2026-12-01, licence research). Reference solutions are written for InterviewMind; the track's exemplar solutions are not copied. Each problem pins the fetched commit in source.original_id."
+    },
+    {
+      "id": "baai_taco",
+      "name": "BAAI TACO",
+      "url": "https://huggingface.co/datasets/BAAI/TACO",
+      "license": "Apache-2.0 (dataset) + third-party problems",
+      "redistribution": "not_allowed",
+      "requires_attribution": false,
+      "trust_level": "unknown",
+      "attribution": null,
+      "notes": "BLOCKED (licence research 2026-12-01): Problems are collected from LeetCode, HackerRank, GeeksforGeeks, Codeforces, CodeChef, AtCoder etc.; the dataset card states rights for some sources are unknown. The top-level licence does not clear the individual statements."
+    },
+    {
+      "id": "ibm_codenet",
+      "name": "IBM Project CodeNet",
+      "url": "https://github.com/IBM/Project_CodeNet",
+      "license": "Apache-2.0 (tools); data licence not confirmed in repo",
+      "redistribution": "not_allowed",
+      "requires_attribution": false,
+      "trust_level": "unknown",
+      "attribution": null,
+      "notes": "BLOCKED (licence research 2026-12-01): Problem descriptions originate from AIZU Online Judge and AtCoder; their redistribution rights are not cleared."
+    },
+    {
+      "id": "rosetta_code",
+      "name": "Rosetta Code",
+      "url": "https://rosettacode.org",
+      "license": "GFDL (copyleft)",
+      "redistribution": "not_allowed",
+      "requires_attribution": false,
+      "trust_level": "unknown",
+      "attribution": null,
+      "notes": "BLOCKED (licence research 2026-12-01): Copyleft (share-alike) obligations are incompatible with the product's licensing."
+    },
+    {
+      "id": "advent_of_code",
+      "name": "Advent of Code",
+      "url": "https://adventofcode.com/about",
+      "license": "proprietary",
+      "redistribution": "not_allowed",
+      "requires_attribution": false,
+      "trust_level": "unknown",
+      "attribution": null,
+      "notes": "BLOCKED (licence research 2026-12-01): Puzzles may be used but not copied or redistributed."
+    },
+    {
+      "id": "geeksforgeeks",
+      "name": "GeeksforGeeks",
+      "url": "https://www.geeksforgeeks.org/legal/copyright-information/",
+      "license": "proprietary",
+      "redistribution": "not_allowed",
+      "requires_attribution": false,
+      "trust_level": "unknown",
+      "attribution": null,
+      "notes": "BLOCKED (licence research 2026-12-01): Terms prohibit copying."
+    },
+    {
+      "id": "codesignal",
+      "name": "CodeSignal",
+      "url": "https://codesignal.com",
+      "license": "proprietary (terms not retrievable)",
+      "redistribution": "not_allowed",
+      "requires_attribution": false,
+      "trust_level": "unknown",
+      "attribution": null,
+      "notes": "BLOCKED (licence research 2026-12-01): Treated as all rights reserved."
+    },
+    {
+      "id": "interviewbit",
+      "name": "InterviewBit",
+      "url": "https://www.interviewbit.com",
+      "license": "proprietary (terms not retrievable)",
+      "redistribution": "not_allowed",
+      "requires_attribution": false,
+      "trust_level": "unknown",
+      "attribution": null,
+      "notes": "BLOCKED (licence research 2026-12-01): Treated as all rights reserved."
+    },
+    {
+      "id": "zhiwehu_python_exercises",
+      "name": "zhiwehu/Python-programming-exercises",
+      "url": "https://github.com/zhiwehu/Python-programming-exercises",
+      "license": "none (no licence file)",
+      "redistribution": "not_allowed",
+      "requires_attribution": false,
+      "trust_level": "unknown",
+      "attribution": null,
+      "notes": "BLOCKED (licence research 2026-12-01): No licence means all rights reserved."
+    }
+  ]
+}

@@ -1,0 +1,193 @@
+{
+  "id": "js_error_hierarchy",
+  "title": "Custom Error Classes for an API Layer",
+  "kind": "function",
+  "statement": "Build a small error hierarchy for a web application and a function that turns errors into HTTP responses.\n\nClasses (all must be real subclasses so `instanceof` works, and `err.name` must equal the class name, also for subclasses you do not know about, e.g. `class TimeoutError extends HttpError {}` must get the name `\"TimeoutError\"`):\n- `AppError extends Error`: `new AppError(message, { code = \"APP_ERROR\", cause } = {})`; sets `code`; passes `cause` to `Error` so `err.cause` works.\n- `HttpError extends AppError`: `new HttpError(status, message, options)`; sets `status`; its default code is `\"HTTP_\" + status`.\n- `NotFoundError extends HttpError`: `new NotFoundError(resource)`; status 404, message `\"<resource> not found\"`, code `\"NOT_FOUND\"`.\n- `ValidationError extends AppError`: `new ValidationError(fields)` where `fields` maps field names to messages; message `\"invalid: \"` + the field names joined by `\", \"` in key order; code `\"VALIDATION\"`; keeps a copy of `fields`.\n\n`toJSON()` on `AppError` returns `{ name, code, message }`, plus `status` for `HttpError`s and `fields` for `ValidationError`s (in that key order).\n\n`toResponse(err)` returns `{ status, body }`:\n- `ValidationError` -> status 422, body = `err.toJSON()`;\n- `HttpError` -> its status, body = `err.toJSON()`;\n- other `AppError` -> 500, body = `err.toJSON()`;\n- anything else that was thrown (a plain `Error`, a string, `null`, ...) -> 500, body `{ name: \"InternalError\", code: \"INTERNAL\", message: \"Internal Server Error\" }` (never leak the original message).\n\n`causeChain(err)` returns the list of `name`s (for `Error` objects) or `String(value)` (for anything else) following `.cause` links starting with `err` itself, stopping when there is no cause or when an error repeats (cycle).",
+  "description": null,
+  "input_format": "scenario: the name of a hidden driver scenario",
+  "output_format": "list of observation strings",
+  "constraints": "cause chains have at most 50 links",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 20,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "javascript",
+  "topics": [
+    "javascript",
+    "oop",
+    "backend_logic"
+  ],
+  "signature": {
+    "function": "run_errors",
+    "params": [
+      {
+        "name": "scenario",
+        "type": "string"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "javascript",
+    "typescript"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "basic"
+      ],
+      "expected": [
+        "AppError/APP_ERROR/disk full",
+        "HttpError/HTTP_503/503",
+        "NotFoundError/NOT_FOUND/404/Order 7 not found",
+        "ValidationError/VALIDATION/invalid: email, age",
+        "true,true,true,false,false"
+      ],
+      "explanation": "Names, codes, statuses and instanceof relationships of the four classes."
+    },
+    {
+      "args": [
+        "responses"
+      ],
+      "expected": [
+        "{\"status\":404,\"body\":{\"name\":\"NotFoundError\",\"code\":\"NOT_FOUND\",\"message\":\"User not found\",\"status\":404}}",
+        "{\"status\":422,\"body\":{\"name\":\"ValidationError\",\"code\":\"VALIDATION\",\"message\":\"invalid: name\",\"fields\":{\"name\":\"empty\"}}}",
+        "{\"status\":500,\"body\":{\"name\":\"AppError\",\"code\":\"QUOTA\",\"message\":\"x\"}}",
+        "{\"status\":500,\"body\":{\"name\":\"InternalError\",\"code\":\"INTERNAL\",\"message\":\"Internal Server Error\"}}",
+        "{\"status\":401,\"body\":{\"name\":\"HttpError\",\"code\":\"HTTP_401\",\"message\":\"login required\",\"status\":401}}"
+      ],
+      "explanation": "Each kind of error is mapped to its status; the plain Error's message is hidden."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "unknown_subclass"
+      ],
+      "expected": [
+        "TimeoutError",
+        "HTTP_504",
+        "{\"status\":504,\"body\":{\"name\":\"TimeoutError\",\"code\":\"HTTP_504\",\"message\":\"upstream timeout\",\"status\":504}}",
+        "PaymentError",
+        "{\"status\":500,\"body\":{\"name\":\"PaymentError\",\"code\":\"CARD\",\"message\":\"card declined\"}}",
+        "TimeoutError: upstream timeout",
+        "[object Error]"
+      ]
+    },
+    {
+      "args": [
+        "cause"
+      ],
+      "expected": [
+        "true",
+        "[\"HttpError\",\"AppError\",\"TypeError\"]",
+        "[\"AppError\",\"just a string\"]",
+        "[\"TypeError\"]",
+        "[\"plain\"]",
+        "HTTP_500"
+      ]
+    },
+    {
+      "args": [
+        "cycle"
+      ],
+      "expected": [
+        "[\"AppError\",\"AppError\"]",
+        "[\"HttpError\",\"AppError\",\"AppError\"]"
+      ]
+    },
+    {
+      "args": [
+        "validation_copy"
+      ],
+      "expected": [
+        "invalid: x",
+        "{\"name\":\"ValidationError\",\"code\":\"VALIDATION\",\"message\":\"invalid: x\",\"fields\":{\"x\":\"bad\"}}",
+        "{\"status\":422,\"body\":{\"name\":\"ValidationError\",\"code\":\"VALIDATION\",\"message\":\"invalid: \",\"fields\":{}}}"
+      ]
+    },
+    {
+      "args": [
+        "thrown_values"
+      ],
+      "expected": [
+        "{\"status\":500,\"body\":{\"name\":\"InternalError\",\"code\":\"INTERNAL\",\"message\":\"Internal Server Error\"}}",
+        "{\"status\":500,\"body\":{\"name\":\"InternalError\",\"code\":\"INTERNAL\",\"message\":\"Internal Server Error\"}}",
+        "{\"status\":500,\"body\":{\"name\":\"InternalError\",\"code\":\"INTERNAL\",\"message\":\"Internal Server Error\"}}",
+        "{\"status\":500,\"body\":{\"name\":\"InternalError\",\"code\":\"INTERNAL\",\"message\":\"Internal Server Error\"}}",
+        "{\"status\":500,\"body\":{\"name\":\"InternalError\",\"code\":\"INTERNAL\",\"message\":\"Internal Server Error\"}}"
+      ]
+    },
+    {
+      "args": [
+        "json_shape"
+      ],
+      "expected": [
+        "{\"name\":\"NotFoundError\",\"code\":\"NOT_FOUND\",\"message\":\"Cart not found\",\"status\":404}",
+        "{\"error\":{\"name\":\"ValidationError\",\"code\":\"VALIDATION\",\"message\":\"invalid: a, b\",\"fields\":{\"a\":\"1\",\"b\":\"2\"}}}",
+        "name,code,message,status"
+      ]
+    },
+    {
+      "args": [
+        "stack_and_message"
+      ],
+      "expected": [
+        "string",
+        "HttpError: teapot",
+        "teapot",
+        "HttpError: teapot"
+      ]
+    },
+    {
+      "args": [
+        "custom_code"
+      ],
+      "expected": [
+        "RATE_LIMITED",
+        "APP_ERROR",
+        "{\"status\":429,\"body\":{\"name\":\"HttpError\",\"code\":\"RATE_LIMITED\",\"message\":\"slow down\",\"status\":429}}",
+        "true",
+        "false"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(c) for a cause chain of length c",
+  "reference_space_complexity": "O(c)",
+  "optimal_approach": "Set this.name = new.target.name in the AppError constructor so every subclass, including unknown ones, gets its own class name. Pass { cause } to super so the standard cause property is set. Each subclass only adds its fields and default code, and toJSON builds the object step by step with instanceof checks. toResponse checks the most specific class first; causeChain walks .cause with a Set of visited values.",
+  "common_mistakes": [
+    "Hard-coding this.name = 'AppError' so subclasses report the wrong name.",
+    "Checking HttpError before ValidationError ordering mistakes, or AppError before HttpError in toResponse.",
+    "Leaking the original message of unknown errors to the client.",
+    "Storing the caller's fields object by reference.",
+    "Infinite loop in causeChain when two errors are each other's cause."
+  ],
+  "hints": [
+    "`new.target` is the class that was actually constructed."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "js_error_hierarchy"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "JavaScript"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "drivers": {
+    "javascript": "function runErrors(scenario) {\n  return errorScenario(scenario).map((x) => (typeof x === \"string\" ? x : JSON.stringify(x)));\n}\nfunction errorScenario(s) {\n  if (s === \"basic\") {\n    const a = new AppError(\"disk full\");\n    const h = new HttpError(503, \"maintenance\");\n    const n = new NotFoundError(\"Order 7\");\n    const v = new ValidationError({ email: \"required\", age: \"too low\" });\n    return [a.name + \"/\" + a.code + \"/\" + a.message, h.name + \"/\" + h.code + \"/\" + h.status, n.name + \"/\" + n.code + \"/\" + n.status + \"/\" + n.message, v.name + \"/\" + v.code + \"/\" + v.message,\n      [n instanceof HttpError, n instanceof AppError, n instanceof Error, v instanceof HttpError, h instanceof NotFoundError].join(\",\")];\n  }\n  if (s === \"responses\") {\n    return [toResponse(new NotFoundError(\"User\")), toResponse(new ValidationError({ name: \"empty\" })), toResponse(new AppError(\"x\", { code: \"QUOTA\" })), toResponse(new Error(\"db password is hunter2\")), toResponse(new HttpError(401, \"login required\"))];\n  }\n  if (s === \"unknown_subclass\") {\n    class TimeoutError extends HttpError { constructor() { super(504, \"upstream timeout\"); } }\n    class PaymentError extends AppError {}\n    const t = new TimeoutError();\n    const p = new PaymentError(\"card declined\", { code: \"CARD\" });\n    return [t.name, t.code, toResponse(t), p.name, toResponse(p), String(t), Object.prototype.toString.call(t)];\n  }\n  if (s === \"cause\") {\n    const root = new TypeError(\"bad json\");\n    const mid = new AppError(\"config unreadable\", { cause: root });\n    const top = new HttpError(500, \"boot failed\", { cause: mid });\n    const weird = new AppError(\"odd\", { cause: \"just a string\" });\n    return [top.cause === mid, causeChain(top), causeChain(weird), causeChain(root), causeChain(\"plain\"), top.code];\n  }\n  if (s === \"cycle\") {\n    const a = new AppError(\"a\");\n    const b = new AppError(\"b\", { cause: a });\n    a.cause = b;\n    const c = new HttpError(400, \"c\", { cause: b });\n    return [causeChain(a), causeChain(c)];\n  }\n  if (s === \"validation_copy\") {\n    const fields = { x: \"bad\" };\n    const v = new ValidationError(fields);\n    fields.y = \"added later\";\n    fields.x = \"changed\";\n    return [v.message, v.toJSON(), toResponse(new ValidationError({}))];\n  }\n  if (s === \"thrown_values\") {\n    return [toResponse(\"oops\"), toResponse(null), toResponse(undefined), toResponse({ status: 404, message: \"fake\" }), toResponse(new RangeError(\"r\"))];\n  }\n  if (s === \"json_shape\") {\n    const e = new NotFoundError(\"Cart\");\n    return [JSON.stringify(e), JSON.stringify({ error: new ValidationError({ a: \"1\", b: \"2\" }) }), Object.keys(e.toJSON()).join(\",\")];\n  }\n  if (s === \"stack_and_message\") {\n    const e = new HttpError(418, \"teapot\");\n    return [typeof e.stack, e.stack.split(\"\\n\")[0], e.message, String(e)];\n  }\n  if (s === \"custom_code\") {\n    const h = new HttpError(429, \"slow down\", { code: \"RATE_LIMITED\" });\n    const a = new AppError(\"plain\");\n    return [h.code, a.code, toResponse(h), h.cause === undefined, \"cause\" in a];\n  }\n  return [\"unknown\"];\n}\n",
+    "typescript": "function runErrors(scenario) {\n  return errorScenario(scenario).map((x) => (typeof x === \"string\" ? x : JSON.stringify(x)));\n}\nfunction errorScenario(s) {\n  if (s === \"basic\") {\n    const a = new AppError(\"disk full\");\n    const h = new HttpError(503, \"maintenance\");\n    const n = new NotFoundError(\"Order 7\");\n    const v = new ValidationError({ email: \"required\", age: \"too low\" });\n    return [a.name + \"/\" + a.code + \"/\" + a.message, h.name + \"/\" + h.code + \"/\" + h.status, n.name + \"/\" + n.code + \"/\" + n.status + \"/\" + n.message, v.name + \"/\" + v.code + \"/\" + v.message,\n      [n instanceof HttpError, n instanceof AppError, n instanceof Error, v instanceof HttpError, h instanceof NotFoundError].join(\",\")];\n  }\n  if (s === \"responses\") {\n    return [toResponse(new NotFoundError(\"User\")), toResponse(new ValidationError({ name: \"empty\" })), toResponse(new AppError(\"x\", { code: \"QUOTA\" })), toResponse(new Error(\"db password is hunter2\")), toResponse(new HttpError(401, \"login required\"))];\n  }\n  if (s === \"unknown_subclass\") {\n    class TimeoutError extends HttpError { constructor() { super(504, \"upstream timeout\"); } }\n    class PaymentError extends AppError {}\n    const t = new TimeoutError();\n    const p = new PaymentError(\"card declined\", { code: \"CARD\" });\n    return [t.name, t.code, toResponse(t), p.name, toResponse(p), String(t), Object.prototype.toString.call(t)];\n  }\n  if (s === \"cause\") {\n    const root = new TypeError(\"bad json\");\n    const mid = new AppError(\"config unreadable\", { cause: root });\n    const top = new HttpError(500, \"boot failed\", { cause: mid });\n    const weird = new AppError(\"odd\", { cause: \"just a string\" });\n    return [top.cause === mid, causeChain(top), causeChain(weird), causeChain(root), causeChain(\"plain\"), top.code];\n  }\n  if (s === \"cycle\") {\n    const a = new AppError(\"a\");\n    const b = new AppError(\"b\", { cause: a });\n    a.cause = b;\n    const c = new HttpError(400, \"c\", { cause: b });\n    return [causeChain(a), causeChain(c)];\n  }\n  if (s === \"validation_copy\") {\n    const fields = { x: \"bad\" };\n    const v = new ValidationError(fields);\n    fields.y = \"added later\";\n    fields.x = \"changed\";\n    return [v.message, v.toJSON(), toResponse(new ValidationError({}))];\n  }\n  if (s === \"thrown_values\") {\n    return [toResponse(\"oops\"), toResponse(null), toResponse(undefined), toResponse({ status: 404, message: \"fake\" }), toResponse(new RangeError(\"r\"))];\n  }\n  if (s === \"json_shape\") {\n    const e = new NotFoundError(\"Cart\");\n    return [JSON.stringify(e), JSON.stringify({ error: new ValidationError({ a: \"1\", b: \"2\" }) }), Object.keys(e.toJSON()).join(\",\")];\n  }\n  if (s === \"stack_and_message\") {\n    const e = new HttpError(418, \"teapot\");\n    return [typeof e.stack, e.stack.split(\"\\n\")[0], e.message, String(e)];\n  }\n  if (s === \"custom_code\") {\n    const h = new HttpError(429, \"slow down\", { code: \"RATE_LIMITED\" });\n    const a = new AppError(\"plain\");\n    return [h.code, a.code, toResponse(h), h.cause === undefined, \"cause\" in a];\n  }\n  return [\"unknown\"];\n}\n"
+  },
+  "starter_overrides": {
+    "javascript": "class AppError extends Error {\n  constructor(message, { code = \"APP_ERROR\", cause } = {}) {\n    super(message);\n    // TODO\n  }\n\n  toJSON() {\n    // TODO\n  }\n}\n\nclass HttpError extends AppError {\n  // TODO\n}\n\nclass NotFoundError extends HttpError {\n  // TODO\n}\n\nclass ValidationError extends AppError {\n  // TODO\n}\n\nfunction toResponse(err) {\n  // TODO\n}\n\nfunction causeChain(err) {\n  // TODO\n}\n",
+    "typescript": "interface AppErrorOptions {\n  code?: string;\n  cause?: unknown;\n}\n\nclass AppError extends Error {\n  code: string;\n\n  constructor(message: string, { code = \"APP_ERROR\", cause }: AppErrorOptions = {}) {\n    super(message);\n    this.code = code;\n    // TODO\n  }\n\n  toJSON(): Record<string, unknown> {\n    // TODO\n    return {};\n  }\n}\n\nclass HttpError extends AppError {\n  // TODO\n}\n\nclass NotFoundError extends HttpError {\n  // TODO\n}\n\nclass ValidationError extends AppError {\n  // TODO\n}\n\nfunction toResponse(err: unknown): { status: number; body: Record<string, unknown> } {\n  // TODO\n  return { status: 500, body: {} };\n}\n\nfunction causeChain(err: unknown): string[] {\n  // TODO\n  return [];\n}\n"
+  }
+}

@@ -1,0 +1,64 @@
+{
+  "collection": "posts",
+  "aggregate": [
+    {
+      "$addFields": {
+        "other": "$tags"
+      }
+    },
+    {
+      "$unwind": "$tags"
+    },
+    {
+      "$unwind": "$other"
+    },
+    {
+      "$addFields": {
+        "ordered": {
+          "$lt": [
+            "$tags",
+            "$other"
+          ]
+        }
+      }
+    },
+    {
+      "$match": {
+        "ordered": true
+      }
+    },
+    {
+      "$group": {
+        "_id": {
+          "a": "$tags",
+          "b": "$other"
+        },
+        "posts": {
+          "$sum": 1
+        }
+      }
+    },
+    {
+      "$match": {
+        "posts": {
+          "$gte": 2
+        }
+      }
+    },
+    {
+      "$project": {
+        "_id": 0,
+        "a": "$_id.a",
+        "b": "$_id.b",
+        "posts": 1
+      }
+    },
+    {
+      "$sort": {
+        "posts": -1,
+        "a": 1,
+        "b": 1
+      }
+    }
+  ]
+}

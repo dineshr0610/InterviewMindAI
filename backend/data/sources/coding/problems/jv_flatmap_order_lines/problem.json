@@ -1,0 +1,216 @@
+{
+  "id": "jv_flatmap_order_lines",
+  "title": "Order Line Analytics With flatMap Pipelines",
+  "kind": "function",
+  "statement": "Orders contain lines; most questions the warehouse asks are about the lines across all orders. Answer them with `flatMap` stream pipelines (declare top-level types without `public`).\n\n```java\nrecord Line(String sku, int qty) {}                                  // given in the starter\nrecord Order(String id, String customer, List<Line> lines) {}        // given in the starter\n```\n\n`final class OrderAnalytics` with static methods:\n- `List<String> distinctSkus(List<Order> orders)` — every SKU that appears in any line, sorted ascending.\n- `SortedMap<String, Integer> quantityBySku(List<Order> orders)` — total quantity per SKU.\n- `SortedMap<String, SortedSet<String>> customersBySku(List<Order> orders)` — the distinct customers who ordered each SKU.\n- `List<String> ordersContainingAll(List<Order> orders, Set<String> skus)` — ids of the orders (input order) that contain **every** SKU of `skus` (any orders qualify for an empty set).\n\nA hidden driver parses each order `\"id|customer|sku:qty,sku:qty,...\"` (an order may have no lines: `\"id|customer|\"`) and `wanted` (`\"A,B\"` or `\"-\"` for the empty set) and returns `\"skus=<joined>\"`, one `\"qty <sku>=<n>\"` line per SKU, one `\"customers <sku>=<c1,c2>\"` line per SKU, and `\"containing=<ids joined by ,>\"`.",
+  "description": null,
+  "input_format": "orders: list of \"id|customer|sku:qty,...\"; wanted: comma-separated SKUs or \"-\"",
+  "output_format": "list of strings as described",
+  "constraints": "0 <= len(orders) <= 2000; at most 50 lines per order; 1 <= qty <= 10^4",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 20,
+  "time_limit_ms": 4000,
+  "memory_limit_mb": 256,
+  "primary_topic": "functional",
+  "topics": [
+    "functional",
+    "java",
+    "collections"
+  ],
+  "signature": {
+    "function": "analyse_orders",
+    "params": [
+      {
+        "name": "orders",
+        "type": "string[]"
+      },
+      {
+        "name": "wanted",
+        "type": "string"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "java"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "o1|ann|A:2,B:1",
+          "o2|bob|B:5",
+          "o3|ann|A:1,C:4,B:1"
+        ],
+        "A,B"
+      ],
+      "expected": [
+        "skus=A,B,C",
+        "qty A=3",
+        "qty B=7",
+        "qty C=4",
+        "customers A=ann",
+        "customers B=ann,bob",
+        "customers C=ann",
+        "containing=o1,o3"
+      ],
+      "explanation": "B appears in all three orders (7 units); only o1 and o3 contain both A and B."
+    },
+    {
+      "args": [
+        [
+          "o1|zoe|",
+          "o2|amy|X:3"
+        ],
+        "-"
+      ],
+      "expected": [
+        "skus=X",
+        "qty X=3",
+        "customers X=amy",
+        "containing=o1,o2"
+      ],
+      "explanation": "An order without lines is fine; the empty wanted set matches every order."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [],
+        "A"
+      ],
+      "expected": [
+        "skus=",
+        "containing="
+      ]
+    },
+    {
+      "args": [
+        [],
+        "-"
+      ],
+      "expected": [
+        "skus=",
+        "containing="
+      ]
+    },
+    {
+      "args": [
+        [
+          "o1|c|"
+        ],
+        "A"
+      ],
+      "expected": [
+        "skus=",
+        "containing="
+      ]
+    },
+    {
+      "args": [
+        [
+          "a|z|K:1",
+          "b|y|K:2",
+          "c|z|K:3",
+          "d|x|L:1"
+        ],
+        "K"
+      ],
+      "expected": [
+        "skus=K,L",
+        "qty K=6",
+        "qty L=1",
+        "customers K=y,z",
+        "customers L=x",
+        "containing=a,b,c"
+      ]
+    },
+    {
+      "args": [
+        [
+          "a|u|A:1,A:2",
+          "b|v|a:4"
+        ],
+        "A,a"
+      ],
+      "expected": [
+        "skus=A,a",
+        "qty A=3",
+        "qty a=4",
+        "customers A=u",
+        "customers a=v",
+        "containing="
+      ]
+    },
+    {
+      "args": [
+        [
+          "a|u|A:1,A:2",
+          "b|v|a:4,A:1"
+        ],
+        "A,a"
+      ],
+      "expected": [
+        "skus=A,a",
+        "qty A=4",
+        "qty a=4",
+        "customers A=u,v",
+        "customers a=v",
+        "containing=b"
+      ]
+    },
+    {
+      "args": [
+        [
+          "x9|m|S10:1,S2:1,S1:10000"
+        ],
+        "S1,S2,S10,S3"
+      ],
+      "expected": [
+        "skus=S1,S10,S2",
+        "qty S1=10000",
+        "qty S10=1",
+        "qty S2=1",
+        "customers S1=m",
+        "customers S10=m",
+        "customers S2=m",
+        "containing="
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(L log L) for L lines",
+  "reference_space_complexity": "O(L)",
+  "optimal_approach": "orders.stream().flatMap(o -> o.lines().stream()) gives one stream of lines: map(Line::sku).distinct().sorted() for the SKUs and groupingBy(Line::sku, TreeMap::new, summingInt(Line::qty)) for quantities. For customers flatMap each order to (sku, customer) pairs (e.g. Map.entry) and group with groupingBy(Map.Entry::getKey, TreeMap::new, mapping(Map.Entry::getValue, toCollection(TreeSet::new))). ordersContainingAll filters orders whose SKU set containsAll(skus).",
+  "common_mistakes": [
+    "Using map instead of flatMap and ending up with a Stream<List<Line>>.",
+    "Counting a customer twice for a SKU they ordered in several orders.",
+    "Returning nothing instead of every order when the wanted set is empty.",
+    "Forgetting orders without lines (they must not break the pipeline)."
+  ],
+  "hints": [
+    "Map.entry(k, v) is a convenient pair type inside a stream."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "jv_flatmap_order_lines"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Java"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "java": "import java.util.*;\nimport java.util.stream.*;\n\nrecord Line(String sku, int qty) {}\n\nrecord Order(String id, String customer, List<Line> lines) {}\n\nfinal class OrderAnalytics {\n    private OrderAnalytics() {}\n\n    static List<String> distinctSkus(List<Order> orders) { return List.of(); }\n\n    static SortedMap<String, Integer> quantityBySku(List<Order> orders) { return new TreeMap<>(); }\n\n    static SortedMap<String, SortedSet<String>> customersBySku(List<Order> orders) { return new TreeMap<>(); }\n\n    static List<String> ordersContainingAll(List<Order> orders, Set<String> skus) { return List.of(); }\n}\n"
+  },
+  "drivers": {
+    "java": "class Driver {\n  static String[] analyseOrders(String[] rows, String wanted) {\n    java.util.List<Order> orders = new java.util.ArrayList<>();\n    for (String r : rows) {\n      String[] p = r.split(\"\\\\|\", -1);\n      java.util.List<Line> lines = new java.util.ArrayList<>();\n      if (!p[2].isEmpty()) for (String l : p[2].split(\",\")) { String[] q = l.split(\":\"); lines.add(new Line(q[0], Integer.parseInt(q[1]))); }\n      orders.add(new Order(p[0], p[1], java.util.List.copyOf(lines)));\n    }\n    java.util.Set<String> want = new java.util.HashSet<>();\n    if (!wanted.equals(\"-\")) want.addAll(java.util.Arrays.asList(wanted.split(\",\")));\n    java.util.List<String> out = new java.util.ArrayList<>();\n    out.add(\"skus=\" + String.join(\",\", OrderAnalytics.distinctSkus(orders)));\n    OrderAnalytics.quantityBySku(orders).forEach((k, v) -> out.add(\"qty \" + k + \"=\" + v));\n    OrderAnalytics.customersBySku(orders).forEach((k, v) -> out.add(\"customers \" + k + \"=\" + String.join(\",\", v)));\n    out.add(\"containing=\" + String.join(\",\", OrderAnalytics.ordersContainingAll(orders, want)));\n    return out.toArray(new String[0]);\n  }\n}\n"
+  }
+}

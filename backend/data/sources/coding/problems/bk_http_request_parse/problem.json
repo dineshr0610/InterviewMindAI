@@ -1,0 +1,293 @@
+{
+  "id": "bk_http_request_parse",
+  "title": "Parse and Validate a Raw HTTP/1.1 Request",
+  "kind": "function",
+  "statement": "Write the request parser of a small HTTP/1.x server. The input is the raw text received on a connection (ASCII, lines end with `\\r\\n`). Return either a parsed summary or the error response the server must send.\n\nParsing rules, checked in this order (the first failure wins):\n1. The head ends at the first `\\r\\n\\r\\n`; everything after it is the body. No `\\r\\n\\r\\n` -> `[\"400 incomplete head\"]`.\n2. Request line = first line of the head. It must have exactly three parts separated by single spaces: a method of one or more upper-case letters `A-Z`, a target that starts with `/` (or is exactly `*` when the method is `OPTIONS`), and a version `HTTP/<digit>.<digit>`. Otherwise `[\"400 bad request line\"]`. A well-formed version other than `HTTP/1.0` or `HTTP/1.1` -> `[\"505 version not supported\"]`.\n3. Every other head line is a header `name:value`. The name must be non-empty and consist only of letters, digits and ``!#$%&'*+-.^_`|~`` (so no whitespace before the colon). Otherwise `[\"400 bad header\"]`. Leading and trailing spaces and tabs of the value are removed. Names are case-insensitive.\n4. A `Transfer-Encoding` header -> `[\"501 not implemented\"]`.\n5. `Host`: an `HTTP/1.1` request must have exactly one; more than one Host header is an error for both versions. Missing -> `[\"400 missing host\"]`, repeated -> `[\"400 duplicate host\"]`.\n6. `Content-Length`: every occurrence must be one or more digits and all occurrences must be identical, otherwise `[\"400 bad content-length\"]`. The body length (in characters) must equal it: shorter -> `[\"400 incomplete body\"]`, longer -> `[\"400 unexpected data\"]`. Without Content-Length the body must be empty, otherwise `[\"400 unexpected data\"]`.\n\nOn success return a list whose first element is `\"<METHOD> <target> <version>\"`, followed by one `\"<name>: <value>\"` line per distinct header name, with the name in lower case, the values of repeated headers joined by `\", \"` in arrival order (a repeated Content-Length appears once), sorted by name, and finally `\"body: <n>\"` with the body length.",
+  "description": null,
+  "input_format": "raw: the raw request text",
+  "output_format": "list of strings: the parsed summary, or a single error string",
+  "constraints": "len(raw) <= 20000; raw is ASCII; at most 100 header lines; Content-Length values have at most 9 digits",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 35,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "networking",
+  "topics": [
+    "networking",
+    "strings",
+    "input_validation"
+  ],
+  "signature": {
+    "function": "parse_request",
+    "params": [
+      {
+        "name": "raw",
+        "type": "string"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "POST /orders?dry=1 HTTP/1.1\r\nHost: api.example.com\r\nAccept: application/json\r\nX-Tag: a\r\nx-tag:  b \r\nContent-Length: 7\r\n\r\n{\"a\":1}"
+      ],
+      "expected": [
+        "POST /orders?dry=1 HTTP/1.1",
+        "accept: application/json",
+        "content-length: 7",
+        "host: api.example.com",
+        "x-tag: a, b",
+        "body: 7"
+      ],
+      "explanation": "A valid request: the two X-Tag headers are merged in arrival order, values are trimmed and names lower-cased and sorted."
+    },
+    {
+      "args": [
+        "GET /health HTTP/1.1\r\nHost : a\r\n\r\n"
+      ],
+      "expected": [
+        "400 bad header"
+      ],
+      "explanation": "The space before the colon makes the header name invalid."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "GET / HTTP/1.1\r\nHost: a\r\n"
+      ],
+      "expected": [
+        "400 incomplete head"
+      ]
+    },
+    {
+      "args": [
+        "GET / HTTP/1.0\r\n\r\n"
+      ],
+      "expected": [
+        "GET / HTTP/1.0",
+        "body: 0"
+      ]
+    },
+    {
+      "args": [
+        "GET  / HTTP/1.1\r\nHost: a\r\n\r\n"
+      ],
+      "expected": [
+        "400 bad request line"
+      ]
+    },
+    {
+      "args": [
+        "get / HTTP/1.1\r\nHost: a\r\n\r\n"
+      ],
+      "expected": [
+        "400 bad request line"
+      ]
+    },
+    {
+      "args": [
+        "GET * HTTP/1.1\r\nHost: a\r\n\r\n"
+      ],
+      "expected": [
+        "400 bad request line"
+      ]
+    },
+    {
+      "args": [
+        "OPTIONS * HTTP/1.1\r\nHost: a\r\n\r\n"
+      ],
+      "expected": [
+        "OPTIONS * HTTP/1.1",
+        "host: a",
+        "body: 0"
+      ]
+    },
+    {
+      "args": [
+        "GET / HTTP/2.0\r\nHost: a\r\n\r\n"
+      ],
+      "expected": [
+        "505 version not supported"
+      ]
+    },
+    {
+      "args": [
+        "GET / HTTP/1.10\r\nHost: a\r\n\r\n"
+      ],
+      "expected": [
+        "400 bad request line"
+      ]
+    },
+    {
+      "args": [
+        "GET relative HTTP/1.1\r\nHost: a\r\n\r\n"
+      ],
+      "expected": [
+        "400 bad request line"
+      ]
+    },
+    {
+      "args": [
+        "GET / HTTP/1.1\r\nAccept: */*\r\n\r\n"
+      ],
+      "expected": [
+        "400 missing host"
+      ]
+    },
+    {
+      "args": [
+        "GET / HTTP/1.1\r\nHost: a\r\nHOST: b\r\n\r\n"
+      ],
+      "expected": [
+        "400 duplicate host"
+      ]
+    },
+    {
+      "args": [
+        "GET / HTTP/1.0\r\nHost: a\r\nhost: a\r\n\r\n"
+      ],
+      "expected": [
+        "400 duplicate host"
+      ]
+    },
+    {
+      "args": [
+        "POST /x HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: chunked\r\nContent-Length: x\r\n\r\n"
+      ],
+      "expected": [
+        "501 not implemented"
+      ]
+    },
+    {
+      "args": [
+        "POST /x HTTP/1.1\r\nHost: a\r\nContent-Length: 5\r\nContent-Length: 5\r\n\r\nhello"
+      ],
+      "expected": [
+        "POST /x HTTP/1.1",
+        "content-length: 5",
+        "host: a",
+        "body: 5"
+      ]
+    },
+    {
+      "args": [
+        "POST /x HTTP/1.1\r\nHost: a\r\nContent-Length: 5\r\nContent-Length: 6\r\n\r\nhello"
+      ],
+      "expected": [
+        "400 bad content-length"
+      ]
+    },
+    {
+      "args": [
+        "POST /x HTTP/1.1\r\nHost: a\r\nContent-Length: -5\r\n\r\n"
+      ],
+      "expected": [
+        "400 bad content-length"
+      ]
+    },
+    {
+      "args": [
+        "POST /x HTTP/1.1\r\nHost: a\r\nContent-Length: 10\r\n\r\nshort"
+      ],
+      "expected": [
+        "400 incomplete body"
+      ]
+    },
+    {
+      "args": [
+        "POST /x HTTP/1.1\r\nHost: a\r\nContent-Length: 2\r\n\r\ntoolong"
+      ],
+      "expected": [
+        "400 unexpected data"
+      ]
+    },
+    {
+      "args": [
+        "POST /x HTTP/1.1\r\nHost: a\r\n\r\ndata"
+      ],
+      "expected": [
+        "400 unexpected data"
+      ]
+    },
+    {
+      "args": [
+        "GET / HTTP/1.1\r\nHost: a\r\nNoColonHere\r\n\r\n"
+      ],
+      "expected": [
+        "400 bad header"
+      ]
+    },
+    {
+      "args": [
+        "GET / HTTP/1.1\r\nHost: a\r\n: empty\r\n\r\n"
+      ],
+      "expected": [
+        "400 bad header"
+      ]
+    },
+    {
+      "args": [
+        "GET / HTTP/1.1\r\nHost:\r\nX-Empty:\t \t\r\nX~Odd!#$%&'*+.^_`|: v:w\r\n\r\n"
+      ],
+      "expected": [
+        "GET / HTTP/1.1",
+        "host: ",
+        "x-empty: ",
+        "x~odd!#$%&'*+.^_`|: v:w",
+        "body: 0"
+      ]
+    },
+    {
+      "args": [
+        "DELETE /a/b%20c HTTP/1.1\r\nHost: h\r\nContent-Length: 0\r\n\r\n"
+      ],
+      "expected": [
+        "DELETE /a/b%20c HTTP/1.1",
+        "content-length: 0",
+        "host: h",
+        "body: 0"
+      ]
+    },
+    {
+      "args": [
+        "PUT /p HTTP/1.1\r\nHost: h\r\nContent-Length: 4\r\n\r\na\r\n\r\nz"
+      ],
+      "expected": [
+        "400 unexpected data"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(n log h) for n characters and h header names",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Split head and body at the first blank line, validate the request line with a precise pattern, then parse each header line, rejecting names with forbidden characters before trimming the value. Collect values per lower-cased name in arrival order, then apply the protocol checks (Transfer-Encoding, Host cardinality, Content-Length consistency and body length) in the prescribed order and format the summary.",
+  "common_mistakes": [
+    "Splitting the request line on any whitespace and accepting double spaces.",
+    "Trimming the header name, so \"Host :\" is accepted (request smuggling vector).",
+    "Accepting two different Content-Length values.",
+    "Requiring Host for HTTP/1.0 or allowing two Host headers.",
+    "Treating header names case-sensitively when merging."
+  ],
+  "hints": [
+    "Validate the header name before you trim anything."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "bk_http_request_parse"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "HTTP"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

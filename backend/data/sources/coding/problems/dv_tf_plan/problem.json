@@ -1,0 +1,489 @@
+{
+  "id": "dv_tf_plan",
+  "title": "Compute a Terraform-Style Plan",
+  "kind": "function",
+  "statement": "Implement the diff step of `terraform plan`: compare the configuration with the state and decide, per resource, whether it is created, updated in place, replaced or destroyed. This is a model of Terraform's planning rules over JSON data; no provider is called.\n\n- `config`: list of `{address, attrs, lifecycle?}`; `lifecycle` may contain `create_before_destroy` (bool), `prevent_destroy` (bool) and `ignore_changes` (list of attribute names).\n- `state`: list of `{address, attrs}` as last applied (it also contains provider-computed attributes such as `id`).\n- `schema`: resource type -> `{force_new: [...], computed: [...]}`. The type of an address is the text before its first `.` (`aws_instance.web[0]` has type `aws_instance`). Unknown types have no special attributes.\n\nFor every address in either list, in ascending order:\n\n1. Only in config: `+ <address>` (create). Only in state: `- <address>` (destroy).\n2. In both: an attribute is *changed* if its config value differs from its state value (deep equality of JSON values; a missing attribute is `null`). Attributes listed in `ignore_changes` are never changed. A **computed** attribute that the config does not set is not compared (the provider owns it); if the config sets it, it is compared normally.\n3. No changed attribute: no line. If any changed attribute is `force_new`, the resource must be replaced: `-/+ <address> (forces replacement: a, b)` listing only the changed force-new attributes in ascending order, or `+/- ...` if `create_before_destroy` is true. If the resource has `prevent_destroy: true`, the whole plan fails: return `[\"ERROR <address> has lifecycle.prevent_destroy but the plan must replace it\"]`.\n4. Otherwise it is updated in place: `~ <address> (a, b)` listing all changed attributes in ascending order.\n\nFinish with `Plan: <a> to add, <c> to change, <d> to destroy.` (a replacement counts as one add and one destroy). If nothing changes, return `[\"No changes.\"]`.",
+  "input_format": "config: list; state: list; schema: object.",
+  "output_format": "list of strings.",
+  "constraints": "At most 1000 resources with at most 50 attributes each; addresses are unique within each list; attribute values are arbitrary JSON.",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 35,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "config_processing",
+  "topics": ["config_processing", "hashing", "sorting"],
+  "signature": {
+    "function": "terraform_plan",
+    "params": [
+      {
+        "name": "config",
+        "type": "json"
+      },
+      {
+        "name": "state",
+        "type": "json"
+      },
+      {
+        "name": "schema",
+        "type": "json"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": ["python", "javascript", "typescript"],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          {
+            "address": "aws_instance.web",
+            "attrs": {
+              "ami": "ami-2",
+              "instance_type": "t3.small",
+              "tags": {
+                "env": "prod"
+              }
+            }
+          },
+          {
+            "address": "aws_s3_bucket.logs",
+            "attrs": {
+              "bucket": "acme-logs",
+              "versioning": true
+            }
+          },
+          {
+            "address": "aws_security_group.web",
+            "attrs": {
+              "name": "web",
+              "ingress": [443]
+            }
+          }
+        ],
+        [
+          {
+            "address": "aws_instance.web",
+            "attrs": {
+              "id": "i-1",
+              "ami": "ami-1",
+              "instance_type": "t3.micro",
+              "tags": {
+                "env": "prod"
+              },
+              "private_ip": "10.0.0.5"
+            }
+          },
+          {
+            "address": "aws_s3_bucket.logs",
+            "attrs": {
+              "id": "acme-logs",
+              "bucket": "acme-logs",
+              "versioning": false
+            }
+          },
+          {
+            "address": "aws_instance.old",
+            "attrs": {
+              "id": "i-9",
+              "ami": "ami-1"
+            }
+          }
+        ],
+        {
+          "aws_instance": {
+            "force_new": ["ami", "availability_zone"],
+            "computed": ["id", "private_ip", "arn"]
+          },
+          "aws_s3_bucket": {
+            "force_new": ["bucket"],
+            "computed": ["id", "arn"]
+          },
+          "aws_security_group": {
+            "force_new": ["name", "vpc_id"],
+            "computed": ["id"]
+          }
+        }
+      ],
+      "expected": ["- aws_instance.old", "-/+ aws_instance.web (forces replacement: ami)", "~ aws_s3_bucket.logs (versioning)", "+ aws_security_group.web", "Plan: 2 to add, 1 to change, 2 to destroy."],
+      "explanation": "web changes ami (force-new) and instance_type: replaced, only ami is listed. The bucket's versioning changes in place. The security group is new and aws_instance.old is no longer configured."
+    },
+    {
+      "args": [
+        [
+          {
+            "address": "aws_instance.app",
+            "attrs": {
+              "ami": "ami-1",
+              "tags": {
+                "owner": "x"
+              }
+            },
+            "lifecycle": {
+              "ignore_changes": ["tags"]
+            }
+          }
+        ],
+        [
+          {
+            "address": "aws_instance.app",
+            "attrs": {
+              "id": "i-3",
+              "ami": "ami-1",
+              "tags": {
+                "owner": "y",
+                "autoscaled": "true"
+              }
+            }
+          }
+        ],
+        {
+          "aws_instance": {
+            "force_new": ["ami", "availability_zone"],
+            "computed": ["id", "private_ip", "arn"]
+          },
+          "aws_s3_bucket": {
+            "force_new": ["bucket"],
+            "computed": ["id", "arn"]
+          },
+          "aws_security_group": {
+            "force_new": ["name", "vpc_id"],
+            "computed": ["id"]
+          }
+        }
+      ],
+      "expected": ["No changes."],
+      "explanation": "Only tags differ and they are in ignore_changes; the computed id is not set in config. No changes."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [],
+        [],
+        {}
+      ],
+      "expected": ["No changes."]
+    },
+    {
+      "args": [
+        [
+          {
+            "address": "null_resource.a",
+            "attrs": {}
+          }
+        ],
+        [],
+        {}
+      ],
+      "expected": ["+ null_resource.a", "Plan: 1 to add, 0 to change, 0 to destroy."]
+    },
+    {
+      "args": [
+        [],
+        [
+          {
+            "address": "aws_instance.z",
+            "attrs": {
+              "id": "1"
+            }
+          },
+          {
+            "address": "aws_instance.a",
+            "attrs": {
+              "id": "2"
+            }
+          }
+        ],
+        {
+          "aws_instance": {
+            "force_new": ["ami", "availability_zone"],
+            "computed": ["id", "private_ip", "arn"]
+          },
+          "aws_s3_bucket": {
+            "force_new": ["bucket"],
+            "computed": ["id", "arn"]
+          },
+          "aws_security_group": {
+            "force_new": ["name", "vpc_id"],
+            "computed": ["id"]
+          }
+        }
+      ],
+      "expected": ["- aws_instance.a", "- aws_instance.z", "Plan: 0 to add, 0 to change, 2 to destroy."]
+    },
+    {
+      "args": [
+        [
+          {
+            "address": "aws_instance.db",
+            "attrs": {
+              "ami": "ami-9",
+              "availability_zone": "eu-1b",
+              "monitoring": null
+            },
+            "lifecycle": {
+              "create_before_destroy": true
+            }
+          }
+        ],
+        [
+          {
+            "address": "aws_instance.db",
+            "attrs": {
+              "id": "i-5",
+              "ami": "ami-1",
+              "availability_zone": "eu-1a"
+            }
+          }
+        ],
+        {
+          "aws_instance": {
+            "force_new": ["ami", "availability_zone"],
+            "computed": ["id", "private_ip", "arn"]
+          },
+          "aws_s3_bucket": {
+            "force_new": ["bucket"],
+            "computed": ["id", "arn"]
+          },
+          "aws_security_group": {
+            "force_new": ["name", "vpc_id"],
+            "computed": ["id"]
+          }
+        }
+      ],
+      "expected": ["+/- aws_instance.db (forces replacement: ami, availability_zone)", "Plan: 1 to add, 0 to change, 1 to destroy."]
+    },
+    {
+      "args": [
+        [
+          {
+            "address": "aws_s3_bucket.data",
+            "attrs": {
+              "bucket": "new-name"
+            },
+            "lifecycle": {
+              "prevent_destroy": true
+            }
+          },
+          {
+            "address": "aws_s3_bucket.a",
+            "attrs": {
+              "bucket": "a"
+            }
+          }
+        ],
+        [
+          {
+            "address": "aws_s3_bucket.data",
+            "attrs": {
+              "bucket": "old-name"
+            }
+          }
+        ],
+        {
+          "aws_instance": {
+            "force_new": ["ami", "availability_zone"],
+            "computed": ["id", "private_ip", "arn"]
+          },
+          "aws_s3_bucket": {
+            "force_new": ["bucket"],
+            "computed": ["id", "arn"]
+          },
+          "aws_security_group": {
+            "force_new": ["name", "vpc_id"],
+            "computed": ["id"]
+          }
+        }
+      ],
+      "expected": ["ERROR aws_s3_bucket.data has lifecycle.prevent_destroy but the plan must replace it"]
+    },
+    {
+      "args": [
+        [
+          {
+            "address": "aws_instance.x",
+            "attrs": {
+              "ami": "a",
+              "id": "forced"
+            }
+          }
+        ],
+        [
+          {
+            "address": "aws_instance.x",
+            "attrs": {
+              "ami": "a",
+              "id": "i-1",
+              "arn": "arn:1",
+              "user_data": "#!/bin/sh"
+            }
+          }
+        ],
+        {
+          "aws_instance": {
+            "force_new": ["ami", "availability_zone"],
+            "computed": ["id", "private_ip", "arn"]
+          },
+          "aws_s3_bucket": {
+            "force_new": ["bucket"],
+            "computed": ["id", "arn"]
+          },
+          "aws_security_group": {
+            "force_new": ["name", "vpc_id"],
+            "computed": ["id"]
+          }
+        }
+      ],
+      "expected": ["~ aws_instance.x (id, user_data)", "Plan: 0 to add, 1 to change, 0 to destroy."]
+    },
+    {
+      "args": [
+        [
+          {
+            "address": "aws_security_group.sg",
+            "attrs": {
+              "name": "sg",
+              "ingress": [
+                {
+                  "port": 22,
+                  "cidr": ["10.0.0.0/8"]
+                },
+                {
+                  "port": 443
+                }
+              ]
+            }
+          },
+          {
+            "address": "aws_instance.web[0]",
+            "attrs": {
+              "ami": "a",
+              "tags": {
+                "b": 1,
+                "a": 2
+              }
+            }
+          },
+          {
+            "address": "aws_instance.web[1]",
+            "attrs": {
+              "ami": "a",
+              "tags": {
+                "a": 1
+              }
+            }
+          }
+        ],
+        [
+          {
+            "address": "aws_security_group.sg",
+            "attrs": {
+              "id": "sg-1",
+              "name": "sg",
+              "ingress": [
+                {
+                  "cidr": ["10.0.0.0/8"],
+                  "port": 22
+                },
+                {
+                  "port": 443
+                }
+              ]
+            }
+          },
+          {
+            "address": "aws_instance.web[0]",
+            "attrs": {
+              "ami": "a",
+              "tags": {
+                "a": 2,
+                "b": 1
+              }
+            }
+          },
+          {
+            "address": "aws_instance.web[1]",
+            "attrs": {
+              "ami": "a",
+              "tags": {
+                "a": "1"
+              }
+            }
+          }
+        ],
+        {
+          "aws_instance": {
+            "force_new": ["ami", "availability_zone"],
+            "computed": ["id", "private_ip", "arn"]
+          },
+          "aws_s3_bucket": {
+            "force_new": ["bucket"],
+            "computed": ["id", "arn"]
+          },
+          "aws_security_group": {
+            "force_new": ["name", "vpc_id"],
+            "computed": ["id"]
+          }
+        }
+      ],
+      "expected": ["~ aws_instance.web[1] (tags)", "Plan: 0 to add, 1 to change, 0 to destroy."]
+    },
+    {
+      "args": [
+        [
+          {
+            "address": "custom_thing.t",
+            "attrs": {
+              "id": "x",
+              "size": 1
+            }
+          }
+        ],
+        [
+          {
+            "address": "custom_thing.t",
+            "attrs": {
+              "id": "y",
+              "size": 1
+            }
+          }
+        ],
+        {
+          "aws_instance": {
+            "force_new": ["ami", "availability_zone"],
+            "computed": ["id", "private_ip", "arn"]
+          },
+          "aws_s3_bucket": {
+            "force_new": ["bucket"],
+            "computed": ["id", "arn"]
+          },
+          "aws_security_group": {
+            "force_new": ["name", "vpc_id"],
+            "computed": ["id"]
+          }
+        }
+      ],
+      "expected": ["~ custom_thing.t (id)", "Plan: 0 to add, 1 to change, 0 to destroy."]
+    }
+  ],
+  "reference_time_complexity": "O(R log R + total attributes)",
+  "reference_space_complexity": "O(R)",
+  "optimal_approach": "Index config and state by address and iterate the sorted union. For resources in both, diff the union of attribute names, skipping ignored attributes and unset computed ones, using deep JSON equality. Classify by whether any changed attribute forces replacement, honour create_before_destroy for the action symbol and abort on prevent_destroy, and count replacements as both an add and a destroy.",
+  "common_mistakes": ["Reporting computed attributes like `id` as drift on every plan.", "Ignoring an attribute that was removed from config (it must be set to null).", "Listing all changed attributes as forcing replacement instead of only force-new ones.", "Counting a replacement as a change instead of one add plus one destroy.", "Applying prevent_destroy to resources removed from the configuration (their lifecycle block is gone too)."],
+  "hints": ["Compare canonical JSON (sorted keys) for deep equality in languages without structural equality."],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "dv_tf_plan"
+  },
+  "version": "1.0.0",
+  "skills": ["Terraform", "Infrastructure as Code"],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

@@ -1,0 +1,301 @@
+{
+  "id": "data_group_aggregate",
+  "title": "Group-By Aggregation Over Records",
+  "kind": "function",
+  "statement": "Implement a tiny `GROUP BY` over a list of JSON records. Group the records by the string field `key`; records whose `key` field is missing or `null` are skipped. For each group, aggregate the numeric field `value`, ignoring records where it is missing or `null`, and return objects of the form\n\n`{\"group\": g, \"count\": c, \"sum\": s, \"mean\": m, \"min\": lo, \"max\": hi}`\n\nwhere `count` is the number of non-null values. A group with no non-null value has `count` 0, `sum` 0 and `null` for `mean`, `min` and `max`. Sort the result by `group` ascending (plain string comparison). Solve it in plain code: no numpy, pandas or scikit-learn are available.",
+  "description": null,
+  "input_format": "rows: json (list of objects); key: string; value: string.",
+  "output_format": "json: list of objects sorted by group.",
+  "constraints": "0 <= len(rows) <= 10^5; group names are ASCII strings; every `value` field is a JSON number or `null` (never a boolean or a string); |value| <= 10^6. Numbers are compared numerically, so `5` and `5.0` are equal.",
+  "difficulty": "easy",
+  "interview_level": "intermediate",
+  "estimated_minutes": 15,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "data_manipulation",
+  "topics": ["data_manipulation", "hashing", "sorting"],
+  "signature": {
+    "function": "group_aggregate",
+    "params": [
+      {
+        "name": "rows",
+        "type": "json"
+      },
+      {
+        "name": "key",
+        "type": "string"
+      },
+      {
+        "name": "value",
+        "type": "string"
+      }
+    ],
+    "returns": "json"
+  },
+  "languages": ["python", "javascript", "typescript"],
+  "comparison": {
+    "mode": "exact",
+    "abs_tol": 1e-06
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          {
+            "team": "b",
+            "pts": 4
+          },
+          {
+            "team": "a",
+            "pts": 1
+          },
+          {
+            "team": "b",
+            "pts": 6
+          },
+          {
+            "team": "a",
+            "pts": null
+          },
+          {
+            "team": null,
+            "pts": 100
+          }
+        ],
+        "team",
+        "pts"
+      ],
+      "expected": [
+        {
+          "group": "a",
+          "count": 1,
+          "sum": 1,
+          "mean": 1.0,
+          "min": 1,
+          "max": 1
+        },
+        {
+          "group": "b",
+          "count": 2,
+          "sum": 10,
+          "mean": 5.0,
+          "min": 4,
+          "max": 6
+        }
+      ],
+      "explanation": "Team a has one non-null value (1). Team b has 4 and 6: sum 10, mean 5. The record without a team is skipped. Groups are sorted by name."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [],
+        "k",
+        "v"
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        [
+          {
+            "k": "x",
+            "v": null
+          },
+          {
+            "k": "x"
+          },
+          {
+            "k": "y",
+            "v": -3
+          }
+        ],
+        "k",
+        "v"
+      ],
+      "expected": [
+        {
+          "group": "x",
+          "count": 0,
+          "sum": 0,
+          "mean": null,
+          "min": null,
+          "max": null
+        },
+        {
+          "group": "y",
+          "count": 1,
+          "sum": -3,
+          "mean": -3.0,
+          "min": -3,
+          "max": -3
+        }
+      ]
+    },
+    {
+      "args": [
+        [
+          {
+            "k": "B",
+            "v": 1.5
+          },
+          {
+            "k": "a",
+            "v": 2.25
+          },
+          {
+            "k": "B",
+            "v": -1.5
+          },
+          {
+            "k": "a",
+            "v": 0
+          }
+        ],
+        "k",
+        "v"
+      ],
+      "expected": [
+        {
+          "group": "B",
+          "count": 2,
+          "sum": 0.0,
+          "mean": 0.0,
+          "min": -1.5,
+          "max": 1.5
+        },
+        {
+          "group": "a",
+          "count": 2,
+          "sum": 2.25,
+          "mean": 1.125,
+          "min": 0,
+          "max": 2.25
+        }
+      ]
+    },
+    {
+      "args": [
+        [
+          {
+            "region": "eu",
+            "rev": 10
+          },
+          {
+            "region": "eu",
+            "rev": 10
+          },
+          {
+            "region": "us",
+            "rev": 7
+          },
+          {
+            "rev": 99
+          },
+          {
+            "region": "apac",
+            "rev": 1000000
+          }
+        ],
+        "region",
+        "rev"
+      ],
+      "expected": [
+        {
+          "group": "apac",
+          "count": 1,
+          "sum": 1000000,
+          "mean": 1000000.0,
+          "min": 1000000,
+          "max": 1000000
+        },
+        {
+          "group": "eu",
+          "count": 2,
+          "sum": 20,
+          "mean": 10.0,
+          "min": 10,
+          "max": 10
+        },
+        {
+          "group": "us",
+          "count": 1,
+          "sum": 7,
+          "mean": 7.0,
+          "min": 7,
+          "max": 7
+        }
+      ]
+    },
+    {
+      "args": [
+        [
+          {
+            "g": "m",
+            "x": 0.5
+          },
+          {
+            "g": "m",
+            "x": 1.5
+          },
+          {
+            "g": "m",
+            "x": null
+          },
+          {
+            "g": "n",
+            "x": -0.25
+          },
+          {
+            "g": "M",
+            "x": 2
+          }
+        ],
+        "g",
+        "x"
+      ],
+      "expected": [
+        {
+          "group": "M",
+          "count": 1,
+          "sum": 2,
+          "mean": 2.0,
+          "min": 2,
+          "max": 2
+        },
+        {
+          "group": "m",
+          "count": 2,
+          "sum": 2.0,
+          "mean": 1.0,
+          "min": 0.5,
+          "max": 1.5
+        },
+        {
+          "group": "n",
+          "count": 1,
+          "sum": -0.25,
+          "mean": -0.25,
+          "min": -0.25,
+          "max": -0.25
+        }
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(n + g log g)",
+  "reference_space_complexity": "O(g)",
+  "optimal_approach": "One pass with a hash map from group to running (count, sum, min, max); create the group entry as soon as a record with a valid key is seen so all-null groups still appear. Afterwards derive the mean as sum / count when count > 0 and sort the groups by name.",
+  "common_mistakes": ["Counting records with a null value in count or treating null as 0 in min/sum.", "Dropping groups whose values are all null.", "Dividing by zero for an empty group instead of returning null for the mean.", "Forgetting to sort the output, so it depends on hash-map order."],
+  "hints": ["Keep running totals; you never need to store the group's values."],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "data_group_aggregate"
+  },
+  "version": "1.0.1",
+  "skills": ["Data Analysis"],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

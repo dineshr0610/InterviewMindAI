@@ -1,0 +1,276 @@
+{
+  "id": "jv_typed_event_bus",
+  "title": "Type-Safe In-Process Event Bus",
+  "kind": "function",
+  "statement": "Modules of a monolith talk through an in-process publish/subscribe bus. Handlers subscribe to an event **type** and must also receive events of its subtypes. Implement (declare top-level types without `public`):\n\n- `interface Subscription { void cancel(); boolean isActive(); }` — `cancel()` is idempotent.\n- `class EventBus`\n  - `<E> Subscription subscribe(Class<E> type, Consumer<? super E> handler)`\n  - `int publish(Object event)` — `null` throws `IllegalArgumentException`. Invokes, **in subscription order**, every active subscription whose `type.isInstance(event)` (so a handler for an interface or superclass also gets subclass events; use `type.cast(event)` to pass it on). Returns the number of handlers invoked.\n    - The set of subscriptions is taken when `publish` starts: subscriptions created by a handler during the publish do **not** receive this event; a subscription cancelled during the publish (also by an earlier handler) is **not** invoked any more.\n    - If a handler throws a `RuntimeException`, it still counts as invoked, the failure is counted and the remaining handlers still run.\n    - If no handler was invoked, the event is recorded as a dead event.\n  - `int failures()` — handler exceptions so far.\n  - `List<Object> deadEvents()` — dead events in publish order (a read-only list or a copy).\n\nThe hidden driver defines `interface Event`, `class UserEvent implements Event` (`toString()` `\"user(<name>)\"`), `class LoginEvent extends UserEvent` (`\"login(<name>)\"`) and `class OrderEvent implements Event` (`\"order(<id>)\"`); it subscribes with `Consumer<Object>` handlers.\n\nOps (one output line each):\n- `\"sub <kind> <name> <Type> [<victim>]\"` -> `\"ok\"`, where `<Type>` is `Object`, `Event`, `UserEvent`, `LoginEvent`, `OrderEvent` or `String` and `<kind>` is `log` (appends `\"<name><-<event>\"` to the publish log), `once` (logs, then cancels its own subscription), `boom` (logs, then throws), `kill` (logs, then cancels the subscription of `<victim>`), `spawn` (logs, then subscribes a new `log` handler named `<name>'` for the same type);\n- `\"unsub <name>\"` -> `\"ok\"` (cancels the latest subscription with that name);\n- `\"pub login|user|order|text <value>\"` -> `\"n=<count>\"` followed by the log entries of this publish, space-separated;\n- `\"dead\"` -> dead events joined by `,` (or `\"-\"`); `\"failures\"` -> the count.",
+  "description": null,
+  "input_format": "ops: list of operation strings as described",
+  "output_format": "list of strings, one per op",
+  "constraints": "1 <= len(ops) <= 1000; at most 200 subscriptions",
+  "difficulty": "medium",
+  "interview_level": "advanced",
+  "estimated_minutes": 45,
+  "time_limit_ms": 4000,
+  "memory_limit_mb": 256,
+  "primary_topic": "java",
+  "topics": [
+    "java",
+    "oop",
+    "collections"
+  ],
+  "signature": {
+    "function": "run_event_bus",
+    "params": [
+      {
+        "name": "ops",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "java"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "sub log audit Event",
+          "sub log sec LoginEvent",
+          "sub log users UserEvent",
+          "pub login ann",
+          "pub user bob",
+          "pub order 7",
+          "pub text hi",
+          "dead"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "ok",
+        "n=3 audit<-login(ann) sec<-login(ann) users<-login(ann)",
+        "n=2 audit<-user(bob) users<-user(bob)",
+        "n=1 audit<-order(7)",
+        "n=0",
+        "hi"
+      ],
+      "explanation": "A login event is also a UserEvent and an Event; the String event has no subscriber and becomes a dead event."
+    },
+    {
+      "args": [
+        [
+          "sub once first Object",
+          "sub boom bad Object",
+          "sub log last Object",
+          "pub order 1",
+          "pub order 2",
+          "failures"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "ok",
+        "n=3 first<-order(1) bad<-order(1) last<-order(1)",
+        "n=2 bad<-order(2) last<-order(2)",
+        "2"
+      ],
+      "explanation": "first cancels itself after one event; bad throws but last still runs and both publishes count bad as invoked."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          "pub text a",
+          "pub order 1",
+          "dead",
+          "failures"
+        ]
+      ],
+      "expected": [
+        "n=0",
+        "n=0",
+        "a,order(1)",
+        "0"
+      ]
+    },
+    {
+      "args": [
+        [
+          "sub kill k Object v",
+          "sub log v Object",
+          "pub user x",
+          "pub user y"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "n=1 k<-user(x)",
+        "n=1 k<-user(y)"
+      ]
+    },
+    {
+      "args": [
+        [
+          "sub log v Object",
+          "sub kill k Object v",
+          "pub user x",
+          "pub user y"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "n=2 v<-user(x) k<-user(x)",
+        "n=1 k<-user(y)"
+      ]
+    },
+    {
+      "args": [
+        [
+          "sub spawn s Event",
+          "pub order 1",
+          "pub order 2",
+          "pub text t",
+          "dead"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "n=1 s<-order(1)",
+        "n=2 s<-order(2) s'<-order(2)",
+        "n=0",
+        "t"
+      ]
+    },
+    {
+      "args": [
+        [
+          "sub log a String",
+          "sub log b OrderEvent",
+          "unsub a",
+          "unsub a",
+          "pub text z",
+          "pub order 9",
+          "unsub b",
+          "pub order 10",
+          "dead"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "ok",
+        "ok",
+        "n=0",
+        "n=1 b<-order(9)",
+        "ok",
+        "n=0",
+        "z,order(10)"
+      ]
+    },
+    {
+      "args": [
+        [
+          "sub kill self Object self",
+          "pub user u",
+          "pub user u2",
+          "dead"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "n=1 self<-user(u)",
+        "n=0",
+        "user(u2)"
+      ]
+    },
+    {
+      "args": [
+        [
+          "sub boom b1 UserEvent",
+          "sub boom b2 LoginEvent",
+          "sub log o OrderEvent",
+          "pub login l",
+          "pub user u",
+          "pub order o",
+          "failures",
+          "dead"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "ok",
+        "n=2 b1<-login(l) b2<-login(l)",
+        "n=1 b1<-user(u)",
+        "n=1 o<-order(o)",
+        "3",
+        "-"
+      ]
+    },
+    {
+      "args": [
+        [
+          "sub log a Event",
+          "sub spawn s LoginEvent",
+          "sub once o UserEvent",
+          "pub login p",
+          "pub login q",
+          "pub user r",
+          "pub login s",
+          "failures"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "ok",
+        "n=3 a<-login(p) s<-login(p) o<-login(p)",
+        "n=3 a<-login(q) s<-login(q) s'<-login(q)",
+        "n=1 a<-user(r)",
+        "n=4 a<-login(s) s<-login(s) s'<-login(s) s'<-login(s)",
+        "0"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(s) per publish for s subscriptions",
+  "reference_space_complexity": "O(s + dead events)",
+  "optimal_approach": "Keep an ordered list (ArrayList or CopyOnWriteArrayList) of private subscription objects holding the Class<E>, the Consumer<? super E> and an active flag. publish copies the list (or iterates a CopyOnWriteArrayList snapshot), and for each entry checks the active flag at its turn and type.isInstance(event) before calling handler.accept(type.cast(event)) inside try/catch(RuntimeException). The typed call is done in a generic helper method of the subscription so that no unchecked cast is needed. cancel flips the flag and removes the entry from the live list.",
+  "common_mistakes": [
+    "Matching with event.getClass() == type, so handlers for supertypes or interfaces miss subclass events.",
+    "Iterating the live ArrayList while handlers subscribe, causing ConcurrentModificationException.",
+    "Still invoking a subscription that an earlier handler cancelled during the same publish.",
+    "Letting one failing handler abort the delivery to the others.",
+    "Declaring subscribe(Class<E>, Consumer<E>), which rejects a Consumer<Object>."
+  ],
+  "hints": [
+    "Class.isInstance and Class.cast are the reflective versions of instanceof and a cast."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "jv_typed_event_bus"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Java",
+    "Design Patterns"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "java": "import java.util.*;\nimport java.util.function.*;\n\ninterface Subscription {\n    void cancel();\n    boolean isActive();\n}\n\nclass EventBus {\n    <E> Subscription subscribe(Class<E> type, Consumer<? super E> handler) {\n        // TODO\n        return null;\n    }\n\n    int publish(Object event) {\n        // TODO\n        return 0;\n    }\n\n    int failures() {\n        return 0;\n    }\n\n    List<Object> deadEvents() {\n        return List.of();\n    }\n}\n"
+  },
+  "drivers": {
+    "java": "interface Event {}\n\nclass UserEvent implements Event {\n  final String name;\n  UserEvent(String name) { this.name = name; }\n  public String toString() { return \"user(\" + name + \")\"; }\n}\n\nclass LoginEvent extends UserEvent {\n  LoginEvent(String name) { super(name); }\n  public String toString() { return \"login(\" + name + \")\"; }\n}\n\nclass OrderEvent implements Event {\n  final String id;\n  OrderEvent(String id) { this.id = id; }\n  public String toString() { return \"order(\" + id + \")\"; }\n}\n\nclass Driver {\n  static EventBus bus;\n  static java.util.Map<String, Subscription> subs;\n  static java.util.List<String> log;\n\n  static Class<?> type(String t) {\n    switch (t) {\n      case \"Object\": return Object.class;\n      case \"Event\": return Event.class;\n      case \"UserEvent\": return UserEvent.class;\n      case \"LoginEvent\": return LoginEvent.class;\n      case \"OrderEvent\": return OrderEvent.class;\n      default: return String.class;\n    }\n  }\n\n  static <E> Subscription typed(Class<E> cls, java.util.function.Consumer<Object> h) { return bus.subscribe(cls, h); }\n\n  static void subscribe(String kind, String name, Class<?> cls, String victim) {\n    Subscription[] self = new Subscription[1];\n    java.util.function.Consumer<Object> h = ev -> {\n      log.add(name + \"<-\" + ev);\n      switch (kind) {\n        case \"once\": self[0].cancel(); break;\n        case \"boom\": throw new IllegalStateException(\"boom\");\n        case \"kill\": { Subscription v = subs.get(victim); if (v != null) v.cancel(); break; }\n        case \"spawn\": subscribe(\"log\", name + \"'\", cls, null); break;\n        default:\n      }\n    };\n    self[0] = typed(cls, h);\n    subs.put(name, self[0]);\n  }\n\n  static String[] runEventBus(String[] ops) {\n    bus = new EventBus();\n    subs = new java.util.HashMap<>();\n    String[] out = new String[ops.length];\n    for (int i = 0; i < ops.length; i++) {\n      String[] p = ops[i].split(\" \");\n      switch (p[0]) {\n        case \"sub\": subscribe(p[1], p[2], type(p[3]), p.length > 4 ? p[4] : null); out[i] = \"ok\"; break;\n        case \"unsub\": subs.get(p[1]).cancel(); out[i] = \"ok\"; break;\n        case \"pub\": {\n          Object ev = p[1].equals(\"login\") ? new LoginEvent(p[2]) : p[1].equals(\"user\") ? new UserEvent(p[2])\n              : p[1].equals(\"order\") ? new OrderEvent(p[2]) : p[2];\n          log = new java.util.ArrayList<>();\n          int n = bus.publish(ev);\n          out[i] = \"n=\" + n + (log.isEmpty() ? \"\" : \" \" + String.join(\" \", log));\n          break;\n        }\n        case \"dead\": {\n          java.util.StringJoiner j = new java.util.StringJoiner(\",\");\n          for (Object o : bus.deadEvents()) j.add(String.valueOf(o));\n          out[i] = j.length() == 0 ? \"-\" : j.toString();\n          break;\n        }\n        default: out[i] = String.valueOf(bus.failures());\n      }\n    }\n    return out;\n  }\n}\n"
+  }
+}

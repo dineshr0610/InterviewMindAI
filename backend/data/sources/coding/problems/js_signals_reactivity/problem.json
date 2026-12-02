@@ -1,0 +1,225 @@
+{
+  "id": "js_signals_reactivity",
+  "title": "Fine-Grained Reactivity With Signals",
+  "kind": "function",
+  "statement": "Modern UI state libraries use **signals**: values that know who reads them. Implement `signal`, `computed`, `effect` and `batch` with automatic dependency tracking.\n\n- `signal(initial)` returns `{ get(), set(value), update(fn) }`. `set` with a value that is `Object.is`-equal to the current one does nothing; otherwise the value changes (think of it as a new **version**). `update(fn)` is `set(fn(current))`.\n- `computed(fn)` returns `{ get() }`. It is **lazy**: `fn` runs only inside `get()` (or when an effect checks it, see below), and only if it has never run or one of the dependencies it read during its last run changed. When `fn` produces a value `Object.is`-equal to the previous one, the computed's version does **not** change (its dependents see no change).\n- `effect(fn)` runs `fn` immediately and returns a `dispose()` function. If `fn` returns a function, that function is a cleanup called before the next run and on dispose. A disposed effect never runs again.\n- Reading any signal/computed via `get()` while a computed or effect is running records it as a dependency of that computed/effect. Dependencies are re-recorded on every run (they can change).\n- **Change propagation**: after a `set` that changed a value (outside a batch), check every live effect in **creation order**. An effect is re-run if one of its dependencies changed since its last run, where dependencies are checked in the order they were read during the last run (refreshing a computed dependency first) and checking stops at the first changed one. Repeat such passes until a pass re-runs no effect (effects may set signals; a `set` inside an effect does not start a nested pass).\n- `batch(fn)` runs `fn`, defers propagation until the outermost batch finishes, then propagates once, and returns `fn`'s result.\n\nThe hidden driver logs every computed evaluation and effect run in scenarios such as a diamond-shaped graph (no glitches: each effect sees consistent values and runs once), equality cut-off, dynamic dependencies, batching, cleanup/dispose and effects that write signals.",
+  "description": null,
+  "input_format": "scenario: the name of a hidden driver scenario",
+  "output_format": "list of logged events",
+  "constraints": "graphs have at most 10^4 nodes",
+  "difficulty": "hard",
+  "interview_level": "expert",
+  "estimated_minutes": 70,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "state_management",
+  "topics": [
+    "state_management",
+    "graphs",
+    "javascript"
+  ],
+  "signature": {
+    "function": "drive_signals",
+    "params": [
+      {
+        "name": "scenario",
+        "type": "string"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "javascript",
+    "typescript"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "basic"
+      ],
+      "expected": [
+        "compute double",
+        "effect 2",
+        "compute double",
+        "effect 4",
+        "compute double",
+        "effect 10",
+        "read 5/10"
+      ],
+      "explanation": "The effect runs once on creation; each real change of `count` recomputes `double` once and re-runs the effect; setting the same value does nothing."
+    },
+    {
+      "args": [
+        "diamond"
+      ],
+      "expected": [
+        "total",
+        "b",
+        "c",
+        "effect a=1 total=12",
+        "b",
+        "total",
+        "c",
+        "effect a=2 total=23"
+      ],
+      "explanation": "`total` depends on `a` through two paths; after `a.set(2)` it is evaluated once and the effect runs once with consistent values."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "lazy"
+      ],
+      "expected": [
+        "created",
+        "eval",
+        "get 103",
+        "get 103",
+        "no read yet",
+        "eval",
+        "get 104"
+      ]
+    },
+    {
+      "args": [
+        "equality_cutoff"
+      ],
+      "expected": [
+        "parity",
+        "effect odd",
+        "parity",
+        "parity",
+        "parity",
+        "effect even"
+      ]
+    },
+    {
+      "args": [
+        "dynamic_deps"
+      ],
+      "expected": [
+        "effect x1",
+        "effect y2",
+        "effect y3",
+        "effect x2"
+      ]
+    },
+    {
+      "args": [
+        "batch"
+      ],
+      "expected": [
+        "full",
+        "effect Ada Lovelace",
+        "inside batch, value Grace",
+        "full",
+        "effect Grace Hopper",
+        "batch returned 42",
+        "full",
+        "after net-zero batch"
+      ]
+    },
+    {
+      "args": [
+        "cleanup_dispose"
+      ],
+      "expected": [
+        "run 1",
+        "cleanup 1",
+        "run 2",
+        "cleanup 2",
+        "end"
+      ]
+    },
+    {
+      "args": [
+        "effect_writes"
+      ],
+      "expected": [
+        "E0 sees b=0",
+        "E1 sets b=10",
+        "E0 sees b=10",
+        "E2 sees b=10",
+        "E1 sets b=20",
+        "E2 sees b=20",
+        "E0 sees b=20"
+      ]
+    },
+    {
+      "args": [
+        "update_fn"
+      ],
+      "expected": [
+        "size 0",
+        "size 1",
+        "size 2",
+        "[\"a\",\"b\"]"
+      ]
+    },
+    {
+      "args": [
+        "long_chain"
+      ],
+      "expected": [
+        "evals before read 0",
+        "last 2000 evals 2000",
+        "evals after set 2000",
+        "last 2005 evals 4000",
+        "middle 1005 evals 4000"
+      ]
+    },
+    {
+      "args": [
+        "unrelated"
+      ],
+      "expected": [
+        "ca",
+        "Ea 1",
+        "cb",
+        "Eb 1",
+        "ca",
+        "Ea 2",
+        "cb",
+        "Eb 2"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(e) per propagation pass for e dependency edges that are checked",
+  "reference_space_complexity": "O(nodes + edges)",
+  "optimal_approach": "Give every signal and computed a version number. A global `current observer` records {node, versionSeen} pairs when get() is called inside a computed or effect. A computed refreshes itself by walking its recorded dependencies in order (refreshing computed dependencies recursively) and recomputing on the first version mismatch; it bumps its own version only if the new value differs. set() bumps the signal's version and, outside a batch, runs passes over the effects in creation order, re-running each effect whose dependency check finds a mismatch, until a pass does nothing.",
+  "common_mistakes": [
+    "Recomputing computeds eagerly on every set (breaks laziness, wastes work).",
+    "Running an effect once per changed source in a diamond, seeing a half-updated graph (glitch).",
+    "Never removing stale dependencies, so a branch that is no longer read still triggers re-runs.",
+    "Notifying dependents when a computed's value did not change.",
+    "Forgetting the cleanup function or calling it after dispose more than once."
+  ],
+  "hints": [
+    "Versions make 'did this dependency change since I last looked?' a simple comparison.",
+    "Save and restore the current observer around each run so nested computeds track correctly."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "js_signals_reactivity"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "State Management"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "drivers": {
+    "javascript": "function driveSignals(scenario) {\n  const log = [];\n  const disposers = [];\n  const fx = (fn) => { const d = effect(fn); disposers.push(d); return d; };\n  try {\n    if (scenario === \"basic\") {\n      const count = signal(1);\n      const double = computed(() => { log.push(\"compute double\"); return count.get() * 2; });\n      fx(() => { log.push(\"effect \" + double.get()); });\n      count.set(2);\n      count.set(2);\n      count.set(5);\n      log.push(\"read \" + count.get() + \"/\" + double.get());\n    } else if (scenario === \"diamond\") {\n      const a = signal(1);\n      const b = computed(() => { log.push(\"b\"); return a.get() + 1; });\n      const c = computed(() => { log.push(\"c\"); return a.get() * 10; });\n      const total = computed(() => { log.push(\"total\"); return b.get() + c.get(); });\n      fx(() => { log.push(\"effect a=\" + a.get() + \" total=\" + total.get()); });\n      a.set(2);\n    } else if (scenario === \"lazy\") {\n      const s = signal(1);\n      const c = computed(() => { log.push(\"eval\"); return s.get() + 100; });\n      log.push(\"created\");\n      s.set(2);\n      s.set(3);\n      log.push(\"get \" + c.get());\n      log.push(\"get \" + c.get());\n      s.set(4);\n      log.push(\"no read yet\");\n      log.push(\"get \" + c.get());\n    } else if (scenario === \"equality_cutoff\") {\n      const n = signal(1);\n      const parity = computed(() => { log.push(\"parity\"); return n.get() % 2 === 0 ? \"even\" : \"odd\"; });\n      fx(() => { log.push(\"effect \" + parity.get()); });\n      n.set(3);\n      n.set(5);\n      n.set(6);\n    } else if (scenario === \"dynamic_deps\") {\n      const flag = signal(true);\n      const x = signal(\"x1\");\n      const y = signal(\"y1\");\n      fx(() => { log.push(\"effect \" + (flag.get() ? x.get() : y.get())); });\n      y.set(\"y2\");\n      flag.set(false);\n      x.set(\"x2\");\n      y.set(\"y3\");\n      flag.set(true);\n      y.set(\"y4\");\n    } else if (scenario === \"batch\") {\n      const first = signal(\"Ada\");\n      const last = signal(\"Lovelace\");\n      const full = computed(() => { log.push(\"full\"); return first.get() + \" \" + last.get(); });\n      fx(() => { log.push(\"effect \" + full.get()); });\n      const r = batch(() => {\n        first.set(\"Grace\");\n        batch(() => last.set(\"Hopper\"));\n        log.push(\"inside batch, value \" + first.get());\n        return 42;\n      });\n      log.push(\"batch returned \" + r);\n      batch(() => { first.set(\"Tmp\"); first.set(\"Grace\"); });\n      log.push(\"after net-zero batch\");\n    } else if (scenario === \"cleanup_dispose\") {\n      const s = signal(1);\n      const dispose = fx(() => {\n        const v = s.get();\n        log.push(\"run \" + v);\n        return () => log.push(\"cleanup \" + v);\n      });\n      s.set(2);\n      dispose();\n      dispose();\n      s.set(3);\n      log.push(\"end\");\n    } else if (scenario === \"effect_writes\") {\n      const a = signal(1);\n      const b = signal(0);\n      fx(() => { log.push(\"E0 sees b=\" + b.get()); });\n      fx(() => { const v = a.get(); log.push(\"E1 sets b=\" + v * 10); b.set(v * 10); });\n      fx(() => { log.push(\"E2 sees b=\" + b.get()); });\n      a.set(2);\n    } else if (scenario === \"update_fn\") {\n      const list = signal([]);\n      const size = computed(() => list.get().length);\n      fx(() => { log.push(\"size \" + size.get()); });\n      list.update((xs) => [...xs, \"a\"]);\n      list.update((xs) => xs);\n      list.update((xs) => [...xs, \"b\"]);\n      log.push(JSON.stringify(list.get()));\n    } else if (scenario === \"long_chain\") {\n      const root = signal(0);\n      let evals = 0;\n      let prev = root;\n      const chain = [];\n      for (let i = 0; i < 2000; i++) {\n        const p = prev;\n        const c = computed(() => { evals++; return p.get() + 1; });\n        chain.push(c);\n        prev = c;\n      }\n      log.push(\"evals before read \" + evals);\n      log.push(\"last \" + chain[chain.length - 1].get() + \" evals \" + evals);\n      root.set(5);\n      log.push(\"evals after set \" + evals);\n      log.push(\"last \" + chain[chain.length - 1].get() + \" evals \" + evals);\n      log.push(\"middle \" + chain[999].get() + \" evals \" + evals);\n    } else if (scenario === \"unrelated\") {\n      const a = signal(1);\n      const b = signal(1);\n      const ca = computed(() => { log.push(\"ca\"); return a.get(); });\n      const cb = computed(() => { log.push(\"cb\"); return b.get(); });\n      fx(() => { log.push(\"Ea \" + ca.get()); });\n      fx(() => { log.push(\"Eb \" + cb.get()); });\n      a.set(2);\n      b.set(2);\n    } else {\n      return [\"unknown\"];\n    }\n  } finally {\n    for (const d of disposers) { try { d(); } catch (e) { /* ignore */ } }\n  }\n  return log;\n}\n",
+    "typescript": "function driveSignals(scenario) {\n  const log = [];\n  const disposers = [];\n  const fx = (fn) => { const d = effect(fn); disposers.push(d); return d; };\n  try {\n    if (scenario === \"basic\") {\n      const count = signal(1);\n      const double = computed(() => { log.push(\"compute double\"); return count.get() * 2; });\n      fx(() => { log.push(\"effect \" + double.get()); });\n      count.set(2);\n      count.set(2);\n      count.set(5);\n      log.push(\"read \" + count.get() + \"/\" + double.get());\n    } else if (scenario === \"diamond\") {\n      const a = signal(1);\n      const b = computed(() => { log.push(\"b\"); return a.get() + 1; });\n      const c = computed(() => { log.push(\"c\"); return a.get() * 10; });\n      const total = computed(() => { log.push(\"total\"); return b.get() + c.get(); });\n      fx(() => { log.push(\"effect a=\" + a.get() + \" total=\" + total.get()); });\n      a.set(2);\n    } else if (scenario === \"lazy\") {\n      const s = signal(1);\n      const c = computed(() => { log.push(\"eval\"); return s.get() + 100; });\n      log.push(\"created\");\n      s.set(2);\n      s.set(3);\n      log.push(\"get \" + c.get());\n      log.push(\"get \" + c.get());\n      s.set(4);\n      log.push(\"no read yet\");\n      log.push(\"get \" + c.get());\n    } else if (scenario === \"equality_cutoff\") {\n      const n = signal(1);\n      const parity = computed(() => { log.push(\"parity\"); return n.get() % 2 === 0 ? \"even\" : \"odd\"; });\n      fx(() => { log.push(\"effect \" + parity.get()); });\n      n.set(3);\n      n.set(5);\n      n.set(6);\n    } else if (scenario === \"dynamic_deps\") {\n      const flag = signal(true);\n      const x = signal(\"x1\");\n      const y = signal(\"y1\");\n      fx(() => { log.push(\"effect \" + (flag.get() ? x.get() : y.get())); });\n      y.set(\"y2\");\n      flag.set(false);\n      x.set(\"x2\");\n      y.set(\"y3\");\n      flag.set(true);\n      y.set(\"y4\");\n    } else if (scenario === \"batch\") {\n      const first = signal(\"Ada\");\n      const last = signal(\"Lovelace\");\n      const full = computed(() => { log.push(\"full\"); return first.get() + \" \" + last.get(); });\n      fx(() => { log.push(\"effect \" + full.get()); });\n      const r = batch(() => {\n        first.set(\"Grace\");\n        batch(() => last.set(\"Hopper\"));\n        log.push(\"inside batch, value \" + first.get());\n        return 42;\n      });\n      log.push(\"batch returned \" + r);\n      batch(() => { first.set(\"Tmp\"); first.set(\"Grace\"); });\n      log.push(\"after net-zero batch\");\n    } else if (scenario === \"cleanup_dispose\") {\n      const s = signal(1);\n      const dispose = fx(() => {\n        const v = s.get();\n        log.push(\"run \" + v);\n        return () => log.push(\"cleanup \" + v);\n      });\n      s.set(2);\n      dispose();\n      dispose();\n      s.set(3);\n      log.push(\"end\");\n    } else if (scenario === \"effect_writes\") {\n      const a = signal(1);\n      const b = signal(0);\n      fx(() => { log.push(\"E0 sees b=\" + b.get()); });\n      fx(() => { const v = a.get(); log.push(\"E1 sets b=\" + v * 10); b.set(v * 10); });\n      fx(() => { log.push(\"E2 sees b=\" + b.get()); });\n      a.set(2);\n    } else if (scenario === \"update_fn\") {\n      const list = signal([]);\n      const size = computed(() => list.get().length);\n      fx(() => { log.push(\"size \" + size.get()); });\n      list.update((xs) => [...xs, \"a\"]);\n      list.update((xs) => xs);\n      list.update((xs) => [...xs, \"b\"]);\n      log.push(JSON.stringify(list.get()));\n    } else if (scenario === \"long_chain\") {\n      const root = signal(0);\n      let evals = 0;\n      let prev = root;\n      const chain = [];\n      for (let i = 0; i < 2000; i++) {\n        const p = prev;\n        const c = computed(() => { evals++; return p.get() + 1; });\n        chain.push(c);\n        prev = c;\n      }\n      log.push(\"evals before read \" + evals);\n      log.push(\"last \" + chain[chain.length - 1].get() + \" evals \" + evals);\n      root.set(5);\n      log.push(\"evals after set \" + evals);\n      log.push(\"last \" + chain[chain.length - 1].get() + \" evals \" + evals);\n      log.push(\"middle \" + chain[999].get() + \" evals \" + evals);\n    } else if (scenario === \"unrelated\") {\n      const a = signal(1);\n      const b = signal(1);\n      const ca = computed(() => { log.push(\"ca\"); return a.get(); });\n      const cb = computed(() => { log.push(\"cb\"); return b.get(); });\n      fx(() => { log.push(\"Ea \" + ca.get()); });\n      fx(() => { log.push(\"Eb \" + cb.get()); });\n      a.set(2);\n      b.set(2);\n    } else {\n      return [\"unknown\"];\n    }\n  } finally {\n    for (const d of disposers) { try { d(); } catch (e) { /* ignore */ } }\n  }\n  return log;\n}\n"
+  },
+  "starter_overrides": {
+    "javascript": "function signal(initial) {\n  let value = initial;\n  return {\n    get() { return value; },\n    set(v) { value = v; },\n    update(fn) { this.set(fn(value)); },\n  };\n}\n\nfunction computed(fn) {\n  return { get() { return fn(); } };\n}\n\nfunction effect(fn) {\n  fn();\n  return () => {};\n}\n\nfunction batch(fn) {\n  return fn();\n}\n",
+    "typescript": "interface ReadableSignal<T> { get(): T }\ninterface WritableSignal<T> extends ReadableSignal<T> { set(value: T): void; update(fn: (value: T) => T): void }\n\nfunction signal<T>(initial: T): WritableSignal<T> {\n  let value = initial;\n  return {\n    get: () => value,\n    set(v: T) { value = v; },\n    update(fn: (value: T) => T) { this.set(fn(value)); },\n  };\n}\n\nfunction computed<T>(fn: () => T): ReadableSignal<T> {\n  return { get: () => fn() };\n}\n\nfunction effect(fn: () => void | (() => void)): () => void {\n  fn();\n  return () => {};\n}\n\nfunction batch<T>(fn: () => T): T {\n  return fn();\n}\n"
+  }
+}

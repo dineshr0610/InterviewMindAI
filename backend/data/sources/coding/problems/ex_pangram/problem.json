@@ -1,0 +1,121 @@
+{
+  "id": "ex_pangram",
+  "title": "Pangram Check",
+  "kind": "function",
+  "statement": "Return true if `sentence` uses every letter of the English alphabet (a-z) at least once, ignoring case. Digits, punctuation and other characters are ignored.",
+  "description": "A pangram (\"every letter\") is a sentence that contains every letter of the alphabet at least once, such as \"The quick brown fox jumps over the lazy dog\".",
+  "input_format": "sentence: string of printable ASCII characters",
+  "output_format": "bool",
+  "constraints": "0 <= len(sentence) <= 10^4; printable ASCII only",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 8,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "strings",
+  "topics": [
+    "strings",
+    "hashing"
+  ],
+  "signature": {
+    "function": "is_pangram",
+    "params": [
+      {
+        "name": "sentence",
+        "type": "string"
+      }
+    ],
+    "returns": "bool"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "the quick brown fox jumps over the lazy dog"
+      ],
+      "expected": true,
+      "explanation": "The classic sentence uses all 26 letters."
+    },
+    {
+      "args": [
+        "a quick movement of the enemy will jeopardize five gunboats"
+      ],
+      "expected": false,
+      "explanation": "The letter 'x' never appears, so it is not a pangram."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        ""
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        "abcdefghijklmnopqrstuvwxyz"
+      ],
+      "expected": true
+    },
+    {
+      "args": [
+        "five boxing wizards jump quickly at it"
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        "the_quick_brown_fox_jumps_over_the_lazy_dog"
+      ],
+      "expected": true
+    },
+    {
+      "args": [
+        "the 1 quick brown fox jumps over the 2 lazy dogs"
+      ],
+      "expected": true
+    },
+    {
+      "args": [
+        "7h3 qu1ck brown fox jumps ov3r 7h3 lazy dog"
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        "\"Five quacking Zephyrs jolt my wax bed.\""
+      ],
+      "expected": true
+    },
+    {
+      "args": [
+        "abcdefghijklm ABCDEFGHIJKLM"
+      ],
+      "expected": false
+    }
+  ],
+  "reference_time_complexity": "O(n)",
+  "reference_space_complexity": "O(1)",
+  "optimal_approach": "Walk through the characters once, lower-case each ASCII letter and record it in a 26-slot boolean array or a 26-bit mask. The sentence is a pangram when all 26 slots are set. Early exit as soon as the mask is full is a small optimisation.",
+  "common_mistakes": [
+    "Forgetting case-insensitivity, so 'ABC...M' plus 'abc...m' looks complete",
+    "Counting digits or underscores as letters",
+    "Comparing set size to 26 after adding non-letter characters"
+  ],
+  "source": {
+    "id": "exercism_problem_specifications",
+    "url": "https://github.com/exercism/problem-specifications/tree/main/exercises/pangram",
+    "attribution": "Adapted from exercism/problem-specifications (pangram), Copyright (c) 2014, 2019, 2021 Exercism, MIT License.",
+    "original_id": "pangram@58a752d5d7678acddf1e8b11009319eaec364520 (fetched 2026-12-01)",
+    "license_url": "https://github.com/exercism/problem-specifications/blob/main/LICENSE"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Data Structures"
+  ],
+  "exercise_type": "practical",
+  "content_type": "external",
+  "collected_on": "2026-12-01"
+}

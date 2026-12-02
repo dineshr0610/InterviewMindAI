@@ -1,0 +1,380 @@
+{
+  "id": "bk_abac_policies",
+  "title": "Attribute-Based Access Control With Deny-Overrides",
+  "kind": "function",
+  "statement": "Implement the policy decision point of an attribute-based access control (ABAC) system.\n\n**Policies.** Each policy is `\"id|effect|actions|type|condition\"`:\n- `effect` is `permit` or `deny`;\n- `actions` is a comma-separated list of actions or `*`; `type` is a resource type or `*`;\n- `condition` is empty (always true) or clauses joined by ` and ` (all must hold). A clause is `<left> <op> <right>` with `op` one of `== != < <= > >= in`.\n- An operand is an attribute reference `subject.<name>`, `resource.<name>` or `env.<name>`, or a literal: a run of digits (integer) or any other word (string). The right operand of `in` is a list literal `[a,b,c]` of words.\n\n**Clause evaluation.** References are looked up in the request attributes; if any referenced attribute is missing the clause is **false** (also for `!=`). A value is numeric if it is a non-empty run of digits.\n- `<`, `<=`, `>`, `>=`: both values must be numeric (compare as integers), otherwise false.\n- `==`, `!=`: if both values are numeric compare as integers (`007 == 7`), otherwise compare as strings.\n- `in`: true when the left value equals (as a string) one of the list items.\n\n**Decision.** A policy *applies* when its action and type match the request (or are `*`) and its condition holds. **Deny overrides**: if any applicable policy denies, return `\"deny <ids>\"` listing all applicable deny policy ids; else if any applicable policy permits return `\"permit <ids>\"` listing all applicable permit ids; else `\"deny default\"`. Ids are sorted by byte order and joined by `,`.\n\nEach request is `[action, type, attributes]` where `attributes` is `;`-separated `name=value` pairs such as `subject.dept=eng;resource.level=3` (empty string for none; values contain no `;` or `=` and no spaces).",
+  "description": null,
+  "input_format": "policies: list of policy strings; requests: list of [action, type, attributes]",
+  "output_format": "list of decisions, one per request",
+  "constraints": "0 <= len(policies) <= 200; at most 8 clauses per condition; 0 <= len(requests) <= 2000; numbers have at most 15 digits; ids are unique and contain no |",
+  "difficulty": "medium",
+  "interview_level": "advanced",
+  "estimated_minutes": 50,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "authentication",
+  "topics": [
+    "authentication",
+    "strings",
+    "backend_logic"
+  ],
+  "signature": {
+    "function": "decide",
+    "params": [
+      {
+        "name": "policies",
+        "type": "string[]"
+      },
+      {
+        "name": "requests",
+        "type": "string[][]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "p-own|permit|read,update|doc|subject.id == resource.owner",
+          "p-dept|permit|read|doc|subject.dept == resource.dept and subject.clearance >= resource.level",
+          "p-admin|permit|*|*|subject.role in [admin,root]",
+          "d-hours|deny|update,delete|*|env.hour < 8",
+          "d-legal|deny|*|doc|resource.hold == yes and subject.role != legal"
+        ],
+        [
+          [
+            "read",
+            "doc",
+            "subject.id=u1;subject.dept=eng;subject.clearance=3;resource.owner=u2;resource.dept=eng;resource.level=2"
+          ],
+          [
+            "update",
+            "doc",
+            "subject.id=u1;resource.owner=u1;env.hour=7"
+          ],
+          [
+            "delete",
+            "doc",
+            "subject.id=u1;subject.role=editor;resource.owner=u1;env.hour=10"
+          ]
+        ]
+      ],
+      "expected": [
+        "permit p-dept",
+        "deny d-hours",
+        "deny default"
+      ],
+      "explanation": "Request 1: same department and clearance 3 >= 2. Request 2: the owner may update, but the deny for early hours overrides it. Request 3: nothing permits a delete for an editor."
+    },
+    {
+      "args": [
+        [
+          "p-own|permit|read,update|doc|subject.id == resource.owner",
+          "p-dept|permit|read|doc|subject.dept == resource.dept and subject.clearance >= resource.level",
+          "p-admin|permit|*|*|subject.role in [admin,root]",
+          "d-hours|deny|update,delete|*|env.hour < 8",
+          "d-legal|deny|*|doc|resource.hold == yes and subject.role != legal"
+        ],
+        [
+          [
+            "read",
+            "doc",
+            "subject.role=admin;resource.hold=yes"
+          ],
+          [
+            "read",
+            "doc",
+            "subject.role=legal;resource.hold=yes;subject.id=7;resource.owner=007"
+          ],
+          [
+            "read",
+            "report",
+            "subject.role=root"
+          ]
+        ]
+      ],
+      "expected": [
+        "deny d-legal",
+        "permit p-own",
+        "permit p-admin"
+      ],
+      "explanation": "A document on legal hold is denied to non-legal roles even for admins. For a legal user the owner check compares 7 and 007 numerically. root is in the admin list for any type."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          "p-own|permit|read,update|doc|subject.id == resource.owner",
+          "p-dept|permit|read|doc|subject.dept == resource.dept and subject.clearance >= resource.level",
+          "p-admin|permit|*|*|subject.role in [admin,root]",
+          "d-hours|deny|update,delete|*|env.hour < 8",
+          "d-legal|deny|*|doc|resource.hold == yes and subject.role != legal"
+        ],
+        []
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        [],
+        [
+          [
+            "read",
+            "doc",
+            ""
+          ]
+        ]
+      ],
+      "expected": [
+        "deny default"
+      ]
+    },
+    {
+      "args": [
+        [
+          "p-own|permit|read,update|doc|subject.id == resource.owner",
+          "p-dept|permit|read|doc|subject.dept == resource.dept and subject.clearance >= resource.level",
+          "p-admin|permit|*|*|subject.role in [admin,root]",
+          "d-hours|deny|update,delete|*|env.hour < 8",
+          "d-legal|deny|*|doc|resource.hold == yes and subject.role != legal"
+        ],
+        [
+          [
+            "read",
+            "doc",
+            ""
+          ],
+          [
+            "read",
+            "doc",
+            "resource.hold=yes"
+          ],
+          [
+            "update",
+            "doc",
+            "env.hour=7"
+          ]
+        ]
+      ],
+      "expected": [
+        "deny default",
+        "deny default",
+        "deny d-hours"
+      ]
+    },
+    {
+      "args": [
+        [
+          "p-own|permit|read,update|doc|subject.id == resource.owner",
+          "p-dept|permit|read|doc|subject.dept == resource.dept and subject.clearance >= resource.level",
+          "p-admin|permit|*|*|subject.role in [admin,root]",
+          "d-hours|deny|update,delete|*|env.hour < 8",
+          "d-legal|deny|*|doc|resource.hold == yes and subject.role != legal"
+        ],
+        [
+          [
+            "read",
+            "doc",
+            "subject.dept=eng;resource.dept=eng;subject.clearance=10;resource.level=9"
+          ],
+          [
+            "read",
+            "doc",
+            "subject.dept=eng;resource.dept=eng;subject.clearance=high;resource.level=9"
+          ],
+          [
+            "read",
+            "doc",
+            "subject.dept=eng;resource.dept=Eng;subject.clearance=10;resource.level=9"
+          ]
+        ]
+      ],
+      "expected": [
+        "permit p-dept",
+        "deny default",
+        "deny default"
+      ]
+    },
+    {
+      "args": [
+        [
+          "p-own|permit|read,update|doc|subject.id == resource.owner",
+          "p-dept|permit|read|doc|subject.dept == resource.dept and subject.clearance >= resource.level",
+          "p-admin|permit|*|*|subject.role in [admin,root]",
+          "d-hours|deny|update,delete|*|env.hour < 8",
+          "d-legal|deny|*|doc|resource.hold == yes and subject.role != legal"
+        ],
+        [
+          [
+            "update",
+            "doc",
+            "subject.role=admin;env.hour=08"
+          ],
+          [
+            "update",
+            "doc",
+            "subject.role=admin;env.hour=night"
+          ],
+          [
+            "purge",
+            "file",
+            "subject.role=admin;env.hour=3"
+          ],
+          [
+            "purge",
+            "file",
+            "subject.role=root;env.hour=12"
+          ]
+        ]
+      ],
+      "expected": [
+        "permit p-admin",
+        "permit p-admin",
+        "permit p-admin",
+        "permit p-admin"
+      ]
+    },
+    {
+      "args": [
+        [
+          "a|permit|read|*|subject.x != 5",
+          "b|permit|read|*|subject.x != five",
+          "c|deny|read|*|subject.y == 1 and subject.z == 2",
+          "B|permit|read|*|"
+        ],
+        [
+          [
+            "read",
+            "t",
+            "subject.x=05"
+          ],
+          [
+            "read",
+            "t",
+            "subject.x=6"
+          ],
+          [
+            "read",
+            "t",
+            ""
+          ],
+          [
+            "read",
+            "t",
+            "subject.y=1;subject.z=2"
+          ],
+          [
+            "read",
+            "t",
+            "subject.y=1;subject.z=3"
+          ],
+          [
+            "write",
+            "t",
+            "subject.x=1"
+          ]
+        ]
+      ],
+      "expected": [
+        "permit B,b",
+        "permit B,a,b",
+        "permit B",
+        "deny c",
+        "permit B",
+        "deny default"
+      ]
+    },
+    {
+      "args": [
+        [
+          "brand|permit|read|*|resource.brand == acme and resource.stock > 0",
+          "lit|permit|read|*|5 < 10",
+          "lit2|deny|read|*|resource.stock >= 100000000000000"
+        ],
+        [
+          [
+            "read",
+            "x",
+            "resource.brand=acme;resource.stock=1"
+          ],
+          [
+            "read",
+            "x",
+            "resource.brand=acme;resource.stock=0"
+          ],
+          [
+            "read",
+            "x",
+            "resource.brand=acme;resource.stock=999999999999999"
+          ]
+        ]
+      ],
+      "expected": [
+        "permit brand,lit",
+        "permit lit",
+        "deny lit2"
+      ]
+    },
+    {
+      "args": [
+        [
+          "m|permit|*|*|subject.tags in [a,b] and env.ip in [10]"
+        ],
+        [
+          [
+            "x",
+            "y",
+            "subject.tags=a;env.ip=10"
+          ],
+          [
+            "x",
+            "y",
+            "subject.tags=a,b;env.ip=10"
+          ],
+          [
+            "x",
+            "y",
+            "subject.tags=b;env.ip=010"
+          ]
+        ]
+      ],
+      "expected": [
+        "permit m",
+        "deny default",
+        "deny default"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(R * P * C) for R requests, P policies and C clauses",
+  "reference_space_complexity": "O(P * C)",
+  "optimal_approach": "Parse every policy once into (id, effect, action set, type, list of clauses), each clause holding two operand descriptors (attribute reference or literal) and an operator. For each request build an attribute map, evaluate the applicable policies, collect permit and deny ids, and combine them with deny-overrides (falling back to deny when nothing applies).",
+  "common_mistakes": [
+    "Treating a missing attribute as an empty string, which makes != true and can grant access.",
+    "Comparing numbers as strings (\"10\" < \"9\").",
+    "Returning on the first matching permit instead of checking for any applicable deny.",
+    "Defaulting to permit when no policy applies.",
+    "Splitting conditions on \"and\" inside words such as \"brand\"."
+  ],
+  "hints": [
+    "Represent an operand as (\"ref\", name) or (\"lit\", text) and resolve it to a value or None."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "bk_abac_policies"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Authorization"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

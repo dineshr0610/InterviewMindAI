@@ -1,0 +1,91 @@
+{
+  "id": "dv_sh_changelog",
+  "title": "Release Notes From Conventional Commits",
+  "kind": "stdio",
+  "statement": "The release job of a CI pipeline turns `git log --format='%H %s'` output (newest commit first) into Markdown release notes. Write that step as a script reading the captured log from standard input (no git repository is available).\n\nThe first line is `<version> <date>`. Every following line is trimmed of leading/trailing spaces and tabs; the hash is the text before the first space and the subject is everything after that first space (lines without a space are ignored). A subject is a *conventional commit* only if it matches, as a whole, `type(scope)!: description` where `type` is one or more lower-case ASCII letters, `(scope)` is optional and contains at least one character and no parentheses, `!` is optional, and then comes a colon, exactly one space and a non-empty description. Other subjects are ignored.\n\n- A commit with `!` is a breaking change and is listed under **BREAKING CHANGES** (whatever its type).\n- Type `feat` is listed under **Features**, `fix` under **Bug Fixes**, `perf` under **Performance** (a breaking `feat!` appears in both sections). Other types without `!` are ignored.\n- Cherry-picks produce duplicates: a commit whose (type, scope, description) was already taken from an earlier (newer) line is skipped entirely.\n\nAn entry is `- **<scope>:** <description> (<short hash>)`, or `- <description> (<short hash>)` without a scope, where the short hash is the first 7 characters of the hash. Within a section keep input order.\n\nOutput `## <version> (<date>)`, then for each non-empty section in the order BREAKING CHANGES, Features, Bug Fixes, Performance: an empty line, `### <title>` and its entries. If every section is empty, output an empty line and `_No notable changes._` after the heading.",
+  "input_format": "Line 1: `<version> <date>`. Then `<hash> <subject>` lines, newest first.",
+  "output_format": "Markdown release notes as described.",
+  "constraints": "At most 5000 commits; lines are at most 500 characters of printable ASCII.",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 25,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "automation_scripting",
+  "topics": [
+    "automation_scripting",
+    "versioning",
+    "text_processing",
+    "strings"
+  ],
+  "languages": [
+    "bash"
+  ],
+  "comparison": {
+    "mode": "text"
+  },
+  "examples": [
+    {
+      "stdin": "2.4.0 2026-11-30\n9f1c2ab77d0e feat(api): add bulk export endpoint\n3e4d5f60a1b2 fix: handle empty cart\n77aa01bc99de chore(deps): bump lodash\nc0ffee123456 refactor(db)!: drop legacy columns\n1234567890ab Merge branch 'main'\n",
+      "expected": "## 2.4.0 (2026-11-30)\n\n### BREAKING CHANGES\n- **db:** drop legacy columns (c0ffee1)\n\n### Features\n- **api:** add bulk export endpoint (9f1c2ab)\n\n### Bug Fixes\n- handle empty cart (3e4d5f6)\n",
+      "explanation": "chore and the merge commit are ignored. The breaking refactor is only listed under BREAKING CHANGES."
+    },
+    {
+      "stdin": "0.9.1 2026-01-05\naaaaaaa1 docs: fix typo\nbbbbbbb2 style: format\n",
+      "expected": "## 0.9.1 (2026-01-05)\n\n_No notable changes._\n",
+      "explanation": "No feature, fix, perf or breaking commit, so the notes say there are no notable changes."
+    }
+  ],
+  "tests": [
+    {
+      "stdin": "1.0.0 2026-12-01\n",
+      "expected": "## 1.0.0 (2026-12-01)\n\n_No notable changes._\n"
+    },
+    {
+      "stdin": "1.1.0 2026-02-02\nabc1234def feat!: new config format\n1111111aaaa feat: new config format\n2222222bbbb feat(cli)!: rename flags\n3333333cccc perf(io): faster reads\n",
+      "expected": "## 1.1.0 (2026-02-02)\n\n### BREAKING CHANGES\n- new config format (abc1234)\n- **cli:** rename flags (2222222)\n\n### Features\n- new config format (abc1234)\n- **cli:** rename flags (2222222)\n\n### Performance\n- **io:** faster reads (3333333)\n"
+    },
+    {
+      "stdin": "3.0.0 2026-03-03\nh1aaaaaaa fix(ui): align button\nh2bbbbbbb fix(ui): align button\nh3ccccccc fix: align button\nh4ddddddd fix(api): align button\nh5eeeeeee Revert \"fix(ui): align button\"\n",
+      "expected": "## 3.0.0 (2026-03-03)\n\n### Bug Fixes\n- **ui:** align button (h1aaaaa)\n- align button (h3ccccc)\n- **api:** align button (h4ddddd)\n"
+    },
+    {
+      "stdin": "4.0.0 2026-04-04\nx1 feat:no space\nx2 Feat: upper\nx3 feat(): empty scope\nx4 feat(a(b)): nested\nx5 feat: \nx6 feat : spaced\nx7 feat(x): ok one\nnospace\n",
+      "expected": "## 4.0.0 (2026-04-04)\n\n### Features\n- **x:** ok one (x7)\n"
+    },
+    {
+      "stdin": "5.0.0 2026-05-05\n   1234567890abcdef   feat(core): trim me   \n\tfeedbeefcafe fix: tabs\n0123456 feat: short hash ok\n",
+      "expected": "## 5.0.0 (2026-05-05)\n\n### Features\n- short hash ok (0123456)\n\n### Bug Fixes\n- tabs (feedbee)\n"
+    },
+    {
+      "stdin": "6.0.0 2026-06-06\nq1q1q1q1 build!: drop node 16\nq2q2q2q2 ci(gh)!: require approvals\nq3q3q3q3 test: add cases\nq4q4q4q4 perf: cache lookups\nq5q5q5q5 fix: colon: inside description\n",
+      "expected": "## 6.0.0 (2026-06-06)\n\n### BREAKING CHANGES\n- drop node 16 (q1q1q1q)\n- **gh:** require approvals (q2q2q2q)\n\n### Bug Fixes\n- colon: inside description (q5q5q5q)\n\n### Performance\n- cache lookups (q4q4q4q)\n"
+    }
+  ],
+  "reference_time_complexity": "O(n)",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Validate each subject with one anchored ERE (`^[a-z]+(\\([^()]+\\))?!?: .+$`), then peel off type, optional scope and the `!` with `match`/`index`/`substr`. Keep a `seen` set keyed by type, scope and description to drop cherry-picked duplicates, append entries to per-section arrays with counters (awk has no ordered maps), and print the sections in fixed order in `END`.",
+  "common_mistakes": [
+    "Splitting on `:` and accepting subjects like `feat:missing space` or `Feat: x`.",
+    "Dropping breaking changes of non-feature types such as `refactor!:`.",
+    "Not listing a breaking feature under Features as well.",
+    "Printing empty section headings.",
+    "Iterating with `for (k in arr)`, which loses commit order."
+  ],
+  "hints": [
+    "Validate the whole subject with one anchored regular expression before extracting parts."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "dv_sh_changelog"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Bash"
+  ],
+  "exercise_type": "scripting",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

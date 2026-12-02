@@ -1,0 +1,289 @@
+{
+  "id": "db_sql_monthly_channel_pivot",
+  "title": "Monthly Sales Pivot by Channel",
+  "kind": "sql",
+  "statement": "The weekly business review wants a compact table with one row per month and one column per sales channel. Write one query (SQLite dialect).\n\nFor every calendar month that has at least one sale return:\n\n- `month`: `'YYYY-MM'`\n- `web`, `app`, `store`: total `amount` of that month's sales with exactly that `channel` value (case-sensitive), `0` if none\n- `total`: total `amount` of all the month's sales, including other channels and `NULL` channels\n\nRound every amount with `ROUND(..., 2)` and sort by `month` ascending. Refunds are stored as negative amounts and are simply added.",
+  "description": null,
+  "input_format": "Table `sales(sale_id, sold_on, channel, amount)`; `sold_on` is `'YYYY-MM-DD'`.",
+  "output_format": "Columns: month, web, app, store, total, sorted by month.",
+  "constraints": "At most 1000000 sales spanning at most 10 years.",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 10,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "sql_aggregation",
+  "topics": [
+    "sql_aggregation",
+    "sql_basics"
+  ],
+  "sql": {
+    "schema": "CREATE TABLE sales (\n  sale_id INTEGER PRIMARY KEY,\n  sold_on TEXT NOT NULL,        -- 'YYYY-MM-DD'\n  channel TEXT,                 -- 'web', 'app', 'store', another value, or NULL (unknown)\n  amount REAL NOT NULL\n);"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "sql_rows",
+    "order_matters": true
+  },
+  "examples": [
+    {
+      "data": "INSERT INTO sales (sale_id, sold_on, channel, amount) VALUES\n  (1, '2026-01-05', 'web', 120.0),\n  (2, '2026-01-19', 'store', 80.5),\n  (3, '2026-01-31', 'web', 30.0),\n  (4, '2026-02-01', 'app', 15.25),\n  (5, '2026-02-14', 'partner', 200.0),\n  (6, '2026-02-20', NULL, 10.0);",
+      "expected": {
+        "columns": [
+          "month",
+          "web",
+          "app",
+          "store",
+          "total"
+        ],
+        "rows": [
+          [
+            "2026-01",
+            150.0,
+            0.0,
+            80.5,
+            230.5
+          ],
+          [
+            "2026-02",
+            0.0,
+            15.25,
+            0.0,
+            225.25
+          ]
+        ]
+      },
+      "explanation": "January: web 150, app 0, store 80.5, total 230.5. February: only app 15.25 is in a named channel; the partner and unknown (NULL) channel sales count only in the total (225.25)."
+    },
+    {
+      "data": "INSERT INTO sales (sale_id, sold_on, channel, amount) VALUES\n  (1, '2025-12-31', 'store', 9.99),\n  (2, '2026-03-01', 'app', 5.0);",
+      "expected": {
+        "columns": [
+          "month",
+          "web",
+          "app",
+          "store",
+          "total"
+        ],
+        "rows": [
+          [
+            "2025-12",
+            0.0,
+            0.0,
+            9.99,
+            9.99
+          ],
+          [
+            "2026-03",
+            0.0,
+            5.0,
+            0.0,
+            5.0
+          ]
+        ]
+      },
+      "explanation": "Months without sales (Jan, Feb 2026) are simply absent; months from different years sort chronologically because 'YYYY-MM' sorts as text."
+    }
+  ],
+  "tests": [
+    {
+      "data": "",
+      "expected": {
+        "columns": [
+          "month",
+          "web",
+          "app",
+          "store",
+          "total"
+        ],
+        "rows": []
+      }
+    },
+    {
+      "data": "INSERT INTO sales (sale_id, sold_on, channel, amount) VALUES\n  (1, '2026-04-10', 'WEB', 50.0),\n  (2, '2026-04-11', 'web ', 25.0),\n  (3, '2026-04-12', 'web', 1.75);",
+      "expected": {
+        "columns": [
+          "month",
+          "web",
+          "app",
+          "store",
+          "total"
+        ],
+        "rows": [
+          [
+            "2026-04",
+            1.75,
+            0.0,
+            0.0,
+            76.75
+          ]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO sales (sale_id, sold_on, channel, amount) VALUES\n  (1, '2026-02-02', 'web', 3.37),\n  (2, '2025-03-03', 'app', 6.74),\n  (3, '2026-04-04', 'store', 10.11),\n  (4, '2025-05-05', 'kiosk', 13.48),\n  (5, '2026-06-06', NULL, 16.85),\n  (6, '2025-07-07', 'web', 20.22),\n  (7, '2026-08-08', 'app', 23.59),\n  (8, '2025-09-09', 'store', 26.96),\n  (9, '2026-10-10', 'kiosk', 30.33),\n  (10, '2025-11-11', NULL, 33.7),\n  (11, '2026-12-12', 'web', 37.07),\n  (12, '2025-01-13', 'app', 40.44),\n  (13, '2026-02-14', 'store', 43.81),\n  (14, '2025-03-15', 'kiosk', 47.18),\n  (15, '2026-04-16', NULL, 50.55),\n  (16, '2025-05-17', 'web', 53.92),\n  (17, '2026-06-18', 'app', 57.29),\n  (18, '2025-07-19', 'store', 60.66),\n  (19, '2026-08-20', 'kiosk', 64.03),\n  (20, '2025-09-21', NULL, 67.4),\n  (21, '2026-10-22', 'web', 70.77),\n  (22, '2025-11-23', 'app', 74.14),\n  (23, '2026-12-24', 'store', 77.51),\n  (24, '2025-01-25', 'kiosk', 80.88),\n  (25, '2026-02-26', NULL, 84.25),\n  (26, '2025-03-27', 'web', 87.62),\n  (27, '2026-04-28', 'app', 90.99),\n  (28, '2025-05-01', 'store', 94.36),\n  (29, '2026-06-02', 'kiosk', 97.73),\n  (30, '2025-07-03', NULL, 101.1),\n  (31, '2026-08-04', 'web', 104.47),\n  (32, '2025-09-05', 'app', 107.84),\n  (33, '2026-10-06', 'store', 111.21),\n  (34, '2025-11-07', 'kiosk', 114.58),\n  (35, '2026-12-08', NULL, 117.95),\n  (36, '2025-01-09', 'web', 121.32),\n  (37, '2026-02-10', 'app', 124.69),\n  (38, '2025-03-11', 'store', 128.06),\n  (39, '2026-04-12', 'kiosk', 131.43),\n  (40, '2025-05-13', NULL, 134.8),\n  (41, '2026-06-14', 'web', 138.17),\n  (42, '2025-07-15', 'app', 141.54),\n  (43, '2026-08-16', 'store', 144.91),\n  (44, '2025-09-17', 'kiosk', 148.28),\n  (45, '2026-10-18', NULL, 151.65),\n  (46, '2025-11-19', 'web', 155.02),\n  (47, '2026-12-20', 'app', 158.39),\n  (48, '2025-01-21', 'store', 161.76),\n  (49, '2026-02-22', 'kiosk', 165.13),\n  (50, '2025-03-23', NULL, 168.5),\n  (51, '2026-04-24', 'web', 171.87),\n  (52, '2025-05-25', 'app', 175.24),\n  (53, '2026-06-26', 'store', 178.61),\n  (54, '2025-07-27', 'kiosk', 181.98),\n  (55, '2026-08-28', NULL, 185.35),\n  (56, '2025-09-01', 'web', 188.72),\n  (57, '2026-10-02', 'app', 192.09),\n  (58, '2025-11-03', 'store', 195.46),\n  (59, '2026-12-04', 'kiosk', 198.83);",
+      "expected": {
+        "columns": [
+          "month",
+          "web",
+          "app",
+          "store",
+          "total"
+        ],
+        "rows": [
+          [
+            "2025-01",
+            121.32,
+            40.44,
+            161.76,
+            404.4
+          ],
+          [
+            "2025-03",
+            87.62,
+            6.74,
+            128.06,
+            438.1
+          ],
+          [
+            "2025-05",
+            53.92,
+            175.24,
+            94.36,
+            471.8
+          ],
+          [
+            "2025-07",
+            20.22,
+            141.54,
+            60.66,
+            505.5
+          ],
+          [
+            "2025-09",
+            188.72,
+            107.84,
+            26.96,
+            539.2
+          ],
+          [
+            "2025-11",
+            155.02,
+            74.14,
+            195.46,
+            572.9
+          ],
+          [
+            "2026-02",
+            3.37,
+            124.69,
+            43.81,
+            421.25
+          ],
+          [
+            "2026-04",
+            171.87,
+            90.99,
+            10.11,
+            454.95
+          ],
+          [
+            "2026-06",
+            138.17,
+            57.29,
+            178.61,
+            488.65
+          ],
+          [
+            "2026-08",
+            104.47,
+            23.59,
+            144.91,
+            522.35
+          ],
+          [
+            "2026-10",
+            70.77,
+            192.09,
+            111.21,
+            556.05
+          ],
+          [
+            "2026-12",
+            37.07,
+            158.39,
+            77.51,
+            589.75
+          ]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO sales (sale_id, sold_on, channel, amount) VALUES\n  (1, '2026-07-01', 'store', 100.0),\n  (2, '2026-07-02', 'store', -100.0),\n  (3, '2026-07-03', 'app', 0.0);",
+      "expected": {
+        "columns": [
+          "month",
+          "web",
+          "app",
+          "store",
+          "total"
+        ],
+        "rows": [
+          [
+            "2026-07",
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO sales (sale_id, sold_on, channel, amount) VALUES\n  (1, '2026-08-08', NULL, 7.0);",
+      "expected": {
+        "columns": [
+          "month",
+          "web",
+          "app",
+          "store",
+          "total"
+        ],
+        "rows": [
+          [
+            "2026-08",
+            0.0,
+            0.0,
+            0.0,
+            7.0
+          ]
+        ]
+      }
+    }
+  ],
+  "reference_time_complexity": "O(n)",
+  "reference_space_complexity": "O(months)",
+  "optimal_approach": "Bucket by strftime('%Y-%m', sold_on) and pivot with conditional aggregation: SUM(CASE WHEN channel = 'web' THEN amount ELSE 0 END) per channel column, plus SUM(amount) for the total. The ELSE 0 makes empty cells 0 instead of NULL.",
+  "common_mistakes": [
+    "Writing CASE without ELSE 0, which yields NULL for months without that channel.",
+    "Computing total as web + app + store, which drops other and NULL channels.",
+    "Grouping by the full date instead of the month bucket.",
+    "Trimming or lower-casing channel values although the spec says exact match."
+  ],
+  "hints": [
+    "Conditional aggregation turns rows into columns."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "db_sql_monthly_channel_pivot"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "SQL"
+  ],
+  "exercise_type": "sql",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

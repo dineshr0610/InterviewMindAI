@@ -1,0 +1,146 @@
+{
+  "id": "sql_longest_login_streak",
+  "title": "Longest Daily Login Streak",
+  "kind": "sql",
+  "statement": "Product wants to reward habit-forming users. A *streak* is a run of consecutive calendar days on each of which the user logged in at least once (several logins on the same day count once). For every user with at least one login, return the length of their **longest** streak.\n\nReturn the columns `user_id`, `longest_streak`, in that order. Row order does not matter.",
+  "description": null,
+  "input_format": "Table `logins(login_id, user_id, logged_in_at)`.",
+  "output_format": "Columns: user_id, longest_streak. Any row order.",
+  "constraints": "At most 50000 logins and 2000 users; timestamps are valid and within 2020-2030.",
+  "difficulty": "hard",
+  "interview_level": "advanced",
+  "estimated_minutes": 30,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "sql_window_functions",
+  "topics": [
+    "sql_window_functions",
+    "sql_aggregation",
+    "sql_subqueries"
+  ],
+  "sql": {
+    "schema": "CREATE TABLE logins (\n  login_id INTEGER PRIMARY KEY,\n  user_id INTEGER NOT NULL,\n  logged_in_at TEXT NOT NULL    -- 'YYYY-MM-DD HH:MM:SS'\n);"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "sql_rows",
+    "order_matters": false
+  },
+  "examples": [
+    {
+      "data": "INSERT INTO logins (login_id, user_id, logged_in_at) VALUES\n  (1, 1, '2026-04-01 08:00:00'),\n  (2, 1, '2026-04-02 09:00:00'),\n  (3, 1, '2026-04-02 21:00:00'),\n  (4, 1, '2026-04-03 07:30:00'),\n  (5, 1, '2026-04-06 10:00:00'),\n  (6, 2, '2026-04-01 12:00:00'),\n  (7, 2, '2026-04-03 12:00:00');",
+      "expected": {
+        "columns": [
+          "user_id",
+          "longest_streak"
+        ],
+        "rows": [
+          [
+            1,
+            3
+          ],
+          [
+            2,
+            1
+          ]
+        ]
+      },
+      "explanation": "User 1 logged in on April 1, 2 (twice) and 3, then April 6: the longest streak is 3 days. User 2's two days are not consecutive, so the longest streak is 1."
+    }
+  ],
+  "tests": [
+    {
+      "data": "INSERT INTO logins (login_id, user_id, logged_in_at) VALUES\n  (1, 5, '2026-01-30 10:00:00'),\n  (2, 5, '2026-01-31 10:00:00'),\n  (3, 5, '2026-02-01 10:00:00'),\n  (4, 5, '2026-02-02 10:00:00');",
+      "expected": {
+        "columns": [
+          "user_id",
+          "longest_streak"
+        ],
+        "rows": [
+          [
+            5,
+            4
+          ]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO logins (login_id, user_id, logged_in_at) VALUES\n  (1, 6, '2025-12-31 23:59:59'),\n  (2, 6, '2026-01-01 00:00:00'),\n  (3, 7, '2026-03-03 03:03:03'),\n  (4, 7, '2026-03-03 04:04:04'),\n  (5, 7, '2026-03-03 05:05:05');",
+      "expected": {
+        "columns": [
+          "user_id",
+          "longest_streak"
+        ],
+        "rows": [
+          [
+            6,
+            2
+          ],
+          [
+            7,
+            1
+          ]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO logins (login_id, user_id, logged_in_at) VALUES\n  (1, 8, '2026-06-01 10:00:00'),\n  (2, 8, '2026-06-02 10:00:00'),\n  (3, 8, '2026-06-04 10:00:00'),\n  (4, 8, '2026-06-05 10:00:00'),\n  (5, 8, '2026-06-06 10:00:00'),\n  (6, 8, '2026-06-10 10:00:00'),\n  (7, 8, '2026-06-03 10:00:00');",
+      "expected": {
+        "columns": [
+          "user_id",
+          "longest_streak"
+        ],
+        "rows": [
+          [
+            8,
+            6
+          ]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO logins (login_id, user_id, logged_in_at) VALUES\n  (1, 9, '2026-02-27 10:00:00'),\n  (2, 9, '2026-02-28 10:00:00'),\n  (3, 9, '2026-03-01 10:00:00'),\n  (4, 10, '2026-02-28 10:00:00'),\n  (5, 10, '2026-03-02 10:00:00');",
+      "expected": {
+        "columns": [
+          "user_id",
+          "longest_streak"
+        ],
+        "rows": [
+          [
+            9,
+            3
+          ],
+          [
+            10,
+            1
+          ]
+        ]
+      }
+    }
+  ],
+  "reference_time_complexity": "O(n log n)",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "This is the gaps-and-islands pattern. Reduce to distinct (user_id, date(logged_in_at)) pairs, then number each user's days with ROW_NUMBER() ordered by date. For consecutive days, julianday(day) - row_number is constant, so it identifies the island. Count days per (user, island) and take the MAX per user.",
+  "common_mistakes": [
+    "Not de-duplicating multiple logins on the same day, which breaks the day - row_number invariant.",
+    "Comparing day-of-month numbers, which fails across month and year boundaries.",
+    "Using LAG to detect breaks but then counting only the number of breaks, not the run lengths.",
+    "Returning the number of distinct login days instead of the longest run."
+  ],
+  "hints": [
+    "For the days 5, 6, 7, 10, 11 subtract 1, 2, 3, 4, 5. What do you notice?"
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "sql_longest_login_streak"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "SQL"
+  ],
+  "exercise_type": "sql",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

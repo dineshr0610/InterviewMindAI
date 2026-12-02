@@ -1,0 +1,581 @@
+{
+  "id": "bk_tenant_isolation",
+  "title": "Multi-Tenant Data Isolation Checks",
+  "kind": "function",
+  "statement": "A SaaS backend stores documents of many customer organisations (tenants) in one database. Every request must be confined to a single tenant, and the API must not reveal whether a document of another tenant exists. Implement the authorization decision.\n\nEach document is `[id, tenant, owner, visibility]` where `visibility` is `private` (only its owner, and admins, may see it) or `shared` (everyone in the tenant may see it).\n\nEach request is `[user, user_tenant, role, action, target, header_tenant]`:\n- `role`: `member`, `admin` or `support` (a support engineer of the platform).\n- `action`: `read`, `update`, `delete` or `list`; `target` is a document id (`-` for `list`).\n- `header_tenant`: the value of the `X-Tenant-Id` header, or empty.\n\nRules, applied in order:\n1. If `header_tenant` is non-empty and differs from `user_tenant`: only `support` may act for another tenant, and only with `read` or `list`; anything else -> `\"403 tenant\"`. The **effective tenant** is `header_tenant` if non-empty, else `user_tenant`.\n2. `list`: return `\"200 \"` followed by the ids (sorted by byte order, joined by `,`) of the documents of the effective tenant that the user can see (`\"200 \"` with nothing after it if none).\n3. Otherwise, if the document does not exist, belongs to another tenant than the effective one, or is not visible to the user -> `\"404\"` (never `403`, so ids cannot be probed).\n4. Visibility: admins and support see every document of the effective tenant; members see `shared` documents and their own `private` ones.\n5. `read` -> `\"200\"`. `update`: allowed for the owner and for admins; support may never modify -> otherwise `\"403\"`. `delete`: admins only -> otherwise `\"403\"`.",
+  "description": null,
+  "input_format": "documents: list of [id, tenant, owner, visibility]; requests: list of [user, user_tenant, role, action, target, header_tenant]",
+  "output_format": "list of decision strings, one per request",
+  "constraints": "0 <= len(documents) <= 5000 with unique ids; 0 <= len(requests) <= 5000; all values are ASCII without spaces or commas",
+  "difficulty": "easy",
+  "interview_level": "intermediate",
+  "estimated_minutes": 25,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "authentication",
+  "topics": [
+    "authentication",
+    "backend_logic",
+    "hashing"
+  ],
+  "signature": {
+    "function": "tenant_decisions",
+    "params": [
+      {
+        "name": "documents",
+        "type": "string[][]"
+      },
+      {
+        "name": "requests",
+        "type": "string[][]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          [
+            "d1",
+            "acme",
+            "ann",
+            "private"
+          ],
+          [
+            "d2",
+            "acme",
+            "bob",
+            "shared"
+          ],
+          [
+            "d3",
+            "acme",
+            "bob",
+            "private"
+          ],
+          [
+            "d4",
+            "globex",
+            "gus",
+            "shared"
+          ]
+        ],
+        [
+          [
+            "ann",
+            "acme",
+            "member",
+            "list",
+            "-",
+            ""
+          ],
+          [
+            "ann",
+            "acme",
+            "member",
+            "read",
+            "d3",
+            ""
+          ],
+          [
+            "ann",
+            "acme",
+            "member",
+            "read",
+            "d4",
+            ""
+          ],
+          [
+            "ann",
+            "acme",
+            "member",
+            "update",
+            "d2",
+            ""
+          ]
+        ]
+      ],
+      "expected": [
+        "200 d1,d2",
+        "404",
+        "404",
+        "403"
+      ],
+      "explanation": "Ann sees her private d1 and the shared d2. Bob's private d3 and globex's d4 both look missing (404). d2 is visible but Ann is not its owner, so updating it is forbidden."
+    },
+    {
+      "args": [
+        [
+          [
+            "d1",
+            "acme",
+            "ann",
+            "private"
+          ],
+          [
+            "d2",
+            "acme",
+            "bob",
+            "shared"
+          ],
+          [
+            "d3",
+            "acme",
+            "bob",
+            "private"
+          ],
+          [
+            "d4",
+            "globex",
+            "gus",
+            "shared"
+          ]
+        ],
+        [
+          [
+            "sue",
+            "platform",
+            "support",
+            "list",
+            "-",
+            "globex"
+          ],
+          [
+            "sue",
+            "platform",
+            "support",
+            "update",
+            "d4",
+            "globex"
+          ],
+          [
+            "ann",
+            "acme",
+            "member",
+            "read",
+            "d4",
+            "globex"
+          ]
+        ]
+      ],
+      "expected": [
+        "200 d4",
+        "403 tenant",
+        "403 tenant"
+      ],
+      "explanation": "Support may read data of another tenant via the header but not modify it; a member may not switch tenants."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [],
+        []
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        [],
+        [
+          [
+            "a",
+            "t",
+            "member",
+            "list",
+            "-",
+            ""
+          ],
+          [
+            "a",
+            "t",
+            "admin",
+            "read",
+            "x",
+            ""
+          ]
+        ]
+      ],
+      "expected": [
+        "200 ",
+        "404"
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            "d1",
+            "acme",
+            "ann",
+            "private"
+          ],
+          [
+            "d2",
+            "acme",
+            "bob",
+            "shared"
+          ],
+          [
+            "d3",
+            "acme",
+            "bob",
+            "private"
+          ],
+          [
+            "d4",
+            "globex",
+            "gus",
+            "shared"
+          ]
+        ],
+        [
+          [
+            "root",
+            "acme",
+            "admin",
+            "list",
+            "-",
+            ""
+          ],
+          [
+            "root",
+            "acme",
+            "admin",
+            "update",
+            "d3",
+            ""
+          ],
+          [
+            "root",
+            "acme",
+            "admin",
+            "delete",
+            "d1",
+            ""
+          ],
+          [
+            "root",
+            "acme",
+            "admin",
+            "delete",
+            "d4",
+            ""
+          ]
+        ]
+      ],
+      "expected": [
+        "200 d1,d2,d3",
+        "200",
+        "200",
+        "404"
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            "d1",
+            "acme",
+            "ann",
+            "private"
+          ],
+          [
+            "d2",
+            "acme",
+            "bob",
+            "shared"
+          ],
+          [
+            "d3",
+            "acme",
+            "bob",
+            "private"
+          ],
+          [
+            "d4",
+            "globex",
+            "gus",
+            "shared"
+          ]
+        ],
+        [
+          [
+            "bob",
+            "acme",
+            "member",
+            "update",
+            "d3",
+            ""
+          ],
+          [
+            "bob",
+            "acme",
+            "member",
+            "delete",
+            "d3",
+            ""
+          ],
+          [
+            "bob",
+            "acme",
+            "member",
+            "read",
+            "d1",
+            ""
+          ],
+          [
+            "bob",
+            "acme",
+            "member",
+            "list",
+            "-",
+            "acme"
+          ]
+        ]
+      ],
+      "expected": [
+        "200",
+        "403",
+        "404",
+        "200 d2,d3"
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            "d1",
+            "acme",
+            "ann",
+            "private"
+          ],
+          [
+            "d2",
+            "acme",
+            "bob",
+            "shared"
+          ],
+          [
+            "d3",
+            "acme",
+            "bob",
+            "private"
+          ],
+          [
+            "d4",
+            "globex",
+            "gus",
+            "shared"
+          ]
+        ],
+        [
+          [
+            "root",
+            "acme",
+            "admin",
+            "read",
+            "d4",
+            "globex"
+          ],
+          [
+            "root",
+            "acme",
+            "admin",
+            "list",
+            "-",
+            "globex"
+          ],
+          [
+            "sue",
+            "platform",
+            "support",
+            "read",
+            "d1",
+            "acme"
+          ],
+          [
+            "sue",
+            "platform",
+            "support",
+            "delete",
+            "d1",
+            "acme"
+          ],
+          [
+            "sue",
+            "platform",
+            "support",
+            "read",
+            "d1",
+            ""
+          ]
+        ]
+      ],
+      "expected": [
+        "403 tenant",
+        "403 tenant",
+        "200",
+        "403 tenant",
+        "404"
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            "d1",
+            "acme",
+            "ann",
+            "private"
+          ],
+          [
+            "d2",
+            "acme",
+            "bob",
+            "shared"
+          ],
+          [
+            "d3",
+            "acme",
+            "bob",
+            "private"
+          ],
+          [
+            "d4",
+            "globex",
+            "gus",
+            "shared"
+          ]
+        ],
+        [
+          [
+            "gus",
+            "globex",
+            "member",
+            "update",
+            "d4",
+            ""
+          ],
+          [
+            "gus",
+            "globex",
+            "member",
+            "update",
+            "d4",
+            "globex"
+          ],
+          [
+            "gus",
+            "globex",
+            "member",
+            "read",
+            "zzz",
+            ""
+          ],
+          [
+            "gus",
+            "globex",
+            "support",
+            "update",
+            "d4",
+            ""
+          ]
+        ]
+      ],
+      "expected": [
+        "200",
+        "200",
+        "404",
+        "403"
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            "b",
+            "t",
+            "u",
+            "shared"
+          ],
+          [
+            "A",
+            "t",
+            "u",
+            "shared"
+          ],
+          [
+            "a",
+            "t",
+            "v",
+            "private"
+          ],
+          [
+            "10",
+            "t",
+            "u",
+            "private"
+          ],
+          [
+            "9",
+            "t",
+            "u",
+            "shared"
+          ]
+        ],
+        [
+          [
+            "u",
+            "t",
+            "member",
+            "list",
+            "-",
+            ""
+          ],
+          [
+            "v",
+            "t",
+            "member",
+            "list",
+            "-",
+            ""
+          ]
+        ]
+      ],
+      "expected": [
+        "200 10,9,A,b",
+        "200 9,A,a,b"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(D log D + R * k) where k is the size of a tenant (for list)",
+  "reference_space_complexity": "O(D)",
+  "optimal_approach": "Index documents by id and group them by tenant (pre-sorted ids per tenant). For each request first resolve and authorise the effective tenant, then answer list from the tenant group with a visibility filter, or look up the document and collapse \"other tenant\", \"missing\" and \"invisible\" into the same 404 before applying the action permissions.",
+  "common_mistakes": [
+    "Answering 403 for a document of another tenant, which confirms that the id exists.",
+    "Trusting the X-Tenant-Id header for regular users.",
+    "Letting support engineers modify customer data.",
+    "Showing other members' private documents in list results.",
+    "Filtering list results by the user tenant instead of the effective tenant."
+  ],
+  "hints": [],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "bk_tenant_isolation"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Authorization"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

@@ -1,0 +1,176 @@
+{
+  "id": "ex_say",
+  "title": "Say a Number in English",
+  "kind": "function",
+  "statement": "Spell out `number` in English words. Use lower case, separate words with single spaces, hyphenate compound tens (\"twenty-two\"), do not use \"and\", and use the scale words thousand, million and billion (short scale). Groups of three digits that are zero are omitted.",
+  "description": "For example 1,002,345 is \"one million two thousand three hundred forty-five\" and 0 is \"zero\".",
+  "input_format": "number: long",
+  "output_format": "string",
+  "constraints": "0 <= number <= 999999999999",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 25,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "strings",
+  "topics": ["strings", "math"],
+  "signature": {
+    "function": "say_number",
+    "params": [
+      {
+        "name": "number",
+        "type": "long"
+      }
+    ],
+    "returns": "string"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [123],
+      "expected": "one hundred twenty-three",
+      "explanation": "Hundreds are followed by the tens part, which uses a hyphen."
+    },
+    {
+      "args": [1002345],
+      "expected": "one million two thousand three hundred forty-five",
+      "explanation": "Each non-zero group of three digits is spelled out with its scale word; the zero thousands group is skipped."
+    }
+  ],
+  "tests": [
+    {
+      "args": [0],
+      "expected": "zero"
+    },
+    {
+      "args": [1],
+      "expected": "one"
+    },
+    {
+      "args": [14],
+      "expected": "fourteen"
+    },
+    {
+      "args": [20],
+      "expected": "twenty"
+    },
+    {
+      "args": [22],
+      "expected": "twenty-two"
+    },
+    {
+      "args": [30],
+      "expected": "thirty"
+    },
+    {
+      "args": [99],
+      "expected": "ninety-nine"
+    },
+    {
+      "args": [100],
+      "expected": "one hundred"
+    },
+    {
+      "args": [200],
+      "expected": "two hundred"
+    },
+    {
+      "args": [999],
+      "expected": "nine hundred ninety-nine"
+    },
+    {
+      "args": [1000],
+      "expected": "one thousand"
+    },
+    {
+      "args": [1234],
+      "expected": "one thousand two hundred thirty-four"
+    },
+    {
+      "args": [1000000],
+      "expected": "one million"
+    },
+    {
+      "args": [1000000000],
+      "expected": "one billion"
+    },
+    {
+      "args": [987654321123],
+      "expected": "nine hundred eighty-seven billion six hundred fifty-four million three hundred twenty-one thousand one hundred twenty-three"
+    },
+    {
+      "args": [1000001],
+      "expected": "one million one"
+    },
+    {
+      "args": [1000000001],
+      "expected": "one billion one"
+    },
+    {
+      "args": [1015],
+      "expected": "one thousand fifteen"
+    },
+    {
+      "args": [105],
+      "expected": "one hundred five"
+    },
+    {
+      "args": [110],
+      "expected": "one hundred ten"
+    },
+    {
+      "args": [1000010],
+      "expected": "one million ten"
+    },
+    {
+      "args": [100000],
+      "expected": "one hundred thousand"
+    },
+    {
+      "args": [999999999999],
+      "expected": "nine hundred ninety-nine billion nine hundred ninety-nine million nine hundred ninety-nine thousand nine hundred ninety-nine"
+    },
+    {
+      "args": [1001000],
+      "expected": "one million one thousand"
+    },
+    {
+      "args": [12000013],
+      "expected": "twelve million thirteen"
+    },
+    {
+      "args": [700000000000],
+      "expected": "seven hundred billion"
+    },
+    {
+      "args": [1000000100],
+      "expected": "one billion one hundred"
+    },
+    {
+      "args": [19],
+      "expected": "nineteen"
+    },
+    {
+      "args": [40],
+      "expected": "forty"
+    }
+  ],
+  "reference_time_complexity": "O(log n)",
+  "reference_space_complexity": "O(log n)",
+  "optimal_approach": "Handle 0 separately. Split the number into groups of three digits (billions, millions, thousands, units). Convert each non-zero group with a helper that spells hundreds and then the 0-99 part using lookup tables for 0-19 and the tens words (joining tens and units with a hyphen), and append the group's scale word. Join the non-empty parts with spaces.",
+  "common_mistakes": ["Emitting 'zero' or a scale word for empty groups ('one million zero thousand')", "Missing the hyphen in compound tens, or adding one after 'twenty' alone", "Adding 'and' (British style)", "Using 32-bit integers for values above 2^31"],
+  "source": {
+    "id": "exercism_problem_specifications",
+    "url": "https://github.com/exercism/problem-specifications/tree/main/exercises/say",
+    "attribution": "Adapted from exercism/problem-specifications (say), Copyright (c) 2014, 2019, 2021 Exercism, MIT License.",
+    "original_id": "say@58a752d5d7678acddf1e8b11009319eaec364520 (fetched 2026-12-01)",
+    "license_url": "https://github.com/exercism/problem-specifications/blob/main/LICENSE"
+  },
+  "version": "1.0.1",
+  "skills": ["Algorithms"],
+  "exercise_type": "practical",
+  "content_type": "external",
+  "collected_on": "2026-12-01"
+}

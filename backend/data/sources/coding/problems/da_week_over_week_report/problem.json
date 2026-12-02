@@ -1,0 +1,78 @@
+{
+  "id": "da_week_over_week_report",
+  "title": "Week-over-Week KPI Change Report",
+  "kind": "function",
+  "statement": "Build the KPI table for a weekly business review. `rows` holds daily values `[date, metric, value]` (`YYYY-MM-DD`, non-negative integer strings; several rows may share a date and metric). `week_start` is the first day of the reporting week.\n\n- current total = sum of the metric's values from `week_start` through `week_start + 6 days`\n- previous total = sum over the 7 days before `week_start`\n- change = 100 * (current - previous) / previous, rounded **half away from zero** to one decimal and formatted with an explicit sign: `+12.5%`, `-3.0%`; a change that rounds to zero is `0.0%`; if previous is 0 the change is `n/a`.\n\nReturn `[metric, current_total, previous_total, change]` (all strings) for every metric with at least one row in either week, sorted by metric name. Rows outside both weeks are ignored. Use exact integer arithmetic for the rounding.",
+  "description": null,
+  "input_format": "rows: list of [date, metric, value] strings; week_start: string YYYY-MM-DD.",
+  "output_format": "list of [metric, current, previous, change] string rows.",
+  "constraints": "0 <= len(rows) <= 10^5; values <= 10^9; dates between 2000-01-08 and 2099-12-31.",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 25,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "data_manipulation",
+  "topics": [
+    "data_manipulation",
+    "strings",
+    "math"
+  ],
+  "signature": {
+    "function": "week_over_week",
+    "params": [
+      {
+        "name": "rows",
+        "type": "string[][]"
+      },
+      {
+        "name": "week_start",
+        "type": "string"
+      }
+    ],
+    "returns": "string[][]"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {"args": [[["2024-06-03", "orders", "120"], ["2024-06-04", "orders", "80"], ["2024-05-28", "orders", "160"], ["2024-05-30", "signups", "10"], ["2024-06-10", "orders", "999"]], "2024-06-03"], "expected": [["orders", "200", "160", "+25.0%"], ["signups", "0", "10", "-100.0%"]], "explanation": "orders: 200 this week vs 160 last week = +25.0%. signups had 10 last week and none this week: -100.0%. The 06-10 row is outside both weeks."},
+    {"args": [[["2024-01-01", "visits", "3"], ["2023-12-25", "visits", "8"], ["2023-12-31", "nps", "0"], ["2024-01-02", "nps", "5"]], "2024-01-01"], "expected": [["nps", "5", "0", "n/a"], ["visits", "3", "8", "-62.5%"]], "explanation": "visits: (3 - 8) / 8 = -62.5%. nps had a previous total of 0, so the change is n/a."}
+  ],
+  "tests": [
+    {"args": [[], "2024-01-08"], "expected": []},
+    {"args": [[["2024-01-08", "m", "0"], ["2024-01-01", "m", "0"]], "2024-01-08"], "expected": [["m", "0", "0", "n/a"]]},
+    {"args": [[["2024-02-29", "m", "1"], ["2024-02-22", "m", "3"]], "2024-02-26"], "expected": [["m", "1", "3", "-66.7%"]]},
+    {"args": [[["2024-03-04", "a", "10001"], ["2024-02-26", "a", "10000"], ["2024-03-04", "b", "1"], ["2024-02-26", "b", "8"]], "2024-03-04"], "expected": [["a", "10001", "10000", "0.0%"], ["b", "1", "8", "-87.5%"]]},
+    {"args": [[["2024-03-04", "a", "2"], ["2024-02-26", "a", "3"], ["2024-03-04", "b", "1001"], ["2024-02-26", "b", "1000"], ["2024-03-11", "z", "5"], ["2024-02-25", "z", "5"]], "2024-03-04"], "expected": [["a", "2", "3", "-33.3%"], ["b", "1001", "1000", "+0.1%"]]},
+    {"args": [[["2024-01-07", "m", "1000000000"], ["2024-01-06", "m", "1"]], "2024-01-07"], "expected": [["m", "1000000000", "1", "+99999999900.0%"]]},
+    {"args": [[["2024-06-14", "refunds", "4994"], ["2024-06-03", "refunds", "3966"], ["2024-06-21", "sessions", "4465"], ["2024-05-22", "refunds", "3261"], ["2024-06-11", "refunds", "2609"], ["2024-06-21", "tickets", "75"], ["2024-05-21", "signups", "1842"], ["2024-06-05", "orders", "279"], ["2024-06-22", "refunds", "4396"], ["2024-06-29", "orders", "2538"], ["2024-05-29", "signups", "344"], ["2024-06-01", "signups", "3642"], ["2024-05-24", "signups", "1448"], ["2024-06-19", "signups", "1817"], ["2024-06-18", "sessions", "3114"], ["2024-05-22", "signups", "4950"], ["2024-06-27", "refunds", "3112"], ["2024-06-06", "refunds", "4803"], ["2024-06-24", "signups", "3627"], ["2024-06-29", "tickets", "387"], ["2024-05-31", "orders", "3373"], ["2024-06-21", "orders", "4640"], ["2024-06-20", "sessions", "748"], ["2024-06-07", "sessions", "1681"], ["2024-06-21", "refunds", "3467"], ["2024-05-31", "signups", "3284"], ["2024-06-25", "tickets", "2432"], ["2024-06-04", "tickets", "1674"], ["2024-06-11", "sessions", "2007"], ["2024-05-29", "sessions", "1300"], ["2024-06-12", "tickets", "3377"], ["2024-06-28", "orders", "379"], ["2024-06-20", "orders", "1372"], ["2024-06-09", "signups", "3655"], ["2024-06-14", "sessions", "2335"], ["2024-06-04", "sessions", "1458"], ["2024-06-27", "orders", "2814"], ["2024-06-18", "tickets", "4328"], ["2024-06-08", "orders", "1525"], ["2024-06-26", "refunds", "2566"], ["2024-06-24", "tickets", "1109"], ["2024-05-24", "refunds", "2990"], ["2024-06-01", "orders", "219"], ["2024-05-31", "refunds", "885"], ["2024-05-26", "orders", "373"], ["2024-06-15", "refunds", "3961"], ["2024-06-02", "refunds", "3125"], ["2024-06-04", "orders", "2212"], ["2024-05-26", "tickets", "3013"], ["2024-05-25", "tickets", "2796"], ["2024-06-13", "sessions", "880"], ["2024-06-10", "signups", "448"], ["2024-05-30", "sessions", "1363"], ["2024-06-13", "tickets", "3270"], ["2024-05-30", "tickets", "4101"], ["2024-06-28", "refunds", "1155"], ["2024-05-27", "tickets", "3410"], ["2024-06-29", "signups", "3247"], ["2024-06-19", "sessions", "1879"], ["2024-06-12", "sessions", "4025"], ["2024-05-26", "signups", "4482"], ["2024-05-22", "orders", "1354"], ["2024-06-08", "signups", "997"], ["2024-05-30", "refunds", "4365"], ["2024-06-11", "orders", "4149"], ["2024-06-13", "signups", "2907"], ["2024-06-20", "tickets", "2414"], ["2024-06-02", "orders", "4953"], ["2024-06-17", "orders", "4862"], ["2024-05-25", "sessions", "3181"], ["2024-06-17", "tickets", "2797"], ["2024-06-03", "tickets", "3287"], ["2024-05-25", "orders", "1782"], ["2024-05-23", "refunds", "1142"], ["2024-06-24", "sessions", "1228"], ["2024-06-03", "signups", "4636"], ["2024-06-06", "sessions", "4240"], ["2024-06-05", "sessions", "1940"], ["2024-06-07", "tickets", "158"], ["2024-06-10", "orders", "3804"], ["2024-05-27", "signups", "1281"], ["2024-06-03", "sessions", "1000"], ["2024-06-06", "signups", "1917"], ["2024-05-31", "tickets", "1170"], ["2024-05-29", "refunds", "1470"], ["2024-06-23", "sessions", "131"], ["2024-06-11", "tickets", "1379"], ["2024-05-28", "signups", "941"], ["2024-05-28", "tickets", "1276"], ["2024-06-10", "refunds", "2168"], ["2024-05-21", "orders", "4830"], ["2024-05-22", "tickets", "4792"], ["2024-05-23", "orders", "4475"], ["2024-06-04", "signups", "378"], ["2024-06-22", "orders", "4720"], ["2024-06-17", "sessions", "302"], ["2024-06-02", "tickets", "2812"], ["2024-05-29", "tickets", "3660"], ["2024-05-23", "signups", "1141"], ["2024-06-12", "orders", "1786"], ["2024-06-02", "signups", "2617"], ["2024-06-16", "sessions", "4566"], ["2024-06-14", "signups", "828"], ["2024-06-03", "orders", "3256"], ["2024-06-19", "tickets", "1266"], ["2024-06-01", "sessions", "4706"], ["2024-05-28", "sessions", "2582"], ["2024-05-27", "refunds", "3578"], ["2024-06-02", "sessions", "1505"], ["2024-06-09", "tickets", "1556"], ["2024-06-09", "refunds", "1487"], ["2024-06-26", "signups", "4157"], ["2024-06-18", "orders", "608"], ["2024-06-13", "refunds", "3134"], ["2024-06-26", "sessions", "3650"], ["2024-06-22", "tickets", "4179"], ["2024-05-24", "sessions", "4222"], ["2024-06-14", "orders", "1102"], ["2024-06-22", "sessions", "4638"], ["2024-06-15", "orders", "1755"], ["2024-05-24", "tickets", "2282"], ["2024-06-24", "orders", "1358"], ["2024-06-10", "sessions", "2894"], ["2024-06-23", "tickets", "914"], ["2024-06-25", "sessions", "4318"], ["2024-05-27", "sessions", "1317"], ["2024-05-23", "sessions", "1265"], ["2024-06-14", "tickets", "576"], ["2024-06-25", "signups", "2369"], ["2024-06-10", "tickets", "4457"], ["2024-06-23", "signups", "4584"], ["2024-06-25", "orders", "1843"], ["2024-06-15", "sessions", "3381"], ["2024-06-05", "refunds", "1495"], ["2024-06-15", "tickets", "1056"], ["2024-06-28", "tickets", "552"], ["2024-06-16", "refunds", "1823"], ["2024-05-28", "orders", "4623"], ["2024-05-25", "signups", "105"], ["2024-06-05", "tickets", "238"], ["2024-06-19", "refunds", "1234"], ["2024-05-21", "refunds", "3910"], ["2024-06-22", "signups", "88"], ["2024-06-06", "orders", "347"], ["2024-06-20", "signups", "4517"], ["2024-05-21", "sessions", "3580"], ["2024-06-29", "sessions", "2615"], ["2024-05-30", "orders", "1471"], ["2024-06-19", "orders", "3083"], ["2024-06-23", "orders", "772"], ["2024-06-17", "refunds", "2072"], ["2024-06-17", "signups", "4208"], ["2024-06-09", "orders", "2273"], ["2024-06-27", "tickets", "2932"], ["2024-06-12", "signups", "2380"], ["2024-06-21", "signups", "3032"], ["2024-05-26", "sessions", "2453"], ["2024-05-26", "refunds", "2489"], ["2024-06-27", "signups", "4966"], ["2024-05-21", "tickets", "3096"], ["2024-06-27", "sessions", "4793"], ["2024-06-18", "signups", "817"], ["2024-06-28", "sessions", "2576"], ["2024-06-08", "tickets", "4410"], ["2024-06-12", "refunds", "4675"], ["2024-06-26", "orders", "612"], ["2024-06-18", "refunds", "4072"], ["2024-05-27", "orders", "2167"], ["2024-06-16", "orders", "4293"], ["2024-06-04", "refunds", "633"], ["2024-05-25", "refunds", "3651"]], "2024-06-10"], "expected": [["orders", "16889", "9892", "+70.7%"], ["refunds", "23364", "12384", "+88.7%"], ["sessions", "20088", "10319", "+94.7%"], ["signups", "6563", "11583", "-43.3%"], ["tickets", "14115", "11323", "+24.7%"]]}
+  ],
+  "reference_time_complexity": "O(n + m log m)",
+  "reference_space_complexity": "O(m)",
+  "optimal_approach": "Convert dates to day numbers relative to week_start to decide the bucket (0..6 current, -7..-1 previous) and sum per metric in integers. The change in tenths of a percent is |c - p| * 1000 / p rounded half up via (2a + b) // (2b), with the sign re-attached afterwards.",
+  "common_mistakes": [
+    "Comparing date strings for week boundaries across month ends without date arithmetic (string order works only for full ISO dates).",
+    "Dividing by a zero previous total.",
+    "Printing '+0.0%' or '-0.0%' for changes that round to zero.",
+    "Using floating-point rounding, which turns some x.x5 cases the wrong way.",
+    "Dropping metrics that only appear in the previous week."
+  ],
+  "hints": [
+    "Round the absolute value, then add the sign."
+  ],
+  "skills": [
+    "Reporting",
+    "Metrics"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "da_week_over_week_report"
+  },
+  "version": "1.0.0"
+}

@@ -1,0 +1,606 @@
+{
+  "id": "dv_iam_policy_eval",
+  "title": "IAM Policy Evaluation With Explicit Deny, Boundaries and SCPs",
+  "kind": "function",
+  "statement": "Implement a simplified AWS IAM policy evaluator for requests made by one principal in one account, to unit-test least-privilege policies before deploying them. (The documented evaluation logic is modelled; no AWS API is called.)\n\nA policy is `{\"Statement\": [...]}`. A statement has `Effect` (`Allow`/`Deny`), either `Action` or `NotAction`, either `Resource` or `NotResource` (each a string or a list) and an optional `Condition`.\n\n**Matching a request** `{action, resource, context}`:\n\n- Patterns may contain `*` (any sequence, including empty) and `?` (exactly one character). Actions match **case-insensitively**, resources case-sensitively.\n- `Action`: some pattern matches the action; `NotAction`: no pattern matches it. Likewise `Resource` / `NotResource`.\n- `Condition` is `{operator: {key: value or [values]}}`; every operator block and every key must hold (AND); a key holds if the context value matches **any** listed value (OR). Operators: `StringEquals`, `StringLike` (wildcards), `IpAddress` (CIDR), `Bool` (case-insensitive `true`/`false`), `NumericLessThan`, `NumericGreaterThanEquals`, and the negated `StringNotEquals`, `StringNotLike`, `NotIpAddress` (hold if the value matches **none** of the listed values). If the key is missing from the context, positive operators do not hold and negated operators hold.\n\n**Decision**, in this order:\n\n1. If any `Deny` statement in the identity policies, the permissions boundary or the SCPs matches: `DENY explicit`.\n2. If there are SCPs and no SCP `Allow` statement matches: `DENY scp`.\n3. If there is a permissions boundary (`boundary` is not null) and none of its `Allow` statements matches: `DENY boundary`.\n4. If an identity `Allow` statement matches: `ALLOW`; otherwise `DENY implicit`.\n\nReturn one decision per request.",
+  "input_format": "identity: list of policies; boundary: policy or null; scps: list of policies; requests: list of {action, resource, context}.",
+  "output_format": "list of strings.",
+  "constraints": "At most 50 policies with 50 statements each; at most 1000 requests; context values are strings; numeric values are decimal integers; IPs are dotted-quad IPv4.",
+  "difficulty": "hard",
+  "interview_level": "advanced",
+  "estimated_minutes": 45,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "authentication",
+  "topics": ["authentication", "secure_coding", "strings"],
+  "signature": {
+    "function": "evaluate_iam",
+    "params": [
+      {
+        "name": "identity",
+        "type": "json"
+      },
+      {
+        "name": "boundary",
+        "type": "json"
+      },
+      {
+        "name": "scps",
+        "type": "json"
+      },
+      {
+        "name": "requests",
+        "type": "json"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": ["python", "javascript", "typescript"],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": ["s3:GetObject", "s3:PutObject"],
+                "Resource": "arn:aws:s3:::app-data/*"
+              },
+              {
+                "Effect": "Allow",
+                "Action": "ec2:Describe*",
+                "Resource": "*"
+              },
+              {
+                "Effect": "Deny",
+                "Action": "s3:*",
+                "Resource": "arn:aws:s3:::app-data/secrets/*"
+              }
+            ]
+          }
+        ],
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": ["s3:*", "ec2:Describe*", "ec2:StartInstances"],
+              "Resource": "*"
+            }
+          ]
+        },
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              }
+            ]
+          },
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Deny",
+                "Action": "*",
+                "Resource": "*",
+                "Condition": {
+                  "StringNotEquals": {
+                    "aws:RequestedRegion": ["eu-west-1", "eu-central-1"]
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "action": "s3:GetObject",
+            "resource": "arn:aws:s3:::app-data/report.csv",
+            "context": {
+              "aws:RequestedRegion": "eu-west-1"
+            }
+          },
+          {
+            "action": "S3:getobject",
+            "resource": "arn:aws:s3:::app-data/secrets/key.pem",
+            "context": {
+              "aws:RequestedRegion": "eu-west-1"
+            }
+          },
+          {
+            "action": "ec2:DescribeInstances",
+            "resource": "*",
+            "context": {
+              "aws:RequestedRegion": "us-east-1"
+            }
+          },
+          {
+            "action": "ec2:TerminateInstances",
+            "resource": "arn:aws:ec2:eu-west-1:1:instance/i-1",
+            "context": {
+              "aws:RequestedRegion": "eu-west-1"
+            }
+          },
+          {
+            "action": "s3:DeleteObject",
+            "resource": "arn:aws:s3:::app-data/report.csv",
+            "context": {
+              "aws:RequestedRegion": "eu-west-1"
+            }
+          }
+        ]
+      ],
+      "expected": ["ALLOW", "DENY explicit", "DENY explicit", "DENY boundary", "DENY implicit"],
+      "explanation": "1: allowed by identity, boundary and SCP. 2: the action matches case-insensitively and the secrets Deny wins. 3: the SCP denies regions outside the EU. 4: outside the boundary. 5: inside the boundary and SCPs, but no identity policy allows DeleteObject."
+    },
+    {
+      "args": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "NotAction": "iam:*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ],
+        null,
+        [],
+        [
+          {
+            "action": "iam:CreateUser",
+            "resource": "*",
+            "context": {}
+          },
+          {
+            "action": "sqs:SendMessage",
+            "resource": "arn:aws:sqs:eu-west-1:1:q",
+            "context": {}
+          }
+        ]
+      ],
+      "expected": ["DENY implicit", "ALLOW"],
+      "explanation": "Allow with NotAction grants everything except IAM actions; IAM is implicitly denied (not explicitly)."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [],
+        null,
+        [],
+        [
+          {
+            "action": "s3:GetObject",
+            "resource": "x",
+            "context": {}
+          }
+        ]
+      ],
+      "expected": ["DENY implicit"]
+    },
+    {
+      "args": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "kms:Decrypt",
+                "Resource": "arn:aws:kms:*:1:key/*",
+                "Condition": {
+                  "IpAddress": {
+                    "aws:SourceIp": ["10.0.0.0/8", "192.168.0.0/16"]
+                  },
+                  "Bool": {
+                    "aws:SecureTransport": "true"
+                  }
+                }
+              },
+              {
+                "Effect": "Allow",
+                "Action": "s3:ListBucket",
+                "Resource": "arn:aws:s3:::logs",
+                "Condition": {
+                  "StringLike": {
+                    "s3:prefix": ["home/alice/*", "public/*"]
+                  },
+                  "NumericLessThan": {
+                    "s3:max-keys": "100"
+                  }
+                }
+              },
+              {
+                "Effect": "Deny",
+                "Action": "*",
+                "Resource": "*",
+                "Condition": {
+                  "NotIpAddress": {
+                    "aws:SourceIp": "10.0.0.0/8"
+                  },
+                  "StringEquals": {
+                    "aws:PrincipalTag/team": "contractors"
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        null,
+        [],
+        [
+          {
+            "action": "kms:Decrypt",
+            "resource": "arn:aws:kms:eu-west-1:1:key/abc",
+            "context": {
+              "aws:SourceIp": "10.1.2.3",
+              "aws:SecureTransport": "TRUE"
+            }
+          },
+          {
+            "action": "kms:Decrypt",
+            "resource": "arn:aws:kms:eu-west-1:1:key/abc",
+            "context": {
+              "aws:SourceIp": "172.16.0.1",
+              "aws:SecureTransport": "true"
+            }
+          },
+          {
+            "action": "kms:Decrypt",
+            "resource": "arn:aws:kms:eu-west-1:1:key/abc",
+            "context": {
+              "aws:SourceIp": "192.168.5.5"
+            }
+          },
+          {
+            "action": "kms:Decrypt",
+            "resource": "arn:aws:kms:eu-west-1:2:key/abc",
+            "context": {
+              "aws:SourceIp": "10.0.0.1",
+              "aws:SecureTransport": "true"
+            }
+          }
+        ]
+      ],
+      "expected": ["ALLOW", "DENY implicit", "DENY implicit", "DENY implicit"]
+    },
+    {
+      "args": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "kms:Decrypt",
+                "Resource": "arn:aws:kms:*:1:key/*",
+                "Condition": {
+                  "IpAddress": {
+                    "aws:SourceIp": ["10.0.0.0/8", "192.168.0.0/16"]
+                  },
+                  "Bool": {
+                    "aws:SecureTransport": "true"
+                  }
+                }
+              },
+              {
+                "Effect": "Allow",
+                "Action": "s3:ListBucket",
+                "Resource": "arn:aws:s3:::logs",
+                "Condition": {
+                  "StringLike": {
+                    "s3:prefix": ["home/alice/*", "public/*"]
+                  },
+                  "NumericLessThan": {
+                    "s3:max-keys": "100"
+                  }
+                }
+              },
+              {
+                "Effect": "Deny",
+                "Action": "*",
+                "Resource": "*",
+                "Condition": {
+                  "NotIpAddress": {
+                    "aws:SourceIp": "10.0.0.0/8"
+                  },
+                  "StringEquals": {
+                    "aws:PrincipalTag/team": "contractors"
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        null,
+        [],
+        [
+          {
+            "action": "s3:ListBucket",
+            "resource": "arn:aws:s3:::logs",
+            "context": {
+              "s3:prefix": "public/2026/",
+              "s3:max-keys": "99"
+            }
+          },
+          {
+            "action": "s3:ListBucket",
+            "resource": "arn:aws:s3:::logs",
+            "context": {
+              "s3:prefix": "public/2026/",
+              "s3:max-keys": "100"
+            }
+          },
+          {
+            "action": "s3:ListBucket",
+            "resource": "arn:aws:s3:::logs",
+            "context": {
+              "s3:prefix": "private/x"
+            }
+          },
+          {
+            "action": "s3:ListBucket",
+            "resource": "arn:aws:s3:::Logs",
+            "context": {
+              "s3:prefix": "public/a",
+              "s3:max-keys": "1"
+            }
+          },
+          {
+            "action": "s3:ListBucket",
+            "resource": "arn:aws:s3:::logs",
+            "context": {
+              "s3:prefix": "home/alice/a",
+              "s3:max-keys": "1"
+            }
+          }
+        ]
+      ],
+      "expected": ["ALLOW", "DENY implicit", "DENY implicit", "DENY implicit", "ALLOW"]
+    },
+    {
+      "args": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "kms:Decrypt",
+                "Resource": "arn:aws:kms:*:1:key/*",
+                "Condition": {
+                  "IpAddress": {
+                    "aws:SourceIp": ["10.0.0.0/8", "192.168.0.0/16"]
+                  },
+                  "Bool": {
+                    "aws:SecureTransport": "true"
+                  }
+                }
+              },
+              {
+                "Effect": "Allow",
+                "Action": "s3:ListBucket",
+                "Resource": "arn:aws:s3:::logs",
+                "Condition": {
+                  "StringLike": {
+                    "s3:prefix": ["home/alice/*", "public/*"]
+                  },
+                  "NumericLessThan": {
+                    "s3:max-keys": "100"
+                  }
+                }
+              },
+              {
+                "Effect": "Deny",
+                "Action": "*",
+                "Resource": "*",
+                "Condition": {
+                  "NotIpAddress": {
+                    "aws:SourceIp": "10.0.0.0/8"
+                  },
+                  "StringEquals": {
+                    "aws:PrincipalTag/team": "contractors"
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        null,
+        [],
+        [
+          {
+            "action": "s3:ListBucket",
+            "resource": "arn:aws:s3:::logs",
+            "context": {
+              "s3:prefix": "public/a",
+              "s3:max-keys": "1",
+              "aws:SourceIp": "8.8.8.8",
+              "aws:PrincipalTag/team": "contractors"
+            }
+          },
+          {
+            "action": "s3:ListBucket",
+            "resource": "arn:aws:s3:::logs",
+            "context": {
+              "s3:prefix": "public/a",
+              "s3:max-keys": "1",
+              "aws:PrincipalTag/team": "contractors"
+            }
+          },
+          {
+            "action": "s3:ListBucket",
+            "resource": "arn:aws:s3:::logs",
+            "context": {
+              "s3:prefix": "public/a",
+              "s3:max-keys": "1",
+              "aws:SourceIp": "10.9.9.9",
+              "aws:PrincipalTag/team": "contractors"
+            }
+          }
+        ]
+      ],
+      "expected": ["DENY explicit", "DENY explicit", "ALLOW"]
+    },
+    {
+      "args": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "dynamodb:Get?tem",
+                "Resource": ["arn:aws:dynamodb:*:*:table/orders", "arn:aws:dynamodb:*:*:table/orders/*"]
+              },
+              {
+                "Effect": "Allow",
+                "Action": "dynamodb:*",
+                "NotResource": "arn:aws:dynamodb:*:*:table/prod-*"
+              }
+            ]
+          }
+        ],
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "dynamodb:*",
+              "Resource": "*"
+            }
+          ]
+        },
+        [],
+        [
+          {
+            "action": "dynamodb:GetItem",
+            "resource": "arn:aws:dynamodb:eu-west-1:1:table/orders",
+            "context": {}
+          },
+          {
+            "action": "dynamodb:Getitem",
+            "resource": "arn:aws:dynamodb:eu-west-1:1:table/orders/index/x",
+            "context": {}
+          },
+          {
+            "action": "dynamodb:PutItem",
+            "resource": "arn:aws:dynamodb:eu-west-1:1:table/prod-users",
+            "context": {}
+          },
+          {
+            "action": "dynamodb:PutItem",
+            "resource": "arn:aws:dynamodb:eu-west-1:1:table/dev-users",
+            "context": {}
+          },
+          {
+            "action": "dynamodb:GetItems",
+            "resource": "arn:aws:dynamodb:eu-west-1:1:table/prod-orders",
+            "context": {}
+          },
+          {
+            "action": "lambda:InvokeFunction",
+            "resource": "*",
+            "context": {}
+          }
+        ]
+      ],
+      "expected": ["ALLOW", "ALLOW", "DENY implicit", "ALLOW", "DENY implicit", "DENY boundary"]
+    },
+    {
+      "args": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ],
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "s3:*",
+              "Resource": "*"
+            },
+            {
+              "Effect": "Deny",
+              "Action": "s3:DeleteBucket",
+              "Resource": "*"
+            }
+          ]
+        },
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": ["s3:*", "ec2:*"],
+                "Resource": "*"
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "action": "s3:DeleteBucket",
+            "resource": "arn:aws:s3:::b",
+            "context": {}
+          },
+          {
+            "action": "s3:CreateBucket",
+            "resource": "arn:aws:s3:::b",
+            "context": {}
+          },
+          {
+            "action": "ec2:RunInstances",
+            "resource": "*",
+            "context": {}
+          },
+          {
+            "action": "rds:CreateDBInstance",
+            "resource": "*",
+            "context": {}
+          }
+        ]
+      ],
+      "expected": ["DENY explicit", "ALLOW", "DENY boundary", "DENY scp"]
+    }
+  ],
+  "reference_time_complexity": "O(Q * S * (pattern matching))",
+  "reference_space_complexity": "O(1) per request",
+  "optimal_approach": "Write a statement matcher (wildcard match for actions/resources honouring the Not* variants, then conditions with AND across operators/keys and OR across values, and the missing-key rule for negated operators). Then apply the decision order literally: an explicit deny anywhere wins, SCPs and the permissions boundary act as filters that must contain an Allow, and only then do identity Allow statements grant access.",
+  "common_mistakes": ["Letting an Allow override a Deny (explicit deny always wins).", "Treating SCPs or permission boundaries as granting permissions on their own.", "Matching actions case-sensitively or resources case-insensitively.", "Reading `NotAction: X` with Effect Allow as 'deny X' instead of 'allow everything except X'.", "Evaluating a negated condition on a missing context key as false, so region guards break for global requests."],
+  "hints": ["Implement `statement_matches(statement, request)` once and reuse it for every policy type."],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "dv_iam_policy_eval"
+  },
+  "version": "1.0.0",
+  "skills": ["Security"],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

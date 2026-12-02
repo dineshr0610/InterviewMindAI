@@ -1,0 +1,21 @@
+{
+  "collection": "orders",
+  "find": {
+    "items": {
+      "$elemMatch": {
+        "qty": {
+          "$gte": 5
+        },
+        "price": {
+          "$lt": 10
+        }
+      }
+    }
+  },
+  "projection": {
+    "customer": 1
+  },
+  "sort": {
+    "_id": 1
+  }
+}

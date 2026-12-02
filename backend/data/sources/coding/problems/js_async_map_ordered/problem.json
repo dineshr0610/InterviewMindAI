@@ -1,0 +1,633 @@
+{
+  "id": "js_async_map_ordered",
+  "title": "Ordered Concurrent Map Over an Async Iterable",
+  "kind": "function",
+  "statement": "Implement an **async generator** `mapOrdered(source, fn, concurrency)` that maps the items of an async (or sync) iterable with an async function, running up to `concurrency` calls at once while still yielding results **in source order**.\n\nExact behaviour (the hidden tests observe all of it):\n- `concurrency` must be an integer `>= 1`, otherwise the first `next()` throws `RangeError(\"concurrency must be >= 1\")` (nothing is pulled).\n- The generator keeps a **window** of items that were pulled from the source but whose results were not yielded yet. On every resume (each `next()` from the consumer) it first **tops up** the window: while the source is not exhausted and the window holds fewer than `concurrency` items, pull the next item and immediately start `fn(item, index)` (index counts from 0). Then it waits for the **oldest** item in the window and yields its result.\n- It is lazy: nothing is pulled before the first `next()`, and nothing is pulled while the generator is suspended at a `yield`.\n- If `fn` rejects (or throws) for an item, the generator throws that error when that item reaches the front of the window (earlier results are yielded first). Calls already running are left alone, their results ignored, and no new items are pulled.\n- Whenever the generator finishes **before** the source is exhausted (an error, or the consumer leaving a `for await` loop early, which calls `return()`), it must close the source by awaiting the source iterator's `return()`.\n- Rejections of results that will never be yielded must not cause unhandled-rejection crashes.\n\nThe hidden driver feeds an instrumented async source (it records pulls and whether it was closed) and an `fn` whose duration per item is given (`\"d\"` ms on a fake clock, `\"!d\"` fails after d ms), consumes `take` results with `for await` and reports yield times, `fn` start times, the maximum number of concurrently running calls, how many items were pulled and whether the source was closed.",
+  "description": null,
+  "input_format": "durations: one spec per source item (`\"30\"` or `\"!30\"`); concurrency: integer; take: how many results the consumer reads before breaking (a large value reads everything)",
+  "output_format": "list of observation strings",
+  "constraints": "0 <= len(durations) <= 500; -1 <= concurrency <= 50; durations 0..10^4 ms",
+  "difficulty": "hard",
+  "interview_level": "advanced",
+  "estimated_minutes": 45,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "async_programming",
+  "topics": [
+    "async_programming",
+    "queues",
+    "javascript"
+  ],
+  "signature": {
+    "function": "drive_map",
+    "params": [
+      {
+        "name": "durations",
+        "type": "string[]"
+      },
+      {
+        "name": "concurrency",
+        "type": "int"
+      },
+      {
+        "name": "take",
+        "type": "int"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "javascript",
+    "typescript"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "30",
+          "10",
+          "20",
+          "10"
+        ],
+        2,
+        100
+      ],
+      "expected": [
+        "completed@50",
+        "yields r0@30 r1@30 r2@50 r3@50",
+        "starts 0@0 1@0 2@30 3@30",
+        "max=2",
+        "pulled=4",
+        "closed=true"
+      ],
+      "explanation": "Items 0 and 1 start at 0. Item 0 is yielded at 30 (item 1 finished at 10 but waits for order); then items 2 and 3 start at 30, finishing at 50 and 40."
+    },
+    {
+      "args": [
+        [
+          "10",
+          "!5",
+          "10",
+          "10"
+        ],
+        3,
+        100
+      ],
+      "expected": [
+        "threw Error:item 1@10",
+        "yields r0@10",
+        "starts 0@0 1@0 2@0 3@10",
+        "max=3",
+        "pulled=4",
+        "closed=true"
+      ],
+      "explanation": "Item 0 is yielded at 10, then the failure of item 1 is thrown; item 3 is never pulled and the source is closed."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [],
+        2,
+        100
+      ],
+      "expected": [
+        "completed@0",
+        "yields ",
+        "starts ",
+        "max=0",
+        "pulled=0",
+        "closed=true"
+      ]
+    },
+    {
+      "args": [
+        [
+          "5",
+          "5"
+        ],
+        0,
+        100
+      ],
+      "expected": [
+        "threw RangeError:concurrency must be >= 1@0",
+        "yields ",
+        "starts ",
+        "max=0",
+        "pulled=0",
+        "closed=false"
+      ]
+    },
+    {
+      "args": [
+        [
+          "5",
+          "5",
+          "5"
+        ],
+        1,
+        100
+      ],
+      "expected": [
+        "completed@15",
+        "yields r0@5 r1@10 r2@15",
+        "starts 0@0 1@5 2@10",
+        "max=1",
+        "pulled=3",
+        "closed=true"
+      ]
+    },
+    {
+      "args": [
+        [
+          "50",
+          "40",
+          "30",
+          "20",
+          "10"
+        ],
+        5,
+        100
+      ],
+      "expected": [
+        "completed@50",
+        "yields r0@50 r1@50 r2@50 r3@50 r4@50",
+        "starts 0@0 1@0 2@0 3@0 4@0",
+        "max=5",
+        "pulled=5",
+        "closed=true"
+      ]
+    },
+    {
+      "args": [
+        [
+          "10",
+          "10",
+          "10",
+          "10",
+          "10",
+          "10"
+        ],
+        2,
+        3
+      ],
+      "expected": [
+        "broke after 3@20",
+        "yields r0@10 r1@10 r2@20",
+        "starts 0@0 1@0 2@10 3@10",
+        "max=2",
+        "pulled=4",
+        "closed=true"
+      ]
+    },
+    {
+      "args": [
+        [
+          "10",
+          "10",
+          "10"
+        ],
+        3,
+        0
+      ],
+      "expected": [
+        "returned without reading@0",
+        "yields ",
+        "starts ",
+        "max=0",
+        "pulled=0",
+        "closed=false"
+      ]
+    },
+    {
+      "args": [
+        [
+          "!10",
+          "5"
+        ],
+        2,
+        100
+      ],
+      "expected": [
+        "threw Error:item 0@10",
+        "yields ",
+        "starts 0@0 1@0",
+        "max=2",
+        "pulled=2",
+        "closed=true"
+      ]
+    },
+    {
+      "args": [
+        [
+          "0",
+          "0",
+          "0",
+          "0"
+        ],
+        2,
+        100
+      ],
+      "expected": [
+        "completed@0",
+        "yields r0@0 r1@0 r2@0 r3@0",
+        "starts 0@0 1@0 2@0 3@0",
+        "max=2",
+        "pulled=4",
+        "closed=true"
+      ]
+    },
+    {
+      "args": [
+        [
+          "0",
+          "29",
+          "58",
+          "27",
+          "56",
+          "25",
+          "54",
+          "23",
+          "52",
+          "21",
+          "50",
+          "19",
+          "48",
+          "17",
+          "46",
+          "15",
+          "44",
+          "13",
+          "42",
+          "11",
+          "40",
+          "9",
+          "38",
+          "7",
+          "36",
+          "5",
+          "34",
+          "3",
+          "32",
+          "1",
+          "30",
+          "59",
+          "28",
+          "57",
+          "26",
+          "55",
+          "24",
+          "53",
+          "22",
+          "51",
+          "20",
+          "49",
+          "18",
+          "47",
+          "16",
+          "45",
+          "14",
+          "43",
+          "12",
+          "41",
+          "10",
+          "39",
+          "8",
+          "37",
+          "6",
+          "35",
+          "4",
+          "33",
+          "2",
+          "31",
+          "0",
+          "29",
+          "58",
+          "27",
+          "56",
+          "25",
+          "54",
+          "23",
+          "52",
+          "21",
+          "50",
+          "19",
+          "48",
+          "17",
+          "46",
+          "15",
+          "44",
+          "13",
+          "42",
+          "11",
+          "40",
+          "9",
+          "38",
+          "7",
+          "36",
+          "5",
+          "34",
+          "3",
+          "32",
+          "1",
+          "30",
+          "59",
+          "28",
+          "57",
+          "26",
+          "55",
+          "24",
+          "53",
+          "22",
+          "51",
+          "20",
+          "49",
+          "18",
+          "47",
+          "16",
+          "45",
+          "14",
+          "43",
+          "12",
+          "41",
+          "10",
+          "39",
+          "8",
+          "37",
+          "6",
+          "35",
+          "4",
+          "33",
+          "2",
+          "31",
+          "0",
+          "29",
+          "58",
+          "27",
+          "56",
+          "25",
+          "54",
+          "23",
+          "52",
+          "21",
+          "50",
+          "19",
+          "48",
+          "17",
+          "46",
+          "15",
+          "44",
+          "13",
+          "42",
+          "11",
+          "40",
+          "9",
+          "38",
+          "7",
+          "36",
+          "5",
+          "34",
+          "3",
+          "32",
+          "1",
+          "30",
+          "59",
+          "28",
+          "57",
+          "26",
+          "55",
+          "24",
+          "53",
+          "22",
+          "51",
+          "20",
+          "49",
+          "18",
+          "47",
+          "16",
+          "45",
+          "14",
+          "43",
+          "12",
+          "41",
+          "10",
+          "39",
+          "8",
+          "37",
+          "6",
+          "35",
+          "4",
+          "33",
+          "2",
+          "31",
+          "0",
+          "29",
+          "58",
+          "27",
+          "56",
+          "25",
+          "54",
+          "23",
+          "52",
+          "21",
+          "50",
+          "19",
+          "48",
+          "17",
+          "46",
+          "15",
+          "44",
+          "13",
+          "42",
+          "11"
+        ],
+        6,
+        1000
+      ],
+      "expected": [
+        "completed@1483",
+        "yields r0@0 r1@29 r2@58 r3@58 r4@58 r5@58 r6@58 r7@58 ... r196@1483 r197@1483 r198@1483 r199@1483 (200)",
+        "starts 0@0 1@0 2@0 3@0 4@0 5@0 6@0 7@29 ... 196@1439 197@1439 198@1439 199@1439 (200)",
+        "max=6",
+        "pulled=200",
+        "closed=true"
+      ]
+    },
+    {
+      "args": [
+        [
+          "1",
+          "18",
+          "35",
+          "12",
+          "29",
+          "6",
+          "23",
+          "40",
+          "17",
+          "34",
+          "11",
+          "28",
+          "5",
+          "22",
+          "39",
+          "16",
+          "33",
+          "10",
+          "27",
+          "4",
+          "21",
+          "38",
+          "15",
+          "32",
+          "9",
+          "26",
+          "3",
+          "20",
+          "37",
+          "14",
+          "31",
+          "8",
+          "25",
+          "2",
+          "19",
+          "36",
+          "13",
+          "30",
+          "7",
+          "24",
+          "1",
+          "18",
+          "35",
+          "12",
+          "29",
+          "6",
+          "23",
+          "40",
+          "17",
+          "34",
+          "11",
+          "28",
+          "5",
+          "22",
+          "39",
+          "16",
+          "33",
+          "10",
+          "27",
+          "4",
+          "21",
+          "38",
+          "15",
+          "32",
+          "9",
+          "26",
+          "3",
+          "20",
+          "37",
+          "14",
+          "31",
+          "8",
+          "25",
+          "2",
+          "19",
+          "36",
+          "13",
+          "30",
+          "7",
+          "24",
+          "1",
+          "18",
+          "35",
+          "12",
+          "29",
+          "6",
+          "23",
+          "40",
+          "17",
+          "34",
+          "11",
+          "28",
+          "5",
+          "22",
+          "39",
+          "16",
+          "33",
+          "10",
+          "27",
+          "4",
+          "21",
+          "38",
+          "15",
+          "32",
+          "9",
+          "26",
+          "3",
+          "20",
+          "37",
+          "14",
+          "31",
+          "8",
+          "25",
+          "2",
+          "19",
+          "36",
+          "13",
+          "30",
+          "7",
+          "24"
+        ],
+        4,
+        50
+      ],
+      "expected": [
+        "broke after 50@354",
+        "yields r0@1 r1@18 r2@35 r3@35 r4@35 r5@35 r6@58 r7@75 ... r46@325 r47@343 r48@343 r49@354 (50)",
+        "starts 0@0 1@0 2@0 3@0 4@1 5@18 6@35 7@35 ... 49@320 50@325 51@343 52@343 (53)",
+        "max=4",
+        "pulled=53",
+        "closed=true"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(n) scheduling work",
+  "reference_space_complexity": "O(concurrency)",
+  "optimal_approach": "Write it as `async function*` with an array of result promises as the window. In a loop: top up the window by awaiting source.next() and pushing a promise of fn(value, index) (attach a no-op catch so ignored rejections are handled), stop when the window is empty, otherwise `yield await window.shift()`. Wrap the loop in try/finally and, if the source is not exhausted, `await iterator.return()` in the finally block; that runs on errors and when the consumer calls return().",
+  "common_mistakes": [
+    "Awaiting each fn call before starting the next (no concurrency).",
+    "Yielding results in completion order.",
+    "Pulling the whole source eagerly into an array.",
+    "Forgetting to close the source when the consumer breaks or an error occurs.",
+    "Leaving rejected window promises unobserved, which crashes Node with an unhandled rejection."
+  ],
+  "hints": [
+    "A `finally` block in an async generator runs when the consumer calls return().",
+    "Store promises, not values, in the window."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "js_async_map_ordered"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Asynchronous JavaScript",
+    "Promises",
+    "JavaScript"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "drivers": {
+    "javascript": "async function driveMap(durations, concurrency, take) {\n  let now = 0, seq = 0;\n  const timers = [];\n  const setT = (fn, ms) => { timers.push({ at: now + ms, seq: seq++, fn }); };\n  const flush = async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setImmediate(r)); };\n  let pulled = 0, closed = false, inFlight = 0, maxInFlight = 0;\n  const starts = [];\n  async function* source() {\n    try {\n      for (let i = 0; i < durations.length; i++) {\n        pulled++;\n        yield i;\n      }\n    } finally {\n      closed = true;\n    }\n  }\n  const fn = (item, index) => {\n    starts.push(item + \"@\" + now + (index === item ? \"\" : \"(index \" + index + \")\"));\n    inFlight++;\n    maxInFlight = Math.max(maxInFlight, inFlight);\n    const spec = durations[item];\n    const fail = spec.startsWith(\"!\");\n    const d = Number(fail ? spec.slice(1) : spec);\n    return new Promise((res, rej) => setT(() => { inFlight--; fail ? rej(new Error(\"item \" + item)) : res(\"r\" + item); }, d));\n  };\n  const yields = [];\n  let outcome = \"running\";\n  const consumer = (async () => {\n    let n = 0;\n    if (take <= 0) {\n      const g = mapOrdered(source(), fn, concurrency);\n      await g.return(undefined);\n      return \"returned without reading\";\n    }\n    for await (const v of mapOrdered(source(), fn, concurrency)) {\n      yields.push(v + \"@\" + now);\n      if (++n >= take) return \"broke after \" + n;\n    }\n    return \"completed\";\n  })();\n  consumer.then((r) => { outcome = r + \"@\" + now; }, (e) => { outcome = \"threw \" + e.name + \":\" + e.message + \"@\" + now; });\n  await flush();\n  while (timers.length) {\n    timers.sort((a, b) => a.at - b.at || a.seq - b.seq);\n    const t = timers.shift();\n    now = t.at;\n    t.fn();\n    await flush();\n  }\n  await flush();\n  const short = (arr) => (arr.length > 16 ? arr.slice(0, 8).join(\" \") + \" ... \" + arr.slice(-4).join(\" \") + \" (\" + arr.length + \")\" : arr.join(\" \"));\n  return [outcome, \"yields \" + short(yields), \"starts \" + short(starts), \"max=\" + maxInFlight, \"pulled=\" + pulled, \"closed=\" + closed];\n}\n",
+    "typescript": "async function driveMap(durations, concurrency, take) {\n  let now = 0, seq = 0;\n  const timers = [];\n  const setT = (fn, ms) => { timers.push({ at: now + ms, seq: seq++, fn }); };\n  const flush = async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setImmediate(r)); };\n  let pulled = 0, closed = false, inFlight = 0, maxInFlight = 0;\n  const starts = [];\n  async function* source() {\n    try {\n      for (let i = 0; i < durations.length; i++) {\n        pulled++;\n        yield i;\n      }\n    } finally {\n      closed = true;\n    }\n  }\n  const fn = (item, index) => {\n    starts.push(item + \"@\" + now + (index === item ? \"\" : \"(index \" + index + \")\"));\n    inFlight++;\n    maxInFlight = Math.max(maxInFlight, inFlight);\n    const spec = durations[item];\n    const fail = spec.startsWith(\"!\");\n    const d = Number(fail ? spec.slice(1) : spec);\n    return new Promise((res, rej) => setT(() => { inFlight--; fail ? rej(new Error(\"item \" + item)) : res(\"r\" + item); }, d));\n  };\n  const yields = [];\n  let outcome = \"running\";\n  const consumer = (async () => {\n    let n = 0;\n    if (take <= 0) {\n      const g = mapOrdered(source(), fn, concurrency);\n      await g.return(undefined);\n      return \"returned without reading\";\n    }\n    for await (const v of mapOrdered(source(), fn, concurrency)) {\n      yields.push(v + \"@\" + now);\n      if (++n >= take) return \"broke after \" + n;\n    }\n    return \"completed\";\n  })();\n  consumer.then((r) => { outcome = r + \"@\" + now; }, (e) => { outcome = \"threw \" + e.name + \":\" + e.message + \"@\" + now; });\n  await flush();\n  while (timers.length) {\n    timers.sort((a, b) => a.at - b.at || a.seq - b.seq);\n    const t = timers.shift();\n    now = t.at;\n    t.fn();\n    await flush();\n  }\n  await flush();\n  const short = (arr) => (arr.length > 16 ? arr.slice(0, 8).join(\" \") + \" ... \" + arr.slice(-4).join(\" \") + \" (\" + arr.length + \")\" : arr.join(\" \"));\n  return [outcome, \"yields \" + short(yields), \"starts \" + short(starts), \"max=\" + maxInFlight, \"pulled=\" + pulled, \"closed=\" + closed];\n}\n"
+  },
+  "starter_overrides": {
+    "javascript": "/**\n * @param {AsyncIterable<any>|Iterable<any>} source\n * @param {(item: any, index: number) => Promise<any>} fn\n * @param {number} concurrency\n */\nasync function* mapOrdered(source, fn, concurrency) {\n  // TODO\n}\n",
+    "typescript": "async function* mapOrdered<T, R>(\n  source: AsyncIterable<T> | Iterable<T>,\n  fn: (item: T, index: number) => Promise<R> | R,\n  concurrency: number,\n): AsyncGenerator<R> {\n  // TODO\n}\n"
+  }
+}

@@ -1,0 +1,233 @@
+{
+  "id": "jv_mini_test_runner",
+  "title": "Mini Unit-Test Runner With Assertions and Lifecycle Hooks",
+  "kind": "function",
+  "statement": "To understand what JUnit does for you, build a tiny test framework: assertions, `beforeEach`/`afterEach` hooks, expected exceptions, and the distinction between a **failure** (an assertion did not hold) and an **error** (the test crashed). Declare top-level types without `public`.\n\nGiven in the starter:\n```java\n@FunctionalInterface interface ThrowingRunnable { void run() throws Throwable; }\nrecord TestCase(String name, ThrowingRunnable body, Class<? extends Throwable> expected) {}   // expected may be null\n```\n\n`final class Assert` (static methods, all failures are `AssertionError`s):\n- `assertEquals(Object expected, Object actual)` — message `\"expected <expected> but was <actual>\"` (uses `Objects.equals`).\n- `assertTrue(boolean condition, String message)` — message `message`.\n- `<T extends Throwable> T assertThrows(Class<T> type, ThrowingRunnable r)` — returns the thrown exception if it is an instance of `type`; if nothing is thrown: `\"expected <Type> to be thrown\"`; if another exception is thrown: `\"expected <Type> but got <Other>\"` (simple class names).\n\n`class TestRunner`:\n- `TestRunner beforeEach(ThrowingRunnable hook)`, `TestRunner afterEach(ThrowingRunnable hook)` — any number, run in registration order.\n- `List<String> run(List<TestCase> tests)` — one line per test, in order, then a summary:\n  - a test whose name starts with `disabled_` -> `\"SKIP <name>\"` (no hooks, no body);\n  - otherwise the before hooks run; if one throws, the test is `\"ERROR <name>: before: <Type>: <message>\"` and its body is skipped;\n  - the body: with `expected == null`, no exception -> `\"PASS <name>\"`, an `AssertionError` -> `\"FAIL <name>: <message>\"`, any other throwable -> `\"ERROR <name>: <Type>: <message>\"`. With an expected type: an instance of it -> `PASS`; no exception -> `\"FAIL <name>: expected <Type>\"`; an `AssertionError` -> `FAIL` as above; anything else -> `ERROR` as above;\n  - the after hooks **always** run (also after failures); if one throws and the test had passed, the result becomes `\"ERROR <name>: after: <Type>: <message>\"`;\n  - finally `\"tests=<n> passed=<p> failed=<f> errors=<e> skipped=<s>\"`.\n\nA hidden driver builds the tests from `\"name:kind\"` specs (kinds such as `ok`, `eqfail`, `truefail`, `npe`, `checked`, `expect-iae`, `expect-none`, `expect-wrong`, `throws-ok`, `throws-none`, `throws-other` that use your `Assert`), registers a before hook that throws `IllegalStateException(\"setup\")` for the test named `before_fails_on` and an after hook that throws `IllegalStateException(\"teardown\")` for the test named `after_fails_on`, and returns your lines followed by `\"bodies=<body runs> before=<before runs> after=<after runs>\"`.",
+  "description": null,
+  "input_format": "tests: list of \"name:kind\"; before_fails_on / after_fails_on: test names (or \"-\")",
+  "output_format": "result lines, summary line, then the driver's counter line",
+  "constraints": "0 <= len(tests) <= 100; names are unique",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 40,
+  "time_limit_ms": 4000,
+  "memory_limit_mb": 256,
+  "primary_topic": "testing",
+  "topics": [
+    "testing",
+    "java",
+    "oop"
+  ],
+  "signature": {
+    "function": "run_suite",
+    "params": [
+      {
+        "name": "tests",
+        "type": "string[]"
+      },
+      {
+        "name": "before_fails_on",
+        "type": "string"
+      },
+      {
+        "name": "after_fails_on",
+        "type": "string"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "java"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "adds:ok",
+          "compares:eqfail",
+          "crashes:npe",
+          "rejects:expect-iae",
+          "disabled_slow:ok"
+        ],
+        "-",
+        "-"
+      ],
+      "expected": [
+        "PASS adds",
+        "FAIL compares: expected a but was b",
+        "ERROR crashes: NullPointerException: boom",
+        "PASS rejects",
+        "SKIP disabled_slow",
+        "tests=5 passed=2 failed=1 errors=1 skipped=1",
+        "bodies=4 before=4 after=4"
+      ],
+      "explanation": "An AssertionError is a FAIL, a NullPointerException an ERROR; the expected IllegalArgumentException makes rejects pass; the disabled test is skipped."
+    },
+    {
+      "args": [
+        [
+          "a:ok",
+          "b:ok",
+          "c:truefail"
+        ],
+        "a",
+        "b"
+      ],
+      "expected": [
+        "ERROR a: before: IllegalStateException: setup",
+        "ERROR b: after: IllegalStateException: teardown",
+        "FAIL c: flag off",
+        "tests=3 passed=0 failed=1 errors=2 skipped=0",
+        "bodies=2 before=3 after=3"
+      ],
+      "explanation": "The before hook fails for a (body skipped, ERROR); the after hook fails for b, turning its PASS into an ERROR; after hooks run for every non-skipped test."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [],
+        "-",
+        "-"
+      ],
+      "expected": [
+        "tests=0 passed=0 failed=0 errors=0 skipped=0",
+        "bodies=0 before=0 after=0"
+      ]
+    },
+    {
+      "args": [
+        [
+          "t1:throws-ok",
+          "t2:throws-none",
+          "t3:throws-other"
+        ],
+        "-",
+        "-"
+      ],
+      "expected": [
+        "PASS t1",
+        "FAIL t2: expected ArithmeticException to be thrown",
+        "FAIL t3: expected ArithmeticException but got IllegalStateException",
+        "tests=3 passed=1 failed=2 errors=0 skipped=0",
+        "bodies=3 before=3 after=3"
+      ]
+    },
+    {
+      "args": [
+        [
+          "x:expect-none",
+          "y:expect-wrong",
+          "z:expect-sub"
+        ],
+        "-",
+        "-"
+      ],
+      "expected": [
+        "FAIL x: expected IllegalArgumentException",
+        "ERROR y: IllegalStateException: oops",
+        "PASS z",
+        "tests=3 passed=1 failed=1 errors=1 skipped=0",
+        "bodies=3 before=3 after=3"
+      ]
+    },
+    {
+      "args": [
+        [
+          "io:checked",
+          "n:nullfail"
+        ],
+        "-",
+        "io"
+      ],
+      "expected": [
+        "ERROR io: IOException: disk",
+        "FAIL n: expected null but was x",
+        "tests=2 passed=0 failed=1 errors=1 skipped=0",
+        "bodies=2 before=2 after=2"
+      ]
+    },
+    {
+      "args": [
+        [
+          "disabled_a:npe",
+          "disabled_b:ok",
+          "c:ok"
+        ],
+        "disabled_a",
+        "c"
+      ],
+      "expected": [
+        "SKIP disabled_a",
+        "SKIP disabled_b",
+        "ERROR c: after: IllegalStateException: teardown",
+        "tests=3 passed=0 failed=0 errors=1 skipped=2",
+        "bodies=1 before=1 after=1"
+      ]
+    },
+    {
+      "args": [
+        [
+          "f:eqfail"
+        ],
+        "-",
+        "f"
+      ],
+      "expected": [
+        "FAIL f: expected a but was b",
+        "tests=1 passed=0 failed=1 errors=0 skipped=0",
+        "bodies=1 before=1 after=1"
+      ]
+    },
+    {
+      "args": [
+        [
+          "only:ok"
+        ],
+        "only",
+        "only"
+      ],
+      "expected": [
+        "ERROR only: before: IllegalStateException: setup",
+        "tests=1 passed=0 failed=0 errors=1 skipped=0",
+        "bodies=0 before=1 after=1"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(t * h) for t tests and h hooks",
+  "reference_space_complexity": "O(t)",
+  "optimal_approach": "For each test: skip disabled ones; otherwise run the hooks in a loop inside try/catch(Throwable) and remember the first failure; run the body only if setup succeeded, classifying the Throwable: instanceof expected -> pass, AssertionError -> failure, other -> error; then run every after hook in a finally-like section, downgrading a passing test to ERROR when one throws. Keep counters for the summary. assertThrows uses type.isInstance(t) and type.cast(t).",
+  "common_mistakes": [
+    "Catching Exception instead of Throwable, so AssertionError (an Error) escapes the runner.",
+    "Skipping the after hooks when the test failed.",
+    "Reporting an AssertionError as an ERROR instead of a FAIL.",
+    "Running the test body although a before hook failed.",
+    "Using getName() instead of getSimpleName() in messages."
+  ],
+  "hints": [
+    "AssertionError extends Error, not Exception."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "jv_mini_test_runner"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Java",
+    "Testing"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "java": "import java.util.*;\n\n@FunctionalInterface\ninterface ThrowingRunnable {\n    void run() throws Throwable;\n}\n\nrecord TestCase(String name, ThrowingRunnable body, Class<? extends Throwable> expected) {}\n\nfinal class Assert {\n    private Assert() {}\n\n    static void assertEquals(Object expected, Object actual) {\n        // TODO\n    }\n\n    static void assertTrue(boolean condition, String message) {\n        // TODO\n    }\n\n    static <T extends Throwable> T assertThrows(Class<T> type, ThrowingRunnable r) {\n        // TODO\n        return null;\n    }\n}\n\nclass TestRunner {\n    TestRunner beforeEach(ThrowingRunnable hook) { return this; }\n\n    TestRunner afterEach(ThrowingRunnable hook) { return this; }\n\n    List<String> run(List<TestCase> tests) {\n        return new ArrayList<>();\n    }\n}\n"
+  },
+  "drivers": {
+    "java": "class Driver {\n  static int bodies, befores, afters;\n  static String current;\n\n  static TestCase make(String spec) {\n    int c = spec.indexOf(':');\n    String name = spec.substring(0, c), kind = spec.substring(c + 1);\n    ThrowingRunnable body;\n    Class<? extends Throwable> expected = null;\n    switch (kind) {\n      case \"ok\": body = () -> { bodies++; Assert.assertEquals(4, 2 + 2); Assert.assertTrue(true, \"never\"); }; break;\n      case \"eqfail\": body = () -> { bodies++; Assert.assertEquals(\"a\", \"b\"); }; break;\n      case \"nullfail\": body = () -> { bodies++; Assert.assertEquals(null, \"x\"); }; break;\n      case \"truefail\": body = () -> { bodies++; Assert.assertTrue(false, \"flag off\"); }; break;\n      case \"npe\": body = () -> { bodies++; throw new NullPointerException(\"boom\"); }; break;\n      case \"checked\": body = () -> { bodies++; throw new java.io.IOException(\"disk\"); }; break;\n      case \"expect-iae\": body = () -> { bodies++; throw new IllegalArgumentException(\"bad\"); }; expected = IllegalArgumentException.class; break;\n      case \"expect-sub\": body = () -> { bodies++; throw new NumberFormatException(\"nan\"); }; expected = IllegalArgumentException.class; break;\n      case \"expect-none\": body = () -> { bodies++; }; expected = IllegalArgumentException.class; break;\n      case \"expect-wrong\": body = () -> { bodies++; throw new IllegalStateException(\"oops\"); }; expected = IllegalArgumentException.class; break;\n      case \"throws-ok\": body = () -> { bodies++; ArithmeticException e = Assert.assertThrows(ArithmeticException.class, () -> { int z = 0; int x = 1 / z; }); Assert.assertEquals(\"/ by zero\", e.getMessage()); }; break;\n      case \"throws-none\": body = () -> { bodies++; Assert.assertThrows(ArithmeticException.class, () -> { }); }; break;\n      default: body = () -> { bodies++; Assert.assertThrows(ArithmeticException.class, () -> { throw new IllegalStateException(\"x\"); }); };\n    }\n    final ThrowingRunnable b = body;\n    return new TestCase(name, b, expected);\n  }\n\n  static String[] runSuite(String[] specs, String beforeFailsOn, String afterFailsOn) {\n    bodies = 0; befores = 0; afters = 0; current = null;\n    java.util.List<TestCase> tests = new java.util.ArrayList<>();\n    java.util.List<String> active = new java.util.ArrayList<>();\n    for (String s : specs) {\n      tests.add(make(s));\n      String n = s.substring(0, s.indexOf(':'));\n      if (!n.startsWith(\"disabled_\")) active.add(n);\n    }\n    TestRunner runner = new TestRunner();\n    runner.beforeEach(() -> { current = befores < active.size() ? active.get(befores) : \"?\"; befores++; })\n          .beforeEach(() -> { if (current.equals(beforeFailsOn)) throw new IllegalStateException(\"setup\"); })\n          .afterEach(() -> { afters++; if (current != null && current.equals(afterFailsOn)) throw new IllegalStateException(\"teardown\"); });\n    java.util.List<String> out = new java.util.ArrayList<>(runner.run(tests));\n    out.add(\"bodies=\" + bodies + \" before=\" + befores + \" after=\" + afters);\n    return out.toArray(new String[0]);\n  }\n}\n"
+  }
+}

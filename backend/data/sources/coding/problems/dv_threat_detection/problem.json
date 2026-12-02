@@ -1,0 +1,129 @@
+{
+  "id": "dv_threat_detection",
+  "title": "Detect Brute Force, Password Spraying and Port Scans in Logs",
+  "kind": "function",
+  "statement": "Write the detection logic of a small SIEM rule pack that runs over a merged stream of SSH authentication and firewall logs (time-ordered). Only the log text is analysed.\n\nLines have five whitespace-separated fields, the first being an integer time in seconds:\n\n- `<t> sshd <ip> <user> <fail|ok>` - an SSH login attempt;\n- `<t> fw <src_ip> <dst_port> <drop|allow>` - a firewall decision (the port is an integer).\n\nAny other line is ignored. For a line at time `t`, its *window* contains the earlier and current events of the same kind and source with time `>= t - window`.\n\nRules (each alert at most once per source, raised by the line that first satisfies it):\n\n1. `BRUTE_FORCE <ip>`: the window holds at least `brute_threshold` failed logins from `ip`.\n2. `PASSWORD_SPRAY <ip>`: the window holds failed logins from `ip` for at least `spray_threshold` **distinct** users. If one line triggers both, BRUTE_FORCE is reported first.\n3. `COMPROMISE <ip> <user>`: a successful login from an `ip` that has already raised BRUTE_FORCE or PASSWORD_SPRAY (at any earlier line) - once per (ip, user).\n4. `PORT_SCAN <src_ip>`: the window holds `drop` decisions for at least `scan_threshold` distinct destination ports from `src_ip` (`allow` lines are not counted).\n\nReturn the alerts as `<t> <ALERT> <ip> [<user>]` in the order they are raised.",
+  "input_format": "lines: list of strings; window, brute_threshold, spray_threshold, scan_threshold: ints.",
+  "output_format": "list of strings.",
+  "constraints": "At most 5000 lines; times non-decreasing in [0, 10^9]; 0 <= window <= 10^6; thresholds in [1, 1000].",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "log_processing",
+  "topics": ["log_processing", "sliding_window", "hashing", "secure_coding"],
+  "signature": {
+    "function": "detect_threats",
+    "params": [
+      {
+        "name": "lines",
+        "type": "string[]"
+      },
+      {
+        "name": "window",
+        "type": "int"
+      },
+      {
+        "name": "brute_threshold",
+        "type": "int"
+      },
+      {
+        "name": "spray_threshold",
+        "type": "int"
+      },
+      {
+        "name": "scan_threshold",
+        "type": "int"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        ["100 sshd 203.0.113.9 root fail", "101 sshd 203.0.113.9 root fail", "102 sshd 203.0.113.9 admin fail", "103 sshd 203.0.113.9 oracle fail", "104 sshd 198.51.100.4 alice fail", "150 sshd 203.0.113.9 deploy ok", "160 sshd 198.51.100.4 alice ok", "200 fw 192.0.2.50 22 drop", "201 fw 192.0.2.50 23 drop", "202 fw 192.0.2.50 80 allow", "203 fw 192.0.2.50 3389 drop"],
+        60,
+        4,
+        3,
+        3
+      ],
+      "expected": ["103 BRUTE_FORCE 203.0.113.9", "103 PASSWORD_SPRAY 203.0.113.9", "150 COMPROMISE 203.0.113.9 deploy", "203 PORT_SCAN 192.0.2.50"],
+      "explanation": "203.0.113.9 fails 4 times within 60 s (brute force) for 3 distinct users (spray, reported after brute force on the same line), then logs in as deploy: compromise. alice's single failure is normal. 192.0.2.50 hits 3 distinct dropped ports."
+    },
+    {
+      "args": [["0 sshd 10.0.0.1 bob fail", "30 sshd 10.0.0.1 bob fail", "61 sshd 10.0.0.1 bob fail", "70 sshd 10.0.0.1 bob ok"], 60, 3, 2, 5],
+      "expected": [],
+      "explanation": "The failure at 0 has left the 60 s window when the third failure arrives at 61, so no alert is raised and the success is not suspicious."
+    }
+  ],
+  "tests": [
+    {
+      "args": [[], 10, 1, 1, 1],
+      "expected": []
+    },
+    {
+      "args": [
+        ["garbage", "x sshd 1.1.1.1 u fail", "5 sshd 1.1.1.1 u", "5 telnet 1.1.1.1 u fail", "6 fw 1.1.1.1 http drop", "7 fw 1.1.1.1 80 reject", "8 sshd 1.1.1.1 u ok"],
+        10,
+        1,
+        1,
+        1
+      ],
+      "expected": []
+    },
+    {
+      "args": [["1 sshd 9.9.9.9 a fail", "1 sshd 9.9.9.9 a ok", "2 sshd 9.9.9.9 b ok", "2 sshd 9.9.9.9 b ok", "3 sshd 9.9.9.9 a ok"], 0, 1, 5, 1],
+      "expected": ["1 BRUTE_FORCE 9.9.9.9", "1 COMPROMISE 9.9.9.9 a", "2 COMPROMISE 9.9.9.9 b"]
+    },
+    {
+      "args": [
+        ["0 sshd 7.7.7.7 user0 fail", "2 sshd 7.7.7.7 user2 fail", "4 sshd 7.7.7.7 user0 fail", "6 sshd 7.7.7.7 user2 fail", "8 sshd 7.7.7.7 user0 fail", "10 sshd 7.7.7.7 user2 fail", "12 sshd 7.7.7.7 user0 fail", "14 sshd 7.7.7.7 user2 fail", "16 sshd 7.7.7.7 user0 fail", "18 sshd 7.7.7.7 user2 fail", "20 sshd 7.7.7.7 user0 fail", "22 sshd 7.7.7.7 user2 fail", "24 sshd 7.7.7.7 user0 fail", "26 sshd 7.7.7.7 user2 fail", "28 sshd 7.7.7.7 user0 fail", "30 sshd 7.7.7.7 user2 fail", "32 sshd 7.7.7.7 user0 fail", "34 sshd 7.7.7.7 user2 fail", "36 sshd 7.7.7.7 user0 fail", "38 sshd 7.7.7.7 user2 fail", "40 sshd 7.7.7.7 user1 ok", "41 sshd 8.8.8.8 user1 ok"],
+        6,
+        4,
+        2,
+        3
+      ],
+      "expected": ["2 PASSWORD_SPRAY 7.7.7.7", "6 BRUTE_FORCE 7.7.7.7", "40 COMPROMISE 7.7.7.7 user1"]
+    },
+    {
+      "args": [
+        ["0 fw 6.6.6.6 1000 drop", "3 fw 6.6.6.6 1003 drop", "6 fw 6.6.6.6 1001 drop", "9 fw 6.6.6.6 1004 drop", "12 fw 6.6.6.6 1002 drop", "15 fw 6.6.6.6 1000 drop", "18 fw 6.6.6.6 1003 drop", "21 fw 6.6.6.6 1001 drop", "24 fw 6.6.6.6 1004 drop", "27 fw 6.6.6.6 1002 drop", "30 fw 6.6.6.6 1000 drop", "33 fw 6.6.6.6 1003 drop", "36 fw 6.6.6.6 1001 drop", "39 fw 6.6.6.6 1004 drop", "42 fw 6.6.6.6 1002 drop", "45 fw 6.6.6.6 1000 drop", "48 fw 6.6.6.6 1003 drop", "0 fw 5.5.5.5 2000 drop", "10 fw 5.5.5.5 2010 drop", "20 fw 5.5.5.5 2020 drop"],
+        9,
+        1,
+        1,
+        4
+      ],
+      "expected": ["9 PORT_SCAN 6.6.6.6"]
+    },
+    {
+      "args": [
+        ["10 sshd 4.4.4.4 x fail", "10 sshd 4.4.4.4 y fail", "20 sshd 4.4.4.4 x fail", "20 fw 4.4.4.4 1 drop", "20 fw 4.4.4.4 1 drop", "20 fw 4.4.4.4 2 drop", "30 sshd 4.4.4.4 z ok"],
+        10,
+        3,
+        2,
+        2
+      ],
+      "expected": ["10 PASSWORD_SPRAY 4.4.4.4", "20 BRUTE_FORCE 4.4.4.4", "20 PORT_SCAN 4.4.4.4", "30 COMPROMISE 4.4.4.4 z"]
+    }
+  ],
+  "reference_time_complexity": "O(n) amortised",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Keep a deque of recent failures per IP and recent drops per source together with a counter of users/ports inside the window; on every new event append it, evict entries older than `t - window` (decrementing the counters) and compare the deque length or the number of distinct counter keys with the thresholds. Remember which alerts each source has raised to deduplicate and to recognise a later successful login as a likely compromise.",
+  "common_mistakes": ["Counting all failures ever seen instead of a sliding window.", "Counting failures for the same user several times towards password spraying.", "Raising the same alert on every subsequent line.", "Flagging a success as a compromise when the IP only had a few failures below the thresholds.", "Counting allowed firewall traffic as scan evidence."],
+  "hints": ["A deque plus a Counter gives the number of distinct keys inside a sliding window in O(1) amortised."],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "dv_threat_detection"
+  },
+  "version": "1.0.0",
+  "skills": ["Threat Detection", "Security"],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

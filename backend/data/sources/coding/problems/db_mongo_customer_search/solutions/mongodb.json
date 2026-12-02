@@ -1,0 +1,28 @@
+{
+  "collection": "customers",
+  "find": {
+    "email": {
+      "$regex": "@acme\\.io$",
+      "$options": "i"
+    },
+    "phone": {
+      "$exists": true,
+      "$ne": null
+    },
+    "tier": {
+      "$in": [
+        "gold",
+        "platinum"
+      ]
+    }
+  },
+  "projection": {
+    "_id": 0,
+    "name": 1,
+    "email": 1,
+    "tier": 1
+  },
+  "sort": {
+    "name": 1
+  }
+}

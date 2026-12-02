@@ -1,0 +1,213 @@
+{
+  "id": "jv_repository_exception_translation",
+  "title": "Exception Translation and Retries in a Repository Layer",
+  "kind": "function",
+  "statement": "The storage driver reports every problem as one checked `StorageException` with a vendor error code. The repository must **translate** these into a small unchecked, storage-independent hierarchy, keep the original exception as the **cause**, and retry transient failures. Declare top-level types without `public`.\n\nProvided by the judge (do not declare them):\n```java\nclass StorageException extends Exception { int code(); }   // message \"code <code>\"\ninterface KeyValueStore {\n    String read(String key) throws StorageException;          // null if absent\n    void insert(String key, String value) throws StorageException;\n}\n```\n\nImplement:\n- `class DataAccessException extends RuntimeException` with constructors `(String message)` and `(String message, Throwable cause)`, and subclasses `DuplicateKeyException`, `EntityNotFoundException`, `TransientDataAccessException`.\n- `class UserRepository` with constructor `(KeyValueStore store, int maxAttempts)` (`maxAttempts < 1` throws `IllegalArgumentException`):\n  - `String findName(String id)` — reads key `\"user:\" + id`; an absent value throws `EntityNotFoundException(\"user <id> not found\")` (no cause).\n  - `void create(String id, String name)` — inserts key `\"user:\" + id`.\n  - Translation, for both methods: code `1062` -> `DuplicateKeyException(\"user <id> already exists\", e)`; codes `1213` (deadlock) and `2006` (connection lost) are **transient**: the store call is retried, with at most `maxAttempts` calls in total, and if the last attempt still fails -> `TransientDataAccessException(\"gave up after <maxAttempts> attempts\", lastException)`; any other code -> `DataAccessException(\"storage error <code>\", e)`, not retried.\n\nA hidden driver scripts the store: each op lists the codes the next store calls fail with before succeeding (`\"-\"` for none). Ops are `\"find <id> <codes>\"` and `\"create <id> <name> <codes>\"`; each prints the result (`<name>` or `\"ok\"`) or `\"<SimpleClassName>: <message> cause=<code of the StorageException cause or none>\"`, followed by `\" attempts=<store calls made>\"`.",
+  "description": null,
+  "input_format": "max_attempts: int; data: initial \"id=name\" users; ops: list of operations with comma-separated failure codes or \"-\"",
+  "output_format": "one line per op, or [\"invalid\"] if max_attempts < 1",
+  "constraints": "-1 <= max_attempts <= 10; 0 <= len(ops) <= 200; at most 10 scripted codes per op",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 4000,
+  "memory_limit_mb": 256,
+  "primary_topic": "java",
+  "topics": [
+    "java",
+    "backend_logic",
+    "oop"
+  ],
+  "signature": {
+    "function": "run_repository",
+    "params": [
+      {
+        "name": "max_attempts",
+        "type": "int"
+      },
+      {
+        "name": "data",
+        "type": "string[]"
+      },
+      {
+        "name": "ops",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "java"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        3,
+        [
+          "u1=Ann"
+        ],
+        [
+          "find u1 2006,1213",
+          "create u1 Bob -",
+          "find u9 -"
+        ]
+      ],
+      "expected": [
+        "Ann attempts=3",
+        "DuplicateKeyException: user u1 already exists cause=1062 attempts=1",
+        "EntityNotFoundException: user u9 not found cause=none attempts=1"
+      ],
+      "explanation": "Two transient failures are retried and the third call succeeds; inserting an existing id is a duplicate; a missing user is EntityNotFoundException."
+    },
+    {
+      "args": [
+        2,
+        [],
+        [
+          "create u2 Cy 2006,2006,2006",
+          "find u2 -",
+          "create u3 Di 1045"
+        ]
+      ],
+      "expected": [
+        "TransientDataAccessException: gave up after 2 attempts cause=2006 attempts=2",
+        "EntityNotFoundException: user u2 not found cause=none attempts=1",
+        "DataAccessException: storage error 1045 cause=1045 attempts=1"
+      ],
+      "explanation": "After 2 attempts the repository gives up with the last StorageException as cause (the third scripted failure is never used); code 1045 is not transient and is not retried."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        0,
+        [],
+        [
+          "find a -"
+        ]
+      ],
+      "expected": [
+        "invalid"
+      ]
+    },
+    {
+      "args": [
+        1,
+        [
+          "a=A"
+        ],
+        [
+          "find a 1213",
+          "find a -",
+          "find a 1062"
+        ]
+      ],
+      "expected": [
+        "TransientDataAccessException: gave up after 1 attempts cause=1213 attempts=1",
+        "A attempts=1",
+        "DuplicateKeyException: user a already exists cause=1062 attempts=1"
+      ]
+    },
+    {
+      "args": [
+        5,
+        [],
+        [
+          "create a A 1213,2006,1213,2006",
+          "find a 2006",
+          "create a B 2006,1213",
+          "find b 9999"
+        ]
+      ],
+      "expected": [
+        "ok attempts=5",
+        "A attempts=2",
+        "DuplicateKeyException: user a already exists cause=1062 attempts=3",
+        "DataAccessException: storage error 9999 cause=9999 attempts=1"
+      ]
+    },
+    {
+      "args": [
+        3,
+        [
+          "x=X"
+        ],
+        []
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        4,
+        [],
+        [
+          "create k K 1062,1213",
+          "find k -",
+          "create k K2 -",
+          "find k 1213,1213,1213,1213"
+        ]
+      ],
+      "expected": [
+        "DuplicateKeyException: user k already exists cause=1062 attempts=1",
+        "EntityNotFoundException: user k not found cause=none attempts=1",
+        "ok attempts=1",
+        "TransientDataAccessException: gave up after 4 attempts cause=1213 attempts=4"
+      ]
+    },
+    {
+      "args": [
+        2,
+        [
+          "z=Zed"
+        ],
+        [
+          "find z 1213,1045",
+          "find z 2006",
+          "create y Y 1213,1062",
+          "find y -"
+        ]
+      ],
+      "expected": [
+        "DataAccessException: storage error 1045 cause=1045 attempts=2",
+        "Zed attempts=2",
+        "DuplicateKeyException: user y already exists cause=1062 attempts=2",
+        "EntityNotFoundException: user y not found cause=none attempts=1"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(maxAttempts) per operation",
+  "reference_space_complexity": "O(1)",
+  "optimal_approach": "Wrap every store call in one private generic helper <T> T withRetry(String id, StorageCall<T> call) where StorageCall is a functional interface whose method throws StorageException. Loop attempt = 1..maxAttempts: return on success; catch StorageException e: if the code is transient and attempt < maxAttempts continue; transient on the last attempt -> TransientDataAccessException with e as cause; 1062 -> DuplicateKeyException(..., e); otherwise DataAccessException(..., e). Absence (null) is handled outside the helper because it is not a storage failure.",
+  "common_mistakes": [
+    "Dropping the original exception (no cause), which loses the vendor code in logs.",
+    "Retrying non-transient errors such as duplicate keys.",
+    "Making maxAttempts retries in addition to the first call (off by one).",
+    "Declaring the domain exceptions as checked, forcing every service method to declare them.",
+    "Translating a missing user into a generic DataAccessException."
+  ],
+  "hints": [
+    "java.util.function interfaces cannot throw checked exceptions - declare your own functional interface for store calls."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "jv_repository_exception_translation"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Java"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "java": "import java.util.*;\n\n// StorageException and KeyValueStore are provided by the judge.\n\nclass DataAccessException extends RuntimeException {\n    DataAccessException(String message) { super(message); }\n\n    DataAccessException(String message, Throwable cause) { super(message, cause); }\n}\n\n// TODO: DuplicateKeyException, EntityNotFoundException, TransientDataAccessException\n\nclass UserRepository {\n    UserRepository(KeyValueStore store, int maxAttempts) {\n        // TODO\n    }\n\n    String findName(String id) { return null; }\n\n    void create(String id, String name) {}\n}\n"
+  },
+  "drivers": {
+    "java": "class StorageException extends Exception {\n  private final int code;\n  StorageException(int code) { super(\"code \" + code); this.code = code; }\n  int code() { return code; }\n}\n\ninterface KeyValueStore {\n  String read(String key) throws StorageException;\n  void insert(String key, String value) throws StorageException;\n}\n\nclass ScriptedStore implements KeyValueStore {\n  final java.util.Map<String, String> data = new java.util.HashMap<>();\n  final java.util.ArrayDeque<Integer> failures = new java.util.ArrayDeque<>();\n  int calls = 0;\n  void fail() throws StorageException { calls++; Integer c = failures.poll(); if (c != null) throw new StorageException(c); }\n  public String read(String key) throws StorageException { fail(); return data.get(key); }\n  public void insert(String key, String value) throws StorageException {\n    fail();\n    if (data.containsKey(key)) throw new StorageException(1062);\n    data.put(key, value);\n  }\n}\n\nclass Driver {\n  static String[] runRepository(int maxAttempts, String[] data, String[] ops) {\n    ScriptedStore store = new ScriptedStore();\n    for (String d : data) { String[] p = d.split(\"=\"); store.data.put(\"user:\" + p[0], p[1]); }\n    UserRepository repo;\n    try { repo = new UserRepository(store, maxAttempts); } catch (IllegalArgumentException e) { return new String[] {\"invalid\"}; }\n    String[] out = new String[ops.length];\n    for (int i = 0; i < ops.length; i++) {\n      String[] p = ops[i].split(\" \");\n      String codes = p[p.length - 1];\n      store.failures.clear();\n      if (!codes.equals(\"-\")) for (String c : codes.split(\",\")) store.failures.add(Integer.parseInt(c));\n      store.calls = 0;\n      String res;\n      try {\n        if (p[0].equals(\"find\")) res = repo.findName(p[1]);\n        else { repo.create(p[1], p[2]); res = \"ok\"; }\n      } catch (DataAccessException e) {\n        Throwable c = e.getCause();\n        res = e.getClass().getSimpleName() + \": \" + e.getMessage() + \" cause=\" + (c instanceof StorageException ? String.valueOf(((StorageException) c).code()) : c == null ? \"none\" : \"other\");\n      }\n      out[i] = res + \" attempts=\" + store.calls;\n    }\n    return out;\n  }\n}\n"
+  }
+}

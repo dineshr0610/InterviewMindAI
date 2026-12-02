@@ -1,0 +1,120 @@
+{
+  "id": "ex_rail_fence_cipher",
+  "title": "Rail Fence Cipher",
+  "kind": "function",
+  "statement": "In the rail fence cipher the message is written in a zig-zag across a number of \"rails\" and then read off rail by rail.\nFor 3 rails, `WEAREDISCOVEREDFLEEATONCE` is written as\n\n```\nW . . . E . . . C . . . R . . . L . . . T . . . E\n. E . R . D . S . O . E . E . F . E . A . O . C .\n. . A . . . I . . . V . . . D . . . E . . . N . .\n```\n\nand encoded as `WECRLTEERDSOEEFEAOCAIVDEN` (first rail, then second, then third).\n\nGiven `mode` (`\"encode\"` or `\"decode\"`), the text and the number of rails, return the encoded or decoded text. The zig-zag\nstarts on the top rail going down and bounces at the top and bottom rails. All characters (including digits) are kept.",
+  "input_format": "mode: string, text: string, rails: int",
+  "output_format": "string",
+  "constraints": "0 <= length of text <= 10^4; 2 <= rails <= 100",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 25,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "strings",
+  "topics": [
+    "strings",
+    "simulation"
+  ],
+  "signature": {
+    "function": "rail_fence",
+    "params": [
+      {
+        "name": "mode",
+        "type": "string"
+      },
+      {
+        "name": "text",
+        "type": "string"
+      },
+      {
+        "name": "rails",
+        "type": "int"
+      }
+    ],
+    "returns": "string"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "encode",
+        "XOXOXOXOXOXOXOXOXO",
+        2
+      ],
+      "expected": "XXXXXXXXXOOOOOOOOO",
+      "explanation": "Encode with two rails."
+    },
+    {
+      "args": [
+        "encode",
+        "WEAREDISCOVEREDFLEEATONCE",
+        3
+      ],
+      "expected": "WECRLTEERDSOEEFEAOCAIVDEN",
+      "explanation": "Encode with three rails."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "encode",
+        "EXERCISES",
+        4
+      ],
+      "expected": "ESXIEECSR"
+    },
+    {
+      "args": [
+        "decode",
+        "TEITELHDVLSNHDTISEIIEA",
+        3
+      ],
+      "expected": "THEDEVILISINTHEDETAILS"
+    },
+    {
+      "args": [
+        "decode",
+        "EIEXMSMESAORIWSCE",
+        5
+      ],
+      "expected": "EXERCISMISAWESOME"
+    },
+    {
+      "args": [
+        "decode",
+        "133714114238148966225439541018335470986172518171757571896261",
+        6
+      ],
+      "expected": "112358132134558914423337761098715972584418167651094617711286"
+    }
+  ],
+  "reference_time_complexity": "O(n)",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Compute the rail index of every position of the zig-zag (period 2 * (rails - 1)). Encoding is a stable sort of positions by rail. Decoding uses the same ordering: the k-th ciphertext character belongs at the k-th position in that sorted order, so fill an output array through it.",
+  "common_mistakes": [
+    "Wrong period of the zig-zag (2 * rails instead of 2 * (rails - 1))",
+    "Decoding by reversing the encode loop without knowing how many characters each rail holds",
+    "Off-by-one when the message ends in the middle of a downward or upward stroke"
+  ],
+  "hints": [
+    "Write down the rail number of each index: 0,1,2,1,0,1,2,... for 3 rails.",
+    "Decoding: the same permutation applied in reverse."
+  ],
+  "source": {
+    "id": "exercism_problem_specifications",
+    "url": "https://github.com/exercism/problem-specifications/tree/58a752d5d7678acddf1e8b11009319eaec364520/exercises/rail-fence-cipher",
+    "attribution": "Adapted from exercism/problem-specifications (rail-fence-cipher), Copyright (c) Exercism, MIT License.",
+    "original_id": "problem-specifications/rail-fence-cipher@58a752d5d7678acddf1e8b11009319eaec364520",
+    "license_url": "https://github.com/exercism/problem-specifications/blob/58a752d5d7678acddf1e8b11009319eaec364520/LICENSE"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Algorithms"
+  ],
+  "exercise_type": "dsa",
+  "content_type": "external",
+  "collected_on": "2026-12-01"
+}

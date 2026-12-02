@@ -1,0 +1,411 @@
+{
+  "id": "ex_py_plane_tickets",
+  "title": "Python Generators: Plane Tickets",
+  "kind": "function",
+  "statement": "Automate seat assignment for an airline using Python **generators** (functions that `yield`). Rows have four seats,\n`A` to `D`.\n\n1. `generate_seat_letters(number)` - a generator yielding `number` seat letters `A, B, C, D, A, B, ...`.\n2. `generate_seats(number)` - a generator yielding `number` seats `1A, 1B, 1C, 1D, 2A, ...`. There is **no row 13**:\n   after `12D` comes `14A`.\n3. `assign_seats(passengers)` - return a dict mapping each passenger (in order) to the next seat from\n   `generate_seats`.\n4. `generate_codes(seat_numbers, flight_id)` - a generator yielding one 12-character ticket code per seat: the seat,\n   then the flight id, right-padded with `0`s to 12 characters (and cut to 12 characters if longer).\n\nFunctions 1, 2 and 4 must return generator objects and must be lazy: the driver may ask for the first few seats of a\nhuge plane.",
+  "input_format": "Implement the functions described above in Python. A hidden test driver calls them with JSON-compatible arguments (tuples are passed as tuples where the statement says so).",
+  "output_format": "Return values as described for each function; the driver checks values, types and side effects (for example whether a list was mutated or copied).",
+  "constraints": "0 <= number <= 10^9 (only a prefix is consumed for large values); at most 1000 passengers.",
+  "difficulty": "easy",
+  "interview_level": "intermediate",
+  "estimated_minutes": 20,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "python",
+  "topics": [
+    "python",
+    "functional"
+  ],
+  "signature": {
+    "function": "run_case",
+    "params": [
+      {
+        "name": "task",
+        "type": "string"
+      },
+      {
+        "name": "args",
+        "type": "json"
+      }
+    ],
+    "returns": "json"
+  },
+  "languages": [
+    "python"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "generate_seat_letters",
+        [
+          5
+        ]
+      ],
+      "expected": {
+        "generator": true,
+        "values": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "A"
+        ]
+      },
+      "explanation": "Letters cycle A-D; the driver checks that a generator object is returned and then consumes it."
+    },
+    {
+      "args": [
+        "generate_seats",
+        [
+          5
+        ]
+      ],
+      "expected": {
+        "generator": true,
+        "values": [
+          "1A",
+          "1B",
+          "1C",
+          "1D",
+          "2A"
+        ]
+      },
+      "explanation": "Four seats per row, rows numbered from 1."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "generate_seat_letters",
+        [
+          1
+        ]
+      ],
+      "expected": {
+        "generator": true,
+        "values": [
+          "A"
+        ]
+      }
+    },
+    {
+      "args": [
+        "generate_seat_letters",
+        [
+          2
+        ]
+      ],
+      "expected": {
+        "generator": true,
+        "values": [
+          "A",
+          "B"
+        ]
+      }
+    },
+    {
+      "args": [
+        "generate_seat_letters",
+        [
+          3
+        ]
+      ],
+      "expected": {
+        "generator": true,
+        "values": [
+          "A",
+          "B",
+          "C"
+        ]
+      }
+    },
+    {
+      "args": [
+        "generate_seat_letters",
+        [
+          4
+        ]
+      ],
+      "expected": {
+        "generator": true,
+        "values": [
+          "A",
+          "B",
+          "C",
+          "D"
+        ]
+      }
+    },
+    {
+      "args": [
+        "generate_seats",
+        [
+          1
+        ]
+      ],
+      "expected": {
+        "generator": true,
+        "values": [
+          "1A"
+        ]
+      }
+    },
+    {
+      "args": [
+        "generate_seats",
+        [
+          2
+        ]
+      ],
+      "expected": {
+        "generator": true,
+        "values": [
+          "1A",
+          "1B"
+        ]
+      }
+    },
+    {
+      "args": [
+        "generate_seats",
+        [
+          3
+        ]
+      ],
+      "expected": {
+        "generator": true,
+        "values": [
+          "1A",
+          "1B",
+          "1C"
+        ]
+      }
+    },
+    {
+      "args": [
+        "generate_seats",
+        [
+          4
+        ]
+      ],
+      "expected": {
+        "generator": true,
+        "values": [
+          "1A",
+          "1B",
+          "1C",
+          "1D"
+        ]
+      }
+    },
+    {
+      "args": [
+        "generate_seats",
+        [
+          56
+        ]
+      ],
+      "expected": {
+        "generator": true,
+        "values": [
+          "1A",
+          "1B",
+          "1C",
+          "1D",
+          "2A",
+          "2B",
+          "2C",
+          "2D",
+          "3A",
+          "3B",
+          "3C",
+          "3D",
+          "4A",
+          "4B",
+          "4C",
+          "4D",
+          "5A",
+          "5B",
+          "5C",
+          "5D",
+          "6A",
+          "6B",
+          "6C",
+          "6D",
+          "7A",
+          "7B",
+          "7C",
+          "7D",
+          "8A",
+          "8B",
+          "8C",
+          "8D",
+          "9A",
+          "9B",
+          "9C",
+          "9D",
+          "10A",
+          "10B",
+          "10C",
+          "10D",
+          "11A",
+          "11B",
+          "11C",
+          "11D",
+          "12A",
+          "12B",
+          "12C",
+          "12D",
+          "14A",
+          "14B",
+          "14C",
+          "14D",
+          "15A",
+          "15B",
+          "15C",
+          "15D"
+        ]
+      }
+    },
+    {
+      "args": [
+        "assign_seats",
+        [
+          [
+            "Passenger1",
+            "Passenger2",
+            "Passenger3",
+            "Passenger4",
+            "Passenger5"
+          ]
+        ]
+      ],
+      "expected": {
+        "Passenger1": "1A",
+        "Passenger2": "1B",
+        "Passenger3": "1C",
+        "Passenger4": "1D",
+        "Passenger5": "2A"
+      }
+    },
+    {
+      "args": [
+        "assign_seats",
+        [
+          [
+            "TicketNo=5644",
+            "TicketNo=2273",
+            "TicketNo=493",
+            "TicketNo=5411",
+            "TicketNo=824"
+          ]
+        ]
+      ],
+      "expected": {
+        "TicketNo=5644": "1A",
+        "TicketNo=2273": "1B",
+        "TicketNo=493": "1C",
+        "TicketNo=5411": "1D",
+        "TicketNo=824": "2A"
+      }
+    },
+    {
+      "args": [
+        "generate_codes",
+        [
+          [
+            "12A",
+            "38B",
+            "69C",
+            "102B"
+          ],
+          "KL1022"
+        ]
+      ],
+      "expected": {
+        "generator": true,
+        "values": [
+          "12AKL1022000",
+          "38BKL1022000",
+          "69CKL1022000",
+          "102BKL102200"
+        ]
+      }
+    },
+    {
+      "args": [
+        "generate_codes",
+        [
+          [
+            "22C",
+            "88B",
+            "33A",
+            "44B"
+          ],
+          "DL1002"
+        ]
+      ],
+      "expected": {
+        "generator": true,
+        "values": [
+          "22CDL1002000",
+          "88BDL1002000",
+          "33ADL1002000",
+          "44BDL1002000"
+        ]
+      }
+    },
+    {
+      "args": [
+        "lazy_seats",
+        [
+          1000000000
+        ]
+      ],
+      "expected": {
+        "generator": true,
+        "first_three": [
+          "1A",
+          "1B",
+          "1C"
+        ]
+      }
+    }
+  ],
+  "reference_time_complexity": "O(k) for the k values consumed",
+  "reference_space_complexity": "O(1) per generator",
+  "optimal_approach": "Use yield inside loops: cycle through 'ABCD' with an index modulo 4; derive the row from the seat index, skipping 13 by adding one to rows >= 13; zip passengers with generate_seats(len(passengers)) into a dict; build codes with f-strings and ljust(12, '0')[:12].",
+  "common_mistakes": [
+    "Returning a list instead of a generator (the driver checks the type and laziness)",
+    "Building the whole list first, which never finishes for huge inputs",
+    "Generating row 13",
+    "Not truncating codes longer than 12 characters"
+  ],
+  "hints": [
+    "A function containing yield returns a generator object.",
+    "str.ljust(12, '0')"
+  ],
+  "source": {
+    "id": "exercism_python",
+    "url": "https://github.com/exercism/python/tree/479f11b44b02337b0413e805b948491c2179615a/exercises/concept/plane-tickets",
+    "attribution": "Adapted from exercism/python (plane-tickets), Copyright (c) Exercism, MIT License.",
+    "original_id": "python/plane-tickets@479f11b44b02337b0413e805b948491c2179615a",
+    "license_url": "https://github.com/exercism/python/blob/479f11b44b02337b0413e805b948491c2179615a/LICENSE"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Python"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "external",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "python": "def generate_seat_letters(number):\n    pass\n\n\ndef generate_seats(number):\n    pass\n\n\ndef assign_seats(passengers):\n    pass\n\n\ndef generate_codes(seat_numbers, flight_id):\n    pass\n"
+  },
+  "drivers": {
+    "python": "import itertools\nimport types\n\n\ndef run_case(task, args):\n    if task in (\"generate_seat_letters\", \"generate_seats\", \"generate_codes\"):\n        fn = {\"generate_seat_letters\": generate_seat_letters, \"generate_seats\": generate_seats,\n              \"generate_codes\": generate_codes}[task]\n        g = fn(*args)\n        return {\"generator\": isinstance(g, types.GeneratorType), \"values\": list(g)}\n    if task == \"assign_seats\":\n        return assign_seats(args[0])\n    if task == \"lazy_seats\":\n        g = generate_seats(args[0])\n        return {\"generator\": isinstance(g, types.GeneratorType), \"first_three\": list(itertools.islice(g, 3))}\n    raise ValueError(task)\n"
+  }
+}

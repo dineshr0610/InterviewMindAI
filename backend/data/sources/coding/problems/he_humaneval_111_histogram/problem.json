@@ -1,0 +1,147 @@
+{
+  "id": "he_humaneval_111_histogram",
+  "title": "Most Frequent Letters Histogram",
+  "kind": "function",
+  "supersedes": [
+    "he_humaneval_111_histogram"
+  ],
+  "statement": "You are given a string `test` of lowercase letters separated by single spaces. Return a mapping from letter to count containing only the letter(s) with the highest number of occurrences. If several letters share the highest count, include all of them. For an empty string return an empty mapping.",
+  "input_format": "test: string of lowercase letters separated by single spaces (possibly empty)",
+  "output_format": "object/dictionary mapping each most frequent letter to its count",
+  "constraints": "0 <= len(test) <= 10^4; tokens are single lowercase letters a-z separated by exactly one space",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 12,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "hashing",
+  "topics": [
+    "hashing",
+    "strings",
+    "collections"
+  ],
+  "signature": {
+    "function": "histogram",
+    "params": [
+      {
+        "name": "test",
+        "type": "string"
+      }
+    ],
+    "returns": "json"
+  },
+  "languages": [
+    "python"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "a b b a"
+      ],
+      "expected": {
+        "a": 2,
+        "b": 2
+      },
+      "explanation": "Both 'a' and 'b' appear twice, so both are returned."
+    },
+    {
+      "args": [
+        "a b c a b"
+      ],
+      "expected": {
+        "a": 2,
+        "b": 2
+      },
+      "explanation": "'a' and 'b' appear twice while 'c' appears once, so only 'a' and 'b' are returned."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "a b c d g"
+      ],
+      "expected": {
+        "a": 1,
+        "b": 1,
+        "c": 1,
+        "d": 1,
+        "g": 1
+      }
+    },
+    {
+      "args": [
+        "r t g"
+      ],
+      "expected": {
+        "r": 1,
+        "t": 1,
+        "g": 1
+      }
+    },
+    {
+      "args": [
+        "b b b b a"
+      ],
+      "expected": {
+        "b": 4
+      }
+    },
+    {
+      "args": [
+        ""
+      ],
+      "expected": {}
+    },
+    {
+      "args": [
+        "a"
+      ],
+      "expected": {
+        "a": 1
+      }
+    },
+    {
+      "args": [
+        "z z z y y y x"
+      ],
+      "expected": {
+        "z": 3,
+        "y": 3
+      }
+    },
+    {
+      "args": [
+        "q w e q"
+      ],
+      "expected": {
+        "q": 2
+      }
+    }
+  ],
+  "reference_time_complexity": "O(n)",
+  "reference_space_complexity": "O(k) for k distinct letters",
+  "optimal_approach": "Split the string on spaces (ignoring empty tokens) and count each letter in a hash map. Find the maximum count, then return the entries whose count equals that maximum. This is a single counting pass plus a pass over at most 26 keys.",
+  "common_mistakes": [
+    "Returning an entry for the empty string when the input is empty (\"\".split(\" \") yields [\"\"])",
+    "Returning only one letter when several are tied for the maximum",
+    "Calling list.count inside a loop, which makes the solution O(n^2)",
+    "Returning all letters with their counts instead of only the most frequent ones"
+  ],
+  "source": {
+    "id": "openai_humaneval",
+    "url": "https://huggingface.co/datasets/openai/openai_humaneval",
+    "attribution": "Adapted from OpenAI HumanEval (MIT License, https://github.com/openai/human-eval).",
+    "original_id": "he_humaneval_111_histogram",
+    "license_url": "https://github.com/openai/human-eval/blob/master/LICENSE"
+  },
+  "version": "2.1.0",
+  "skills": [
+    "Python"
+  ],
+  "exercise_type": "practical",
+  "content_type": "external",
+  "collected_on": "2026-12-01"
+}

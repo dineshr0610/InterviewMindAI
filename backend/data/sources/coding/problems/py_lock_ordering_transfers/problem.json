@@ -1,0 +1,372 @@
+{
+  "id": "py_lock_ordering_transfers",
+  "title": "Deadlock-Free Account Transfers With Lock Ordering",
+  "kind": "function",
+  "statement": "A ledger service moves money between accounts from many threads. Each account object has `.id` (int), `.balance` (int)\nand `.lock` (a `threading.Lock`-like object supporting `acquire()`, `release()` and the `with` statement).\n\nImplement:\n\n- `class InsufficientFunds(Exception)`.\n- `transfer(src, dst, amount)`:\n  - `amount` must be a positive `int` and `src` and `dst` must be different accounts (different ids); otherwise raise\n    `ValueError` **without touching any lock**;\n  - acquire **both** account locks in ascending `id` order (a global order prevents deadlocks when two threads transfer\n    in opposite directions), then check funds: if `src.balance < amount` raise `InsufficientFunds` leaving both balances\n    unchanged; otherwise move the money;\n  - always release the locks in the **reverse** order of acquisition, also when an exception occurs.\n- `audit(accounts)`: lock **all** given accounts in ascending id order, compute the total balance, release them in reverse\n  order and return the total.\n\nThe hidden checker has two modes. With `stress = false` it uses fake locks that log every `acquire`/`release` and runs\nthe `ops` (`\"t SRC DST AMOUNT\"` transfers by account id, `\"audit\"` audits all accounts), reporting the log, outcomes\nand balances. With `stress = true` it ignores `ops` and runs 8 threads doing 300 transfers each in opposite directions\nplus concurrent audits on real locks, reporting whether every thread finished (no deadlock within a few seconds), the\ntotal balance (which must be conserved) and whether any balance went negative.\n",
+  "description": null,
+  "input_format": "balances: list of initial balances (account i has id i); ops: list of operation strings; stress: bool",
+  "output_format": "object with \"log\", \"outcomes\", \"balances\" (stress = false) or \"finished\", \"total\", \"negative\" (stress = true)",
+  "constraints": "1 <= len(balances) <= 20; 0 <= balances[i] <= 10^9; 0 <= len(ops) <= 200",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 6000,
+  "memory_limit_mb": 256,
+  "primary_topic": "concurrency",
+  "topics": [
+    "concurrency",
+    "python"
+  ],
+  "signature": {
+    "function": "run_ledger",
+    "params": [
+      {
+        "name": "balances",
+        "type": "int[]"
+      },
+      {
+        "name": "ops",
+        "type": "string[]"
+      },
+      {
+        "name": "stress",
+        "type": "bool"
+      }
+    ],
+    "returns": "json"
+  },
+  "languages": [
+    "python"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          100,
+          50
+        ],
+        [
+          "t 1 0 30",
+          "t 0 1 500",
+          "t 0 0 5"
+        ],
+        false
+      ],
+      "expected": {
+        "log": [
+          "> t 1 0 30",
+          "acquire A0",
+          "acquire A1",
+          "release A1",
+          "release A0",
+          "> t 0 1 500",
+          "acquire A0",
+          "acquire A1",
+          "release A1",
+          "release A0",
+          "> t 0 0 5"
+        ],
+        "outcomes": [
+          "ok",
+          "InsufficientFunds",
+          "ValueError"
+        ],
+        "balances": [
+          130,
+          20
+        ]
+      },
+      "explanation": "Transferring from account 1 to 0 still locks A0 first (ascending ids) and releases in reverse. The second transfer lacks funds: both locks are still released and balances are unchanged. A self-transfer is rejected before locking."
+    },
+    {
+      "args": [
+        [
+          1000,
+          1000,
+          1000,
+          1000,
+          1000,
+          1000
+        ],
+        [],
+        true
+      ],
+      "expected": {
+        "finished": true,
+        "total": 6000,
+        "negative": false
+      },
+      "explanation": "Under real threads with transfers in both directions the run finishes (no deadlock) and the total 6000 is conserved."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          10,
+          20,
+          30
+        ],
+        [
+          "audit",
+          "t 2 1 0",
+          "t 0 2 -1",
+          "t 0 2 1.5",
+          "t 0 2 10",
+          "audit"
+        ],
+        false
+      ],
+      "expected": {
+        "log": [
+          "> audit",
+          "acquire A0",
+          "acquire A1",
+          "acquire A2",
+          "release A2",
+          "release A1",
+          "release A0",
+          "> t 2 1 0",
+          "> t 0 2 -1",
+          "> t 0 2 1.5",
+          "> t 0 2 10",
+          "acquire A0",
+          "acquire A2",
+          "release A2",
+          "release A0",
+          "> audit",
+          "acquire A0",
+          "acquire A1",
+          "acquire A2",
+          "release A2",
+          "release A1",
+          "release A0"
+        ],
+        "outcomes": [
+          60,
+          "ValueError",
+          "ValueError",
+          "ValueError",
+          "ok",
+          60
+        ],
+        "balances": [
+          0,
+          20,
+          40
+        ]
+      }
+    },
+    {
+      "args": [
+        [
+          5
+        ],
+        [
+          "audit"
+        ],
+        false
+      ],
+      "expected": {
+        "log": [
+          "> audit",
+          "acquire A0",
+          "release A0"
+        ],
+        "outcomes": [
+          5
+        ],
+        "balances": [
+          5
+        ]
+      }
+    },
+    {
+      "args": [
+        [
+          0,
+          0
+        ],
+        [
+          "t 0 1 1",
+          "t 1 0 1"
+        ],
+        false
+      ],
+      "expected": {
+        "log": [
+          "> t 0 1 1",
+          "acquire A0",
+          "acquire A1",
+          "release A1",
+          "release A0",
+          "> t 1 0 1",
+          "acquire A0",
+          "acquire A1",
+          "release A1",
+          "release A0"
+        ],
+        "outcomes": [
+          "InsufficientFunds",
+          "InsufficientFunds"
+        ],
+        "balances": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "args": [
+        [
+          7,
+          8,
+          9,
+          10
+        ],
+        [
+          "t 3 0 10",
+          "t 0 3 17",
+          "t 2 1 9",
+          "t 1 2 18",
+          "audit"
+        ],
+        false
+      ],
+      "expected": {
+        "log": [
+          "> t 3 0 10",
+          "acquire A0",
+          "acquire A3",
+          "release A3",
+          "release A0",
+          "> t 0 3 17",
+          "acquire A0",
+          "acquire A3",
+          "release A3",
+          "release A0",
+          "> t 2 1 9",
+          "acquire A1",
+          "acquire A2",
+          "release A2",
+          "release A1",
+          "> t 1 2 18",
+          "acquire A1",
+          "acquire A2",
+          "release A2",
+          "release A1",
+          "> audit",
+          "acquire A0",
+          "acquire A1",
+          "acquire A2",
+          "acquire A3",
+          "release A3",
+          "release A2",
+          "release A1",
+          "release A0"
+        ],
+        "outcomes": [
+          "ok",
+          "ok",
+          "ok",
+          "InsufficientFunds",
+          34
+        ],
+        "balances": [
+          0,
+          17,
+          0,
+          17
+        ]
+      }
+    },
+    {
+      "args": [
+        [
+          100,
+          100,
+          100
+        ],
+        [],
+        true
+      ],
+      "expected": {
+        "finished": true,
+        "total": 300,
+        "negative": false
+      }
+    },
+    {
+      "args": [
+        [
+          1000000000,
+          0
+        ],
+        [
+          "t 0 1 1000000000",
+          "t 1 0 1000000001"
+        ],
+        false
+      ],
+      "expected": {
+        "log": [
+          "> t 0 1 1000000000",
+          "acquire A0",
+          "acquire A1",
+          "release A1",
+          "release A0",
+          "> t 1 0 1000000001",
+          "acquire A0",
+          "acquire A1",
+          "release A1",
+          "release A0"
+        ],
+        "outcomes": [
+          "ok",
+          "InsufficientFunds"
+        ],
+        "balances": [
+          0,
+          1000000000
+        ]
+      }
+    }
+  ],
+  "reference_time_complexity": "O(1) per transfer, O(k log k) per audit of k accounts",
+  "reference_space_complexity": "O(k)",
+  "optimal_approach": "Validate the arguments first. Sort the two accounts by id and use nested `with first.lock: with second.lock:` blocks — the with statement releases in reverse order even when InsufficientFunds is raised inside. For audit, acquire locks in sorted order inside try/finally (or with contextlib.ExitStack, which releases in reverse) and sum the balances.",
+  "common_mistakes": [
+    "Locking src then dst: two opposite transfers can deadlock.",
+    "Checking the balance before taking the locks (time-of-check/time-of-use race).",
+    "Using acquire()/release() without try/finally, leaking a lock when InsufficientFunds is raised.",
+    "Acquiring a lock for invalid requests or for the same account twice (self-deadlock with a non-reentrant lock).",
+    "Releasing locks in acquisition order instead of reverse order."
+  ],
+  "hints": [
+    "contextlib.ExitStack can hold a dynamic number of locks and release them in reverse."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "py_lock_ordering_transfers"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Python",
+    "Concurrency",
+    "Multithreading"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "python": "import contextlib\nimport threading\n\n\nclass InsufficientFunds(Exception):\n    pass\n\n\ndef transfer(src, dst, amount):\n    pass\n\n\ndef audit(accounts):\n    pass\n"
+  },
+  "drivers": {
+    "python": "import threading as _threading\n\n\nclass _Account:\n    def __init__(self, ident, balance, lock):\n        self.id, self.balance, self.lock = ident, balance, lock\n\n\nclass _LogLock:\n    def __init__(self, name, log):\n        self.name, self.log, self.held = name, log, False\n\n    def acquire(self, blocking=True, timeout=-1):\n        if self.held:\n            self.log.append(\"DEADLOCK \" + self.name)\n            raise RuntimeError(\"lock already held\")\n        self.held = True\n        self.log.append(\"acquire %s\" % self.name)\n        return True\n\n    def release(self):\n        self.held = False\n        self.log.append(\"release %s\" % self.name)\n\n    def __enter__(self):\n        self.acquire()\n        return self\n\n    def __exit__(self, *exc):\n        self.release()\n        return False\n\n\ndef _stress(balances):\n    accounts = [_Account(i, b, _threading.Lock()) for i, b in enumerate(balances)]\n    n = len(accounts)\n\n    def worker(k):\n        for j in range(300):\n            a, b = (k + j) % n, (k * 7 + j * 3 + 1) % n\n            if k % 2:\n                a, b = b, a\n            if a == b:\n                continue\n            try:\n                transfer(accounts[a], accounts[b], 1 + (j * k) % 50)\n            except InsufficientFunds:\n                pass\n        if k < 2:\n            for _ in range(50):\n                audit(accounts)\n\n    threads = [_threading.Thread(target=worker, args=(k,), daemon=True) for k in range(8)]\n    for t in threads:\n        t.start()\n    for t in threads:\n        t.join(4.0)\n    finished = not any(t.is_alive() for t in threads)\n    return {\"finished\": finished, \"total\": sum(a.balance for a in accounts),\n            \"negative\": any(a.balance < 0 for a in accounts)}\n\n\ndef run_ledger(balances, ops, stress):\n    if stress:\n        return _stress(balances)\n    log = []\n    accounts = [_Account(i, b, _LogLock(\"A%d\" % i, log)) for i, b in enumerate(balances)]\n    outcomes = []\n    for op in ops:\n        p = op.split()\n        log.append(\"> \" + op)\n        try:\n            if p[0] == \"audit\":\n                outcomes.append(audit(list(reversed(accounts))))\n            else:\n                amount = float(p[3]) if \".\" in p[3] else int(p[3])\n                transfer(accounts[int(p[1])], accounts[int(p[2])], amount)\n                outcomes.append(\"ok\")\n        except InsufficientFunds:\n            outcomes.append(\"InsufficientFunds\")\n        except ValueError:\n            outcomes.append(\"ValueError\")\n    return {\"log\": log, \"outcomes\": outcomes, \"balances\": [a.balance for a in accounts]}\n"
+  }
+}

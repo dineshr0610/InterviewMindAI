@@ -1,0 +1,854 @@
+{
+  "id": "ex_word_search",
+  "title": "Word Search Locator",
+  "kind": "function",
+  "statement": "Find words hidden in a rectangular grid of letters. A word can run in any of the eight directions: left to right, right\nto left, top to bottom, bottom to top, and along the four diagonals. Words do not wrap around the grid edges.\n\nFor each word in `words` (in the given order), return `[start_column, start_row, end_column, end_row]` with **1-based**\ncoordinates of its first and last letter, or an empty list if the word is not in the grid. Each word occurs at most once.",
+  "input_format": "grid: string[] (equal-length rows of lowercase letters), words: string[]",
+  "output_format": "int[][]: one entry per word, [start_column, start_row, end_column, end_row] or []",
+  "constraints": "1 <= rows, columns <= 100; 1 <= number of words <= 100; 1 <= word length <= 100",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 25,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "matrices",
+  "topics": [
+    "matrices",
+    "strings"
+  ],
+  "signature": {
+    "function": "search",
+    "params": [
+      {
+        "name": "grid",
+        "type": "string[]"
+      },
+      {
+        "name": "words",
+        "type": "string[]"
+      }
+    ],
+    "returns": "int[][]"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "jefblpepre"
+        ],
+        [
+          "clojure"
+        ]
+      ],
+      "expected": [
+        []
+      ],
+      "explanation": "Should accept an initial game grid and a target search word."
+    },
+    {
+      "args": [
+        [
+          "clojurermt"
+        ],
+        [
+          "clojure"
+        ]
+      ],
+      "expected": [
+        [
+          1,
+          1,
+          7,
+          1
+        ]
+      ],
+      "explanation": "Should locate one word written left to right."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          "mtclojurer"
+        ],
+        [
+          "clojure"
+        ]
+      ],
+      "expected": [
+        [
+          3,
+          1,
+          9,
+          1
+        ]
+      ]
+    },
+    {
+      "args": [
+        [
+          "coffeelplx"
+        ],
+        [
+          "coffee"
+        ]
+      ],
+      "expected": [
+        [
+          1,
+          1,
+          6,
+          1
+        ]
+      ]
+    },
+    {
+      "args": [
+        [
+          "xcoffeezlp"
+        ],
+        [
+          "coffee"
+        ]
+      ],
+      "expected": [
+        [
+          2,
+          1,
+          7,
+          1
+        ]
+      ]
+    },
+    {
+      "args": [
+        [
+          "jefblpepre",
+          "tclojurerm"
+        ],
+        [
+          "clojure"
+        ]
+      ],
+      "expected": [
+        [
+          2,
+          2,
+          8,
+          2
+        ]
+      ]
+    },
+    {
+      "args": [
+        [
+          "camdcimgtc",
+          "jefblpepre",
+          "clojurermt"
+        ],
+        [
+          "clojure"
+        ]
+      ],
+      "expected": [
+        [
+          1,
+          3,
+          7,
+          3
+        ]
+      ]
+    },
+    {
+      "args": [
+        [
+          "jefblpepre",
+          "camdcimgtc",
+          "oivokprjsm",
+          "pbwasqroua",
+          "rixilelhrs",
+          "wolcqlirpc",
+          "screeaumgr",
+          "alxhpburyi",
+          "jalaycalmp",
+          "clojurermt"
+        ],
+        [
+          "clojure"
+        ]
+      ],
+      "expected": [
+        [
+          1,
+          10,
+          7,
+          10
+        ]
+      ]
+    },
+    {
+      "args": [
+        [
+          "jefblpepre",
+          "camdcimgtc",
+          "oivokprjsm",
+          "pbwasqroua",
+          "rixilelhrs",
+          "wolcqlirpc",
+          "screeaumgr",
+          "alxhpburyi",
+          "clojurermt",
+          "jalaycalmp"
+        ],
+        [
+          "clojure"
+        ]
+      ],
+      "expected": [
+        [
+          1,
+          9,
+          7,
+          9
+        ]
+      ]
+    },
+    {
+      "args": [
+        [
+          "jefblpepre",
+          "camdcimgtc",
+          "oivokprjsm",
+          "pbwasqroua",
+          "rixilelhrs",
+          "wolcqlirpc",
+          "fortranftw",
+          "alxhpburyi",
+          "clojurermt",
+          "jalaycalmp"
+        ],
+        [
+          "fortran"
+        ]
+      ],
+      "expected": [
+        [
+          1,
+          7,
+          7,
+          7
+        ]
+      ]
+    },
+    {
+      "args": [
+        [
+          "jefblpepre",
+          "camdcimgtc",
+          "oivokprjsm",
+          "pbwasqroua",
+          "rixilelhrs",
+          "wolcqlirpc",
+          "fortranftw",
+          "alxhpburyi",
+          "jalaycalmp",
+          "clojurermt"
+        ],
+        [
+          "fortran",
+          "clojure"
+        ]
+      ],
+      "expected": [
+        [
+          1,
+          7,
+          7,
+          7
+        ],
+        [
+          1,
+          10,
+          7,
+          10
+        ]
+      ]
+    },
+    {
+      "args": [
+        [
+          "rixilelhrs"
+        ],
+        [
+          "elixir"
+        ]
+      ],
+      "expected": [
+        [
+          6,
+          1,
+          1,
+          1
+        ]
+      ]
+    },
+    {
+      "args": [
+        [
+          "jefblpepre",
+          "camdcimgtc",
+          "oivokprjsm",
+          "pbwasqroua",
+          "rixilelhrs",
+          "wolcqlirpc",
+          "screeaumgr",
+          "alxhpburyi",
+          "jalaycalmp",
+          "clojurermt"
+        ],
+        [
+          "elixir",
+          "clojure"
+        ]
+      ],
+      "expected": [
+        [
+          6,
+          5,
+          1,
+          5
+        ],
+        [
+          1,
+          10,
+          7,
+          10
+        ]
+      ]
+    },
+    {
+      "args": [
+        [
+          "jefblpepre",
+          "camdcimgtc",
+          "oivokprjsm",
+          "pbwasqroua",
+          "rixilelhrs",
+          "wolcqlirpc",
+          "screeaumgr",
+          "alxhpburyi",
+          "jalaycalmp",
+          "clojurermt"
+        ],
+        [
+          "clojure",
+          "elixir",
+          "ecmascript"
+        ]
+      ],
+      "expected": [
+        [
+          1,
+          10,
+          7,
+          10
+        ],
+        [
+          6,
+          5,
+          1,
+          5
+        ],
+        [
+          10,
+          1,
+          10,
+          10
+        ]
+      ]
+    },
+    {
+      "args": [
+        [
+          "jefblpepre",
+          "camdcimgtc",
+          "oivokprjsm",
+          "pbwasqroua",
+          "rixilelhrs",
+          "wolcqlirpc",
+          "screeaumgr",
+          "alxhpburyi",
+          "jalaycalmp",
+          "clojurermt"
+        ],
+        [
+          "clojure",
+          "elixir",
+          "ecmascript",
+          "rust"
+        ]
+      ],
+      "expected": [
+        [
+          1,
+          10,
+          7,
+          10
+        ],
+        [
+          6,
+          5,
+          1,
+          5
+        ],
+        [
+          10,
+          1,
+          10,
+          10
+        ],
+        [
+          9,
+          5,
+          9,
+          2
+        ]
+      ]
+    },
+    {
+      "args": [
+        [
+          "jefblpepre",
+          "camdcimgtc",
+          "oivokprjsm",
+          "pbwasqroua",
+          "rixilelhrs",
+          "wolcqlirpc",
+          "screeaumgr",
+          "alxhpburyi",
+          "jalaycalmp",
+          "clojurermt"
+        ],
+        [
+          "clojure",
+          "elixir",
+          "ecmascript",
+          "rust",
+          "java"
+        ]
+      ],
+      "expected": [
+        [
+          1,
+          10,
+          7,
+          10
+        ],
+        [
+          6,
+          5,
+          1,
+          5
+        ],
+        [
+          10,
+          1,
+          10,
+          10
+        ],
+        [
+          9,
+          5,
+          9,
+          2
+        ],
+        [
+          1,
+          1,
+          4,
+          4
+        ]
+      ]
+    },
+    {
+      "args": [
+        [
+          "jefblpepre",
+          "camdcimgtc",
+          "oivokprjsm",
+          "pbwasqroua",
+          "rixilelhrs",
+          "wolcqlirpc",
+          "screeaumgr",
+          "alxhpburyi",
+          "jalaycalmp",
+          "clojurermt"
+        ],
+        [
+          "clojure",
+          "elixir",
+          "ecmascript",
+          "rust",
+          "java",
+          "lua"
+        ]
+      ],
+      "expected": [
+        [
+          1,
+          10,
+          7,
+          10
+        ],
+        [
+          6,
+          5,
+          1,
+          5
+        ],
+        [
+          10,
+          1,
+          10,
+          10
+        ],
+        [
+          9,
+          5,
+          9,
+          2
+        ],
+        [
+          1,
+          1,
+          4,
+          4
+        ],
+        [
+          8,
+          9,
+          6,
+          7
+        ]
+      ]
+    },
+    {
+      "args": [
+        [
+          "jefblpepre",
+          "camdcimgtc",
+          "oivokprjsm",
+          "pbwasqroua",
+          "rixilelhrs",
+          "wolcqlirpc",
+          "screeaumgr",
+          "alxhpburyi",
+          "jalaycalmp",
+          "clojurermt"
+        ],
+        [
+          "clojure",
+          "elixir",
+          "ecmascript",
+          "rust",
+          "java",
+          "lua",
+          "lisp"
+        ]
+      ],
+      "expected": [
+        [
+          1,
+          10,
+          7,
+          10
+        ],
+        [
+          6,
+          5,
+          1,
+          5
+        ],
+        [
+          10,
+          1,
+          10,
+          10
+        ],
+        [
+          9,
+          5,
+          9,
+          2
+        ],
+        [
+          1,
+          1,
+          4,
+          4
+        ],
+        [
+          8,
+          9,
+          6,
+          7
+        ],
+        [
+          3,
+          6,
+          6,
+          3
+        ]
+      ]
+    },
+    {
+      "args": [
+        [
+          "jefblpepre",
+          "camdcimgtc",
+          "oivokprjsm",
+          "pbwasqroua",
+          "rixilelhrs",
+          "wolcqlirpc",
+          "screeaumgr",
+          "alxhpburyi",
+          "jalaycalmp",
+          "clojurermt"
+        ],
+        [
+          "clojure",
+          "elixir",
+          "ecmascript",
+          "rust",
+          "java",
+          "lua",
+          "lisp",
+          "ruby"
+        ]
+      ],
+      "expected": [
+        [
+          1,
+          10,
+          7,
+          10
+        ],
+        [
+          6,
+          5,
+          1,
+          5
+        ],
+        [
+          10,
+          1,
+          10,
+          10
+        ],
+        [
+          9,
+          5,
+          9,
+          2
+        ],
+        [
+          1,
+          1,
+          4,
+          4
+        ],
+        [
+          8,
+          9,
+          6,
+          7
+        ],
+        [
+          3,
+          6,
+          6,
+          3
+        ],
+        [
+          8,
+          6,
+          5,
+          9
+        ]
+      ]
+    },
+    {
+      "args": [
+        [
+          "jefblpepre",
+          "camdcimgtc",
+          "oivokprjsm",
+          "pbwasqroua",
+          "rixilelhrs",
+          "wolcqlirpc",
+          "screeaumgr",
+          "alxhpburyi",
+          "jalaycalmp",
+          "clojurermt"
+        ],
+        [
+          "clojure",
+          "elixir",
+          "ecmascript",
+          "rust",
+          "java",
+          "lua",
+          "lisp",
+          "ruby",
+          "haskell"
+        ]
+      ],
+      "expected": [
+        [
+          1,
+          10,
+          7,
+          10
+        ],
+        [
+          6,
+          5,
+          1,
+          5
+        ],
+        [
+          10,
+          1,
+          10,
+          10
+        ],
+        [
+          9,
+          5,
+          9,
+          2
+        ],
+        [
+          1,
+          1,
+          4,
+          4
+        ],
+        [
+          8,
+          9,
+          6,
+          7
+        ],
+        [
+          3,
+          6,
+          6,
+          3
+        ],
+        [
+          8,
+          6,
+          5,
+          9
+        ],
+        []
+      ]
+    },
+    {
+      "args": [
+        [
+          "abc",
+          "def"
+        ],
+        [
+          "aef",
+          "ced",
+          "abf",
+          "cbd"
+        ]
+      ],
+      "expected": [
+        [],
+        [],
+        [],
+        []
+      ]
+    },
+    {
+      "args": [
+        [
+          "abceli",
+          "xirdfg"
+        ],
+        [
+          "elixir"
+        ]
+      ],
+      "expected": [
+        []
+      ]
+    },
+    {
+      "args": [
+        [
+          "silabcdefp"
+        ],
+        [
+          "lisp"
+        ]
+      ],
+      "expected": [
+        []
+      ]
+    },
+    {
+      "args": [
+        [
+          "s",
+          "u",
+          "r",
+          "a",
+          "b",
+          "c",
+          "t"
+        ],
+        [
+          "rust"
+        ]
+      ],
+      "expected": [
+        []
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(W * R * C * 8 * L)",
+  "reference_space_complexity": "O(1) extra",
+  "optimal_approach": "For every word, try every starting cell whose letter matches the first character, and every one of the eight direction vectors; step through the word while staying inside the grid. Report 1-based (column, row) for the start and for the start plus (L-1) times the direction.",
+  "common_mistakes": [
+    "Returning (row, column) instead of (column, row)",
+    "0-based coordinates",
+    "Allowing words to wrap to the next row",
+    "Forgetting reverse and diagonal directions"
+  ],
+  "hints": [
+    "Use the eight (dr, dc) vectors with dr, dc in {-1, 0, 1}, excluding (0, 0)."
+  ],
+  "source": {
+    "id": "exercism_problem_specifications",
+    "url": "https://github.com/exercism/problem-specifications/tree/58a752d5d7678acddf1e8b11009319eaec364520/exercises/word-search",
+    "attribution": "Adapted from exercism/problem-specifications (word-search), Copyright (c) Exercism, MIT License.",
+    "original_id": "problem-specifications/word-search@58a752d5d7678acddf1e8b11009319eaec364520",
+    "license_url": "https://github.com/exercism/problem-specifications/blob/58a752d5d7678acddf1e8b11009319eaec364520/LICENSE"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Algorithms"
+  ],
+  "exercise_type": "dsa",
+  "content_type": "external",
+  "collected_on": "2026-12-01"
+}

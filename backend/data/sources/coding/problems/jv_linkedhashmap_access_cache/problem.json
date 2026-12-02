@@ -1,0 +1,265 @@
+{
+  "id": "jv_linkedhashmap_access_cache",
+  "title": "Access-Ordered Cache by Extending LinkedHashMap",
+  "kind": "function",
+  "statement": "Java's `LinkedHashMap` can keep its entries in **access order** and evict the eldest entry automatically. Use that instead of writing your own linked list.\n\nImplement `class RecentlyUsedCache<K, V> extends LinkedHashMap<K, V>` (declare top-level types without `public`):\n\n- `RecentlyUsedCache(int capacity)` — `capacity < 1` throws `IllegalArgumentException`. The map must be in access order.\n- When a `put` of a **new** key makes the size exceed `capacity`, the least recently used entry is evicted (override `removeEldestEntry`).\n- `List<K> coldestFirst()` — a new list of the keys from least to most recently used.\n\nBecause the class *is* a `LinkedHashMap`, the inherited methods keep their standard access-order behaviour: `get`, `getOrDefault` (when the key is present) and `put` (also when replacing a value) mark the key as most recently used; `containsKey` and `remove` do not touch the order of the remaining keys.\n\nA hidden driver uses the cache through `java.util.LinkedHashMap<String, String>` and returns one line per op:\n`\"put <k> <v>\"` -> the previous value or `\"null\"`; `\"get <k>\"` -> the value or `\"null\"`; `\"getd <k>\"` -> `getOrDefault(k, \"none\")`; `\"has <k>\"` -> `\"true\"`/`\"false\"`; `\"remove <k>\"` -> the removed value or `\"null\"`; `\"order\"` -> `coldestFirst()` joined by `,` (or `\"-\"` if empty); `\"size\"` -> the size. If the constructor throws, the result is `[\"invalid capacity\"]`.",
+  "description": null,
+  "input_format": "capacity: int; ops: list of operation strings (keys and values contain no spaces)",
+  "output_format": "list of strings, one per operation, or [\"invalid capacity\"]",
+  "constraints": "-5 <= capacity <= 1000; 0 <= len(ops) <= 2000",
+  "difficulty": "easy",
+  "interview_level": "intermediate",
+  "estimated_minutes": 20,
+  "time_limit_ms": 4000,
+  "memory_limit_mb": 256,
+  "primary_topic": "collections",
+  "topics": [
+    "collections",
+    "java",
+    "caching"
+  ],
+  "signature": {
+    "function": "run_recent_cache",
+    "params": [
+      {
+        "name": "capacity",
+        "type": "int"
+      },
+      {
+        "name": "ops",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "java"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        2,
+        [
+          "put a 1",
+          "put b 2",
+          "get a",
+          "put c 3",
+          "order",
+          "get b"
+        ]
+      ],
+      "expected": [
+        "null",
+        "null",
+        "1",
+        "null",
+        "a,c",
+        "null"
+      ],
+      "explanation": "Reading a makes b the least recently used key, so inserting c evicts b."
+    },
+    {
+      "args": [
+        3,
+        [
+          "put a 1",
+          "put b 2",
+          "has a",
+          "put a 9",
+          "order",
+          "getd z",
+          "getd b",
+          "order"
+        ]
+      ],
+      "expected": [
+        "null",
+        "null",
+        "true",
+        "1",
+        "b,a",
+        "none",
+        "2",
+        "a,b"
+      ],
+      "explanation": "containsKey does not change the order, replacing a's value does; getOrDefault on a present key moves it to the end."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        0,
+        [
+          "put a 1"
+        ]
+      ],
+      "expected": [
+        "invalid capacity"
+      ]
+    },
+    {
+      "args": [
+        -3,
+        []
+      ],
+      "expected": [
+        "invalid capacity"
+      ]
+    },
+    {
+      "args": [
+        1,
+        [
+          "put a 1",
+          "put b 2",
+          "get a",
+          "get b",
+          "order",
+          "size"
+        ]
+      ],
+      "expected": [
+        "null",
+        "null",
+        "null",
+        "2",
+        "b",
+        "1"
+      ]
+    },
+    {
+      "args": [
+        2,
+        [
+          "order",
+          "size",
+          "get x",
+          "remove x",
+          "getd x"
+        ]
+      ],
+      "expected": [
+        "-",
+        "0",
+        "null",
+        "null",
+        "none"
+      ]
+    },
+    {
+      "args": [
+        3,
+        [
+          "put a 1",
+          "put b 2",
+          "put c 3",
+          "remove b",
+          "put d 4",
+          "order",
+          "put e 5",
+          "order",
+          "size"
+        ]
+      ],
+      "expected": [
+        "null",
+        "null",
+        "null",
+        "2",
+        "null",
+        "a,c,d",
+        "null",
+        "c,d,e",
+        "3"
+      ]
+    },
+    {
+      "args": [
+        2,
+        [
+          "put a 1",
+          "put a 2",
+          "put a 3",
+          "put b 1",
+          "order",
+          "put c 1",
+          "order"
+        ]
+      ],
+      "expected": [
+        "null",
+        "1",
+        "2",
+        "null",
+        "a,b",
+        "null",
+        "b,c"
+      ]
+    },
+    {
+      "args": [
+        4,
+        [
+          "put k1 v",
+          "put k2 v",
+          "put k3 v",
+          "put k4 v",
+          "get k1",
+          "get k2",
+          "has k3",
+          "put k5 v",
+          "order",
+          "has k3",
+          "has k4"
+        ]
+      ],
+      "expected": [
+        "null",
+        "null",
+        "null",
+        "null",
+        "v",
+        "v",
+        "true",
+        "null",
+        "k4,k1,k2,k5",
+        "false",
+        "true"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(1) per operation (O(n) for coldestFirst)",
+  "reference_space_complexity": "O(capacity)",
+  "optimal_approach": "Call super(16, 0.75f, true) to enable access order, store the capacity in a final field and override protected boolean removeEldestEntry(Map.Entry<K, V> eldest) to return size() > capacity. coldestFirst is new ArrayList<>(keySet()) because iteration order of an access-ordered LinkedHashMap is least- to most-recently used.",
+  "common_mistakes": [
+    "Using the default LinkedHashMap constructor, which keeps insertion order rather than access order.",
+    "Returning size() >= capacity from removeEldestEntry, which keeps one entry too few.",
+    "Returning the live keySet() from coldestFirst instead of a copy.",
+    "Re-implementing a doubly linked list instead of relying on LinkedHashMap."
+  ],
+  "hints": [
+    "LinkedHashMap(int initialCapacity, float loadFactor, boolean accessOrder)"
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "jv_linkedhashmap_access_cache"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Java"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "java": "import java.util.*;\n\nclass RecentlyUsedCache<K, V> extends LinkedHashMap<K, V> {\n    RecentlyUsedCache(int capacity) {\n        // TODO\n    }\n\n    List<K> coldestFirst() {\n        // TODO\n        return new ArrayList<>();\n    }\n}\n"
+  },
+  "drivers": {
+    "java": "class Driver {\n  static String[] runRecentCache(int capacity, String[] ops) {\n    RecentlyUsedCache<String, String> cache;\n    try { cache = new RecentlyUsedCache<>(capacity); } catch (IllegalArgumentException e) { return new String[] {\"invalid capacity\"}; }\n    java.util.LinkedHashMap<String, String> m = cache;\n    String[] out = new String[ops.length];\n    for (int i = 0; i < ops.length; i++) {\n      String[] p = ops[i].split(\" \");\n      switch (p[0]) {\n        case \"put\": out[i] = String.valueOf(m.put(p[1], p[2])); break;\n        case \"get\": out[i] = String.valueOf(m.get(p[1])); break;\n        case \"getd\": out[i] = m.getOrDefault(p[1], \"none\"); break;\n        case \"has\": out[i] = String.valueOf(m.containsKey(p[1])); break;\n        case \"remove\": out[i] = String.valueOf(m.remove(p[1])); break;\n        case \"order\": { java.util.List<String> k = cache.coldestFirst(); out[i] = k.isEmpty() ? \"-\" : String.join(\",\", k); break; }\n        default: out[i] = String.valueOf(m.size());\n      }\n    }\n    return out;\n  }\n}\n"
+  }
+}

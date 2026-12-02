@@ -381,13 +381,12 @@ export function PerformanceAnalysis({
         </h2>
 
         <p className="text-sm text-text-secondary leading-relaxed">
-          The demo uses an explainable three-factor model:
+          Your interview score combines three factors:
           <strong className="text-text"> 70%</strong> average AI answer quality,
           <strong className="text-text"> 15%</strong> consistency across answers,
           and <strong className="text-text"> 15%</strong> improvement trend.
-          This makes the final score transparent and easy to explain during a
-          review while still using the AI evaluator for the underlying answer
-          assessment.
+          Each answer is scored by the AI evaluator; the weighting itself is fixed
+          and the same for every candidate.
         </p>
 
         <p className="text-xs text-text-secondary mt-4">

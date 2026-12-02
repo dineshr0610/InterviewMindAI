@@ -1,0 +1,238 @@
+{
+  "id": "py_money_value_object",
+  "title": "Money Value Object With Dunder Methods",
+  "kind": "function",
+  "statement": "Billing code keeps passing floats around. Implement an immutable value object `Money(amount, currency)`:\n\n- `amount` may be a `str`, `int` or `decimal.Decimal`; a `float` (or anything else) raises `TypeError`. It is stored as a\n  `Decimal` rounded to 2 places with `ROUND_HALF_UP` (`\"1.005\"` becomes `1.01`). `currency` must be exactly three\n  upper-case ASCII letters, otherwise `ValueError`.\n- Attributes `amount` (Decimal) and `currency` are read-only: assigning **any** attribute raises `AttributeError`.\n- `repr(m)` is `Money('12.50', 'USD')` and `str(m)` is `12.50 USD`.\n- `==` is true when currency and amount are equal; comparing with a non-`Money` is simply `False`. Equal values must\n  have equal hashes (usable in sets and as dict keys).\n- `<`, `<=`, `>`, `>=` work between equal currencies; different currencies raise `ValueError`; a non-`Money` operand\n  raises `TypeError`.\n- `+` and `-` between equal currencies return a new `Money` (different currencies: `ValueError`). `0 + m` returns `m`\n  so that `sum(list_of_money)` works. `m * k` and `k * m` accept an `int` or `Decimal` and re-round; other operands raise\n  `TypeError`. Unary `-m` negates; `bool(m)` is false only for zero.\n- `m.allocate(ratios)` splits `m` (which must not be negative, else `ValueError`) into a list of `Money` proportional to\n  the positive integer `ratios`: each part first gets `floor(cents * r / sum(ratios))` cents, then the remaining cents are\n  handed out one by one to the parts in order. The parts always add up exactly to `m`.\n\nThe hidden checker evaluates Python expressions using your class and records `repr(result)` or `raise <ExceptionName>` (subclasses of `AttributeError`, `TypeError` and `ValueError` are reported as that base class).\n",
+  "description": null,
+  "input_format": "exprs: list of Python expressions evaluated with Money, Decimal, sum, sorted, len, set, setattr available",
+  "output_format": "list of strings: repr of each result or \"raise <ExceptionName>\"",
+  "constraints": "1 <= len(exprs) <= 50; amounts have at most 12 integer digits",
+  "difficulty": "medium",
+  "interview_level": "beginner",
+  "estimated_minutes": 25,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "python",
+  "topics": [
+    "python",
+    "oop",
+    "math"
+  ],
+  "signature": {
+    "function": "evaluate",
+    "params": [
+      {
+        "name": "exprs",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "python"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "Money('1.005', 'USD')",
+          "str(Money(3, 'EUR'))",
+          "Money('2.50', 'USD') == Money('2.5', 'USD')",
+          "Money(1.5, 'USD')",
+          "Money('1', 'usd')",
+          "sum([Money('0.10', 'USD'), Money('0.20', 'USD')])"
+        ]
+      ],
+      "expected": [
+        "Money('1.01', 'USD')",
+        "'3.00 EUR'",
+        "True",
+        "raise TypeError",
+        "raise ValueError",
+        "Money('0.30', 'USD')"
+      ],
+      "explanation": "1.005 rounds half up to 1.01; ints are fine; equal values compare equal; floats raise TypeError; the currency must be upper-case; sum() starts at 0 and needs __radd__."
+    },
+    {
+      "args": [
+        [
+          "Money('10', 'USD').allocate([1, 1, 1])",
+          "Money('5', 'USD') < Money('7', 'EUR')",
+          "len(set([Money('1', 'USD'), Money('1.00', 'USD'), Money('1', 'EUR')]))"
+        ]
+      ],
+      "expected": [
+        "[Money('3.34', 'USD'), Money('3.33', 'USD'), Money('3.33', 'USD')]",
+        "raise ValueError",
+        "2"
+      ],
+      "explanation": "10.00 split three ways gives 3.33 each with one cent left over, which goes to the first part. Ordering across currencies raises ValueError. Equal values hash equally, so the set has two elements."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          "Money('2', 'USD') == 2",
+          "Money('2', 'USD') < 3",
+          "Money('0', 'USD') + 1",
+          "1 + Money('0', 'USD')",
+          "bool(Money('0.004', 'USD'))",
+          "bool(Money('-0.01', 'USD'))"
+        ]
+      ],
+      "expected": [
+        "False",
+        "raise TypeError",
+        "raise TypeError",
+        "raise TypeError",
+        "False",
+        "True"
+      ]
+    },
+    {
+      "args": [
+        [
+          "setattr(Money('1', 'USD'), 'amount', Decimal('5'))",
+          "setattr(Money('1', 'USD'), 'note', 'x')",
+          "repr(Money(Decimal('7.125'), 'GBP'))",
+          "-Money('4.20', 'JPY')"
+        ]
+      ],
+      "expected": [
+        "raise AttributeError",
+        "raise AttributeError",
+        "\"Money('7.13', 'GBP')\"",
+        "Money('-4.20', 'JPY')"
+      ]
+    },
+    {
+      "args": [
+        [
+          "Money('3.333', 'USD') * 3",
+          "3 * Money('1.115', 'USD')",
+          "Money('2', 'USD') * Decimal('0.333')",
+          "Money('2', 'USD') * 1.5",
+          "Money('2', 'USD') * Money('2', 'USD')"
+        ]
+      ],
+      "expected": [
+        "Money('9.99', 'USD')",
+        "Money('3.36', 'USD')",
+        "Money('0.67', 'USD')",
+        "raise TypeError",
+        "raise TypeError"
+      ]
+    },
+    {
+      "args": [
+        [
+          "sorted([Money('3', 'USD'), Money('-1', 'USD'), Money('2.999', 'USD')])",
+          "Money('5', 'USD') >= Money('5.00', 'USD')",
+          "Money('5', 'USD') > Money('4.995', 'USD')",
+          "Money('5', 'USD') <= Money('4.99', 'USD')"
+        ]
+      ],
+      "expected": [
+        "[Money('-1.00', 'USD'), Money('3.00', 'USD'), Money('3.00', 'USD')]",
+        "True",
+        "False",
+        "False"
+      ]
+    },
+    {
+      "args": [
+        [
+          "Money('1', 'USD') - Money('2.5', 'USD')",
+          "Money('1', 'USD') + Money('1', 'CAD')",
+          "Money('1', 'US')",
+          "Money('1', 'USDX')",
+          "Money(None, 'USD')",
+          "Money('1', 'U$D')"
+        ]
+      ],
+      "expected": [
+        "Money('-1.50', 'USD')",
+        "raise ValueError",
+        "raise ValueError",
+        "raise ValueError",
+        "raise TypeError",
+        "raise ValueError"
+      ]
+    },
+    {
+      "args": [
+        [
+          "Money('0.05', 'USD').allocate([3, 7])",
+          "Money('100', 'EUR').allocate([1, 2, 3, 4])",
+          "Money('0', 'USD').allocate([5, 5])",
+          "Money('-1', 'USD').allocate([1])",
+          "sum(Money('0.07', 'USD').allocate([1, 1, 1, 1, 1]))"
+        ]
+      ],
+      "expected": [
+        "[Money('0.02', 'USD'), Money('0.03', 'USD')]",
+        "[Money('10.00', 'EUR'), Money('20.00', 'EUR'), Money('30.00', 'EUR'), Money('40.00', 'EUR')]",
+        "[Money('0.00', 'USD'), Money('0.00', 'USD')]",
+        "raise ValueError",
+        "Money('0.07', 'USD')"
+      ]
+    },
+    {
+      "args": [
+        [
+          "hash(Money('1.5', 'USD')) == hash(Money('1.50', 'USD'))",
+          "Money('1', 'USD') != Money('1', 'EUR')",
+          "Money('-0.005', 'USD')",
+          "Money('999999999999.999', 'USD')",
+          "sum([])"
+        ]
+      ],
+      "expected": [
+        "True",
+        "True",
+        "Money('-0.01', 'USD')",
+        "Money('1000000000000.00', 'USD')",
+        "0"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(1) per operation, O(k) for allocate with k ratios",
+  "reference_space_complexity": "O(1)",
+  "optimal_approach": "Validate types in __init__, quantize with Decimal('0.01') and ROUND_HALF_UP, and set the two fields through object.__setattr__ while __setattr__ always raises (or use __slots__ with a frozen dataclass). Implement __eq__/__hash__ on the (amount, currency) tuple, use functools.total_ordering or explicit comparison methods that check the currency, and return NotImplemented for foreign operand types so Python raises TypeError or falls back to False for ==. allocate works in integer cents.",
+  "common_mistakes": [
+    "Accepting floats, which re-introduces binary rounding errors.",
+    "Using round() (banker's rounding) instead of ROUND_HALF_UP.",
+    "Raising from __eq__ for non-Money operands instead of returning NotImplemented.",
+    "Defining __eq__ without __hash__, which makes instances unhashable.",
+    "Forgetting __radd__, so sum() fails on the initial 0.",
+    "Allocating with rounding so the parts do not add up to the total."
+  ],
+  "hints": [
+    "Decimal(str) is exact; Decimal.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP) rounds to cents.",
+    "isinstance(True, int) is true; booleans may be treated as ints here."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "py_money_value_object"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Python",
+    "Object Oriented Programming"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "python": "from decimal import Decimal, ROUND_HALF_UP\nimport functools\n\n\nclass Money:\n    def __init__(self, amount, currency):\n        pass\n\n    def allocate(self, ratios):\n        pass\n"
+  },
+  "drivers": {
+    "python": "from decimal import Decimal as _Decimal\n\n\ndef evaluate(exprs):\n    env = {\"Money\": Money, \"Decimal\": _Decimal, \"sum\": sum, \"sorted\": sorted, \"len\": len, \"set\": set,\n           \"setattr\": setattr, \"str\": str, \"repr\": repr, \"bool\": bool, \"hash\": hash}\n    out = []\n    for e in exprs:\n        try:\n            out.append(repr(eval(e, {\"__builtins__\": {}}, dict(env))))\n        except Exception as exc:\n            kind = next((k for k in (AttributeError, TypeError, ValueError) if isinstance(exc, k)), type(exc))\n            out.append(\"raise \" + kind.__name__)\n    return out\n"
+  }
+}

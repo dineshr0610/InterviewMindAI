@@ -1,0 +1,306 @@
+{
+  "id": "db_sargable_predicates",
+  "title": "Which WHERE Predicates Can Use an Index?",
+  "kind": "function",
+  "statement": "A query reviewer flags predicates that cannot use a B-tree index (non-**sargable** predicates). Each predicate is `\"<lhs> <op> <rhs>\"` with single spaces between the three parts (the rhs may itself contain spaces):\n\n- `lhs` is a column name (`[A-Za-z0-9_]+`), a function call `FUNC(column)`, or an arithmetic expression starting with a column and containing no spaces (e.g. `amount*2`, `month-1`).\n- `op` is one of `=`, `<`, `>`, `<=`, `>=`, `<>`, `!=`, `LIKE`, `NOT LIKE`, `IN`, `BETWEEN`.\n\nThe predicate's column is the argument of the function call, or the leading name of the lhs. Classify each predicate:\n\n- `\"NO_INDEX\"` if its column is not in `indexed_columns`;\n- otherwise `\"NON_SARGABLE\"` if the lhs is not a bare column (function call or arithmetic), or the operator is `<>`, `!=` or `NOT LIKE`, or the operator is `LIKE` and the pattern (the rhs, a quoted string `'...'`) is empty or starts with a wildcard `%` or `_`;\n- otherwise `\"SEEK\"`.",
+  "description": null,
+  "input_format": "indexed_columns: list of column names; predicates: list of predicate strings.",
+  "output_format": "List of strings, one classification per predicate.",
+  "constraints": "0 <= len(indexed_columns) <= 100; 1 <= len(predicates) <= 10000; each predicate is at most 200 characters; LIKE patterns are single-quoted.",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 15,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "query_optimization",
+  "topics": [
+    "query_optimization",
+    "strings"
+  ],
+  "signature": {
+    "function": "classify_predicates",
+    "params": [
+      {
+        "name": "indexed_columns",
+        "type": "string[]"
+      },
+      {
+        "name": "predicates",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "email",
+          "created_at",
+          "status"
+        ],
+        [
+          "email = 'ann@x.test'",
+          "LOWER(email) = 'ann@x.test'",
+          "created_at >= '2026-01-01'",
+          "status <> 'closed'",
+          "name LIKE 'Al%'",
+          "email LIKE '%@x.test'",
+          "email LIKE 'ann%'"
+        ]
+      ],
+      "expected": [
+        "SEEK",
+        "NON_SARGABLE",
+        "SEEK",
+        "NON_SARGABLE",
+        "NO_INDEX",
+        "NON_SARGABLE",
+        "SEEK"
+      ],
+      "explanation": "Equality and range on indexed columns seek. LOWER(email) hides the column inside a function, <> cannot seek, name has no index, a leading % prevents a seek while 'ann%' is a usable prefix."
+    },
+    {
+      "args": [
+        [
+          "amount",
+          "customer_id"
+        ],
+        [
+          "amount*2 > 100",
+          "amount > 50",
+          "customer_id+0 = 7",
+          "customer_id IN (1, 2, 3)",
+          "ABS(amount) < 10",
+          "amount != 0"
+        ]
+      ],
+      "expected": [
+        "NON_SARGABLE",
+        "SEEK",
+        "NON_SARGABLE",
+        "SEEK",
+        "NON_SARGABLE",
+        "NON_SARGABLE"
+      ],
+      "explanation": "amount*2 and customer_id+0 are computed expressions; ABS(amount) is a function; != is a negation. amount > 50 and the IN list on customer_id can seek."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [],
+        [
+          "a = 1"
+        ]
+      ],
+      "expected": [
+        "NO_INDEX"
+      ]
+    },
+    {
+      "args": [
+        [
+          "sku"
+        ],
+        [
+          "sku NOT LIKE 'X%'",
+          "sku LIKE '_BC%'",
+          "sku LIKE 'AB_'",
+          "sku LIKE ''",
+          "sku BETWEEN 'A' AND 'C'",
+          "sku = :sku"
+        ]
+      ],
+      "expected": [
+        "NON_SARGABLE",
+        "NON_SARGABLE",
+        "SEEK",
+        "NON_SARGABLE",
+        "SEEK",
+        "SEEK"
+      ]
+    },
+    {
+      "args": [
+        [
+          "year",
+          "month"
+        ],
+        [
+          "YEAR(created) = 2026",
+          "year = 2026",
+          "month-1 = 0",
+          "month <= 6",
+          "SUBSTR(year) = '20'"
+        ]
+      ],
+      "expected": [
+        "NO_INDEX",
+        "SEEK",
+        "NON_SARGABLE",
+        "SEEK",
+        "NON_SARGABLE"
+      ]
+    },
+    {
+      "args": [
+        [
+          "code"
+        ],
+        [
+          "code LIKE 'a b%'",
+          "code LIKE '% b'",
+          "code = 'it''s'",
+          "code >= 'x y z'"
+        ]
+      ],
+      "expected": [
+        "SEEK",
+        "NON_SARGABLE",
+        "SEEK",
+        "SEEK"
+      ]
+    },
+    {
+      "args": [
+        [
+          "c0",
+          "c2",
+          "c4",
+          "c6",
+          "c8",
+          "c10",
+          "c12",
+          "c14",
+          "c16",
+          "c18",
+          "c20",
+          "c22",
+          "c24",
+          "c26",
+          "c28",
+          "c30",
+          "c32",
+          "c34",
+          "c36",
+          "c38"
+        ],
+        [
+          "c0 = '5'",
+          "UPPER(c1) < '%a'",
+          "c2 LIKE 'a%'",
+          "UPPER(c3) <> '5'",
+          "c4 >= '%a'",
+          "UPPER(c5) = 'a%'",
+          "c6 < '5'",
+          "UPPER(c7) LIKE '%a'",
+          "c8 <> 'a%'",
+          "UPPER(c9) >= '5'",
+          "c10 = '%a'",
+          "UPPER(c11) < 'a%'",
+          "c12 LIKE '5'",
+          "UPPER(c13) <> '%a'",
+          "c14 >= 'a%'",
+          "UPPER(c15) = '5'",
+          "c16 < '%a'",
+          "UPPER(c17) LIKE 'a%'",
+          "c18 <> '5'",
+          "UPPER(c19) >= '%a'",
+          "c20 = 'a%'",
+          "UPPER(c21) < '5'",
+          "c22 LIKE '%a'",
+          "UPPER(c23) <> 'a%'",
+          "c24 >= '5'",
+          "UPPER(c25) = '%a'",
+          "c26 < 'a%'",
+          "UPPER(c27) LIKE '5'",
+          "c28 <> '%a'",
+          "UPPER(c29) >= 'a%'",
+          "c30 = '5'",
+          "UPPER(c31) < '%a'",
+          "c32 LIKE 'a%'",
+          "UPPER(c33) <> '5'",
+          "c34 >= '%a'",
+          "UPPER(c35) = 'a%'",
+          "c36 < '5'",
+          "UPPER(c37) LIKE '%a'",
+          "c38 <> 'a%'",
+          "UPPER(c39) >= '5'"
+        ]
+      ],
+      "expected": [
+        "SEEK",
+        "NO_INDEX",
+        "SEEK",
+        "NO_INDEX",
+        "SEEK",
+        "NO_INDEX",
+        "SEEK",
+        "NO_INDEX",
+        "NON_SARGABLE",
+        "NO_INDEX",
+        "SEEK",
+        "NO_INDEX",
+        "SEEK",
+        "NO_INDEX",
+        "SEEK",
+        "NO_INDEX",
+        "SEEK",
+        "NO_INDEX",
+        "NON_SARGABLE",
+        "NO_INDEX",
+        "SEEK",
+        "NO_INDEX",
+        "NON_SARGABLE",
+        "NO_INDEX",
+        "SEEK",
+        "NO_INDEX",
+        "SEEK",
+        "NO_INDEX",
+        "NON_SARGABLE",
+        "NO_INDEX",
+        "SEEK",
+        "NO_INDEX",
+        "SEEK",
+        "NO_INDEX",
+        "SEEK",
+        "NO_INDEX",
+        "SEEK",
+        "NO_INDEX",
+        "NON_SARGABLE",
+        "NO_INDEX"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(total length)",
+  "reference_space_complexity": "O(k)",
+  "optimal_approach": "Split off the lhs and the operator (watch the two-word NOT LIKE), extract the column from FUNC(col) or the leading identifier, and test the rules in order: unknown index first, then wrapped/computed columns and negated operators, then leading wildcards in LIKE patterns. A B-tree can only seek on the raw column value and on a known prefix.",
+  "common_mistakes": [
+    "Treating `LOWER(email) = ...` as able to use the index on email.",
+    "Treating `LIKE 'abc%'` (prefix) as non-sargable or `LIKE '%abc'` as sargable.",
+    "Forgetting that `_` is a wildcard too.",
+    "Splitting the predicate on every space, which breaks rhs values containing spaces."
+  ],
+  "hints": [
+    "An index stores the column's raw values in sorted order."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "db_sargable_predicates"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Indexing",
+    "Query Optimization"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

@@ -1,0 +1,93 @@
+{
+  "id": "ml_one_hot_min_frequency",
+  "title": "One-Hot Encoder With Infrequent and Unknown Categories",
+  "kind": "function",
+  "statement": "Fit a one-hot encoder on the training column and transform the test column.\n\n**Fit.** A category is *frequent* when it occurs at least `min_frequency` times in `train_values`. The output\ncolumns are the frequent categories sorted ascending, followed by one extra column named `\"__infrequent__\"` if\nthe training data contains at least one infrequent category **or** `handle_unknown` is `\"infrequent\"`.\n\n**Transform.** Each test value becomes one row of 0/1 integers:\n\n- a frequent category -> 1 in its own column;\n- a category seen in training but infrequent -> 1 in `\"__infrequent__\"`;\n- a category never seen in training (unknown), depending on `handle_unknown`:\n  `\"ignore\"` -> an all-zero row; `\"infrequent\"` -> 1 in `\"__infrequent__\"`;\n  `\"error\"` -> stop and return `{\"error\": \"unknown category: <value>\"}` for the **first** unknown test value.\n\nOtherwise return `{\"columns\": string[], \"rows\": int[][]}`. Matching is exact and case-sensitive.",
+  "description": null,
+  "input_format": "train_values: string[]; test_values: string[]; min_frequency: int >= 1; handle_unknown: \"ignore\" | \"infrequent\" | \"error\".",
+  "output_format": "object {\"columns\", \"rows\"} or {\"error\"}.",
+  "constraints": "0 <= len(train_values), len(test_values) <= 10^5; at most 1000 distinct categories; categories are non-empty and never equal to '__infrequent__'.",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 20,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "feature_engineering",
+  "topics": [
+    "feature_engineering",
+    "hashing",
+    "sorting"
+  ],
+  "signature": {
+    "function": "fit_one_hot",
+    "params": [
+      {
+        "name": "train_values",
+        "type": "string[]"
+      },
+      {
+        "name": "test_values",
+        "type": "string[]"
+      },
+      {
+        "name": "min_frequency",
+        "type": "int"
+      },
+      {
+        "name": "handle_unknown",
+        "type": "string"
+      }
+    ],
+    "returns": "json"
+  },
+  "languages": [
+    "python",
+    "javascript",
+    "typescript"
+  ],
+  "comparison": {
+    "mode": "exact",
+    "abs_tol": 1e-06
+  },
+  "examples": [
+    {"args":[["a","b","a","c","a","b"],["b","c","z"],2,"ignore"],"expected":{"columns":["a","b","__infrequent__"],"rows":[[0,1,0],[0,0,1],[0,0,0]]},"explanation":"a (3) and b (2) are frequent, c (1) is infrequent: columns [a, b, __infrequent__]. b -> [0,1,0], c -> [0,0,1], unknown z -> [0,0,0]."},
+    {"args":[["x","x"],["y"],1,"error"],"expected":{"error":"unknown category: y"},"explanation":"y was never seen and handle_unknown is 'error': {\"error\": \"unknown category: y\"}."}
+  ],
+  "tests": [
+    {"args":[[],[],1,"ignore"],"expected":{"columns":[],"rows":[]}},
+    {"args":[[],["a"],1,"infrequent"],"expected":{"columns":["__infrequent__"],"rows":[[1]]}},
+    {"args":[["a","b"],["a","b","a"],1,"ignore"],"expected":{"columns":["a","b"],"rows":[[1,0],[0,1],[1,0]]}},
+    {"args":[["a","b"],["a","b","q"],1,"infrequent"],"expected":{"columns":["a","b","__infrequent__"],"rows":[[1,0,0],[0,1,0],[0,0,1]]}},
+    {"args":[["a","b","b"],["a","q","r"],2,"error"],"expected":{"error":"unknown category: q"}},
+    {"args":[["a","b","b"],["a","b"],3,"error"],"expected":{"columns":["__infrequent__"],"rows":[[1],[1]]}},
+    {"args":[["Cat","cat","cat"],["CAT","cat","Cat"],2,"ignore"],"expected":{"columns":["cat","__infrequent__"],"rows":[[0,0],[1,0],[0,1]]}},
+    {"args":[["gold","gold","red","blue","blue","blue","gold","blue","pink","pink","red","red","red","red","red","red","blue","red","red","green","blue","blue","red","red","gold","teal","teal","red","green","red","red","blue","blue","blue","gold","gold","teal","red","blue","blue","green","red","red","blue","green","blue","red","blue","teal","blue","red","green","blue","red","green","pink","red","green","red","green","blue","blue","red","gold","gold","red","green","blue","teal","red","red","red","green","red","blue","blue","red","pink","red","blue","red","red","red","blue","green","red","red","blue","red","gold","red","red","red","red","red","red","red","red","green","red","red","red","blue","gold","blue","red","red","red","blue","red","pink","red","green","red","red","teal","teal","blue","blue","red"],["black","green","pink","teal","teal","black","blue","gold","blue","pink","pink","blue","pink","green","white","red","teal","white","pink","red","gold","red","white","gold","teal","teal","gold","green","pink","teal","gold","white","gold","blue","red","black","green","green","black","gold"],5,"ignore"],"expected":{"columns":["blue","gold","green","pink","red","teal"],"rows":[[0,0,0,0,0,0],[0,0,1,0,0,0],[0,0,0,1,0,0],[0,0,0,0,0,1],[0,0,0,0,0,1],[0,0,0,0,0,0],[1,0,0,0,0,0],[0,1,0,0,0,0],[1,0,0,0,0,0],[0,0,0,1,0,0],[0,0,0,1,0,0],[1,0,0,0,0,0],[0,0,0,1,0,0],[0,0,1,0,0,0],[0,0,0,0,0,0],[0,0,0,0,1,0],[0,0,0,0,0,1],[0,0,0,0,0,0],[0,0,0,1,0,0],[0,0,0,0,1,0],[0,1,0,0,0,0],[0,0,0,0,1,0],[0,0,0,0,0,0],[0,1,0,0,0,0],[0,0,0,0,0,1],[0,0,0,0,0,1],[0,1,0,0,0,0],[0,0,1,0,0,0],[0,0,0,1,0,0],[0,0,0,0,0,1],[0,1,0,0,0,0],[0,0,0,0,0,0],[0,1,0,0,0,0],[1,0,0,0,0,0],[0,0,0,0,1,0],[0,0,0,0,0,0],[0,0,1,0,0,0],[0,0,1,0,0,0],[0,0,0,0,0,0],[0,1,0,0,0,0]]}},
+    {"args":[["gold","gold","red","blue","blue","blue","gold","blue","pink","pink","red","red","red","red","red","red","blue","red","red","green","blue","blue","red","red","gold","teal","teal","red","green","red","red","blue","blue","blue","gold","gold","teal","red","blue","blue","green","red","red","blue","green","blue","red","blue","teal","blue","red","green","blue","red","green","pink","red","green","red","green","blue","blue","red","gold","gold","red","green","blue","teal","red","red","red","green","red","blue","blue","red","pink","red","blue","red","red","red","blue","green","red","red","blue","red","gold","red","red","red","red","red","red","red","red","green","red","red","red","blue","gold","blue","red","red","red","blue","red","pink","red","green","red","red","teal","teal","blue","blue","red"],["black","green","pink","teal","teal","black","blue","gold","blue","pink","pink","blue","pink","green","white","red","teal","white","pink","red","gold","red","white","gold","teal","teal","gold","green","pink","teal","gold","white","gold","blue","red","black","green","green","black","gold"],5,"infrequent"],"expected":{"columns":["blue","gold","green","pink","red","teal","__infrequent__"],"rows":[[0,0,0,0,0,0,1],[0,0,1,0,0,0,0],[0,0,0,1,0,0,0],[0,0,0,0,0,1,0],[0,0,0,0,0,1,0],[0,0,0,0,0,0,1],[1,0,0,0,0,0,0],[0,1,0,0,0,0,0],[1,0,0,0,0,0,0],[0,0,0,1,0,0,0],[0,0,0,1,0,0,0],[1,0,0,0,0,0,0],[0,0,0,1,0,0,0],[0,0,1,0,0,0,0],[0,0,0,0,0,0,1],[0,0,0,0,1,0,0],[0,0,0,0,0,1,0],[0,0,0,0,0,0,1],[0,0,0,1,0,0,0],[0,0,0,0,1,0,0],[0,1,0,0,0,0,0],[0,0,0,0,1,0,0],[0,0,0,0,0,0,1],[0,1,0,0,0,0,0],[0,0,0,0,0,1,0],[0,0,0,0,0,1,0],[0,1,0,0,0,0,0],[0,0,1,0,0,0,0],[0,0,0,1,0,0,0],[0,0,0,0,0,1,0],[0,1,0,0,0,0,0],[0,0,0,0,0,0,1],[0,1,0,0,0,0,0],[1,0,0,0,0,0,0],[0,0,0,0,1,0,0],[0,0,0,0,0,0,1],[0,0,1,0,0,0,0],[0,0,1,0,0,0,0],[0,0,0,0,0,0,1],[0,1,0,0,0,0,0]]}}
+  ],
+  "reference_time_complexity": "O(n + C log C + m * C)",
+  "reference_space_complexity": "O(C + m * C)",
+  "optimal_approach": "Count the training categories, split them into frequent (sorted) and infrequent sets, decide whether the extra column exists, and build a value -> column index map. Transform each test value with the map, falling back to the infrequent column or the handle_unknown policy.",
+  "common_mistakes": [
+    "Treating infrequent training categories as unknown (they map to the infrequent column, regardless of handle_unknown).",
+    "Adding the infrequent column when it is not needed (no infrequent categories and handle_unknown is not 'infrequent').",
+    "Sorting columns by frequency instead of alphabetically.",
+    "Raising on an unknown value with 'ignore'."
+  ],
+  "hints": [
+    "Build the column index map once; every test value is then a dictionary lookup."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "ml_one_hot_min_frequency"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Feature Engineering",
+    "Data Preprocessing"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

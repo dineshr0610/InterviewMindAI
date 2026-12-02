@@ -1,0 +1,273 @@
+{
+  "id": "jv_validating_request_builder",
+  "title": "Validating Builder for an Immutable HTTP Request",
+  "kind": "function",
+  "statement": "An HTTP client library exposes requests as immutable objects created through a **builder** that validates everything in `build()`. Implement (declare top-level types without `public`):\n\n`final class ApiRequest` (private constructor) with `static Builder builder(String method, String url)` and getters:\n- `String method()` — upper-cased (`Locale.ROOT`).\n- `String url()` — the base URL plus the query parameters in insertion order, each name and value encoded with `URLEncoder.encode(s, StandardCharsets.UTF_8)`, joined with `&` and appended after `?` (or after `&` if the base URL already contains `?`).\n- `SortedMap<String, String> headers()` — unmodifiable, names lower-cased and trimmed.\n- `Optional<String> body()`, `int timeoutMillis()` (default 30000).\n\n`static final class Builder` (nested in `ApiRequest`), every method returns the builder:\n- `header(String name, String value)` — a blank name throws `IllegalArgumentException` immediately; a repeated name replaces the value.\n- `query(String name, String value)` — appended; repeated names are kept.\n- `body(String body)`, `timeoutMillis(int ms)`\n- `ApiRequest build()` — checks, in this order, and throws `IllegalStateException` with exactly these messages: `\"unsupported method: <METHOD>\"` (not GET/POST/PUT/PATCH/DELETE), `\"url must be absolute\"` (not starting with `http://` or `https://`), `\"<METHOD> must not have a body\"` (GET/DELETE with a body), `\"<METHOD> requires a body\"` (POST/PUT/PATCH without one), `\"timeout out of range\"` (not 1..60000). The builder stays usable after `build()`, and later builder changes never affect requests already built.\n\nA hidden driver creates `ApiRequest.builder(method, url)` and runs the steps `\"h <name> <value>\"`, `\"q <name> <value>\"`, `\"b <body>\"`, `\"t <ms>\"` (values may contain spaces), `\"build\"`. Each step prints `\"ok\"`, `\"error: <message>\"` for an `IllegalStateException` or `\"error: invalid header\"` for an `IllegalArgumentException`; a successful build prints `\"<METHOD> <url> headers=<k:v,...> body=<body or none> timeout=<ms>\"`. At the end the driver prints the **first** successfully built request again with the prefix `\"first: \"` (if any).",
+  "description": null,
+  "input_format": "method: string; url: string; steps: list of builder steps",
+  "output_format": "one line per step plus an optional final \"first: ...\" line",
+  "constraints": "0 <= len(steps) <= 100; header/query values may contain spaces and non-ASCII characters",
+  "difficulty": "easy",
+  "interview_level": "intermediate",
+  "estimated_minutes": 25,
+  "time_limit_ms": 4000,
+  "memory_limit_mb": 256,
+  "primary_topic": "oop",
+  "topics": [
+    "oop",
+    "java",
+    "rest_api"
+  ],
+  "signature": {
+    "function": "build_requests",
+    "params": [
+      {
+        "name": "method",
+        "type": "string"
+      },
+      {
+        "name": "url",
+        "type": "string"
+      },
+      {
+        "name": "steps",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "java"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "get",
+        "https://api.example.com/v1/orders",
+        [
+          "h Accept application/json",
+          "q status open & paid",
+          "q page 2",
+          "build"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "ok",
+        "GET https://api.example.com/v1/orders?status=open+%26+paid&page=2 headers=accept:application/json body=none timeout=30000",
+        "first: GET https://api.example.com/v1/orders?status=open+%26+paid&page=2 headers=accept:application/json body=none timeout=30000"
+      ],
+      "explanation": "The method is upper-cased, header names are lower-cased and query values are URL-encoded (space becomes +, & becomes %26)."
+    },
+    {
+      "args": [
+        "POST",
+        "https://api.example.com/v1/orders",
+        [
+          "build",
+          "b {\"sku\":\"A1\"}",
+          "t 0",
+          "build",
+          "t 5000",
+          "build"
+        ]
+      ],
+      "expected": [
+        "error: POST requires a body",
+        "ok",
+        "ok",
+        "error: timeout out of range",
+        "ok",
+        "POST https://api.example.com/v1/orders headers= body={\"sku\":\"A1\"} timeout=5000",
+        "first: POST https://api.example.com/v1/orders headers= body={\"sku\":\"A1\"} timeout=5000"
+      ],
+      "explanation": "A POST needs a body; then the timeout is out of range; the third build succeeds."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "TRACE",
+        "https://x.io",
+        [
+          "build"
+        ]
+      ],
+      "expected": [
+        "error: unsupported method: TRACE"
+      ]
+    },
+    {
+      "args": [
+        "TRACE",
+        "https://x.io",
+        [
+          "t 0",
+          "build"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "error: unsupported method: TRACE"
+      ]
+    },
+    {
+      "args": [
+        "get",
+        "ftp://x.io",
+        [
+          "build"
+        ]
+      ],
+      "expected": [
+        "error: url must be absolute"
+      ]
+    },
+    {
+      "args": [
+        "DELETE",
+        "http://x.io/items/7",
+        [
+          "b oops",
+          "build"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "error: DELETE must not have a body"
+      ]
+    },
+    {
+      "args": [
+        "GET",
+        "https://x.io/s?lang=en",
+        [
+          "q q café crème",
+          "q tag a*b~c",
+          "h  X-Trace-Id  abc",
+          "h x-trace-id def",
+          "h   v",
+          "build"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "error: invalid header",
+        "ok",
+        "error: invalid header",
+        "GET https://x.io/s?lang=en&q=caf%C3%A9+cr%C3%A8me&tag=a*b%7Ec headers=x-trace-id:def body=none timeout=30000",
+        "first: GET https://x.io/s?lang=en&q=caf%C3%A9+cr%C3%A8me&tag=a*b%7Ec headers=x-trace-id:def body=none timeout=30000"
+      ]
+    },
+    {
+      "args": [
+        "PUT",
+        "https://x.io/a",
+        [
+          "b v1",
+          "h A 1",
+          "build",
+          "h B 2",
+          "b v2",
+          "t 60000",
+          "q k v",
+          "build"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "PUT https://x.io/a headers=a:1 body=v1 timeout=30000",
+        "ok",
+        "ok",
+        "ok",
+        "ok",
+        "PUT https://x.io/a?k=v headers=a:1,b:2 body=v2 timeout=60000",
+        "first: PUT https://x.io/a headers=a:1 body=v1 timeout=30000"
+      ]
+    },
+    {
+      "args": [
+        "PATCH",
+        "https://x.io",
+        [
+          "t 60001",
+          "b {}",
+          "build",
+          "t 1",
+          "build"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "error: timeout out of range",
+        "ok",
+        "PATCH https://x.io headers= body={} timeout=1",
+        "first: PATCH https://x.io headers= body={} timeout=1"
+      ]
+    },
+    {
+      "args": [
+        "get",
+        "https://x.io",
+        []
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        "Get",
+        "https://x.io",
+        [
+          "build",
+          "q a=b c/d",
+          "build"
+        ]
+      ],
+      "expected": [
+        "GET https://x.io headers= body=none timeout=30000",
+        "ok",
+        "GET https://x.io?a%3Db=c%2Fd headers= body=none timeout=30000",
+        "first: GET https://x.io headers= body=none timeout=30000"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(total size of the request) per build",
+  "reference_space_complexity": "O(total size of the request)",
+  "optimal_approach": "The builder keeps mutable state: a TreeMap for headers, a List of name/value pairs for the query, the body and timeout. build() validates in the documented order, then passes copies to the private ApiRequest constructor: Collections.unmodifiableSortedMap(new TreeMap<>(headers)), the encoded URL string computed once, Optional.ofNullable(body). Because the request holds its own copies, later builder calls cannot change it.",
+  "common_mistakes": [
+    "Passing the builder's own map to the request, so later header() calls mutate built requests.",
+    "Validating in the setters instead of build(), so the order of calls matters.",
+    "Encoding the whole URL instead of each query name and value.",
+    "Forgetting to upper-case the method before validating it."
+  ],
+  "hints": [
+    "A static nested Builder class can call the private constructor of its enclosing class."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "jv_validating_request_builder"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Java",
+    "Design Patterns"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "java": "import java.net.URLEncoder;\nimport java.nio.charset.StandardCharsets;\nimport java.util.*;\n\nfinal class ApiRequest {\n    private ApiRequest() {}\n\n    static Builder builder(String method, String url) {\n        return new Builder();\n    }\n\n    String method() { return null; }\n\n    String url() { return null; }\n\n    SortedMap<String, String> headers() { return new TreeMap<>(); }\n\n    Optional<String> body() { return Optional.empty(); }\n\n    int timeoutMillis() { return 0; }\n\n    static final class Builder {\n        Builder header(String name, String value) { return this; }\n\n        Builder query(String name, String value) { return this; }\n\n        Builder body(String body) { return this; }\n\n        Builder timeoutMillis(int ms) { return this; }\n\n        ApiRequest build() { throw new IllegalStateException(\"TODO\"); }\n    }\n}\n"
+  },
+  "drivers": {
+    "java": "class Driver {\n  static String show(ApiRequest r) {\n    java.util.StringJoiner h = new java.util.StringJoiner(\",\");\n    r.headers().forEach((k, v) -> h.add(k + \":\" + v));\n    return r.method() + \" \" + r.url() + \" headers=\" + h + \" body=\" + r.body().orElse(\"none\") + \" timeout=\" + r.timeoutMillis();\n  }\n\n  static String[] buildRequests(String method, String url, String[] steps) {\n    ApiRequest.Builder b = ApiRequest.builder(method, url);\n    java.util.List<String> out = new java.util.ArrayList<>();\n    ApiRequest first = null;\n    String firstShown = null;\n    for (String s : steps) {\n      String[] p = s.split(\" \", 3);\n      try {\n        switch (p[0]) {\n          case \"h\": b.header(p[1], p.length > 2 ? p[2] : \"\"); out.add(\"ok\"); break;\n          case \"q\": b.query(p[1], p.length > 2 ? p[2] : \"\"); out.add(\"ok\"); break;\n          case \"b\": b.body(s.substring(2)); out.add(\"ok\"); break;\n          case \"t\": b.timeoutMillis(Integer.parseInt(p[1])); out.add(\"ok\"); break;\n          default: {\n            ApiRequest r = b.build();\n            if (first == null) first = r;\n            out.add(show(r));\n          }\n        }\n      } catch (IllegalStateException e) {\n        out.add(\"error: \" + e.getMessage());\n      } catch (IllegalArgumentException e) {\n        out.add(\"error: invalid header\");\n      }\n    }\n    if (first != null) {\n      try { first.headers().put(\"x\", \"y\"); out.add(\"first headers mutable\"); } catch (UnsupportedOperationException e) { }\n      out.add(\"first: \" + show(first));\n    }\n    return out.toArray(new String[0]);\n  }\n}\n"
+  }
+}

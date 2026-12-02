@@ -1,0 +1,135 @@
+{
+  "id": "he_humaneval_131_digits",
+  "title": "Product of Odd Digits",
+  "kind": "function",
+  "supersedes": [
+    "he_humaneval_131_digits"
+  ],
+  "statement": "Given a positive integer `n`, return the product of its odd digits. If `n` has no odd digits, return 0.",
+  "input_format": "n: positive integer",
+  "output_format": "integer",
+  "constraints": "1 <= n <= 10^9",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 8,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "math",
+  "topics": [
+    "math"
+  ],
+  "signature": {
+    "function": "digits",
+    "params": [
+      {
+        "name": "n",
+        "type": "int"
+      }
+    ],
+    "returns": "int"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        235
+      ],
+      "expected": 15,
+      "explanation": "The odd digits are 3 and 5, and 3 * 5 = 15."
+    },
+    {
+      "args": [
+        4
+      ],
+      "expected": 0,
+      "explanation": "4 has no odd digits, so the result is 0."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        5
+      ],
+      "expected": 5
+    },
+    {
+      "args": [
+        54
+      ],
+      "expected": 5
+    },
+    {
+      "args": [
+        120
+      ],
+      "expected": 1
+    },
+    {
+      "args": [
+        5014
+      ],
+      "expected": 5
+    },
+    {
+      "args": [
+        98765
+      ],
+      "expected": 315
+    },
+    {
+      "args": [
+        5576543
+      ],
+      "expected": 2625
+    },
+    {
+      "args": [
+        2468
+      ],
+      "expected": 0
+    },
+    {
+      "args": [
+        1
+      ],
+      "expected": 1
+    },
+    {
+      "args": [
+        999999999
+      ],
+      "expected": 387420489
+    },
+    {
+      "args": [
+        1000000000
+      ],
+      "expected": 1
+    }
+  ],
+  "reference_time_complexity": "O(log n)",
+  "reference_space_complexity": "O(1)",
+  "optimal_approach": "Peel digits off with `n % 10` and `n / 10`, multiplying a running product by each odd digit and remembering whether any odd digit was seen. Return the product if one was seen, otherwise 0. The loop runs once per digit.",
+  "common_mistakes": [
+    "Returning 1 instead of 0 when there are no odd digits",
+    "Starting the product at 0, which makes every answer 0",
+    "Treating 0 as odd or skipping digits equal to 1",
+    "Using a flag based on the product value instead of on whether an odd digit was seen"
+  ],
+  "source": {
+    "id": "openai_humaneval",
+    "url": "https://huggingface.co/datasets/openai/openai_humaneval",
+    "attribution": "Adapted from OpenAI HumanEval (MIT License, https://github.com/openai/human-eval).",
+    "original_id": "he_humaneval_131_digits",
+    "license_url": "https://github.com/openai/human-eval/blob/master/LICENSE"
+  },
+  "version": "2.1.0",
+  "skills": [
+    "Algorithms"
+  ],
+  "exercise_type": "dsa",
+  "content_type": "external",
+  "collected_on": "2026-12-01"
+}

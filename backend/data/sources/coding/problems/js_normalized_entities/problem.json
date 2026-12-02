@@ -1,0 +1,2151 @@
+{
+  "id": "js_normalized_entities",
+  "title": "Normalized Entity State Updates",
+  "kind": "function",
+  "statement": "Client-side stores keep API data **normalized**: every entity type is stored once as `{ byId: { [id]: entity }, allIds: [ids in insertion order] }`, and entities reference each other by id. Implement `applyEntityActions(state, actions)` that applies a list of actions to such a state and returns the new state.\n\nState shape: `{ users, posts, comments }`, each `{ byId, allIds }`. Stored entities:\n- user `{ id, name }`; post `{ id, title, author: <userId>, comments: [<commentId>...] }`; comment `{ id, body, author: <userId>, post: <postId> }`.\n\nActions:\n1. `{ type: \"posts/received\", posts: [...] }` with nested API objects `{ id, title, author: { id, name }, comments: [{ id, body, author: { id, name } }] }`. Walk the posts in order; for each post first upsert its author, then the post, then for each comment its author and then the comment. **Upsert** = if the id exists, shallow-merge the new fields over the stored entity (its position in `allIds` is unchanged); otherwise add it and append the id to `allIds`. A post's `comments` list is **replaced** by the received list; comments that belonged to that post before and are not in the new list are deleted.\n2. `{ type: \"user/renamed\", id, name }`: set the name (ignored if the user does not exist).\n3. `{ type: \"comment/added\", postId, comment: { id, body, authorId } }`: ignored if the post or the author does not exist or the comment id already exists; otherwise add the comment and append its id to the post's `comments`.\n4. `{ type: \"post/removed\", id }`: delete the post and its comments.\n5. `{ type: \"user/removed\", id }`: delete the user, every post they wrote (with the posts' comments) and every comment they wrote on other posts (also removing it from those posts' `comments` lists).\n\nDeleting an entity removes it from `byId` and `allIds`. Unknown action types are ignored. Do not modify the input objects.",
+  "description": null,
+  "input_format": "state: normalized state object (may be empty tables); actions: list of action objects",
+  "output_format": "the normalized state after all actions",
+  "constraints": "at most 2000 entities and 500 actions; ids are strings",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 40,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "state_management",
+  "topics": [
+    "state_management",
+    "hashing",
+    "rest_api"
+  ],
+  "signature": {
+    "function": "apply_entity_actions",
+    "params": [
+      {
+        "name": "state",
+        "type": "json"
+      },
+      {
+        "name": "actions",
+        "type": "json"
+      }
+    ],
+    "returns": "json"
+  },
+  "languages": [
+    "javascript",
+    "typescript"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        {
+          "users": {
+            "byId": {},
+            "allIds": []
+          },
+          "posts": {
+            "byId": {},
+            "allIds": []
+          },
+          "comments": {
+            "byId": {},
+            "allIds": []
+          }
+        },
+        [
+          {
+            "type": "posts/received",
+            "posts": [
+              {
+                "id": "p1",
+                "title": "Hello",
+                "author": {
+                  "id": "u1",
+                  "name": "Ann"
+                },
+                "comments": [
+                  {
+                    "id": "c1",
+                    "body": "Hi!",
+                    "author": {
+                      "id": "u2",
+                      "name": "Bob"
+                    }
+                  },
+                  {
+                    "id": "c2",
+                    "body": "Welcome",
+                    "author": {
+                      "id": "u1",
+                      "name": "Ann"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "p2",
+                "title": "Second",
+                "author": {
+                  "id": "u2",
+                  "name": "Bob"
+                },
+                "comments": []
+              }
+            ]
+          }
+        ]
+      ],
+      "expected": {
+        "users": {
+          "byId": {
+            "u1": {
+              "id": "u1",
+              "name": "Ann"
+            },
+            "u2": {
+              "id": "u2",
+              "name": "Bob"
+            }
+          },
+          "allIds": [
+            "u1",
+            "u2"
+          ]
+        },
+        "posts": {
+          "byId": {
+            "p1": {
+              "id": "p1",
+              "title": "Hello",
+              "author": "u1",
+              "comments": [
+                "c1",
+                "c2"
+              ]
+            },
+            "p2": {
+              "id": "p2",
+              "title": "Second",
+              "author": "u2",
+              "comments": []
+            }
+          },
+          "allIds": [
+            "p1",
+            "p2"
+          ]
+        },
+        "comments": {
+          "byId": {
+            "c1": {
+              "id": "c1",
+              "body": "Hi!",
+              "author": "u2",
+              "post": "p1"
+            },
+            "c2": {
+              "id": "c2",
+              "body": "Welcome",
+              "author": "u1",
+              "post": "p1"
+            }
+          },
+          "allIds": [
+            "c1",
+            "c2"
+          ]
+        }
+      },
+      "explanation": "Authors are stored once and referenced by id. The traversal order u1, p1, u2, c1, (u1 again: merged), c2, (u2 again), p2 gives users.allIds [u1, u2], posts.allIds [p1, p2] and comments.allIds [c1, c2]."
+    },
+    {
+      "args": [
+        {
+          "users": {
+            "byId": {},
+            "allIds": []
+          },
+          "posts": {
+            "byId": {},
+            "allIds": []
+          },
+          "comments": {
+            "byId": {},
+            "allIds": []
+          }
+        },
+        [
+          {
+            "type": "posts/received",
+            "posts": [
+              {
+                "id": "p1",
+                "title": "Hello",
+                "author": {
+                  "id": "u1",
+                  "name": "Ann"
+                },
+                "comments": [
+                  {
+                    "id": "c1",
+                    "body": "Hi!",
+                    "author": {
+                      "id": "u2",
+                      "name": "Bob"
+                    }
+                  },
+                  {
+                    "id": "c2",
+                    "body": "Welcome",
+                    "author": {
+                      "id": "u1",
+                      "name": "Ann"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "p2",
+                "title": "Second",
+                "author": {
+                  "id": "u2",
+                  "name": "Bob"
+                },
+                "comments": []
+              }
+            ]
+          },
+          {
+            "type": "user/removed",
+            "id": "u2"
+          }
+        ]
+      ],
+      "expected": {
+        "users": {
+          "byId": {
+            "u1": {
+              "id": "u1",
+              "name": "Ann"
+            }
+          },
+          "allIds": [
+            "u1"
+          ]
+        },
+        "posts": {
+          "byId": {
+            "p1": {
+              "id": "p1",
+              "title": "Hello",
+              "author": "u1",
+              "comments": [
+                "c2"
+              ]
+            }
+          },
+          "allIds": [
+            "p1"
+          ]
+        },
+        "comments": {
+          "byId": {
+            "c2": {
+              "id": "c2",
+              "body": "Welcome",
+              "author": "u1",
+              "post": "p1"
+            }
+          },
+          "allIds": [
+            "c2"
+          ]
+        }
+      },
+      "explanation": "Removing Bob deletes his post p2 and his comment c1 on Ann's post (also from p1.comments)."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        {
+          "users": {
+            "byId": {},
+            "allIds": []
+          },
+          "posts": {
+            "byId": {},
+            "allIds": []
+          },
+          "comments": {
+            "byId": {},
+            "allIds": []
+          }
+        },
+        []
+      ],
+      "expected": {
+        "users": {
+          "byId": {},
+          "allIds": []
+        },
+        "posts": {
+          "byId": {},
+          "allIds": []
+        },
+        "comments": {
+          "byId": {},
+          "allIds": []
+        }
+      }
+    },
+    {
+      "args": [
+        {
+          "users": {
+            "byId": {},
+            "allIds": []
+          },
+          "posts": {
+            "byId": {},
+            "allIds": []
+          },
+          "comments": {
+            "byId": {},
+            "allIds": []
+          }
+        },
+        [
+          {
+            "type": "unknown"
+          },
+          {
+            "type": "user/renamed",
+            "id": "zz",
+            "name": "x"
+          },
+          {
+            "type": "post/removed",
+            "id": "nope"
+          }
+        ]
+      ],
+      "expected": {
+        "users": {
+          "byId": {},
+          "allIds": []
+        },
+        "posts": {
+          "byId": {},
+          "allIds": []
+        },
+        "comments": {
+          "byId": {},
+          "allIds": []
+        }
+      }
+    },
+    {
+      "args": [
+        {
+          "users": {
+            "byId": {},
+            "allIds": []
+          },
+          "posts": {
+            "byId": {},
+            "allIds": []
+          },
+          "comments": {
+            "byId": {},
+            "allIds": []
+          }
+        },
+        [
+          {
+            "type": "posts/received",
+            "posts": [
+              {
+                "id": "p1",
+                "title": "Hello",
+                "author": {
+                  "id": "u1",
+                  "name": "Ann"
+                },
+                "comments": [
+                  {
+                    "id": "c1",
+                    "body": "Hi!",
+                    "author": {
+                      "id": "u2",
+                      "name": "Bob"
+                    }
+                  },
+                  {
+                    "id": "c2",
+                    "body": "Welcome",
+                    "author": {
+                      "id": "u1",
+                      "name": "Ann"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "p2",
+                "title": "Second",
+                "author": {
+                  "id": "u2",
+                  "name": "Bob"
+                },
+                "comments": []
+              }
+            ]
+          },
+          {
+            "type": "user/renamed",
+            "id": "u2",
+            "name": "Robert"
+          }
+        ]
+      ],
+      "expected": {
+        "users": {
+          "byId": {
+            "u1": {
+              "id": "u1",
+              "name": "Ann"
+            },
+            "u2": {
+              "id": "u2",
+              "name": "Robert"
+            }
+          },
+          "allIds": [
+            "u1",
+            "u2"
+          ]
+        },
+        "posts": {
+          "byId": {
+            "p1": {
+              "id": "p1",
+              "title": "Hello",
+              "author": "u1",
+              "comments": [
+                "c1",
+                "c2"
+              ]
+            },
+            "p2": {
+              "id": "p2",
+              "title": "Second",
+              "author": "u2",
+              "comments": []
+            }
+          },
+          "allIds": [
+            "p1",
+            "p2"
+          ]
+        },
+        "comments": {
+          "byId": {
+            "c1": {
+              "id": "c1",
+              "body": "Hi!",
+              "author": "u2",
+              "post": "p1"
+            },
+            "c2": {
+              "id": "c2",
+              "body": "Welcome",
+              "author": "u1",
+              "post": "p1"
+            }
+          },
+          "allIds": [
+            "c1",
+            "c2"
+          ]
+        }
+      }
+    },
+    {
+      "args": [
+        {
+          "users": {
+            "byId": {},
+            "allIds": []
+          },
+          "posts": {
+            "byId": {},
+            "allIds": []
+          },
+          "comments": {
+            "byId": {},
+            "allIds": []
+          }
+        },
+        [
+          {
+            "type": "posts/received",
+            "posts": [
+              {
+                "id": "p1",
+                "title": "Hello",
+                "author": {
+                  "id": "u1",
+                  "name": "Ann"
+                },
+                "comments": [
+                  {
+                    "id": "c1",
+                    "body": "Hi!",
+                    "author": {
+                      "id": "u2",
+                      "name": "Bob"
+                    }
+                  },
+                  {
+                    "id": "c2",
+                    "body": "Welcome",
+                    "author": {
+                      "id": "u1",
+                      "name": "Ann"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "p2",
+                "title": "Second",
+                "author": {
+                  "id": "u2",
+                  "name": "Bob"
+                },
+                "comments": []
+              }
+            ]
+          },
+          {
+            "type": "posts/received",
+            "posts": [
+              {
+                "id": "p1",
+                "title": "Hello v2",
+                "author": {
+                  "id": "u1",
+                  "name": "Annie"
+                },
+                "comments": [
+                  {
+                    "id": "c2",
+                    "body": "Welcome!",
+                    "author": {
+                      "id": "u1",
+                      "name": "Ann"
+                    }
+                  },
+                  {
+                    "id": "c3",
+                    "body": "new",
+                    "author": {
+                      "id": "u3",
+                      "name": "Cy"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      ],
+      "expected": {
+        "users": {
+          "byId": {
+            "u1": {
+              "id": "u1",
+              "name": "Ann"
+            },
+            "u2": {
+              "id": "u2",
+              "name": "Bob"
+            },
+            "u3": {
+              "id": "u3",
+              "name": "Cy"
+            }
+          },
+          "allIds": [
+            "u1",
+            "u2",
+            "u3"
+          ]
+        },
+        "posts": {
+          "byId": {
+            "p1": {
+              "id": "p1",
+              "title": "Hello v2",
+              "author": "u1",
+              "comments": [
+                "c2",
+                "c3"
+              ]
+            },
+            "p2": {
+              "id": "p2",
+              "title": "Second",
+              "author": "u2",
+              "comments": []
+            }
+          },
+          "allIds": [
+            "p1",
+            "p2"
+          ]
+        },
+        "comments": {
+          "byId": {
+            "c2": {
+              "id": "c2",
+              "body": "Welcome!",
+              "author": "u1",
+              "post": "p1"
+            },
+            "c3": {
+              "id": "c3",
+              "body": "new",
+              "author": "u3",
+              "post": "p1"
+            }
+          },
+          "allIds": [
+            "c2",
+            "c3"
+          ]
+        }
+      }
+    },
+    {
+      "args": [
+        {
+          "users": {
+            "byId": {},
+            "allIds": []
+          },
+          "posts": {
+            "byId": {},
+            "allIds": []
+          },
+          "comments": {
+            "byId": {},
+            "allIds": []
+          }
+        },
+        [
+          {
+            "type": "posts/received",
+            "posts": [
+              {
+                "id": "p1",
+                "title": "Hello",
+                "author": {
+                  "id": "u1",
+                  "name": "Ann"
+                },
+                "comments": [
+                  {
+                    "id": "c1",
+                    "body": "Hi!",
+                    "author": {
+                      "id": "u2",
+                      "name": "Bob"
+                    }
+                  },
+                  {
+                    "id": "c2",
+                    "body": "Welcome",
+                    "author": {
+                      "id": "u1",
+                      "name": "Ann"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "p2",
+                "title": "Second",
+                "author": {
+                  "id": "u2",
+                  "name": "Bob"
+                },
+                "comments": []
+              }
+            ]
+          },
+          {
+            "type": "comment/added",
+            "postId": "p2",
+            "comment": {
+              "id": "c9",
+              "body": "yo",
+              "authorId": "u1"
+            }
+          },
+          {
+            "type": "comment/added",
+            "postId": "p2",
+            "comment": {
+              "id": "c9",
+              "body": "dup",
+              "authorId": "u1"
+            }
+          },
+          {
+            "type": "comment/added",
+            "postId": "px",
+            "comment": {
+              "id": "c10",
+              "body": "x",
+              "authorId": "u1"
+            }
+          },
+          {
+            "type": "comment/added",
+            "postId": "p1",
+            "comment": {
+              "id": "c11",
+              "body": "x",
+              "authorId": "ghost"
+            }
+          }
+        ]
+      ],
+      "expected": {
+        "users": {
+          "byId": {
+            "u1": {
+              "id": "u1",
+              "name": "Ann"
+            },
+            "u2": {
+              "id": "u2",
+              "name": "Bob"
+            }
+          },
+          "allIds": [
+            "u1",
+            "u2"
+          ]
+        },
+        "posts": {
+          "byId": {
+            "p1": {
+              "id": "p1",
+              "title": "Hello",
+              "author": "u1",
+              "comments": [
+                "c1",
+                "c2"
+              ]
+            },
+            "p2": {
+              "id": "p2",
+              "title": "Second",
+              "author": "u2",
+              "comments": [
+                "c9"
+              ]
+            }
+          },
+          "allIds": [
+            "p1",
+            "p2"
+          ]
+        },
+        "comments": {
+          "byId": {
+            "c1": {
+              "id": "c1",
+              "body": "Hi!",
+              "author": "u2",
+              "post": "p1"
+            },
+            "c2": {
+              "id": "c2",
+              "body": "Welcome",
+              "author": "u1",
+              "post": "p1"
+            },
+            "c9": {
+              "id": "c9",
+              "body": "yo",
+              "author": "u1",
+              "post": "p2"
+            }
+          },
+          "allIds": [
+            "c1",
+            "c2",
+            "c9"
+          ]
+        }
+      }
+    },
+    {
+      "args": [
+        {
+          "users": {
+            "byId": {},
+            "allIds": []
+          },
+          "posts": {
+            "byId": {},
+            "allIds": []
+          },
+          "comments": {
+            "byId": {},
+            "allIds": []
+          }
+        },
+        [
+          {
+            "type": "posts/received",
+            "posts": [
+              {
+                "id": "p1",
+                "title": "Hello",
+                "author": {
+                  "id": "u1",
+                  "name": "Ann"
+                },
+                "comments": [
+                  {
+                    "id": "c1",
+                    "body": "Hi!",
+                    "author": {
+                      "id": "u2",
+                      "name": "Bob"
+                    }
+                  },
+                  {
+                    "id": "c2",
+                    "body": "Welcome",
+                    "author": {
+                      "id": "u1",
+                      "name": "Ann"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "p2",
+                "title": "Second",
+                "author": {
+                  "id": "u2",
+                  "name": "Bob"
+                },
+                "comments": []
+              }
+            ]
+          },
+          {
+            "type": "post/removed",
+            "id": "p1"
+          }
+        ]
+      ],
+      "expected": {
+        "users": {
+          "byId": {
+            "u1": {
+              "id": "u1",
+              "name": "Ann"
+            },
+            "u2": {
+              "id": "u2",
+              "name": "Bob"
+            }
+          },
+          "allIds": [
+            "u1",
+            "u2"
+          ]
+        },
+        "posts": {
+          "byId": {
+            "p2": {
+              "id": "p2",
+              "title": "Second",
+              "author": "u2",
+              "comments": []
+            }
+          },
+          "allIds": [
+            "p2"
+          ]
+        },
+        "comments": {
+          "byId": {},
+          "allIds": []
+        }
+      }
+    },
+    {
+      "args": [
+        {
+          "users": {
+            "byId": {},
+            "allIds": []
+          },
+          "posts": {
+            "byId": {},
+            "allIds": []
+          },
+          "comments": {
+            "byId": {},
+            "allIds": []
+          }
+        },
+        [
+          {
+            "type": "posts/received",
+            "posts": [
+              {
+                "id": "p1",
+                "title": "Hello",
+                "author": {
+                  "id": "u1",
+                  "name": "Ann"
+                },
+                "comments": [
+                  {
+                    "id": "c1",
+                    "body": "Hi!",
+                    "author": {
+                      "id": "u2",
+                      "name": "Bob"
+                    }
+                  },
+                  {
+                    "id": "c2",
+                    "body": "Welcome",
+                    "author": {
+                      "id": "u1",
+                      "name": "Ann"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "p2",
+                "title": "Second",
+                "author": {
+                  "id": "u2",
+                  "name": "Bob"
+                },
+                "comments": []
+              }
+            ]
+          },
+          {
+            "type": "user/removed",
+            "id": "u1"
+          },
+          {
+            "type": "user/removed",
+            "id": "u1"
+          }
+        ]
+      ],
+      "expected": {
+        "users": {
+          "byId": {
+            "u2": {
+              "id": "u2",
+              "name": "Bob"
+            }
+          },
+          "allIds": [
+            "u2"
+          ]
+        },
+        "posts": {
+          "byId": {
+            "p2": {
+              "id": "p2",
+              "title": "Second",
+              "author": "u2",
+              "comments": []
+            }
+          },
+          "allIds": [
+            "p2"
+          ]
+        },
+        "comments": {
+          "byId": {},
+          "allIds": []
+        }
+      }
+    },
+    {
+      "args": [
+        {
+          "users": {
+            "byId": {
+              "u9": {
+                "id": "u9",
+                "name": "Zed"
+              }
+            },
+            "allIds": [
+              "u9"
+            ]
+          },
+          "posts": {
+            "byId": {},
+            "allIds": []
+          },
+          "comments": {
+            "byId": {},
+            "allIds": []
+          }
+        },
+        [
+          {
+            "type": "posts/received",
+            "posts": [
+              {
+                "id": "p1",
+                "title": "Hello",
+                "author": {
+                  "id": "u1",
+                  "name": "Ann"
+                },
+                "comments": [
+                  {
+                    "id": "c1",
+                    "body": "Hi!",
+                    "author": {
+                      "id": "u2",
+                      "name": "Bob"
+                    }
+                  },
+                  {
+                    "id": "c2",
+                    "body": "Welcome",
+                    "author": {
+                      "id": "u1",
+                      "name": "Ann"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "p2",
+                "title": "Second",
+                "author": {
+                  "id": "u2",
+                  "name": "Bob"
+                },
+                "comments": []
+              }
+            ]
+          },
+          {
+            "type": "user/renamed",
+            "id": "u9",
+            "name": "Zoe"
+          }
+        ]
+      ],
+      "expected": {
+        "users": {
+          "byId": {
+            "u9": {
+              "id": "u9",
+              "name": "Zoe"
+            },
+            "u1": {
+              "id": "u1",
+              "name": "Ann"
+            },
+            "u2": {
+              "id": "u2",
+              "name": "Bob"
+            }
+          },
+          "allIds": [
+            "u9",
+            "u1",
+            "u2"
+          ]
+        },
+        "posts": {
+          "byId": {
+            "p1": {
+              "id": "p1",
+              "title": "Hello",
+              "author": "u1",
+              "comments": [
+                "c1",
+                "c2"
+              ]
+            },
+            "p2": {
+              "id": "p2",
+              "title": "Second",
+              "author": "u2",
+              "comments": []
+            }
+          },
+          "allIds": [
+            "p1",
+            "p2"
+          ]
+        },
+        "comments": {
+          "byId": {
+            "c1": {
+              "id": "c1",
+              "body": "Hi!",
+              "author": "u2",
+              "post": "p1"
+            },
+            "c2": {
+              "id": "c2",
+              "body": "Welcome",
+              "author": "u1",
+              "post": "p1"
+            }
+          },
+          "allIds": [
+            "c1",
+            "c2"
+          ]
+        }
+      }
+    },
+    {
+      "args": [
+        {
+          "users": {
+            "byId": {},
+            "allIds": []
+          },
+          "posts": {
+            "byId": {},
+            "allIds": []
+          },
+          "comments": {
+            "byId": {},
+            "allIds": []
+          }
+        },
+        [
+          {
+            "type": "posts/received",
+            "posts": [
+              {
+                "id": "p0",
+                "title": "T0",
+                "author": {
+                  "id": "u0",
+                  "name": "N0"
+                },
+                "comments": []
+              },
+              {
+                "id": "p1",
+                "title": "T1",
+                "author": {
+                  "id": "u1",
+                  "name": "N1"
+                },
+                "comments": [
+                  {
+                    "id": "c1_0",
+                    "body": "b",
+                    "author": {
+                      "id": "u1",
+                      "name": "N1"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "p2",
+                "title": "T2",
+                "author": {
+                  "id": "u2",
+                  "name": "N2"
+                },
+                "comments": [
+                  {
+                    "id": "c2_0",
+                    "body": "b",
+                    "author": {
+                      "id": "u2",
+                      "name": "N2"
+                    }
+                  },
+                  {
+                    "id": "c2_1",
+                    "body": "b",
+                    "author": {
+                      "id": "u3",
+                      "name": "N3"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "p3",
+                "title": "T3",
+                "author": {
+                  "id": "u3",
+                  "name": "N3"
+                },
+                "comments": [
+                  {
+                    "id": "c3_0",
+                    "body": "b",
+                    "author": {
+                      "id": "u3",
+                      "name": "N3"
+                    }
+                  },
+                  {
+                    "id": "c3_1",
+                    "body": "b",
+                    "author": {
+                      "id": "u4",
+                      "name": "N4"
+                    }
+                  },
+                  {
+                    "id": "c3_2",
+                    "body": "b",
+                    "author": {
+                      "id": "u5",
+                      "name": "N5"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "p4",
+                "title": "T4",
+                "author": {
+                  "id": "u4",
+                  "name": "N4"
+                },
+                "comments": []
+              },
+              {
+                "id": "p5",
+                "title": "T5",
+                "author": {
+                  "id": "u5",
+                  "name": "N5"
+                },
+                "comments": [
+                  {
+                    "id": "c5_0",
+                    "body": "b",
+                    "author": {
+                      "id": "u5",
+                      "name": "N5"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "p6",
+                "title": "T6",
+                "author": {
+                  "id": "u6",
+                  "name": "N6"
+                },
+                "comments": [
+                  {
+                    "id": "c6_0",
+                    "body": "b",
+                    "author": {
+                      "id": "u6",
+                      "name": "N6"
+                    }
+                  },
+                  {
+                    "id": "c6_1",
+                    "body": "b",
+                    "author": {
+                      "id": "u0",
+                      "name": "N0"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "p7",
+                "title": "T7",
+                "author": {
+                  "id": "u0",
+                  "name": "N0"
+                },
+                "comments": [
+                  {
+                    "id": "c7_0",
+                    "body": "b",
+                    "author": {
+                      "id": "u0",
+                      "name": "N0"
+                    }
+                  },
+                  {
+                    "id": "c7_1",
+                    "body": "b",
+                    "author": {
+                      "id": "u1",
+                      "name": "N1"
+                    }
+                  },
+                  {
+                    "id": "c7_2",
+                    "body": "b",
+                    "author": {
+                      "id": "u2",
+                      "name": "N2"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "p8",
+                "title": "T8",
+                "author": {
+                  "id": "u1",
+                  "name": "N1"
+                },
+                "comments": []
+              },
+              {
+                "id": "p9",
+                "title": "T9",
+                "author": {
+                  "id": "u2",
+                  "name": "N2"
+                },
+                "comments": [
+                  {
+                    "id": "c9_0",
+                    "body": "b",
+                    "author": {
+                      "id": "u2",
+                      "name": "N2"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "p10",
+                "title": "T10",
+                "author": {
+                  "id": "u3",
+                  "name": "N3"
+                },
+                "comments": [
+                  {
+                    "id": "c10_0",
+                    "body": "b",
+                    "author": {
+                      "id": "u3",
+                      "name": "N3"
+                    }
+                  },
+                  {
+                    "id": "c10_1",
+                    "body": "b",
+                    "author": {
+                      "id": "u4",
+                      "name": "N4"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "p11",
+                "title": "T11",
+                "author": {
+                  "id": "u4",
+                  "name": "N4"
+                },
+                "comments": [
+                  {
+                    "id": "c11_0",
+                    "body": "b",
+                    "author": {
+                      "id": "u4",
+                      "name": "N4"
+                    }
+                  },
+                  {
+                    "id": "c11_1",
+                    "body": "b",
+                    "author": {
+                      "id": "u5",
+                      "name": "N5"
+                    }
+                  },
+                  {
+                    "id": "c11_2",
+                    "body": "b",
+                    "author": {
+                      "id": "u6",
+                      "name": "N6"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "p12",
+                "title": "T12",
+                "author": {
+                  "id": "u5",
+                  "name": "N5"
+                },
+                "comments": []
+              },
+              {
+                "id": "p13",
+                "title": "T13",
+                "author": {
+                  "id": "u6",
+                  "name": "N6"
+                },
+                "comments": [
+                  {
+                    "id": "c13_0",
+                    "body": "b",
+                    "author": {
+                      "id": "u6",
+                      "name": "N6"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "p14",
+                "title": "T14",
+                "author": {
+                  "id": "u0",
+                  "name": "N0"
+                },
+                "comments": [
+                  {
+                    "id": "c14_0",
+                    "body": "b",
+                    "author": {
+                      "id": "u0",
+                      "name": "N0"
+                    }
+                  },
+                  {
+                    "id": "c14_1",
+                    "body": "b",
+                    "author": {
+                      "id": "u1",
+                      "name": "N1"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "p15",
+                "title": "T15",
+                "author": {
+                  "id": "u1",
+                  "name": "N1"
+                },
+                "comments": [
+                  {
+                    "id": "c15_0",
+                    "body": "b",
+                    "author": {
+                      "id": "u1",
+                      "name": "N1"
+                    }
+                  },
+                  {
+                    "id": "c15_1",
+                    "body": "b",
+                    "author": {
+                      "id": "u2",
+                      "name": "N2"
+                    }
+                  },
+                  {
+                    "id": "c15_2",
+                    "body": "b",
+                    "author": {
+                      "id": "u3",
+                      "name": "N3"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "p16",
+                "title": "T16",
+                "author": {
+                  "id": "u2",
+                  "name": "N2"
+                },
+                "comments": []
+              },
+              {
+                "id": "p17",
+                "title": "T17",
+                "author": {
+                  "id": "u3",
+                  "name": "N3"
+                },
+                "comments": [
+                  {
+                    "id": "c17_0",
+                    "body": "b",
+                    "author": {
+                      "id": "u3",
+                      "name": "N3"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "p18",
+                "title": "T18",
+                "author": {
+                  "id": "u4",
+                  "name": "N4"
+                },
+                "comments": [
+                  {
+                    "id": "c18_0",
+                    "body": "b",
+                    "author": {
+                      "id": "u4",
+                      "name": "N4"
+                    }
+                  },
+                  {
+                    "id": "c18_1",
+                    "body": "b",
+                    "author": {
+                      "id": "u5",
+                      "name": "N5"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "p19",
+                "title": "T19",
+                "author": {
+                  "id": "u5",
+                  "name": "N5"
+                },
+                "comments": [
+                  {
+                    "id": "c19_0",
+                    "body": "b",
+                    "author": {
+                      "id": "u5",
+                      "name": "N5"
+                    }
+                  },
+                  {
+                    "id": "c19_1",
+                    "body": "b",
+                    "author": {
+                      "id": "u6",
+                      "name": "N6"
+                    }
+                  },
+                  {
+                    "id": "c19_2",
+                    "body": "b",
+                    "author": {
+                      "id": "u0",
+                      "name": "N0"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "p20",
+                "title": "T20",
+                "author": {
+                  "id": "u6",
+                  "name": "N6"
+                },
+                "comments": []
+              },
+              {
+                "id": "p21",
+                "title": "T21",
+                "author": {
+                  "id": "u0",
+                  "name": "N0"
+                },
+                "comments": [
+                  {
+                    "id": "c21_0",
+                    "body": "b",
+                    "author": {
+                      "id": "u0",
+                      "name": "N0"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "p22",
+                "title": "T22",
+                "author": {
+                  "id": "u1",
+                  "name": "N1"
+                },
+                "comments": [
+                  {
+                    "id": "c22_0",
+                    "body": "b",
+                    "author": {
+                      "id": "u1",
+                      "name": "N1"
+                    }
+                  },
+                  {
+                    "id": "c22_1",
+                    "body": "b",
+                    "author": {
+                      "id": "u2",
+                      "name": "N2"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "p23",
+                "title": "T23",
+                "author": {
+                  "id": "u2",
+                  "name": "N2"
+                },
+                "comments": [
+                  {
+                    "id": "c23_0",
+                    "body": "b",
+                    "author": {
+                      "id": "u2",
+                      "name": "N2"
+                    }
+                  },
+                  {
+                    "id": "c23_1",
+                    "body": "b",
+                    "author": {
+                      "id": "u3",
+                      "name": "N3"
+                    }
+                  },
+                  {
+                    "id": "c23_2",
+                    "body": "b",
+                    "author": {
+                      "id": "u4",
+                      "name": "N4"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "user/removed",
+            "id": "u3"
+          },
+          {
+            "type": "post/removed",
+            "id": "p10"
+          },
+          {
+            "type": "user/renamed",
+            "id": "u4",
+            "name": "Four"
+          }
+        ]
+      ],
+      "expected": {
+        "users": {
+          "byId": {
+            "u0": {
+              "id": "u0",
+              "name": "N0"
+            },
+            "u1": {
+              "id": "u1",
+              "name": "N1"
+            },
+            "u2": {
+              "id": "u2",
+              "name": "N2"
+            },
+            "u4": {
+              "id": "u4",
+              "name": "Four"
+            },
+            "u5": {
+              "id": "u5",
+              "name": "N5"
+            },
+            "u6": {
+              "id": "u6",
+              "name": "N6"
+            }
+          },
+          "allIds": [
+            "u0",
+            "u1",
+            "u2",
+            "u4",
+            "u5",
+            "u6"
+          ]
+        },
+        "posts": {
+          "byId": {
+            "p0": {
+              "id": "p0",
+              "title": "T0",
+              "author": "u0",
+              "comments": []
+            },
+            "p1": {
+              "id": "p1",
+              "title": "T1",
+              "author": "u1",
+              "comments": [
+                "c1_0"
+              ]
+            },
+            "p2": {
+              "id": "p2",
+              "title": "T2",
+              "author": "u2",
+              "comments": [
+                "c2_0"
+              ]
+            },
+            "p4": {
+              "id": "p4",
+              "title": "T4",
+              "author": "u4",
+              "comments": []
+            },
+            "p5": {
+              "id": "p5",
+              "title": "T5",
+              "author": "u5",
+              "comments": [
+                "c5_0"
+              ]
+            },
+            "p6": {
+              "id": "p6",
+              "title": "T6",
+              "author": "u6",
+              "comments": [
+                "c6_0",
+                "c6_1"
+              ]
+            },
+            "p7": {
+              "id": "p7",
+              "title": "T7",
+              "author": "u0",
+              "comments": [
+                "c7_0",
+                "c7_1",
+                "c7_2"
+              ]
+            },
+            "p8": {
+              "id": "p8",
+              "title": "T8",
+              "author": "u1",
+              "comments": []
+            },
+            "p9": {
+              "id": "p9",
+              "title": "T9",
+              "author": "u2",
+              "comments": [
+                "c9_0"
+              ]
+            },
+            "p11": {
+              "id": "p11",
+              "title": "T11",
+              "author": "u4",
+              "comments": [
+                "c11_0",
+                "c11_1",
+                "c11_2"
+              ]
+            },
+            "p12": {
+              "id": "p12",
+              "title": "T12",
+              "author": "u5",
+              "comments": []
+            },
+            "p13": {
+              "id": "p13",
+              "title": "T13",
+              "author": "u6",
+              "comments": [
+                "c13_0"
+              ]
+            },
+            "p14": {
+              "id": "p14",
+              "title": "T14",
+              "author": "u0",
+              "comments": [
+                "c14_0",
+                "c14_1"
+              ]
+            },
+            "p15": {
+              "id": "p15",
+              "title": "T15",
+              "author": "u1",
+              "comments": [
+                "c15_0",
+                "c15_1"
+              ]
+            },
+            "p16": {
+              "id": "p16",
+              "title": "T16",
+              "author": "u2",
+              "comments": []
+            },
+            "p18": {
+              "id": "p18",
+              "title": "T18",
+              "author": "u4",
+              "comments": [
+                "c18_0",
+                "c18_1"
+              ]
+            },
+            "p19": {
+              "id": "p19",
+              "title": "T19",
+              "author": "u5",
+              "comments": [
+                "c19_0",
+                "c19_1",
+                "c19_2"
+              ]
+            },
+            "p20": {
+              "id": "p20",
+              "title": "T20",
+              "author": "u6",
+              "comments": []
+            },
+            "p21": {
+              "id": "p21",
+              "title": "T21",
+              "author": "u0",
+              "comments": [
+                "c21_0"
+              ]
+            },
+            "p22": {
+              "id": "p22",
+              "title": "T22",
+              "author": "u1",
+              "comments": [
+                "c22_0",
+                "c22_1"
+              ]
+            },
+            "p23": {
+              "id": "p23",
+              "title": "T23",
+              "author": "u2",
+              "comments": [
+                "c23_0",
+                "c23_2"
+              ]
+            }
+          },
+          "allIds": [
+            "p0",
+            "p1",
+            "p2",
+            "p4",
+            "p5",
+            "p6",
+            "p7",
+            "p8",
+            "p9",
+            "p11",
+            "p12",
+            "p13",
+            "p14",
+            "p15",
+            "p16",
+            "p18",
+            "p19",
+            "p20",
+            "p21",
+            "p22",
+            "p23"
+          ]
+        },
+        "comments": {
+          "byId": {
+            "c1_0": {
+              "id": "c1_0",
+              "body": "b",
+              "author": "u1",
+              "post": "p1"
+            },
+            "c2_0": {
+              "id": "c2_0",
+              "body": "b",
+              "author": "u2",
+              "post": "p2"
+            },
+            "c5_0": {
+              "id": "c5_0",
+              "body": "b",
+              "author": "u5",
+              "post": "p5"
+            },
+            "c6_0": {
+              "id": "c6_0",
+              "body": "b",
+              "author": "u6",
+              "post": "p6"
+            },
+            "c6_1": {
+              "id": "c6_1",
+              "body": "b",
+              "author": "u0",
+              "post": "p6"
+            },
+            "c7_0": {
+              "id": "c7_0",
+              "body": "b",
+              "author": "u0",
+              "post": "p7"
+            },
+            "c7_1": {
+              "id": "c7_1",
+              "body": "b",
+              "author": "u1",
+              "post": "p7"
+            },
+            "c7_2": {
+              "id": "c7_2",
+              "body": "b",
+              "author": "u2",
+              "post": "p7"
+            },
+            "c9_0": {
+              "id": "c9_0",
+              "body": "b",
+              "author": "u2",
+              "post": "p9"
+            },
+            "c11_0": {
+              "id": "c11_0",
+              "body": "b",
+              "author": "u4",
+              "post": "p11"
+            },
+            "c11_1": {
+              "id": "c11_1",
+              "body": "b",
+              "author": "u5",
+              "post": "p11"
+            },
+            "c11_2": {
+              "id": "c11_2",
+              "body": "b",
+              "author": "u6",
+              "post": "p11"
+            },
+            "c13_0": {
+              "id": "c13_0",
+              "body": "b",
+              "author": "u6",
+              "post": "p13"
+            },
+            "c14_0": {
+              "id": "c14_0",
+              "body": "b",
+              "author": "u0",
+              "post": "p14"
+            },
+            "c14_1": {
+              "id": "c14_1",
+              "body": "b",
+              "author": "u1",
+              "post": "p14"
+            },
+            "c15_0": {
+              "id": "c15_0",
+              "body": "b",
+              "author": "u1",
+              "post": "p15"
+            },
+            "c15_1": {
+              "id": "c15_1",
+              "body": "b",
+              "author": "u2",
+              "post": "p15"
+            },
+            "c18_0": {
+              "id": "c18_0",
+              "body": "b",
+              "author": "u4",
+              "post": "p18"
+            },
+            "c18_1": {
+              "id": "c18_1",
+              "body": "b",
+              "author": "u5",
+              "post": "p18"
+            },
+            "c19_0": {
+              "id": "c19_0",
+              "body": "b",
+              "author": "u5",
+              "post": "p19"
+            },
+            "c19_1": {
+              "id": "c19_1",
+              "body": "b",
+              "author": "u6",
+              "post": "p19"
+            },
+            "c19_2": {
+              "id": "c19_2",
+              "body": "b",
+              "author": "u0",
+              "post": "p19"
+            },
+            "c21_0": {
+              "id": "c21_0",
+              "body": "b",
+              "author": "u0",
+              "post": "p21"
+            },
+            "c22_0": {
+              "id": "c22_0",
+              "body": "b",
+              "author": "u1",
+              "post": "p22"
+            },
+            "c22_1": {
+              "id": "c22_1",
+              "body": "b",
+              "author": "u2",
+              "post": "p22"
+            },
+            "c23_0": {
+              "id": "c23_0",
+              "body": "b",
+              "author": "u2",
+              "post": "p23"
+            },
+            "c23_2": {
+              "id": "c23_2",
+              "body": "b",
+              "author": "u4",
+              "post": "p23"
+            }
+          },
+          "allIds": [
+            "c1_0",
+            "c2_0",
+            "c5_0",
+            "c6_0",
+            "c6_1",
+            "c7_0",
+            "c7_1",
+            "c7_2",
+            "c9_0",
+            "c11_0",
+            "c11_1",
+            "c11_2",
+            "c13_0",
+            "c14_0",
+            "c14_1",
+            "c15_0",
+            "c15_1",
+            "c18_0",
+            "c18_1",
+            "c19_0",
+            "c19_1",
+            "c19_2",
+            "c21_0",
+            "c22_0",
+            "c22_1",
+            "c23_0",
+            "c23_2"
+          ]
+        }
+      }
+    }
+  ],
+  "reference_time_complexity": "O(total entities touched + allIds filtering per delete batch)",
+  "reference_space_complexity": "O(entities)",
+  "optimal_approach": "Copy the three tables (byId objects and allIds arrays) once, then apply actions with small helpers: upsert(table, entity), remove(table, ids) which deletes from byId and filters allIds with a Set. posts/received upserts users, posts and comments in the required traversal order and computes the removed comment ids by comparing old and new lists. user/removed collects the user's posts, their comments and the user's own comments, detaches those comments from surviving posts and removes everything.",
+  "common_mistakes": [
+    "Appending an id to allIds again when an existing entity is updated.",
+    "Leaving orphaned comments after a post or user is removed.",
+    "Forgetting to remove a deleted comment id from its post's comments list.",
+    "Storing nested author objects instead of ids.",
+    "Mutating the input state (the caller may still render the old one)."
+  ],
+  "hints": [
+    "Write upsert and remove helpers once and reuse them for every entity type."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "js_normalized_entities"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "State Management"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

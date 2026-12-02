@@ -1,0 +1,116 @@
+{
+  "id": "ex_acronym",
+  "title": "Acronym Builder",
+  "kind": "function",
+  "statement": "Return the upper-case acronym of `phrase`: the first letter of every word. Words are separated by whitespace and hyphens; all other punctuation (for example commas, underscores or apostrophes) is removed and does not split words.",
+  "description": "For example \"Portable Network Graphics\" becomes \"PNG\" and \"Liquid-crystal display\" becomes \"LCD\".",
+  "input_format": "phrase: string",
+  "output_format": "string of upper-case letters",
+  "constraints": "1 <= len(phrase) <= 1000; printable ASCII; every word contains at least one letter",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 10,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "strings",
+  "topics": [
+    "strings",
+    "text_processing"
+  ],
+  "signature": {
+    "function": "abbreviate",
+    "params": [
+      {
+        "name": "phrase",
+        "type": "string"
+      }
+    ],
+    "returns": "string"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "Portable Network Graphics"
+      ],
+      "expected": "PNG",
+      "explanation": "The first letters of Portable, Network and Graphics."
+    },
+    {
+      "args": [
+        "Complementary metal-oxide semiconductor"
+      ],
+      "expected": "CMOS",
+      "explanation": "A hyphen separates words, so 'metal-oxide' contributes M and O."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "Ruby on Rails"
+      ],
+      "expected": "ROR"
+    },
+    {
+      "args": [
+        "First In, First Out"
+      ],
+      "expected": "FIFO"
+    },
+    {
+      "args": [
+        "GNU Image Manipulation Program"
+      ],
+      "expected": "GIMP"
+    },
+    {
+      "args": [
+        "Rolling On The Floor Laughing So Hard That My Dogs Came Over And Licked Me"
+      ],
+      "expected": "ROTFLSHTMDCOALM"
+    },
+    {
+      "args": [
+        "Something - I made up from thin air"
+      ],
+      "expected": "SIMUFTA"
+    },
+    {
+      "args": [
+        "Halley's Comet"
+      ],
+      "expected": "HC"
+    },
+    {
+      "args": [
+        "The Road _Not_ Taken"
+      ],
+      "expected": "TRNT"
+    }
+  ],
+  "reference_time_complexity": "O(n)",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Scan the characters while tracking whether you are at the start of a word. Whitespace and hyphens set the 'start of word' flag; other non-letters are ignored without changing it; the first letter seen after the flag is set is upper-cased and appended, then the flag is cleared.",
+  "common_mistakes": [
+    "Splitting only on spaces, so hyphenated words lose a letter",
+    "Treating apostrophes as separators ('Halley's' gives an extra S)",
+    "Taking the first character of a token even when it is punctuation such as '_' or '-'",
+    "Not upper-casing lower-case initials"
+  ],
+  "source": {
+    "id": "exercism_problem_specifications",
+    "url": "https://github.com/exercism/problem-specifications/tree/main/exercises/acronym",
+    "attribution": "Adapted from exercism/problem-specifications (acronym), Copyright (c) 2014, 2019, 2021 Exercism, MIT License.",
+    "original_id": "acronym@58a752d5d7678acddf1e8b11009319eaec364520 (fetched 2026-12-01)",
+    "license_url": "https://github.com/exercism/problem-specifications/blob/main/LICENSE"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Algorithms"
+  ],
+  "exercise_type": "dsa",
+  "content_type": "external",
+  "collected_on": "2026-12-01"
+}

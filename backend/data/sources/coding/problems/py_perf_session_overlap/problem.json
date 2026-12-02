@@ -1,0 +1,330 @@
+{
+  "id": "py_perf_session_overlap",
+  "title": "Count Sessions Overlapping Query Ranges, Fast",
+  "kind": "function",
+  "statement": "An analytics API answers \"how many user sessions overlapped the time range `[a, b)`?\" for many ranges. Sessions are\nhalf-open intervals `[start, end)` with `start < end`; a session overlaps `[a, b)` (with `a < b`) when\n`start < b and end > a`. The current implementation (starter code) checks every session for every query:\n\n```python\ndef overlap_counts(sessions, queries):\n    return [sum(1 for s, e in sessions if s < b and e > a) for a, b in queries]\n```\n\nWith 100 000 sessions and 100 000 queries this takes minutes. Rewrite `overlap_counts(sessions, queries)` to answer all\nqueries in O((S + Q) log S) and return exactly the same list.\n\nThe hidden checker uses explicit inputs and generated large inputs (`n` sessions and `n` queries from `seed`), reporting\nthe number of answers, their sum, the maximum and the first five answers.\n",
+  "description": null,
+  "input_format": "sessions: list of [start, end]; queries: list of [a, b] (used when n == 0); n, seed: generated input",
+  "output_format": "object {\"answers\": int, \"sum\": int, \"max\": int or null, \"head\": list}",
+  "constraints": "S, Q <= 10^5; 0 <= start < end <= 10^9; 0 <= a < b <= 10^9",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 25,
+  "time_limit_ms": 4000,
+  "memory_limit_mb": 256,
+  "primary_topic": "binary_search",
+  "topics": [
+    "binary_search",
+    "python",
+    "intervals"
+  ],
+  "signature": {
+    "function": "run_overlaps",
+    "params": [
+      {
+        "name": "sessions",
+        "type": "int[][]"
+      },
+      {
+        "name": "queries",
+        "type": "int[][]"
+      },
+      {
+        "name": "n",
+        "type": "int"
+      },
+      {
+        "name": "seed",
+        "type": "int"
+      }
+    ],
+    "returns": "json"
+  },
+  "languages": [
+    "python"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          [
+            0,
+            10
+          ],
+          [
+            5,
+            15
+          ],
+          [
+            10,
+            20
+          ],
+          [
+            30,
+            40
+          ]
+        ],
+        [
+          [
+            10,
+            11
+          ],
+          [
+            0,
+            5
+          ],
+          [
+            15,
+            30
+          ],
+          [
+            40,
+            50
+          ]
+        ],
+        0,
+        0
+      ],
+      "expected": {
+        "answers": 4,
+        "sum": 4,
+        "max": 2,
+        "head": [
+          2,
+          1,
+          1,
+          0
+        ]
+      },
+      "explanation": "[10, 11) overlaps [5,15) and [10,20) but not [0,10) (it ends at 10). [0,5) overlaps only [0,10). [15,30) overlaps [10,20). Nothing overlaps [40,50) because [30,40) ends at 40."
+    },
+    {
+      "args": [
+        [
+          [
+            1,
+            2
+          ]
+        ],
+        [
+          [
+            0,
+            1
+          ],
+          [
+            2,
+            3
+          ],
+          [
+            1,
+            2
+          ],
+          [
+            0,
+            3
+          ]
+        ],
+        0,
+        0
+      ],
+      "expected": {
+        "answers": 4,
+        "sum": 2,
+        "max": 1,
+        "head": [
+          0,
+          0,
+          1,
+          1
+        ]
+      },
+      "explanation": "Touching endpoints do not overlap half-open ranges."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [],
+        [
+          [
+            0,
+            1
+          ]
+        ],
+        0,
+        0
+      ],
+      "expected": {
+        "answers": 1,
+        "sum": 0,
+        "max": 0,
+        "head": [
+          0
+        ]
+      }
+    },
+    {
+      "args": [
+        [
+          [
+            0,
+            1000000000
+          ]
+        ],
+        [],
+        0,
+        0
+      ],
+      "expected": {
+        "answers": 0,
+        "sum": 0,
+        "max": null,
+        "head": []
+      }
+    },
+    {
+      "args": [
+        [
+          [
+            3,
+            4
+          ],
+          [
+            3,
+            4
+          ],
+          [
+            3,
+            4
+          ]
+        ],
+        [
+          [
+            3,
+            4
+          ],
+          [
+            2,
+            3
+          ],
+          [
+            4,
+            5
+          ],
+          [
+            0,
+            1000000000
+          ]
+        ],
+        0,
+        0
+      ],
+      "expected": {
+        "answers": 4,
+        "sum": 6,
+        "max": 3,
+        "head": [
+          3,
+          0,
+          0,
+          3
+        ]
+      }
+    },
+    {
+      "args": [
+        [],
+        [],
+        1000,
+        9
+      ],
+      "expected": {
+        "answers": 1000,
+        "sum": 3864,
+        "max": 14,
+        "head": [
+          6,
+          4,
+          2,
+          9,
+          4
+        ]
+      }
+    },
+    {
+      "args": [
+        [],
+        [],
+        100000,
+        2024
+      ],
+      "expected": {
+        "answers": 100000,
+        "sum": 39991074,
+        "max": 620,
+        "head": [
+          387,
+          254,
+          281,
+          450,
+          568
+        ]
+      }
+    },
+    {
+      "args": [
+        [],
+        [],
+        100000,
+        77
+      ],
+      "expected": {
+        "answers": 100000,
+        "sum": 40022425,
+        "max": 637,
+        "head": [
+          436,
+          410,
+          153,
+          510,
+          471
+        ]
+      }
+    }
+  ],
+  "reference_time_complexity": "O((S + Q) log S)",
+  "reference_space_complexity": "O(S)",
+  "optimal_approach": "A session does NOT overlap [a, b) exactly when it ends at or before a (end <= a) or starts at or after b (start >= b); both cannot happen at once because start < end and a < b. Sort all starts and all ends once; sessions with start < b number bisect_left(starts, b), and among them exactly the bisect_right(ends, a) sessions with end <= a do not overlap, so the answer is bisect_left(starts, b) - bisect_right(ends, a).",
+  "common_mistakes": [
+    "Using bisect_left for ends (end == a does not overlap a half-open range) or bisect_right for starts.",
+    "Sorting inside the query loop.",
+    "Trying to sort sessions by start only and scanning forward, which is still O(S) per query in the worst case.",
+    "Double-subtracting sessions that are both before and after (impossible for valid intervals)."
+  ],
+  "hints": [
+    "Count the sessions that do not overlap; there are only two ways not to overlap."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "py_perf_session_overlap"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Performance",
+    "Algorithms"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "python": "def overlap_counts(sessions, queries):\n    return [sum(1 for s, e in sessions if s < b and e > a) for a, b in queries]\n"
+  },
+  "drivers": {
+    "python": "def run_overlaps(sessions, queries, n, seed):\n    if n:\n        x = seed\n        def nxt():\n            nonlocal x\n            x = (x * 1103515245 + 12345) % 2147483648\n            return x >> 4\n        sessions, queries = [], []\n        for _ in range(n):\n            s = nxt() % 1000000\n            sessions.append((s, s + 1 + nxt() % 5000))\n            a = nxt() % 1000000\n            queries.append((a, a + 1 + nxt() % 3000))\n    else:\n        sessions = [tuple(p) for p in sessions]\n        queries = [tuple(q) for q in queries]\n    answers = overlap_counts(sessions, queries)\n    return {\"answers\": len(answers), \"sum\": sum(answers), \"max\": max(answers) if answers else None,\n            \"head\": list(answers[:5])}\n"
+  }
+}

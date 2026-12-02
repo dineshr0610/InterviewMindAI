@@ -1,0 +1,196 @@
+{
+  "id": "js_debug_async_save",
+  "title": "Debug: Async Saves That Return Too Early",
+  "kind": "function",
+  "statement": "A teammate wrote three helpers for a settings page. Users report that \"Save all\" shows no saved ids, the manager name is often missing, and an error from the server crashes the page instead of falling back to the next user. The starter code is that buggy version; **fix it** so it behaves as intended. Keep the function names and signatures.\n\nIntended behaviour (`api` methods return promises):\n- `saveAll(drafts, api)`: calls `api.save(draft)` for every draft (the saves may run concurrently) and resolves with the saved ids (`saved.id`) **in the order of `drafts`**, only after every save finished. If any save rejects, `saveAll` rejects with that error. An empty list resolves with `[]`.\n- `loadWithManager(api, userId)`: resolves with the user object from `api.getUser(userId)` extended with `managerName`: the name of `api.getUser(user.managerId)` when the user has a `managerId`, otherwise `null`. It resolves only when that information is available. If loading the user fails, it rejects with that error; if only loading the manager fails, `managerName` is `null`.\n- `firstAvailable(api, ids)`: tries `api.getUser(id)` for each id **in order, one at a time**, and resolves with the first user that loads successfully, or `null` if every load fails (or `ids` is empty).\n\nThe hidden driver uses a fake `api` whose calls finish after different delays (so completion order differs from call order) and which fails for some ids.",
+  "description": null,
+  "input_format": "scenario: hidden driver scenario name",
+  "output_format": "list of observation strings",
+  "constraints": "at most 500 drafts per scenario",
+  "difficulty": "easy",
+  "interview_level": "intermediate",
+  "estimated_minutes": 20,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "async_programming",
+  "topics": [
+    "async_programming",
+    "javascript"
+  ],
+  "signature": {
+    "function": "drive_saves",
+    "params": [
+      {
+        "name": "scenario",
+        "type": "string"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "javascript"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "save_order"
+      ],
+      "expected": [
+        "resolved [\"id-a\",\"id-b\",\"id-c\"]",
+        "save start a",
+        "save start b",
+        "save start c",
+        "save done b",
+        "save done c",
+        "save done a"
+      ],
+      "explanation": "Saves finish in a different order than they were started, but the ids come back in draft order."
+    },
+    {
+      "args": [
+        "manager"
+      ],
+      "expected": [
+        "resolved {\"id\":\"u1\",\"name\":\"Ann\",\"managerId\":\"u2\",\"managerName\":\"Bea\"} / resolved {\"id\":\"u2\",\"name\":\"Bea\",\"managerName\":null}",
+        "get u1",
+        "get u2",
+        "get u2"
+      ],
+      "explanation": "A user with a manager gets `managerName`; a user without one gets `null`."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "save_empty"
+      ],
+      "expected": [
+        "resolved []"
+      ]
+    },
+    {
+      "args": [
+        "save_failure"
+      ],
+      "expected": [
+        "rejected save failed: b",
+        "save start a",
+        "save start b",
+        "save start c",
+        "save done a",
+        "save done c"
+      ]
+    },
+    {
+      "args": [
+        "manager_missing"
+      ],
+      "expected": [
+        "resolved {\"id\":\"u4\",\"name\":\"Dee\",\"managerId\":\"u2\",\"managerName\":\"Bea\"}",
+        "get u4",
+        "get u2"
+      ]
+    },
+    {
+      "args": [
+        "manager_fails"
+      ],
+      "expected": [
+        "resolved {\"id\":\"u3\",\"name\":\"Cy\",\"managerId\":\"ghost\",\"managerName\":null}",
+        "get u3",
+        "get ghost"
+      ]
+    },
+    {
+      "args": [
+        "user_fails"
+      ],
+      "expected": [
+        "rejected 404 nobody",
+        "get nobody"
+      ]
+    },
+    {
+      "args": [
+        "first_available"
+      ],
+      "expected": [
+        "resolved {\"id\":\"u4\",\"name\":\"Dee\",\"managerId\":\"u2\"}",
+        "get x1",
+        "get x2",
+        "get u4"
+      ]
+    },
+    {
+      "args": [
+        "first_none"
+      ],
+      "expected": [
+        "resolved null / resolved null",
+        "get x1",
+        "get x2"
+      ]
+    },
+    {
+      "args": [
+        "first_sequential"
+      ],
+      "expected": [
+        "resolved {\"id\":\"u2\",\"name\":\"Bea\"} maxConcurrent=1",
+        "get x1",
+        "get x2",
+        "get x3",
+        "get u2"
+      ]
+    },
+    {
+      "args": [
+        "save_many"
+      ],
+      "expected": [
+        "count 200",
+        "first id-d0",
+        "last id-d199",
+        "in order true"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(n) calls",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "saveAll: `const saved = await Promise.all(drafts.map((d) => api.save(d))); return saved.map((s) => s.id);` (forEach ignores the promises returned by async callbacks). loadWithManager: await the user, then await the manager inside try/catch and set managerName (or null) before returning. firstAvailable: `return await api.getUser(id)` inside the try block, so a rejection is caught and the loop continues.",
+  "common_mistakes": [
+    "Keeping forEach with an async callback (returns before any save finished).",
+    "Pushing ids as saves complete, which scrambles the order.",
+    "Starting the manager request without returning/awaiting it.",
+    "`return promise` inside try without await: the rejection is not caught there.",
+    "Starting all getUser calls at once in firstAvailable (the spec says one at a time)."
+  ],
+  "hints": [
+    "Array.prototype.forEach never waits for promises.",
+    "A rejected promise only reaches your catch block if you await it inside the try."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "js_debug_async_save"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Promises",
+    "Asynchronous JavaScript",
+    "Debugging"
+  ],
+  "exercise_type": "debugging",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "drivers": {
+    "javascript": "// buggy candidate code can leave rejected promises unobserved; keep the process alive so every test is reported\nprocess.on(\"unhandledRejection\", () => {});\nasync function driveSaves(scenario) {\n  const log = [];\n  const hops = (n) => new Promise((r) => { const step = (k) => (k <= 0 ? r() : setImmediate(() => step(k - 1))); step(n); });\n  const users = {\n    u1: { id: \"u1\", name: \"Ann\", managerId: \"u2\" },\n    u2: { id: \"u2\", name: \"Bea\" },\n    u3: { id: \"u3\", name: \"Cy\", managerId: \"ghost\" },\n    u4: { id: \"u4\", name: \"Dee\", managerId: \"u2\" },\n  };\n  let active = 0, maxActive = 0;\n  const api = {\n    async save(draft) {\n      log.push(\"save start \" + draft.title);\n      await hops(draft.delay);\n      if (draft.fail) throw new Error(\"save failed: \" + draft.title);\n      log.push(\"save done \" + draft.title);\n      return { id: \"id-\" + draft.title };\n    },\n    async getUser(id) {\n      active++;\n      maxActive = Math.max(maxActive, active);\n      log.push(\"get \" + id);\n      await hops(id === \"u2\" ? 3 : 1);\n      active--;\n      if (!users[id]) throw new Error(\"404 \" + id);\n      return { ...users[id] };\n    },\n  };\n  const settle = async (p) => {\n    let resolved = false;\n    p.then(() => { resolved = true; }, () => { resolved = true; });\n    try {\n      const v = await p;\n      return \"resolved \" + JSON.stringify(v);\n    } catch (e) {\n      return \"rejected \" + e.message;\n    }\n  };\n  const drafts = (specs) => specs.map(([title, delay, fail]) => ({ title, delay, fail: !!fail }));\n  let result;\n  if (scenario === \"save_order\") result = await settle(saveAll(drafts([[\"a\", 5], [\"b\", 1], [\"c\", 3]]), api));\n  else if (scenario === \"save_empty\") result = await settle(saveAll([], api));\n  else if (scenario === \"save_failure\") result = await settle(saveAll(drafts([[\"a\", 2], [\"b\", 1, true], [\"c\", 3]]), api));\n  else if (scenario === \"save_many\") {\n    const r = await saveAll(drafts(Array.from({ length: 200 }, (_, i) => [\"d\" + i, (i * 7) % 11])), api);\n    return [\"count \" + r.length, \"first \" + r[0], \"last \" + r[r.length - 1], \"in order \" + r.every((id, i) => id === \"id-d\" + i)];\n  }\n  else if (scenario === \"manager\") result = (await settle(loadWithManager(api, \"u1\"))) + \" / \" + (await settle(loadWithManager(api, \"u2\")));\n  else if (scenario === \"manager_missing\") result = await settle(loadWithManager(api, \"u4\"));\n  else if (scenario === \"manager_fails\") result = await settle(loadWithManager(api, \"u3\"));\n  else if (scenario === \"user_fails\") result = await settle(loadWithManager(api, \"nobody\"));\n  else if (scenario === \"first_available\") result = await settle(firstAvailable(api, [\"x1\", \"x2\", \"u4\", \"u1\"]));\n  else if (scenario === \"first_none\") result = (await settle(firstAvailable(api, [\"x1\", \"x2\"]))) + \" / \" + (await settle(firstAvailable(api, [])));\n  else if (scenario === \"first_sequential\") {\n    result = await settle(firstAvailable(api, [\"x1\", \"x2\", \"x3\", \"u2\"]));\n    result += \" maxConcurrent=\" + maxActive;\n  }\n  await hops(20);\n  return [result, ...log];\n}\n"
+  },
+  "starter_overrides": {
+    "javascript": "// Saves every draft and returns the saved ids in draft order.\nasync function saveAll(drafts, api) {\n  const ids = [];\n  drafts.forEach(async (draft) => {\n    const saved = await api.save(draft);\n    ids.push(saved.id);\n  });\n  return ids;\n}\n\n// Loads a user and adds managerName (null when there is no manager).\nasync function loadWithManager(api, userId) {\n  return api.getUser(userId).then((user) => {\n    if (user.managerId) {\n      api.getUser(user.managerId).then((manager) => {\n        user.managerName = manager.name;\n      });\n    }\n    return user;\n  });\n}\n\n// Returns the first user that loads successfully, or null.\nasync function firstAvailable(api, ids) {\n  for (const id of ids) {\n    try {\n      return api.getUser(id);\n    } catch (e) {\n      continue;\n    }\n  }\n  return null;\n}\n"
+  }
+}

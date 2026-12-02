@@ -1,0 +1,344 @@
+{
+  "id": "ex_sublist",
+  "title": "Sublist Relationship",
+  "kind": "function",
+  "statement": "Given two lists A and B, classify their relationship and return one of:\n\n- `\"equal\"` if A and B contain the same values in the same order;\n- `\"sublist\"` if A appears as a **contiguous** run inside B (and they are not equal);\n- `\"superlist\"` if B appears as a contiguous run inside A (and they are not equal);\n- `\"unequal\"` otherwise.\n\nThe empty list is a contiguous run of every list.",
+  "input_format": "list_one: int[], list_two: int[]",
+  "output_format": "string: equal | sublist | superlist | unequal",
+  "constraints": "0 <= length of each list <= 10^5; values fit in 32-bit integers",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 15,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "arrays",
+  "topics": [
+    "arrays",
+    "two_pointers"
+  ],
+  "signature": {
+    "function": "sublist",
+    "params": [
+      {
+        "name": "list_one",
+        "type": "int[]"
+      },
+      {
+        "name": "list_two",
+        "type": "int[]"
+      }
+    ],
+    "returns": "string"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [],
+        []
+      ],
+      "expected": "equal",
+      "explanation": "Empty lists."
+    },
+    {
+      "args": [
+        [],
+        [
+          1,
+          2,
+          3
+        ]
+      ],
+      "expected": "sublist",
+      "explanation": "Empty list within non empty list."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          1,
+          2,
+          3
+        ],
+        []
+      ],
+      "expected": "superlist"
+    },
+    {
+      "args": [
+        [
+          1,
+          2,
+          3
+        ],
+        [
+          1,
+          2,
+          3
+        ]
+      ],
+      "expected": "equal"
+    },
+    {
+      "args": [
+        [
+          1,
+          2,
+          3
+        ],
+        [
+          2,
+          3,
+          4
+        ]
+      ],
+      "expected": "unequal"
+    },
+    {
+      "args": [
+        [
+          1,
+          2,
+          5
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          1,
+          2,
+          5,
+          6
+        ]
+      ],
+      "expected": "sublist"
+    },
+    {
+      "args": [
+        [
+          1,
+          1,
+          2
+        ],
+        [
+          0,
+          1,
+          1,
+          1,
+          2,
+          1,
+          2
+        ]
+      ],
+      "expected": "sublist"
+    },
+    {
+      "args": [
+        [
+          0,
+          1,
+          2
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      ],
+      "expected": "sublist"
+    },
+    {
+      "args": [
+        [
+          2,
+          3,
+          4
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      ],
+      "expected": "sublist"
+    },
+    {
+      "args": [
+        [
+          3,
+          4,
+          5
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      ],
+      "expected": "sublist"
+    },
+    {
+      "args": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        [
+          0,
+          1,
+          2
+        ]
+      ],
+      "expected": "superlist"
+    },
+    {
+      "args": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        [
+          2,
+          3
+        ]
+      ],
+      "expected": "superlist"
+    },
+    {
+      "args": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        [
+          3,
+          4,
+          5
+        ]
+      ],
+      "expected": "superlist"
+    },
+    {
+      "args": [
+        [
+          1,
+          3
+        ],
+        [
+          1,
+          2,
+          3
+        ]
+      ],
+      "expected": "unequal"
+    },
+    {
+      "args": [
+        [
+          1,
+          2,
+          3
+        ],
+        [
+          1,
+          3
+        ]
+      ],
+      "expected": "unequal"
+    },
+    {
+      "args": [
+        [
+          1,
+          2
+        ],
+        [
+          1,
+          22
+        ]
+      ],
+      "expected": "unequal"
+    },
+    {
+      "args": [
+        [
+          1,
+          2,
+          3
+        ],
+        [
+          3,
+          2,
+          1
+        ]
+      ],
+      "expected": "unequal"
+    },
+    {
+      "args": [
+        [
+          1,
+          0,
+          1
+        ],
+        [
+          10,
+          1
+        ]
+      ],
+      "expected": "unequal"
+    }
+  ],
+  "reference_time_complexity": "O(n * m) simple scan (O(n + m) with KMP)",
+  "reference_space_complexity": "O(1) (O(m) with KMP)",
+  "optimal_approach": "Check equality first, then whether the shorter list occurs as a contiguous window of the longer one by comparing every window start (or with KMP for linear time). The direction of containment decides sublist versus superlist.",
+  "common_mistakes": [
+    "Checking subsequence (non-contiguous) instead of a contiguous window",
+    "Treating [1, 2] and [1, 2, 3] with string matching on joined digits ([1, 2] vs [12])",
+    "Not handling empty lists",
+    "Off-by-one in the last window start"
+  ],
+  "hints": [
+    "A list can only be a sublist of a longer list.",
+    "Compare windows of B with the same length as A."
+  ],
+  "source": {
+    "id": "exercism_problem_specifications",
+    "url": "https://github.com/exercism/problem-specifications/tree/58a752d5d7678acddf1e8b11009319eaec364520/exercises/sublist",
+    "attribution": "Adapted from exercism/problem-specifications (sublist), Copyright (c) Exercism, MIT License.",
+    "original_id": "problem-specifications/sublist@58a752d5d7678acddf1e8b11009319eaec364520",
+    "license_url": "https://github.com/exercism/problem-specifications/blob/58a752d5d7678acddf1e8b11009319eaec364520/LICENSE"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Algorithms"
+  ],
+  "exercise_type": "dsa",
+  "content_type": "external",
+  "collected_on": "2026-12-01"
+}

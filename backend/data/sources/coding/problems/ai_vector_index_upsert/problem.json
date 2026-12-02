@@ -1,0 +1,85 @@
+{
+  "id": "ai_vector_index_upsert",
+  "title": "In-Memory Vector Index With Upsert and Delete",
+  "kind": "function",
+  "statement": "Implement a small in-memory vector index class `VectorIndex` in Python, with the upsert/delete semantics that vector databases expose. Hidden tests create indexes and call the methods below in sequence.\n\n- `VectorIndex(dim)` creates an empty index for vectors of length `dim`.\n- `upsert(item_id, vector, metadata=None)` stores the item and returns `\"inserted\"` for a new id or `\"updated\"` for an existing one. On update the vector is replaced; the metadata is replaced when a dict is given and **kept** when `metadata` is `None`. A new item with `metadata=None` gets `{}`. Raise `ValueError` if `len(vector) != dim` (the index is then unchanged).\n- `delete(item_id)` removes the item and returns `True`, or returns `False` if it does not exist. Upserting a deleted id inserts it again.\n- `get(item_id)` returns a tuple `(vector, metadata)` (a list and a dict) or `None`.\n- `query(vector, k, where=None)` returns up to `k` pairs `(item_id, score)` with `score` the dot product, best first, ties by `item_id` ascending. `where` is an optional dict: only items whose metadata has every key with an equal value are considered. `k <= 0` returns `[]`. Raise `ValueError` for a wrong dimension.\n- `len(index)` is the number of live items and `item_id in index` tests membership.\n\nThe index must own its data: later changes to a list or dict passed to `upsert`, or to the values returned by `get`, must not change what is stored.",
+  "description": null,
+  "input_format": "Hidden driver: a sequence of operations on one or more VectorIndex objects.",
+  "output_format": "The driver records each method's result (scores formatted with 3 decimals).",
+  "constraints": "1 <= dim <= 64; up to 5000 operations; ids are strings; metadata values are JSON scalars.",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "python",
+  "topics": [
+    "python",
+    "oop",
+    "hashing"
+  ],
+  "signature": {
+    "function": "run_ops",
+    "params": [
+      {
+        "name": "ops",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "python"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {"args": [["[\"new\", \"main\", 2]", "[\"upsert\", \"a\", [1, 0], {\"lang\": \"en\"}]", "[\"upsert\", \"b\", [0, 2]]", "[\"upsert\", \"a\", [3, 1]]", "[\"get\", \"a\"]", "[\"query\", [1, 1], 5]", "[\"len\"]"]], "expected": ["ok", "inserted", "inserted", "updated", "[[3.0, 1.0], {\"lang\": \"en\"}]", "a:4.000,b:2.000", "2"], "explanation": "a is inserted, b is inserted, then a is updated (vector replaced, metadata {lang: en} kept because None was passed). Query [1,1] scores a = 4 and b = 2."},
+    {"args": [["[\"new\", \"main\", 2]", "[\"upsert\", \"a\", [1, 0]]", "[\"delete\", \"a\"]", "[\"delete\", \"a\"]", "[\"has\", \"a\"]", "[\"upsert\", \"a\", [1, 2, 3]]", "[\"upsert\", \"a\", [0, 1]]", "[\"len\"]"]], "expected": ["ok", "inserted", "True", "False", "False", "ValueError", "inserted", "1"], "explanation": "The second delete returns False, a 3-dimensional vector is rejected with ValueError, and upserting the deleted id inserts it again."}
+  ],
+  "tests": [
+    {"args": [["[\"new\", \"m\", 3]", "[\"query\", [1, 2, 3], 4]", "[\"len\"]", "[\"has\", \"x\"]", "[\"get\", \"x\"]", "[\"delete\", \"x\"]"]], "expected": ["ok", "-", "0", "False", "None", "False"]},
+    {"args": [["[\"new\", \"m\", 2]", "[\"upsert\", \"a\", [1, 1], {\"t\": \"x\"}]", "[\"upsert\", \"b\", [1, 1], {\"t\": \"y\"}]", "[\"upsert\", \"c\", [2, 0], {\"t\": \"x\"}]", "[\"query\", [1, 1], 3]", "[\"query\", [1, 1], 3, {\"t\": \"x\"}]", "[\"query\", [1, 1], 0]", "[\"query\", [1, 1], -1]", "[\"query\", [1], 1]"]], "expected": ["ok", "inserted", "inserted", "inserted", "a:2.000,b:2.000,c:2.000", "a:2.000,c:2.000", "-", "-", "ValueError"]},
+    {"args": [["[\"new\", \"m\", 2]", "[\"upsert\", \"a\", [1, 0], {\"t\": \"x\", \"n\": 1}]", "[\"upsert\", \"a\", [0, 1], {\"n\": 2}]", "[\"get\", \"a\"]", "[\"upsert\", \"a\", [5, 5], {}]", "[\"get\", \"a\"]", "[\"upsert\", \"a\", [1, 2]]", "[\"get\", \"a\"]"]], "expected": ["ok", "inserted", "updated", "[[0.0, 1.0], {\"n\": 2}]", "updated", "[[5.0, 5.0], {}]", "updated", "[[1.0, 2.0], {}]"]},
+    {"args": [["[\"new\", \"m\", 2]", "[\"upsert\", \"a\", [1, 0], {\"t\": \"x\"}]", "[\"mutate_input\"]", "[\"get\", \"a\"]", "[\"query\", [1, 0], 1, {\"leak\": true}]", "[\"mutate_get\", \"a\"]", "[\"get\", \"a\"]", "[\"query\", [1, 0], 1]"]], "expected": ["ok", "inserted", "mutated", "[[1.0, 0.0], {\"t\": \"x\"}]", "-", "mutated", "[[1.0, 0.0], {\"t\": \"x\"}]", "a:1.000"]},
+    {"args": [["[\"new\", \"m\", 2]", "[\"upsert\", \"a\", [1, 0], {\"t\": null}]", "[\"upsert\", \"b\", [2, 0]]", "[\"query\", [1, 0], 5, {\"t\": null}]", "[\"query\", [1, 0], 5, {}]", "[\"upsert\", \"b\", [1], {\"t\": null}]", "[\"get\", \"b\"]", "[\"len\"]"]], "expected": ["ok", "inserted", "inserted", "a:1.000", "b:2.000,a:1.000", "ValueError", "[[2.0, 0.0], {}]", "2"]},
+    {"args": [["[\"new\", \"p\", 1]", "[\"new\", \"q\", 1]", "[\"use\", \"p\"]", "[\"upsert\", \"z\", [1]]", "[\"use\", \"q\"]", "[\"len\"]", "[\"has\", \"z\"]", "[\"upsert\", \"z\", [-1]]", "[\"query\", [2], 1]", "[\"use\", \"p\"]", "[\"query\", [2], 1]"]], "expected": ["ok", "ok", "ok", "inserted", "ok", "0", "False", "inserted", "z:-2.000", "ok", "z:2.000"]},
+    {"args": [["[\"new\", \"m\", 2]", "[\"upsert\", \"b\", [-1, -1]]", "[\"upsert\", \"a\", [-1, -1]]", "[\"upsert\", \"c\", [0, 0]]", "[\"query\", [1, 1], 2]", "[\"delete\", \"c\"]", "[\"query\", [1, 1], 2]", "[\"upsert\", \"c\", [0.5, 0.25], {\"k\": 1}]", "[\"query\", [1, 1], 10, {\"k\": 1}]"]], "expected": ["ok", "inserted", "inserted", "inserted", "c:0.000,a:-2.000", "True", "a:-2.000,b:-2.000", "inserted", "c:0.750"]},
+    {"args": [["[\"new\", \"m\", 3]", "[\"upsert\", \"id00\", [0, 0, 0], {\"g\": 0}]", "[\"upsert\", \"id01\", [1, 3, -1], {\"g\": 1}]", "[\"upsert\", \"id02\", [2, 6, -2], {\"g\": 2}]", "[\"upsert\", \"id03\", [3, 2, -3], {\"g\": 0}]", "[\"upsert\", \"id04\", [4, 5, 0], {\"g\": 1}]", "[\"upsert\", \"id05\", [0, 1, -1], {\"g\": 2}]", "[\"upsert\", \"id06\", [1, 4, -2], {\"g\": 0}]", "[\"upsert\", \"id07\", [2, 0, -3], {\"g\": 1}]", "[\"upsert\", \"id08\", [3, 3, 0], {\"g\": 2}]", "[\"upsert\", \"id09\", [4, 6, -1], {\"g\": 0}]", "[\"upsert\", \"id10\", [0, 2, -2], {\"g\": 1}]", "[\"upsert\", \"id11\", [1, 5, -3], {\"g\": 2}]", "[\"upsert\", \"id12\", [2, 1, 0], {\"g\": 0}]", "[\"upsert\", \"id13\", [3, 4, -1], {\"g\": 1}]", "[\"upsert\", \"id14\", [4, 0, -2], {\"g\": 2}]", "[\"upsert\", \"id15\", [0, 3, -3], {\"g\": 0}]", "[\"upsert\", \"id16\", [1, 6, 0], {\"g\": 1}]", "[\"upsert\", \"id17\", [2, 2, -1], {\"g\": 2}]", "[\"upsert\", \"id18\", [3, 5, -2], {\"g\": 0}]", "[\"upsert\", \"id19\", [4, 1, -3], {\"g\": 1}]", "[\"upsert\", \"id20\", [0, 4, 0], {\"g\": 2}]", "[\"upsert\", \"id21\", [1, 0, -1], {\"g\": 0}]", "[\"upsert\", \"id22\", [2, 3, -2], {\"g\": 1}]", "[\"upsert\", \"id23\", [3, 6, -3], {\"g\": 2}]", "[\"upsert\", \"id24\", [4, 2, 0], {\"g\": 0}]", "[\"upsert\", \"id25\", [0, 5, -1], {\"g\": 1}]", "[\"upsert\", \"id26\", [1, 1, -2], {\"g\": 2}]", "[\"upsert\", \"id27\", [2, 4, -3], {\"g\": 0}]", "[\"upsert\", \"id28\", [3, 0, 0], {\"g\": 1}]", "[\"upsert\", \"id29\", [4, 3, -1], {\"g\": 2}]", "[\"upsert\", \"id30\", [0, 6, -2], {\"g\": 0}]", "[\"upsert\", \"id31\", [1, 2, -3], {\"g\": 1}]", "[\"upsert\", \"id32\", [2, 5, 0], {\"g\": 2}]", "[\"upsert\", \"id33\", [3, 1, -1], {\"g\": 0}]", "[\"upsert\", \"id34\", [4, 4, -2], {\"g\": 1}]", "[\"upsert\", \"id35\", [0, 0, -3], {\"g\": 2}]", "[\"upsert\", \"id36\", [1, 3, 0], {\"g\": 0}]", "[\"upsert\", \"id37\", [2, 6, -1], {\"g\": 1}]", "[\"upsert\", \"id38\", [3, 2, -2], {\"g\": 2}]", "[\"upsert\", \"id39\", [4, 5, -3], {\"g\": 0}]", "[\"delete\", \"id00\"]", "[\"delete\", \"id06\"]", "[\"delete\", \"id12\"]", "[\"delete\", \"id18\"]", "[\"delete\", \"id24\"]", "[\"delete\", \"id30\"]", "[\"delete\", \"id36\"]", "[\"upsert\", \"id05\", [9, 9, 9]]", "[\"len\"]", "[\"query\", [1, 2, 3], 6]", "[\"query\", [1, -1, 0], 4, {\"g\": 2}]", "[\"has\", \"id06\"]", "[\"has\", \"id07\"]"]], "expected": ["ok", "inserted", "inserted", "inserted", "inserted", "inserted", "inserted", "inserted", "inserted", "inserted", "inserted", "inserted", "inserted", "inserted", "inserted", "inserted", "inserted", "inserted", "inserted", "inserted", "inserted", "inserted", "inserted", "inserted", "inserted", "inserted", "inserted", "inserted", "inserted", "inserted", "inserted", "inserted", "inserted", "inserted", "inserted", "inserted", "inserted", "inserted", "inserted", "inserted", "inserted", "True", "True", "True", "True", "True", "True", "True", "updated", "33", "id05:54.000,id04:14.000,id09:13.000,id16:13.000,id32:12.000,id37:11.000", "id14:4.000,id29:1.000,id38:1.000,id05:0.000", "False", "True"]}
+  ],
+  "reference_time_complexity": "O(d) per upsert/delete/get, O(n * d + n log n) per query",
+  "reference_space_complexity": "O(n * d)",
+  "optimal_approach": "Keep a dict item_id -> (vector copy, metadata copy). upsert validates the dimension before mutating, copies the vector (list(vector)) and the metadata (dict(metadata)), and preserves the old metadata when None is passed for an existing id. delete pops the key. query validates the dimension, filters by `all(meta.get(k) == v for k, v in where.items())` (also requiring the key to exist), scores with a dot product and sorts by (-score, id). Implement __len__ and __contains__ on the dict, and return copies from get.",
+  "common_mistakes": [
+    "Storing the caller's list/dict by reference, so later mutations leak into the index.",
+    "Returning internal objects from get, letting callers corrupt the index.",
+    "Resetting metadata to {} on an update with metadata=None.",
+    "Validating the dimension after partially updating state.",
+    "Treating a where-key that is missing from the metadata as matching a None value.",
+    "Breaking score ties by insertion order instead of id."
+  ],
+  "hints": [
+    "Implement __len__ and __contains__ so len(index) and `in` work."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "ai_vector_index_upsert"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Vector Databases",
+    "Python"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "drivers": {
+    "python": "\nimport json as _json\n\n\ndef run_ops(ops):\n    out = []\n    indexes = {}\n    cur = None\n    last_vec = None\n    last_meta = None\n    for raw in ops:\n        op = _json.loads(raw)\n        name = op[0]\n        try:\n            if name == \"new\":\n                cur = indexes[op[1]] = VectorIndex(op[2])\n                out.append(\"ok\")\n            elif name == \"use\":\n                cur = indexes[op[1]]\n                out.append(\"ok\")\n            elif name == \"upsert\":\n                last_vec = list(op[2])\n                last_meta = dict(op[3]) if len(op) > 3 and op[3] is not None else None\n                out.append(str(cur.upsert(op[1], last_vec, last_meta)))\n            elif name == \"delete\":\n                out.append(str(bool(cur.delete(op[1]))))\n            elif name == \"query\":\n                res = cur.query(list(op[1]), op[2], op[3] if len(op) > 3 else None)\n                out.append(\",\".join(\"%s:%.3f\" % (i, s + 0.0) for i, s in res) or \"-\")\n            elif name == \"len\":\n                out.append(str(len(cur)))\n            elif name == \"has\":\n                out.append(str(op[1] in cur))\n            elif name == \"get\":\n                g = cur.get(op[1])\n                out.append(\"None\" if g is None else _json.dumps([[float(x) for x in g[0]], g[1]], sort_keys=True))\n            elif name == \"mutate_input\":\n                if last_vec:\n                    last_vec[0] = 999.0\n                if last_meta is not None:\n                    last_meta[\"leak\"] = True\n                out.append(\"mutated\")\n            elif name == \"mutate_get\":\n                g = cur.get(op[1])\n                g[0][0] = -999.0\n                g[1][\"leak\"] = True\n                out.append(\"mutated\")\n        except ValueError:\n            out.append(\"ValueError\")\n    return out\n"
+  },
+  "starter_overrides": {
+    "python": "class VectorIndex:\n    def __init__(self, dim):\n        pass\n\n    def upsert(self, item_id, vector, metadata=None):\n        \"\"\"Return \"inserted\" or \"updated\"; raise ValueError on a wrong dimension.\"\"\"\n        pass\n\n    def delete(self, item_id):\n        \"\"\"Return True if the item existed.\"\"\"\n        pass\n\n    def get(self, item_id):\n        \"\"\"Return (vector, metadata) or None.\"\"\"\n        pass\n\n    def query(self, vector, k, where=None):\n        \"\"\"Return up to k (item_id, score) pairs by dot product, best first, ties by id.\"\"\"\n        pass\n\n    # also support len(index) and `item_id in index`\n"
+  }
+}

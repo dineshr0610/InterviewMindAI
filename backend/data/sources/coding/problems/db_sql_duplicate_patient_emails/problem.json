@@ -1,0 +1,112 @@
+{
+  "id": "db_sql_duplicate_patient_emails",
+  "title": "Duplicate Patient Records by E-mail",
+  "kind": "sql",
+  "statement": "Reception staff often register the same patient twice. Before merging records, find e-mail addresses used by more than one patient record. Write one query (SQLite dialect).\n\nNormalise every e-mail by removing leading/trailing spaces and lower-casing it. Ignore records whose e-mail is `NULL` or empty after trimming. For each normalised e-mail used by **at least two** records, return:\n\n- `normalized_email`\n- `records`: how many records use it\n- `keep_patient_id`: the smallest `patient_id` among them (the record that will survive the merge)\n\nRow order does not matter.",
+  "description": null,
+  "input_format": "Table `patients(patient_id, full_name, email, created_on)`.",
+  "output_format": "Columns: normalized_email, records, keep_patient_id. Any row order.",
+  "constraints": "At most 100000 patients. E-mails contain only ASCII characters; only space characters need trimming.",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 10,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "sql_aggregation",
+  "topics": ["sql_aggregation", "data_cleaning"],
+  "sql": {
+    "schema": "CREATE TABLE patients (\n  patient_id INTEGER PRIMARY KEY,\n  full_name TEXT NOT NULL,\n  email TEXT,                   -- free text typed at reception; may be NULL\n  created_on TEXT NOT NULL      -- 'YYYY-MM-DD'\n);"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "sql_rows",
+    "order_matters": false
+  },
+  "examples": [
+    {
+      "data": "INSERT INTO patients (patient_id, full_name, email, created_on) VALUES\n  (1, 'Maya Ross', 'maya.ross@mail.test', '2025-01-03'),\n  (2, 'Maya Ross', ' Maya.Ross@Mail.test ', '2025-06-11'),\n  (3, 'Tom Hale', 'tom@mail.test', '2025-02-01'),\n  (4, 'T. Hale', 'TOM@MAIL.TEST', '2025-02-09'),\n  (5, 'Tom Hale', 'tom@mail.test', '2025-08-30'),\n  (6, 'Ines Paz', 'ines@mail.test', '2025-03-14');",
+      "expected": {
+        "columns": ["normalized_email", "records", "keep_patient_id"],
+        "rows": [
+          ["maya.ross@mail.test", 2, 1],
+          ["tom@mail.test", 3, 3]
+        ]
+      },
+      "explanation": "After trimming spaces and lower-casing, maya.ross@mail.test appears twice (keep id 1) and tom@mail.test three times (keep id 3). Ines is unique, so she is not reported."
+    },
+    {
+      "data": "INSERT INTO patients (patient_id, full_name, email, created_on) VALUES\n  (1, 'A', NULL, '2025-01-01'),\n  (2, 'B', NULL, '2025-01-02'),\n  (3, 'C', '  ', '2025-01-03'),\n  (4, 'D', '', '2025-01-04'),\n  (5, 'E', 'e@x.test', '2025-01-05');",
+      "expected": {
+        "columns": ["normalized_email", "records", "keep_patient_id"],
+        "rows": []
+      },
+      "explanation": "Missing (NULL) and blank e-mails are not duplicates of each other; they are skipped, so the result is empty."
+    }
+  ],
+  "tests": [
+    {
+      "data": "",
+      "expected": {
+        "columns": ["normalized_email", "records", "keep_patient_id"],
+        "rows": []
+      }
+    },
+    {
+      "data": "INSERT INTO patients (patient_id, full_name, email, created_on) VALUES\n  (10, 'Zed', 'z@x.test', '2025-01-01'),\n  (7, 'Zed', 'Z@X.TEST', '2025-01-02'),\n  (9, 'Zed', 'z@x.test ', '2025-01-03');",
+      "expected": {
+        "columns": ["normalized_email", "records", "keep_patient_id"],
+        "rows": [
+          ["z@x.test", 3, 7]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO patients (patient_id, full_name, email, created_on) VALUES\n  (1, 'Ann', 'ann@x.test', '2025-01-01'),\n  (2, 'Ben', 'ben@x.test', '2025-01-01'),\n  (3, 'Cy', 'cy@x.test', '2025-01-01');",
+      "expected": {
+        "columns": ["normalized_email", "records", "keep_patient_id"],
+        "rows": []
+      }
+    },
+    {
+      "data": "INSERT INTO patients (patient_id, full_name, email, created_on) VALUES\n  (1, 'Q', 'q@x.test', '2025-01-01'),\n  (2, 'Q', 'q@x.test', '2025-01-01'),\n  (3, 'R', 'r.q@x.test', '2025-01-01'),\n  (4, 'S', 's@x.test', '2025-01-01'),\n  (5, 'S', ' S@x.test', '2025-01-01'),\n  (6, 'S', NULL, '2025-01-01'),\n  (8, 'T', '  t@x.test  ', '2025-01-01'),\n  (11, 'T', 'T@X.test', '2025-01-01');",
+      "expected": {
+        "columns": ["normalized_email", "records", "keep_patient_id"],
+        "rows": [
+          ["q@x.test", 2, 1],
+          ["s@x.test", 2, 4],
+          ["t@x.test", 2, 8]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO patients (patient_id, full_name, email, created_on) VALUES\n  (1, 'P1', 'user1@clinic.test', '2025-04-01'),\n  (2, 'P2', 'user2@clinic.test', '2025-04-01'),\n  (3, 'P3', 'user3@clinic.test', '2025-04-01'),\n  (4, 'P4', 'USER4@Clinic.Test', '2025-04-01'),\n  (5, 'P5', 'user5@clinic.test', '2025-04-01'),\n  (6, 'P6', 'user0@clinic.test', '2025-04-01'),\n  (7, 'P7', 'user1@clinic.test', '2025-04-01'),\n  (8, 'P8', 'USER2@Clinic.Test', '2025-04-01'),\n  (9, 'P9', 'user3@clinic.test', '2025-04-01'),\n  (10, 'P10', 'user4@clinic.test', '2025-04-01'),\n  (11, 'P11', 'user5@clinic.test', '2025-04-01'),\n  (12, 'P12', 'USER0@Clinic.Test', '2025-04-01'),\n  (13, 'P13', 'user1@clinic.test', '2025-04-01'),\n  (14, 'P14', 'user2@clinic.test', '2025-04-01'),\n  (15, 'P15', 'user3@clinic.test', '2025-04-01'),\n  (16, 'P16', 'USER4@Clinic.Test', '2025-04-01'),\n  (17, 'P17', 'user5@clinic.test', '2025-04-01'),\n  (18, 'P18', 'user0@clinic.test', '2025-04-01'),\n  (19, 'P19', 'user1@clinic.test', '2025-04-01'),\n  (20, 'P20', 'USER2@Clinic.Test', '2025-04-01'),\n  (21, 'P21', 'user3@clinic.test', '2025-04-01'),\n  (22, 'P22', 'user4@clinic.test', '2025-04-01'),\n  (23, 'P23', 'user5@clinic.test', '2025-04-01'),\n  (24, 'P24', 'USER0@Clinic.Test', '2025-04-01'),\n  (25, 'P25', 'user1@clinic.test', '2025-04-01'),\n  (26, 'P26', 'user2@clinic.test', '2025-04-01'),\n  (27, 'P27', 'user3@clinic.test', '2025-04-01'),\n  (28, 'P28', 'USER4@Clinic.Test', '2025-04-01'),\n  (29, 'P29', 'user5@clinic.test', '2025-04-01'),\n  (30, 'P30', 'user0@clinic.test', '2025-04-01'),\n  (31, 'Solo', 'solo@clinic.test', '2025-04-02'),\n  (32, 'Blank', ' ', '2025-04-02');",
+      "expected": {
+        "columns": ["normalized_email", "records", "keep_patient_id"],
+        "rows": [
+          ["user0@clinic.test", 5, 6],
+          ["user1@clinic.test", 5, 1],
+          ["user2@clinic.test", 5, 2],
+          ["user3@clinic.test", 5, 3],
+          ["user4@clinic.test", 5, 4],
+          ["user5@clinic.test", 5, 5]
+        ]
+      }
+    }
+  ],
+  "reference_time_complexity": "O(n)",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Group by the normalised expression LOWER(TRIM(email)), excluding NULL and blank values in WHERE, and keep groups with HAVING COUNT(*) >= 2. MIN(patient_id) gives the survivor of each group.",
+  "common_mistakes": ["Grouping by the raw e-mail, so case or whitespace variants are not detected.", "Letting NULL e-mails form a group of 'duplicates' (GROUP BY puts all NULLs together).", "Using COUNT(DISTINCT email), which counts spelling variants instead of records."],
+  "hints": ["You can GROUP BY an expression, not only a column."],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "db_sql_duplicate_patient_emails"
+  },
+  "version": "1.0.0",
+  "skills": ["SQL", "Data Cleaning"],
+  "exercise_type": "sql",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

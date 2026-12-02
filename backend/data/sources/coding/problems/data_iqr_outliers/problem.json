@@ -1,0 +1,165 @@
+{
+  "id": "data_iqr_outliers",
+  "title": "Outlier Detection With the IQR Rule",
+  "kind": "function",
+  "statement": "Flag outliers with Tukey's rule. Sort a copy of `values` and compute quartiles by **linear interpolation**: for q in {0.25, 0.75} let pos = (n - 1) * q, lo = floor(pos); the quartile is `s[lo] + (s[lo + 1] - s[lo]) * (pos - lo)` (just `s[lo]` when lo is the last index). With IQR = Q3 - Q1, a value is an outlier when it is **strictly** below Q1 - 1.5 * IQR or **strictly** above Q3 + 1.5 * IQR.\n\nReturn the indices (into the original list) of all outliers in increasing order. Solve it in plain code: no numpy, pandas or scikit-learn are available.",
+  "description": null,
+  "input_format": "values: float[] with n >= 1.",
+  "output_format": "int[] of indices in increasing order.",
+  "constraints": "1 <= n <= 10^5; |values[i]| <= 10^9.",
+  "difficulty": "easy",
+  "interview_level": "intermediate",
+  "estimated_minutes": 15,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "statistics",
+  "topics": [
+    "statistics",
+    "data_cleaning",
+    "sorting"
+  ],
+  "signature": {
+    "function": "iqr_outliers",
+    "params": [
+      {
+        "name": "values",
+        "type": "float[]"
+      }
+    ],
+    "returns": "int[]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          10.0,
+          12.0,
+          11.0,
+          13.0,
+          95.0,
+          12.0,
+          11.0,
+          -40.0,
+          12.0
+        ]
+      ],
+      "expected": [
+        4,
+        7
+      ],
+      "explanation": "Sorted: -40, 10, 11, 11, 12, 12, 12, 13, 95. Q1 = 11 (position 2), Q3 = 12 (position 6), IQR = 1, fences 9.5 and 13.5. Index 4 (95) and index 7 (-40) are outside."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          5.0
+        ]
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        [
+          1.0,
+          2.0,
+          3.0,
+          4.0,
+          5.0,
+          6.0,
+          7.0,
+          8.0,
+          9.0,
+          100.0
+        ]
+      ],
+      "expected": [
+        9
+      ]
+    },
+    {
+      "args": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "expected": [
+        4
+      ]
+    },
+    {
+      "args": [
+        [
+          1.0,
+          2.0,
+          3.0,
+          4.0,
+          7.0
+        ]
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        [
+          -1000000000.0,
+          1.0,
+          2.0,
+          3.0,
+          4.0,
+          1000000000.0
+        ]
+      ],
+      "expected": [
+        0,
+        5
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(n log n)",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Sort a copy, compute both quartiles with the interpolation formula, derive the fences, then scan the original list and collect indices whose value lies strictly outside them. Scanning the original list (not the sorted copy) keeps the indices correct and already in increasing order.",
+  "common_mistakes": [
+    "Returning positions in the sorted array instead of the original indices.",
+    "Using a different quartile definition (e.g. median of halves) and getting different fences.",
+    "Using <= / >= so values exactly on a fence are flagged.",
+    "Sorting the input in place and then reporting indices of the sorted list."
+  ],
+  "hints": [
+    "Keep the original list untouched; sort a copy."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "data_iqr_outliers"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Statistical Analysis",
+    "Data Cleaning"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

@@ -1,0 +1,157 @@
+{
+  "id": "sql_customers_without_orders",
+  "title": "Customers Who Never Ordered",
+  "kind": "sql",
+  "statement": "The marketing team wants to email registered customers who have **never placed an order**.\n\nWrite a query over `customers` and `orders` that returns one row per customer with no order at all. Guest checkouts are stored in `orders` with a `NULL` `customer_id`; they do not belong to any customer.\n\nReturn the columns `customer_id`, `full_name` (in that order). Row order does not matter.",
+  "description": null,
+  "input_format": "Tables `customers(customer_id, full_name, signup_date)` and `orders(order_id, customer_id, total_amount, ordered_at)`; `orders.customer_id` may be NULL.",
+  "output_format": "Columns: customer_id, full_name. Any row order.",
+  "constraints": "Each table has at most 1000 rows. Customer names are not unique. An order's customer_id is NULL or refers to an existing customer.",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 10,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "sql_joins",
+  "topics": [
+    "sql_joins",
+    "sql_basics",
+    "sql_subqueries"
+  ],
+  "sql": {
+    "schema": "CREATE TABLE customers (\n  customer_id INTEGER PRIMARY KEY,\n  full_name TEXT NOT NULL,\n  signup_date TEXT NOT NULL\n);\nCREATE TABLE orders (\n  order_id INTEGER PRIMARY KEY,\n  customer_id INTEGER,            -- NULL for guest checkouts\n  total_amount REAL NOT NULL,\n  ordered_at TEXT NOT NULL\n);"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "sql_rows",
+    "order_matters": false
+  },
+  "examples": [
+    {
+      "data": "INSERT INTO customers (customer_id, full_name, signup_date) VALUES\n  (1, 'Asha Rao', '2026-01-04'),\n  (2, 'Ben Ortiz', '2026-01-09'),\n  (3, 'Chen Wei', '2026-02-01');\nINSERT INTO orders (order_id, customer_id, total_amount, ordered_at) VALUES\n  (10, 1, 59.9, '2026-02-03'),\n  (11, 1, 12.5, '2026-02-10'),\n  (12, 3, 230.0, '2026-02-11');",
+      "expected": {
+        "columns": [
+          "customer_id",
+          "full_name"
+        ],
+        "rows": [
+          [
+            2,
+            "Ben Ortiz"
+          ]
+        ]
+      },
+      "explanation": "Asha (customer 1) and Chen (customer 3) have orders; Ben (customer 2) has none, so only Ben is returned."
+    }
+  ],
+  "tests": [
+    {
+      "data": "INSERT INTO customers (customer_id, full_name, signup_date) VALUES\n  (1, 'Dara Khan', '2026-03-01'),\n  (2, 'Eli Moss', '2026-03-02'),\n  (3, 'Fay Lund', '2026-03-03');\nINSERT INTO orders (order_id, customer_id, total_amount, ordered_at) VALUES\n  (20, NULL, 15.0, '2026-03-05'),\n  (21, 2, 40.0, '2026-03-06'),\n  (22, NULL, 9.99, '2026-03-07');",
+      "expected": {
+        "columns": [
+          "customer_id",
+          "full_name"
+        ],
+        "rows": [
+          [
+            1,
+            "Dara Khan"
+          ],
+          [
+            3,
+            "Fay Lund"
+          ]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO customers (customer_id, full_name, signup_date) VALUES\n  (1, 'Gus Hale', '2026-01-01'),\n  (2, 'Ivy Park', '2026-01-02');\nINSERT INTO orders (order_id, customer_id, total_amount, ordered_at) VALUES\n  (1, 1, 5.0, '2026-01-03'),\n  (2, 2, 6.0, '2026-01-04'),\n  (3, 2, 7.0, '2026-01-05');",
+      "expected": {
+        "columns": [
+          "customer_id",
+          "full_name"
+        ],
+        "rows": []
+      }
+    },
+    {
+      "data": "INSERT INTO customers (customer_id, full_name, signup_date) VALUES\n  (5, 'Jo Lee', '2026-04-01'),\n  (6, 'Jo Lee', '2026-04-02'),\n  (7, 'Kim Roy', '2026-04-03');\nINSERT INTO orders (order_id, customer_id, total_amount, ordered_at) VALUES\n  (1, 5, 99.0, '2026-04-04');",
+      "expected": {
+        "columns": [
+          "customer_id",
+          "full_name"
+        ],
+        "rows": [
+          [
+            6,
+            "Jo Lee"
+          ],
+          [
+            7,
+            "Kim Roy"
+          ]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO customers (customer_id, full_name, signup_date) VALUES\n  (1, 'Lars Ek', '2026-05-01'),\n  (2, 'Mia Sol', '2026-05-02');",
+      "expected": {
+        "columns": [
+          "customer_id",
+          "full_name"
+        ],
+        "rows": [
+          [
+            1,
+            "Lars Ek"
+          ],
+          [
+            2,
+            "Mia Sol"
+          ]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO customers (customer_id, full_name, signup_date) VALUES\n  (1, 'Noor Ali', '2026-06-01');\nINSERT INTO orders (order_id, customer_id, total_amount, ordered_at) VALUES\n  (1, NULL, 10.0, '2026-06-02');",
+      "expected": {
+        "columns": [
+          "customer_id",
+          "full_name"
+        ],
+        "rows": [
+          [
+            1,
+            "Noor Ali"
+          ]
+        ]
+      }
+    }
+  ],
+  "reference_time_complexity": "O(n + m) with an index or hash join on orders.customer_id",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "This is an anti-join. LEFT JOIN customers to orders on customer_id and keep rows where the joined order key IS NULL, or use NOT EXISTS with a correlated subquery. Both are NULL-safe. Avoid `NOT IN (SELECT customer_id FROM orders)`: a single NULL customer_id in the subquery makes every comparison UNKNOWN and the query returns nothing.",
+  "common_mistakes": [
+    "Using NOT IN against a column that contains NULLs (guest orders), which silently returns zero rows.",
+    "Filtering on a nullable orders column such as total_amount IS NULL instead of the join key.",
+    "Using an INNER JOIN, which can never produce customers without orders.",
+    "Grouping by full_name, which merges different customers who share a name."
+  ],
+  "hints": [
+    "Think of the result as 'customers minus customers that appear in orders'.",
+    "What does `x NOT IN (1, NULL)` evaluate to in SQL?"
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "sql_customers_without_orders"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "SQL"
+  ],
+  "exercise_type": "sql",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

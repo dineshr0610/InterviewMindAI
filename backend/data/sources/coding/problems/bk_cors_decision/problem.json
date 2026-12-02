@@ -1,0 +1,479 @@
+{
+  "id": "bk_cors_decision",
+  "title": "CORS Preflight and Simple Request Decisions",
+  "kind": "function",
+  "statement": "Implement the server side of Cross-Origin Resource Sharing for an API.\n\nThe policy is given by `origins` (allowed origins), `methods` (allowed methods, upper case), `headers` (allowed request header names), `credentials` (whether cookies are allowed) and `max_age` (seconds a preflight may be cached).\n\nAn origin is `scheme://host` or `scheme://host:port`. An entry of `origins` is one of:\n- `*` — any origin;\n- an exact origin, compared case-insensitively;\n- a wildcard `scheme://*.domain[:port]` — matches an origin with the same scheme and port (both compared case-insensitively, and the port must be absent on both or equal) whose host ends with `.domain` and has at least one character before that dot.\n\nEach request is `[method, origin, acr_method, acr_headers]` where `acr_*` are the `Access-Control-Request-Method` / `-Headers` values (empty if absent). A request is a **preflight** when `method` is `OPTIONS` and `acr_method` is non-empty.\n\nReturn one string per request:\n- `\"none\"` if `origin` is empty (not a CORS request).\n- `\"denied\"` if the origin matches no entry.\n- Otherwise compute `allow`: if credentials are disabled and the origin was matched **only** by `*`, `allow` is `*`; in every other case `allow` is the request's origin exactly as sent.\n- Simple (non-preflight) request: `\"simple <allow>\"`, followed by `\" credentials\"` if credentials are enabled.\n- Preflight: `acr_method` must be in `methods` or be `GET`, `HEAD` or `POST`. `acr_headers` is a comma-separated list (spaces around names are ignored, empty names are skipped); every name, compared case-insensitively, must be in `headers` or be one of `accept`, `accept-language`, `content-language`. If anything is not allowed return `\"denied\"`. Otherwise return `\"preflight <allow> <acr_method> <hdrs> <max_age>\"` followed by `\" credentials\"` if enabled, where `<hdrs>` is the requested header names lower-cased, de-duplicated, in first-seen order and joined by `,` (or `-` if there are none).",
+  "description": null,
+  "input_format": "origins, methods, headers: lists of strings; credentials: bool; max_age: int; requests: list of [method, origin, acr_method, acr_headers]",
+  "output_format": "list of decision strings, one per request",
+  "constraints": "0 <= len(origins), len(methods), len(headers) <= 50; 0 <= len(requests) <= 2000; 0 <= max_age <= 86400; header lists contain at most 30 names; all strings are ASCII",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "networking",
+  "topics": [
+    "networking",
+    "rest_api",
+    "secure_coding"
+  ],
+  "signature": {
+    "function": "cors_decisions",
+    "params": [
+      {
+        "name": "origins",
+        "type": "string[]"
+      },
+      {
+        "name": "methods",
+        "type": "string[]"
+      },
+      {
+        "name": "headers",
+        "type": "string[]"
+      },
+      {
+        "name": "credentials",
+        "type": "bool"
+      },
+      {
+        "name": "max_age",
+        "type": "int"
+      },
+      {
+        "name": "requests",
+        "type": "string[][]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "https://app.example.com",
+          "https://*.partner.io",
+          "http://localhost:3000"
+        ],
+        [
+          "PUT",
+          "DELETE"
+        ],
+        [
+          "Content-Type",
+          "X-Request-Id"
+        ],
+        true,
+        600,
+        [
+          [
+            "GET",
+            "https://app.example.com",
+            "",
+            ""
+          ],
+          [
+            "OPTIONS",
+            "https://eu.partner.io",
+            "PUT",
+            "content-type, X-Request-Id"
+          ],
+          [
+            "OPTIONS",
+            "http://localhost:3000",
+            "PATCH",
+            ""
+          ],
+          [
+            "GET",
+            "https://partner.io",
+            "",
+            ""
+          ]
+        ]
+      ],
+      "expected": [
+        "simple https://app.example.com credentials",
+        "preflight https://eu.partner.io PUT content-type,x-request-id 600 credentials",
+        "denied",
+        "denied"
+      ],
+      "explanation": "Exact match echoes the origin with credentials. The wildcard covers eu.partner.io and both headers are allowed. PATCH is not allowed. The bare domain partner.io does not match *.partner.io."
+    },
+    {
+      "args": [
+        [
+          "*"
+        ],
+        [],
+        [],
+        false,
+        0,
+        [
+          [
+            "POST",
+            "https://any.site",
+            "",
+            ""
+          ],
+          [
+            "OPTIONS",
+            "https://any.site",
+            "GET",
+            "Accept"
+          ],
+          [
+            "GET",
+            "",
+            "",
+            ""
+          ]
+        ]
+      ],
+      "expected": [
+        "simple *",
+        "preflight * GET accept 0",
+        "none"
+      ],
+      "explanation": "With * and no credentials the response uses *. GET and the Accept header are safelisted. No Origin header means no CORS processing."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          "https://app.example.com",
+          "https://*.partner.io",
+          "http://localhost:3000"
+        ],
+        [],
+        [],
+        false,
+        10,
+        []
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        [
+          "https://app.example.com",
+          "https://*.partner.io",
+          "http://localhost:3000"
+        ],
+        [
+          "PUT"
+        ],
+        [
+          "x-a"
+        ],
+        false,
+        10,
+        [
+          [
+            "GET",
+            "https://APP.example.com",
+            "",
+            ""
+          ],
+          [
+            "GET",
+            "https://app.example.com:443",
+            "",
+            ""
+          ],
+          [
+            "GET",
+            "http://app.example.com",
+            "",
+            ""
+          ]
+        ]
+      ],
+      "expected": [
+        "simple https://APP.example.com",
+        "denied",
+        "denied"
+      ]
+    },
+    {
+      "args": [
+        [
+          "https://app.example.com",
+          "https://*.partner.io",
+          "http://localhost:3000"
+        ],
+        [
+          "PUT"
+        ],
+        [
+          "x-a"
+        ],
+        false,
+        10,
+        [
+          [
+            "GET",
+            "https://a.b.partner.io",
+            "",
+            ""
+          ],
+          [
+            "GET",
+            "https://evilpartner.io",
+            "",
+            ""
+          ],
+          [
+            "GET",
+            "https://x.partner.io:8443",
+            "",
+            ""
+          ],
+          [
+            "GET",
+            "http://x.partner.io",
+            "",
+            ""
+          ],
+          [
+            "GET",
+            "https://.partner.io",
+            "",
+            ""
+          ]
+        ]
+      ],
+      "expected": [
+        "simple https://a.b.partner.io",
+        "denied",
+        "denied",
+        "denied",
+        "denied"
+      ]
+    },
+    {
+      "args": [
+        [
+          "https://*.shop.test:8443"
+        ],
+        [],
+        [],
+        false,
+        5,
+        [
+          [
+            "GET",
+            "https://a.shop.test:8443",
+            "",
+            ""
+          ],
+          [
+            "GET",
+            "https://a.shop.test",
+            "",
+            ""
+          ],
+          [
+            "GET",
+            "https://A.SHOP.TEST:8443",
+            "",
+            ""
+          ]
+        ]
+      ],
+      "expected": [
+        "simple https://a.shop.test:8443",
+        "denied",
+        "simple https://A.SHOP.TEST:8443"
+      ]
+    },
+    {
+      "args": [
+        [
+          "*",
+          "https://known.app"
+        ],
+        [
+          "PATCH"
+        ],
+        [],
+        true,
+        30,
+        [
+          [
+            "GET",
+            "https://other.app",
+            "",
+            ""
+          ],
+          [
+            "GET",
+            "https://known.app",
+            "",
+            ""
+          ],
+          [
+            "OPTIONS",
+            "https://other.app",
+            "PATCH",
+            " , ,"
+          ]
+        ]
+      ],
+      "expected": [
+        "simple https://other.app credentials",
+        "simple https://known.app credentials",
+        "preflight https://other.app PATCH - 30 credentials"
+      ]
+    },
+    {
+      "args": [
+        [
+          "*",
+          "https://known.app"
+        ],
+        [
+          "PATCH"
+        ],
+        [],
+        false,
+        30,
+        [
+          [
+            "GET",
+            "https://other.app",
+            "",
+            ""
+          ],
+          [
+            "GET",
+            "https://known.app",
+            "",
+            ""
+          ],
+          [
+            "OPTIONS",
+            "https://known.app",
+            "DELETE",
+            ""
+          ]
+        ]
+      ],
+      "expected": [
+        "simple *",
+        "simple https://known.app",
+        "denied"
+      ]
+    },
+    {
+      "args": [
+        [
+          "https://app.example.com",
+          "https://*.partner.io",
+          "http://localhost:3000"
+        ],
+        [
+          "PUT"
+        ],
+        [
+          "X-Trace"
+        ],
+        false,
+        86400,
+        [
+          [
+            "OPTIONS",
+            "https://app.example.com",
+            "PUT",
+            "x-trace,X-TRACE, accept ,Content-Language"
+          ],
+          [
+            "OPTIONS",
+            "https://app.example.com",
+            "put",
+            ""
+          ],
+          [
+            "OPTIONS",
+            "https://app.example.com",
+            "POST",
+            "authorization"
+          ],
+          [
+            "OPTIONS",
+            "https://app.example.com",
+            "",
+            "x-trace"
+          ]
+        ]
+      ],
+      "expected": [
+        "preflight https://app.example.com PUT x-trace,accept,content-language 86400",
+        "denied",
+        "denied",
+        "simple https://app.example.com"
+      ]
+    },
+    {
+      "args": [
+        [],
+        [
+          "GET"
+        ],
+        [],
+        true,
+        1,
+        [
+          [
+            "GET",
+            "https://app.example.com",
+            "",
+            ""
+          ],
+          [
+            "OPTIONS",
+            "null",
+            "GET",
+            ""
+          ]
+        ]
+      ],
+      "expected": [
+        "denied",
+        "denied"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(q * (o + h)) for q requests, o origin entries and h requested headers",
+  "reference_space_complexity": "O(o + h)",
+  "optimal_approach": "Split each origin into (scheme, host, port) once. For a request, check exact entries, then wildcard entries (same scheme and port, host suffix with a non-empty label before it), then *. Echo the origin unless only * matched and credentials are off, because browsers reject * together with credentials. For preflights validate the method and each requested header against the allow-lists plus the safelisted ones.",
+  "common_mistakes": [
+    "Answering Access-Control-Allow-Origin: * while also allowing credentials.",
+    "Letting https://*.example.com match https://example.com or https://evil-example.com.",
+    "Ignoring the port or the scheme when matching a wildcard origin.",
+    "Comparing requested header names case-sensitively.",
+    "Treating an OPTIONS request without Access-Control-Request-Method as a preflight."
+  ],
+  "hints": [
+    "Write a helper that splits an origin into scheme, host and port."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "bk_cors_decision"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "HTTP"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

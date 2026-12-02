@@ -1,0 +1,97 @@
+{
+  "id": "fe_css_specificity",
+  "title": "CSS Selector Specificity",
+  "kind": "function",
+  "statement": "Compute the specificity `[a, b, c]` of each CSS selector.\n\n- `a` counts ID selectors (`#name`).\n- `b` counts class selectors (`.name`), attribute selectors (`[...]`) and pseudo-classes (`:name`, optionally followed by an argument in parentheses such as `:nth-child(2n+1)`).\n- `c` counts type selectors (`div`, `h1`) and pseudo-elements: `::name`, plus the legacy one-colon forms `:before`, `:after`, `:first-line` and `:first-letter` (case-insensitive).\n- The universal selector `*`, whitespace and the combinators `>`, `+`, `~` add nothing.\n- A namespace prefix written before a type selector or `*` (`svg|circle`, `*|rect`, `|p`) is part of that one selector, as in CSS: the prefix and the `|` add nothing, so `svg|circle` counts one type selector and `svg|*` counts nothing.\n\nNames consist of ASCII letters, digits, `-` and `_`. Return one triple per selector, in input order.",
+  "description": null,
+  "input_format": "selectors: list of strings",
+  "output_format": "list of [a, b, c] triples",
+  "constraints": "1 <= len(selectors) <= 1000; each selector has <= 200 characters; selectors contain no commas, no `:not()`/`:is()`/`:where()`, attribute brackets contain no `]`, parentheses are not nested, and `|` appears only as a namespace separator (never `||`)",
+  "difficulty": "easy",
+  "interview_level": "intermediate",
+  "estimated_minutes": 20,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "html_css",
+  "topics": ["html_css", "strings", "ui_logic"],
+  "signature": {
+    "function": "selector_specificity",
+    "params": [
+      {
+        "name": "selectors",
+        "type": "string[]"
+      }
+    ],
+    "returns": "int[][]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [["#nav .item a", "ul li.active:hover", "div::after"]],
+      "expected": [[1, 1, 1], [0, 2, 2], [0, 0, 2]],
+      "explanation": "`#nav .item a` has one id, one class and one type. `ul li.active:hover` has a class and a pseudo-class plus two types. `div::after` is a type plus a pseudo-element."
+    },
+    {
+      "args": [["input[type=\"text\"]:focus", "*"]],
+      "expected": [[0, 2, 1], [0, 0, 0]],
+      "explanation": "The attribute selector and `:focus` both count towards `b`; `*` adds nothing."
+    }
+  ],
+  "tests": [
+    {
+      "args": [["#a#b"]],
+      "expected": [[2, 0, 0]]
+    },
+    {
+      "args": [["a:hover::before"]],
+      "expected": [[0, 1, 2]]
+    },
+    {
+      "args": [["li:nth-child(2n+1) > a.active"]],
+      "expected": [[0, 2, 2]]
+    },
+    {
+      "args": [["p:first-line", "P:FIRST-LETTER", "p:first-child"]],
+      "expected": [[0, 0, 2], [0, 0, 2], [0, 1, 1]]
+    },
+    {
+      "args": [["html body div#main ul.nav li a:visited"]],
+      "expected": [[1, 2, 6]]
+    },
+    {
+      "args": [["*.warning", "* > *", "h1 + h2 ~ h3"]],
+      "expected": [[0, 1, 0], [0, 0, 0], [0, 0, 3]]
+    },
+    {
+      "args": [["a[href^='http'][target]", ".btn.btn-primary.is_large", "#x .y z::selection"]],
+      "expected": [[0, 2, 1], [0, 3, 0], [1, 1, 2]]
+    },
+    {
+      "args": [["custom-element", "svg|circle"]],
+      "expected": [[0, 0, 1], [0, 0, 1]]
+    },
+    {
+      "args": [["*|rect.shape", "svg|*", "|p > svg|g svg|circle:hover", "math|mi::before"]],
+      "expected": [[0, 1, 1], [0, 0, 0], [0, 1, 3], [0, 0, 2]]
+    }
+  ],
+  "reference_time_complexity": "O(total characters)",
+  "reference_space_complexity": "O(1) per selector",
+  "optimal_approach": "Scan each selector left to right with a tiny tokenizer: the first character of each token decides the bucket (`#` -> a, `.`/`[` -> b, `::` -> c, `:` -> b unless it is a legacy pseudo-element, a bare name -> c). Skip attribute contents and pseudo-class arguments as whole tokens so characters inside them are not miscounted.",
+  "common_mistakes": ["Counting `*` or combinators as type selectors.", "Counting `:before` as a pseudo-class instead of a pseudo-element.", "Counting characters inside `[...]` or `(...)` as extra selectors (e.g. `2n+1`).", "Treating `::before` as two pseudo-classes."],
+  "hints": ["Tokenize first, then classify each token by its prefix."],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "fe_css_specificity"
+  },
+  "version": "1.1.0",
+  "skills": ["CSS"],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

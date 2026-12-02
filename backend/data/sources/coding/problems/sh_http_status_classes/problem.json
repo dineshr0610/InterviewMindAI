@@ -1,0 +1,90 @@
+{
+  "id": "sh_http_status_classes",
+  "title": "HTTP Status Class Counter",
+  "statement": "Write a script that reads web-server access-log lines from standard input and prints how many requests fall into each HTTP status class.\n\nA valid line has exactly six whitespace-separated fields:\n\n```\n<timestamp> <client> <method> <path> <status> <bytes>\n```\n\n`<status>` must be a three-digit number from 100 to 599. Lines with a different number of fields, or whose status is not three digits starting with 1-5, are malformed and skipped (blank lines included).\n\nPrint exactly five lines, `1xx` to `5xx` in that order, each as `<class> <count>` (a single space), including classes with a count of 0.",
+  "input_format": "Zero or more log lines on standard input.",
+  "output_format": "Five lines: `1xx N`, `2xx N`, `3xx N`, `4xx N`, `5xx N`. A trailing newline is not significant.",
+  "constraints": "At most 10^5 lines, each at most 500 characters. Fields contain no spaces.",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 10,
+  "primary_topic": "log_processing",
+  "topics": [
+    "log_processing",
+    "automation_scripting",
+    "text_processing"
+  ],
+  "reference_time_complexity": "O(n)",
+  "reference_space_complexity": "O(1)",
+  "optimal_approach": "Stream the input once. Split each line on whitespace, require exactly six fields and a status matching `^[1-5][0-9][0-9]$`, and increment a counter keyed by its first digit. At the end print the five counters in a fixed order so empty classes still appear (in awk: `count[c] + 0`).",
+  "common_mistakes": [
+    "Printing only the classes that occurred, or printing them in hash order.",
+    "Counting malformed lines (e.g. `status` = `-` or `2000`).",
+    "Using `grep -c ' 2'` style matching that also hits paths or byte counts.",
+    "Ignoring that the last line might not end with a newline."
+  ],
+  "hints": [
+    "The class is the first digit of the status."
+  ],
+  "kind": "stdio",
+  "languages": [
+    "python",
+    "bash"
+  ],
+  "comparison": {
+    "mode": "text"
+  },
+  "examples": [
+    {
+      "stdin": "2026-11-30T10:00:01Z 10.0.0.4 GET /health 200 17\n2026-11-30T10:00:02Z 10.0.0.9 POST /login 302 0\n2026-11-30T10:00:03Z 10.0.0.4 GET /admin 403 120\n2026-11-30T10:00:04Z 10.0.0.7 GET /api/items 200 5120\n",
+      "expected": "1xx 0\n2xx 2\n3xx 1\n4xx 1\n5xx 0\n",
+      "explanation": "Two 2xx, one 3xx and one 4xx request; no 1xx or 5xx, which are still printed with 0."
+    },
+    {
+      "stdin": "2026-11-30T10:01:00Z 10.0.0.1 GET /a 503 0\ngarbage line\n2026-11-30T10:01:01Z 10.0.0.1 GET /b - 0\n2026-11-30T10:01:02Z 10.0.0.2 GET /c 101 0\n",
+      "expected": "1xx 1\n2xx 0\n3xx 0\n4xx 0\n5xx 1\n",
+      "explanation": "The second and third lines are malformed (wrong field count, non-numeric status) and are skipped."
+    }
+  ],
+  "tests": [
+    {
+      "stdin": "",
+      "expected": "1xx 0\n2xx 0\n3xx 0\n4xx 0\n5xx 0\n"
+    },
+    {
+      "stdin": "\n\n   \n",
+      "expected": "1xx 0\n2xx 0\n3xx 0\n4xx 0\n5xx 0\n"
+    },
+    {
+      "stdin": "t1 a GET / 200 1\nt2 a GET / 600 1\nt3 a GET / 099 1\nt4 a GET / 2000 1\nt5 a GET / 20 1\nt6 a GET / 404 1 extra\n",
+      "expected": "1xx 0\n2xx 1\n3xx 0\n4xx 0\n5xx 0\n"
+    },
+    {
+      "stdin": "t0 10.1.0.1 GET /p0 200 0\nt1 10.1.1.1 GET /p1 201 3\nt2 10.1.2.1 GET /p2 204 6\nt3 10.1.3.1 GET /p3 301 9\nt4 10.1.4.1 GET /p4 304 12\nt5 10.1.5.1 GET /p5 400 15\nt6 10.1.6.1 GET /p6 404 18\nt7 10.1.0.1 GET /p7 500 21\nt8 10.1.1.1 GET /p8 502 24\nt9 10.1.2.1 GET /p9 100 27\nt10 10.1.3.1 GET /p10 200 30\nt11 10.1.4.1 GET /p11 201 33\nt12 10.1.5.1 GET /p12 204 36\nt13 10.1.6.1 GET /p13 301 39\nt14 10.1.0.1 GET /p14 304 42\nt15 10.1.1.1 GET /p15 400 45\nt16 10.1.2.1 GET /p16 404 48\nt17 10.1.3.1 GET /p17 500 51\nt18 10.1.4.1 GET /p18 502 54\nt19 10.1.5.1 GET /p19 100 57\nt20 10.1.6.1 GET /p20 200 60\nt21 10.1.0.1 GET /p21 201 63\nt22 10.1.1.1 GET /p22 204 66\nt23 10.1.2.1 GET /p23 301 69\nt24 10.1.3.1 GET /p24 304 72\nt25 10.1.4.1 GET /p25 400 75\nt26 10.1.5.1 GET /p26 404 78\nt27 10.1.6.1 GET /p27 500 81\nt28 10.1.0.1 GET /p28 502 84\nt29 10.1.1.1 GET /p29 100 87\nt30 10.1.2.1 GET /p30 200 90\nt31 10.1.3.1 GET /p31 201 93\nt32 10.1.4.1 GET /p32 204 96\nt33 10.1.5.1 GET /p33 301 99\nt34 10.1.6.1 GET /p34 304 102\nt35 10.1.0.1 GET /p35 400 105\nt36 10.1.1.1 GET /p36 404 108\nt37 10.1.2.1 GET /p37 500 111\nt38 10.1.3.1 GET /p38 502 114\nt39 10.1.4.1 GET /p39 100 117\nt40 10.1.5.1 GET /p40 200 120\nt41 10.1.6.1 GET /p41 201 123\nt42 10.1.0.1 GET /p42 204 126\nt43 10.1.1.1 GET /p43 301 129\nt44 10.1.2.1 GET /p44 304 132\nt45 10.1.3.1 GET /p45 400 135\nt46 10.1.4.1 GET /p46 404 138\nt47 10.1.5.1 GET /p47 500 141\nt48 10.1.6.1 GET /p48 502 144\nt49 10.1.0.1 GET /p49 100 147\nt50 10.1.1.1 GET /p50 200 150\nt51 10.1.2.1 GET /p51 201 153\nt52 10.1.3.1 GET /p52 204 156\nt53 10.1.4.1 GET /p53 301 159\nt54 10.1.5.1 GET /p54 304 162\nt55 10.1.6.1 GET /p55 400 165\nt56 10.1.0.1 GET /p56 404 168\nt57 10.1.1.1 GET /p57 500 171\nt58 10.1.2.1 GET /p58 502 174\nt59 10.1.3.1 GET /p59 100 177\n",
+      "expected": "1xx 6\n2xx 18\n3xx 12\n4xx 12\n5xx 12\n"
+    },
+    {
+      "stdin": "t1\tc1\tGET\t/x\t500\t9\nt2   c2   PUT   /y   204   0",
+      "expected": "1xx 0\n2xx 1\n3xx 0\n4xx 0\n5xx 1\n"
+    },
+    {
+      "stdin": "t a GET /x 418 0\nt a GET /x 599 0\nt a GET /x 100 0\nt a GET /x 199 0\n",
+      "expected": "1xx 2\n2xx 0\n3xx 0\n4xx 1\n5xx 1\n"
+    }
+  ],
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": null,
+    "original_id": null
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Bash"
+  ],
+  "exercise_type": "scripting",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

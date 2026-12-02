@@ -1,0 +1,191 @@
+{
+  "id": "py_shape_abc_hierarchy",
+  "title": "Shape Hierarchy With Abstract Base Classes",
+  "kind": "function",
+  "statement": "Model geometric shapes for a floor-plan tool using `abc`:\n\n- `Shape(ABC)` declares abstract methods `area()`, `perimeter()` and `scaled(factor)` (returns a **new** shape of the same\n  class scaled by `factor`). `Shape` itself and any subclass that does not implement all three cannot be instantiated\n  (Python raises `TypeError`).\n- `Shape` provides concrete behaviour shared by all subclasses:\n  - `describe()` returns `\"<ClassName>(area=<a>, perimeter=<p>)\"` with both numbers formatted with 2 decimals;\n  - `a < b` compares shapes by area (so `sorted(shapes)` and `max(shapes)` work); comparing with a non-shape raises\n    `TypeError`.\n- `Circle(radius)`, `Rectangle(width, height)` and `Square(side)`, where **`Square` is a subclass of `Rectangle`**.\n  Every dimension must be a positive number, otherwise `ValueError`. Use `math.pi`.\n- A class attribute `sides`: `0` for `Circle`, `4` for `Rectangle` (inherited by `Square`).\n- `Square(2).scaled(3)` is a `Square`, not a `Rectangle`; `scaled` with `factor <= 0` raises `ValueError`.\n\nThe hidden checker runs Python snippets (statements separated by `;`, the last one an expression) with `Shape`, `Circle`,\n`Rectangle`, `Square`, `abstractmethod`, `isinstance`, `issubclass`, `sorted`, `max`, `type`, `round` and `sum`\navailable, and records the `repr` of the result or `raise <ExceptionName>`. Some snippets define their own subclasses of\n`Shape` to test abstract-method enforcement.\n",
+  "description": null,
+  "input_format": "snippets: list of Python snippets",
+  "output_format": "list of strings, one per snippet",
+  "constraints": "dimensions and factors are numbers with |x| <= 10^4; 1 <= len(snippets) <= 30",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 20,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "oop",
+  "topics": [
+    "oop",
+    "python"
+  ],
+  "signature": {
+    "function": "evaluate",
+    "params": [
+      {
+        "name": "snippets",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "python"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "Circle(1).describe()",
+          "Square(2).scaled(3).describe()",
+          "isinstance(Square(1), Rectangle)",
+          "Shape()",
+          "[type(s).__name__ for s in sorted([Rectangle(2, 5), Circle(1), Square(3)])]"
+        ]
+      ],
+      "expected": [
+        "'Circle(area=3.14, perimeter=6.28)'",
+        "'Square(area=36.00, perimeter=24.00)'",
+        "True",
+        "raise TypeError",
+        "['Circle', 'Square', 'Rectangle']"
+      ],
+      "explanation": "A unit circle has area pi and perimeter 2*pi. Scaling a Square keeps the class. Square is a Rectangle. The abstract base cannot be instantiated. Sorting uses area: 3.14 < 9 (Square) < 10 (Rectangle) — note Square(3) has area 9."
+    },
+    {
+      "args": [
+        [
+          "class Blob(Shape):\\n    def area(self): return 1\\n    def perimeter(self): return 1; Blob()",
+          "Rectangle(0, 3)",
+          "Circle(2) < 5"
+        ]
+      ],
+      "expected": [
+        "raise TypeError",
+        "raise ValueError",
+        "raise TypeError"
+      ],
+      "explanation": "Blob does not implement scaled, so it stays abstract. Zero is not a positive dimension. Shapes cannot be ordered against numbers."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          "Circle.sides",
+          "Square.sides",
+          "Square(4).sides",
+          "issubclass(Square, Shape)",
+          "issubclass(Circle, Rectangle)"
+        ]
+      ],
+      "expected": [
+        "0",
+        "4",
+        "4",
+        "True",
+        "False"
+      ]
+    },
+    {
+      "args": [
+        [
+          "Rectangle(2, 3).scaled(0.5).describe()",
+          "type(Rectangle(2, 3).scaled(2)).__name__",
+          "Circle(-1)",
+          "Square(1).scaled(-2)",
+          "Square(1).scaled(0)",
+          "Rectangle(1, -1)"
+        ]
+      ],
+      "expected": [
+        "'Rectangle(area=1.50, perimeter=5.00)'",
+        "'Rectangle'",
+        "raise ValueError",
+        "raise ValueError",
+        "raise ValueError",
+        "raise ValueError"
+      ]
+    },
+    {
+      "args": [
+        [
+          "max([Circle(1), Square(1.7), Rectangle(0.5, 6)]).describe()",
+          "round(sum(s.area() for s in [Circle(1), Square(2)]), 4)",
+          "Square(3) < Rectangle(3, 3)",
+          "Rectangle(3, 3) < Square(3)",
+          "Square(2) < Circle(1.2)"
+        ]
+      ],
+      "expected": [
+        "'Circle(area=3.14, perimeter=6.28)'",
+        "7.1416",
+        "False",
+        "False",
+        "True"
+      ]
+    },
+    {
+      "args": [
+        [
+          "class Dot(Shape):\\n    def area(self): return 0\\n    def perimeter(self): return 0\\n    def scaled(self, f): return Dot(); Dot().describe()",
+          "class Half(Rectangle):\\n    pass; Half(2, 2).describe()",
+          "class Blob(Shape):\\n    pass; isinstance(Circle(1), Shape)"
+        ]
+      ],
+      "expected": [
+        "'Dot(area=0.00, perimeter=0.00)'",
+        "'Half(area=4.00, perimeter=8.00)'",
+        "True"
+      ]
+    },
+    {
+      "args": [
+        [
+          "Circle(0.001).describe()",
+          "Rectangle(10000, 10000).describe()",
+          "Circle(3).scaled(2).describe()"
+        ]
+      ],
+      "expected": [
+        "'Circle(area=0.00, perimeter=0.01)'",
+        "'Rectangle(area=100000000.00, perimeter=40000.00)'",
+        "'Circle(area=113.10, perimeter=37.70)'"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(1) per operation",
+  "reference_space_complexity": "O(1)",
+  "optimal_approach": "Declare the three abstract methods with @abstractmethod on Shape(ABC) and implement describe/__lt__ once in the base class in terms of the abstract area()/perimeter(). Rectangle stores width/height and validates them; Square calls super().__init__(side, side) and overrides scaled so it returns a Square. __lt__ returns NotImplemented for non-shapes so Python raises TypeError.",
+  "common_mistakes": [
+    "Implementing describe() separately in every subclass instead of once in the base class.",
+    "Making Square independent of Rectangle, or letting Square.scaled return a Rectangle.",
+    "Forgetting to validate dimensions (zero or negative sizes).",
+    "Raising NotImplementedError in base methods instead of using @abstractmethod, so incomplete subclasses can be instantiated.",
+    "Comparing shapes by perimeter or by type instead of area."
+  ],
+  "hints": [
+    "`type(self)(...)` builds a new instance of the same class."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "py_shape_abc_hierarchy"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Python",
+    "Object Oriented Programming"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "python": "import math\nfrom abc import ABC, abstractmethod\n\n\nclass Shape(ABC):\n    pass\n\n\nclass Circle(Shape):\n    pass\n\n\nclass Rectangle(Shape):\n    pass\n\n\nclass Square(Rectangle):\n    pass\n"
+  },
+  "drivers": {
+    "python": "from abc import abstractmethod as _abstractmethod\n\n\ndef evaluate(snippets):\n    out = []\n    for snippet in snippets:\n        env = {\"Shape\": Shape, \"Circle\": Circle, \"Rectangle\": Rectangle, \"Square\": Square,\n               \"abstractmethod\": _abstractmethod, \"isinstance\": isinstance, \"issubclass\": issubclass,\n               \"sorted\": sorted, \"max\": max, \"type\": type, \"round\": round, \"sum\": sum, \"__name__\": \"snippet\",\n               \"__builtins__\": {\"__build_class__\": __build_class__}}\n        *stmts, last = [s.strip() for s in snippet.split(\";\")]\n        try:\n            for s in stmts:\n                exec(s.replace(chr(92) + \"n\", chr(10)), env)\n            out.append(repr(eval(last, env)))\n        except Exception as exc:\n            kind = next((k for k in (TypeError, ValueError, AttributeError) if isinstance(exc, k)), type(exc))\n            out.append(\"raise \" + kind.__name__)\n    return out\n"
+  }
+}

@@ -1,0 +1,193 @@
+{
+  "id": "jv_semaphore_bulkhead",
+  "title": "Semaphore Bulkhead That Rejects Excess Concurrent Calls",
+  "kind": "function",
+  "statement": "A service limits how many requests may call a slow dependency **at the same time** (a bulkhead). Excess callers are rejected immediately instead of queueing. Implement it with `java.util.concurrent.Semaphore` (declare top-level types without `public`):\n\n`class Bulkhead`\n- `Bulkhead(int maxConcurrent)` — `maxConcurrent < 1` throws `IllegalArgumentException`.\n- `<T> Optional<T> tryCall(Callable<T> task) throws Exception` — if a permit is free **right now**, runs the task in the calling thread and returns `Optional.of(result)` (tasks never return `null`); otherwise returns `Optional.empty()` without waiting and counts a rejection. If the task throws, the same exception propagates and the call counts as failed. The permit is always released.\n- `int available()` — free permits; `long rejected()`, `long completed()` (returned normally), `long failed()` (threw).\n\nA hidden driver (deterministic, no timing assumptions):\n1. starts `callers` threads that each call `tryCall` with a task that announces it is running and then blocks on a latch; it waits until every caller has either entered its task or been rejected, then records `\"running=<n> rejected=<n> available=<n>\"`;\n2. opens the latch, joins the threads and records `\"completed=<n> available=<n>\"`;\n3. calls `tryCall` with a task throwing `java.io.IOException(\"dependency down\")` and records `\"thrown=<SimpleClassName>:<message> failed=<n> available=<n>\"`;\n4. records `\"value=<result of tryCall(() -> 42)>\"` and finally `\"rejected=<total>\"`.\nIf the constructor throws, the result is `[\"invalid\"]`; if something hangs, `[\"timeout\"]`.\n\nSandbox note: the judge forbids `ExecutorService.shutdown()` and `new ForkJoinPool(...)`; plain threads are fine.",
+  "description": null,
+  "input_format": "max_concurrent: int; callers: int",
+  "output_format": "list of 5 strings as described",
+  "constraints": "-1 <= max_concurrent <= 32; 0 <= callers <= 64",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 6000,
+  "memory_limit_mb": 256,
+  "primary_topic": "concurrency",
+  "topics": [
+    "concurrency",
+    "java",
+    "rate_limiting"
+  ],
+  "signature": {
+    "function": "stress_bulkhead",
+    "params": [
+      {
+        "name": "max_concurrent",
+        "type": "int"
+      },
+      {
+        "name": "callers",
+        "type": "int"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "java"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        3,
+        5
+      ],
+      "expected": [
+        "running=3 rejected=2 available=0",
+        "completed=3 available=3",
+        "thrown=IOException:dependency down failed=1 available=3",
+        "value=42",
+        "rejected=2"
+      ],
+      "explanation": "Three callers hold the three permits while blocked; the other two are rejected immediately."
+    },
+    {
+      "args": [
+        4,
+        2
+      ],
+      "expected": [
+        "running=2 rejected=0 available=2",
+        "completed=2 available=4",
+        "thrown=IOException:dependency down failed=1 available=4",
+        "value=42",
+        "rejected=0"
+      ],
+      "explanation": "Only two callers: both run and two permits stay free."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        0,
+        3
+      ],
+      "expected": [
+        "invalid"
+      ]
+    },
+    {
+      "args": [
+        1,
+        0
+      ],
+      "expected": [
+        "running=0 rejected=0 available=1",
+        "completed=0 available=1",
+        "thrown=IOException:dependency down failed=1 available=1",
+        "value=42",
+        "rejected=0"
+      ]
+    },
+    {
+      "args": [
+        1,
+        1
+      ],
+      "expected": [
+        "running=1 rejected=0 available=0",
+        "completed=1 available=1",
+        "thrown=IOException:dependency down failed=1 available=1",
+        "value=42",
+        "rejected=0"
+      ]
+    },
+    {
+      "args": [
+        1,
+        16
+      ],
+      "expected": [
+        "running=1 rejected=15 available=0",
+        "completed=1 available=1",
+        "thrown=IOException:dependency down failed=1 available=1",
+        "value=42",
+        "rejected=15"
+      ]
+    },
+    {
+      "args": [
+        8,
+        64
+      ],
+      "expected": [
+        "running=8 rejected=56 available=0",
+        "completed=8 available=8",
+        "thrown=IOException:dependency down failed=1 available=8",
+        "value=42",
+        "rejected=56"
+      ]
+    },
+    {
+      "args": [
+        32,
+        32
+      ],
+      "expected": [
+        "running=32 rejected=0 available=0",
+        "completed=32 available=32",
+        "thrown=IOException:dependency down failed=1 available=32",
+        "value=42",
+        "rejected=0"
+      ]
+    },
+    {
+      "args": [
+        5,
+        6
+      ],
+      "expected": [
+        "running=5 rejected=1 available=0",
+        "completed=5 available=5",
+        "thrown=IOException:dependency down failed=1 available=5",
+        "value=42",
+        "rejected=1"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(1) per call besides the task itself",
+  "reference_space_complexity": "O(1)",
+  "optimal_approach": "Hold a Semaphore(maxConcurrent) and three LongAdder/AtomicLong counters. tryCall does if (!sem.tryAcquire()) { rejected.increment(); return Optional.empty(); } then try { T r = task.call(); completed.increment(); return Optional.of(r); } catch (Exception e) { failed.increment(); throw e; } finally { sem.release(); }. available() is sem.availablePermits().",
+  "common_mistakes": [
+    "Using acquire() (blocking) instead of tryAcquire(), so excess callers queue up instead of being rejected.",
+    "Releasing the permit only on success, which leaks permits when tasks throw.",
+    "Releasing a permit that was never acquired for rejected calls.",
+    "Counting with plain long fields from many threads."
+  ],
+  "hints": [
+    "Semaphore.tryAcquire() returns immediately with true or false."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "jv_semaphore_bulkhead"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Java",
+    "Concurrency",
+    "Multithreading"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "java": "import java.util.*;\nimport java.util.concurrent.*;\nimport java.util.concurrent.atomic.*;\n\nclass Bulkhead {\n    Bulkhead(int maxConcurrent) {\n        // TODO\n    }\n\n    <T> Optional<T> tryCall(Callable<T> task) throws Exception {\n        return Optional.empty();\n    }\n\n    int available() { return 0; }\n\n    long rejected() { return 0; }\n\n    long completed() { return 0; }\n\n    long failed() { return 0; }\n}\n"
+  },
+  "drivers": {
+    "java": "class Driver {\n  static String[] stressBulkhead(int maxConcurrent, int callers) {\n    Bulkhead b;\n    try { b = new Bulkhead(maxConcurrent); } catch (IllegalArgumentException e) { return new String[] {\"invalid\"}; }\n    java.util.List<String> out = new java.util.ArrayList<>();\n    java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);\n    java.util.concurrent.atomic.AtomicInteger running = new java.util.concurrent.atomic.AtomicInteger();\n    java.util.concurrent.atomic.AtomicInteger turnedAway = new java.util.concurrent.atomic.AtomicInteger();\n    Thread[] ts = new Thread[callers];\n    for (int i = 0; i < callers; i++) {\n      ts[i] = new Thread(() -> {\n        try {\n          java.util.Optional<Integer> r = b.tryCall(() -> { running.incrementAndGet(); release.await(); return 1; });\n          if (r.isEmpty()) turnedAway.incrementAndGet();\n        } catch (Exception e) { }\n      });\n      ts[i].setDaemon(true);\n      ts[i].start();\n    }\n    long deadline = System.currentTimeMillis() + 5000;\n    while (running.get() + turnedAway.get() < callers) {\n      if (System.currentTimeMillis() > deadline) { release.countDown(); return new String[] {\"timeout\"}; }\n      Thread.onSpinWait();\n      Thread.yield();\n    }\n    out.add(\"running=\" + running.get() + \" rejected=\" + turnedAway.get() + \" available=\" + b.available());\n    release.countDown();\n    try { for (Thread t : ts) { t.join(5000); if (t.isAlive()) return new String[] {\"timeout\"}; } } catch (InterruptedException e) { return new String[] {\"interrupted\"}; }\n    out.add(\"completed=\" + b.completed() + \" available=\" + b.available());\n    try {\n      b.tryCall(() -> { throw new java.io.IOException(\"dependency down\"); });\n      out.add(\"thrown=nothing\");\n    } catch (Exception e) {\n      out.add(\"thrown=\" + e.getClass().getSimpleName() + \":\" + e.getMessage() + \" failed=\" + b.failed() + \" available=\" + b.available());\n    }\n    try { out.add(\"value=\" + b.tryCall(() -> 42).map(String::valueOf).orElse(\"rejected\")); } catch (Exception e) { out.add(\"value=error\"); }\n    out.add(\"rejected=\" + b.rejected());\n    return out.toArray(new String[0]);\n  }\n}\n"
+  }
+}

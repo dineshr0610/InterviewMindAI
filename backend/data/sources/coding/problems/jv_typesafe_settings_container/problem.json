@@ -1,0 +1,279 @@
+{
+  "id": "jv_typesafe_settings_container",
+  "title": "Typesafe Heterogeneous Settings Container",
+  "kind": "function",
+  "statement": "A service reads typed settings (`Integer` ports, `Duration` timeouts, enum modes...) from one map without unchecked casts at the call sites. Implement the *typesafe heterogeneous container* pattern (declare top-level types without `public`):\n\n`final class Key<T>`\n- `static <T> Key<T> of(String name, Class<T> type, T defaultValue)` — blank/`null` name or `null` type throws `IllegalArgumentException`; so does a non-null default that is not an instance of `type` (possible through raw types).\n- `String name()`, `Class<T> type()`, `T defaultValue()`; `equals`/`hashCode` on name **and** type.\n\n`class Settings`\n- `Settings(Key<?>... known)` — the registered keys; two keys with the same name throw `IllegalArgumentException`.\n- `<T> Settings set(Key<T> key, T value)` — overrides the value (`null` removes the override); returns `this`.\n- `<T> T get(Key<T> key)` — the override, else the key's default.\n- `<T> Optional<T> find(Key<T> key)` — the override only.\n- `Settings setRaw(String name, String raw)` — converts text to the registered key's type: `Integer`/`Long` via `valueOf`, `Boolean` only `\"true\"`/`\"false\"` ignoring case, `String` as is, `java.time.Duration` via `Duration.parse`, any **enum** type by constant name ignoring case (`Locale.ROOT`); other types are unsupported. The raw text is not trimmed.\n- `int overrides()` — number of keys with an override.\n\nEvery method taking a key or name throws `IllegalArgumentException` if it is not registered (a key with the same name but another type is not registered); conversion failures and unsupported types also throw `IllegalArgumentException`.\n\nThe hidden driver registers `port` (Integer, 8080), `maxBytes` (Long, 1048576), `debug` (Boolean, false), `timeout` (Duration, PT30S), `owner` (String, null), `mode` (its own `enum Mode { DEV, STAGING, PROD }`, DEV) and `requestId` (`java.util.UUID`, null), and returns one line per op: `\"raw <name> <text>\"` -> `\"ok\"`/`\"invalid\"`; `\"get <name>\"` -> `String.valueOf(value)`; `\"find <name>\"` -> the value or `\"empty\"`; `\"clear <name>\"` -> `\"ok\"`; `\"port <n>\"` -> typed `set(PORT, n)`; `\"count\"`; `\"wrongtype\"` -> `get(Key.of(\"port\", Long.class, 0L))`; `\"dupe\"` -> constructing `Settings` with two `port` keys; `\"baddefault\"` -> `Key.of` with an Integer type and a String default (`\"invalid\"` on `IllegalArgumentException`).",
+  "description": null,
+  "input_format": "ops: list of operation strings (raw text is everything after the second space)",
+  "output_format": "list of strings, one per op",
+  "constraints": "1 <= len(ops) <= 500",
+  "difficulty": "medium",
+  "interview_level": "advanced",
+  "estimated_minutes": 35,
+  "time_limit_ms": 4000,
+  "memory_limit_mb": 256,
+  "primary_topic": "java",
+  "topics": [
+    "java",
+    "oop",
+    "hashing"
+  ],
+  "signature": {
+    "function": "use_settings",
+    "params": [
+      {
+        "name": "ops",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "java"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "get port",
+          "raw port 9090",
+          "get port",
+          "raw timeout PT90M",
+          "get timeout",
+          "raw mode prod",
+          "get mode",
+          "count"
+        ]
+      ],
+      "expected": [
+        "8080",
+        "ok",
+        "9090",
+        "ok",
+        "PT1H30M",
+        "ok",
+        "PROD",
+        "3"
+      ],
+      "explanation": "Raw text is converted to each key's type: Duration.parse normalises PT90M to PT1H30M and enums ignore case."
+    },
+    {
+      "args": [
+        [
+          "raw debug yes",
+          "raw port 80x",
+          "raw requestId abc",
+          "wrongtype",
+          "raw color red",
+          "find owner",
+          "get owner"
+        ]
+      ],
+      "expected": [
+        "invalid",
+        "invalid",
+        "invalid",
+        "invalid",
+        "invalid",
+        "empty",
+        "null"
+      ],
+      "explanation": "\"yes\" is not a boolean, \"80x\" is not an int, UUID is unsupported, a Long \"port\" key is not registered and \"color\" is unknown."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          "count",
+          "find port",
+          "get debug",
+          "get maxBytes",
+          "get mode",
+          "get requestId"
+        ]
+      ],
+      "expected": [
+        "0",
+        "empty",
+        "false",
+        "1048576",
+        "DEV",
+        "null"
+      ]
+    },
+    {
+      "args": [
+        [
+          "raw debug TRUE",
+          "get debug",
+          "raw debug False",
+          "find debug",
+          "raw debug  true",
+          "get debug"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "true",
+        "ok",
+        "false",
+        "invalid",
+        "false"
+      ]
+    },
+    {
+      "args": [
+        [
+          "raw port 2147483647",
+          "get port",
+          "raw port 2147483648",
+          "get port",
+          "raw maxBytes 2147483648",
+          "get maxBytes",
+          "raw port -0",
+          "get port"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "2147483647",
+        "invalid",
+        "2147483647",
+        "ok",
+        "2147483648",
+        "ok",
+        "0"
+      ]
+    },
+    {
+      "args": [
+        [
+          "raw owner  spaced  ",
+          "find owner",
+          "clear owner",
+          "find owner",
+          "get owner",
+          "raw owner",
+          "find owner",
+          "count"
+        ]
+      ],
+      "expected": [
+        "ok",
+        " spaced  ",
+        "ok",
+        "empty",
+        "null",
+        "ok",
+        "",
+        "1"
+      ]
+    },
+    {
+      "args": [
+        [
+          "raw timeout 30s",
+          "raw timeout PT0S",
+          "get timeout",
+          "raw timeout PT3600S",
+          "get timeout",
+          "raw timeout PT1H1M1S",
+          "get timeout"
+        ]
+      ],
+      "expected": [
+        "invalid",
+        "ok",
+        "PT0S",
+        "ok",
+        "PT1H",
+        "ok",
+        "PT1H1M1S"
+      ]
+    },
+    {
+      "args": [
+        [
+          "dupe",
+          "baddefault",
+          "wrongtype",
+          "port 443",
+          "count",
+          "clear port",
+          "get port",
+          "count"
+        ]
+      ],
+      "expected": [
+        "invalid",
+        "invalid",
+        "invalid",
+        "443",
+        "1",
+        "ok",
+        "8080",
+        "0"
+      ]
+    },
+    {
+      "args": [
+        [
+          "raw mode Staging",
+          "get mode",
+          "raw mode qa",
+          "get mode",
+          "clear mode",
+          "find mode",
+          "raw port +7",
+          "find port"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "STAGING",
+        "invalid",
+        "STAGING",
+        "ok",
+        "empty",
+        "ok",
+        "7"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(1) per operation",
+  "reference_space_complexity": "O(number of keys)",
+  "optimal_approach": "Settings keeps Map<String, Key<?>> registered (by name) and Map<Key<?>, Object> values. A key is registered if registered.get(key.name()) equals the key. get uses key.type().cast(values.get(key)) so the compiler never sees an unchecked cast. setRaw looks up the Key<?> by name and calls a private generic helper <T> void putRaw(Key<T> key, String raw) that converts by key.type() (Integer.class, Long.class, Boolean.class, String.class, Duration.class, type.isEnum()) and stores type.cast(converted). NumberFormatException is already an IllegalArgumentException; DateTimeParseException must be translated.",
+  "common_mistakes": [
+    "Storing values in a Map<String, Object> and casting with (T), which hides type errors.",
+    "Treating a key with the same name but a different type as registered.",
+    "Accepting Boolean.parseBoolean semantics, which turns any text into false.",
+    "Letting DateTimeParseException escape instead of IllegalArgumentException.",
+    "Forgetting that set(key, null) must remove the override so the default is visible again."
+  ],
+  "hints": [
+    "Class.cast and Class.isInstance make the container type-safe without @SuppressWarnings."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "jv_typesafe_settings_container"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Java"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "java": "import java.time.Duration;\nimport java.util.*;\n\nfinal class Key<T> {\n    static <T> Key<T> of(String name, Class<T> type, T defaultValue) {\n        throw new UnsupportedOperationException(\"TODO\");\n    }\n\n    String name() { return null; }\n\n    Class<T> type() { return null; }\n\n    T defaultValue() { return null; }\n}\n\nclass Settings {\n    Settings(Key<?>... known) {\n        // TODO\n    }\n\n    <T> Settings set(Key<T> key, T value) { return this; }\n\n    <T> T get(Key<T> key) { return null; }\n\n    <T> Optional<T> find(Key<T> key) { return Optional.empty(); }\n\n    Settings setRaw(String name, String raw) { return this; }\n\n    int overrides() { return 0; }\n}\n"
+  },
+  "drivers": {
+    "java": "enum Mode { DEV, STAGING, PROD }\n\nclass Driver {\n  static final Key<Integer> PORT = Key.of(\"port\", Integer.class, 8080);\n  static final Key<Long> MAX = Key.of(\"maxBytes\", Long.class, 1048576L);\n  static final Key<Boolean> DEBUG = Key.of(\"debug\", Boolean.class, false);\n  static final Key<java.time.Duration> TIMEOUT = Key.of(\"timeout\", java.time.Duration.class, java.time.Duration.ofSeconds(30));\n  static final Key<String> OWNER = Key.of(\"owner\", String.class, null);\n  static final Key<Mode> MODE = Key.of(\"mode\", Mode.class, Mode.DEV);\n  static final Key<java.util.UUID> RID = Key.of(\"requestId\", java.util.UUID.class, null);\n\n  static Key<?> byName(String n) {\n    for (Key<?> k : new Key<?>[] {PORT, MAX, DEBUG, TIMEOUT, OWNER, MODE, RID}) if (k.name().equals(n)) return k;\n    return Key.of(n, String.class, null);\n  }\n\n  static <T> String show(Settings s, Key<T> k) { T v = s.get(k); return String.valueOf(v); }\n\n  static <T> String find(Settings s, Key<T> k) { return s.find(k).map(String::valueOf).orElse(\"empty\"); }\n\n  static <T> void clear(Settings s, Key<T> k) { s.set(k, null); }\n\n  @SuppressWarnings({\"unchecked\", \"rawtypes\"})\n  static Key<?> badDefault() { return Key.of(\"bad\", (Class) Integer.class, \"text\"); }\n\n  static String[] useSettings(String[] ops) {\n    Settings s = new Settings(PORT, MAX, DEBUG, TIMEOUT, OWNER, MODE, RID);\n    String[] out = new String[ops.length];\n    for (int i = 0; i < ops.length; i++) {\n      String[] p = ops[i].split(\" \", 3);\n      try {\n        switch (p[0]) {\n          case \"raw\": s.setRaw(p[1], p.length > 2 ? p[2] : \"\"); out[i] = \"ok\"; break;\n          case \"get\": out[i] = show(s, byName(p[1])); break;\n          case \"find\": out[i] = find(s, byName(p[1])); break;\n          case \"clear\": clear(s, byName(p[1])); out[i] = \"ok\"; break;\n          case \"port\": out[i] = String.valueOf(s.set(PORT, Integer.valueOf(p[1])).get(PORT)); break;\n          case \"count\": out[i] = String.valueOf(s.overrides()); break;\n          case \"wrongtype\": out[i] = String.valueOf(s.get(Key.of(\"port\", Long.class, 0L))); break;\n          case \"dupe\": new Settings(PORT, Key.of(\"port\", String.class, \"x\")); out[i] = \"ok\"; break;\n          default: badDefault(); out[i] = \"ok\";\n        }\n      } catch (IllegalArgumentException e) {\n        out[i] = \"invalid\";\n      }\n    }\n    return out;\n  }\n}\n"
+  }
+}

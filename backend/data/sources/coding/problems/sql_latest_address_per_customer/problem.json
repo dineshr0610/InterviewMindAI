@@ -1,0 +1,172 @@
+{
+  "id": "sql_latest_address_per_customer",
+  "title": "Latest Address per Customer",
+  "kind": "sql",
+  "statement": "A CRM sync appended a new row to `address_history` every time a customer's address changed, and sometimes wrote two rows with the same timestamp. Return exactly **one row per customer**: the row with the latest `updated_at`; if several rows share that latest timestamp, the one with the **largest `record_id`** wins.\n\nReturn the columns `customer_id`, `street`, `city`, `updated_at`, in that order. Row order does not matter.",
+  "description": null,
+  "input_format": "Table `address_history(record_id, customer_id, street, city, updated_at)`.",
+  "output_format": "Columns: customer_id, street, city, updated_at. Any row order.",
+  "constraints": "At most 100000 rows. Timestamps use a fixed-width format, so they sort correctly as text.",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 15,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "query_optimization",
+  "topics": [
+    "query_optimization",
+    "sql_window_functions",
+    "sql_subqueries"
+  ],
+  "sql": {
+    "schema": "CREATE TABLE address_history (\n  record_id INTEGER PRIMARY KEY,\n  customer_id INTEGER NOT NULL,\n  street TEXT NOT NULL,\n  city TEXT NOT NULL,\n  updated_at TEXT NOT NULL      -- 'YYYY-MM-DD HH:MM:SS'\n);"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "sql_rows",
+    "order_matters": false
+  },
+  "examples": [
+    {
+      "data": "INSERT INTO address_history (record_id, customer_id, street, city, updated_at) VALUES\n  (1, 10, '1 Elm St', 'Pune', '2026-01-01 09:00:00'),\n  (2, 10, '9 Oak Ave', 'Mumbai', '2026-02-01 09:00:00'),\n  (3, 11, '4 Lake Rd', 'Delhi', '2026-01-15 12:00:00');",
+      "expected": {
+        "columns": [
+          "customer_id",
+          "street",
+          "city",
+          "updated_at"
+        ],
+        "rows": [
+          [
+            10,
+            "9 Oak Ave",
+            "Mumbai",
+            "2026-02-01 09:00:00"
+          ],
+          [
+            11,
+            "4 Lake Rd",
+            "Delhi",
+            "2026-01-15 12:00:00"
+          ]
+        ]
+      },
+      "explanation": "Customer 10's newest row is record 2 (Mumbai). Customer 11 has a single row."
+    }
+  ],
+  "tests": [
+    {
+      "data": "INSERT INTO address_history (record_id, customer_id, street, city, updated_at) VALUES\n  (5, 20, 'Old Rd 1', 'Goa', '2026-03-01 10:00:00'),\n  (6, 20, 'New Rd 2', 'Goa', '2026-03-01 10:00:00'),\n  (4, 20, 'Ancient Ln', 'Goa', '2025-01-01 10:00:00');",
+      "expected": {
+        "columns": [
+          "customer_id",
+          "street",
+          "city",
+          "updated_at"
+        ],
+        "rows": [
+          [
+            20,
+            "New Rd 2",
+            "Goa",
+            "2026-03-01 10:00:00"
+          ]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO address_history (record_id, customer_id, street, city, updated_at) VALUES\n  (1, 30, 'Late St', 'Kochi', '2026-05-05 05:05:05'),\n  (2, 30, 'Early St', 'Kochi', '2026-01-01 01:01:01'),\n  (3, 31, 'Same 1', 'Agra', '2026-02-02 02:02:02'),\n  (4, 31, 'Same 2', 'Agra', '2026-02-02 02:02:02'),\n  (5, 31, 'Same 3', 'Agra', '2026-02-02 02:02:02');",
+      "expected": {
+        "columns": [
+          "customer_id",
+          "street",
+          "city",
+          "updated_at"
+        ],
+        "rows": [
+          [
+            30,
+            "Late St",
+            "Kochi",
+            "2026-05-05 05:05:05"
+          ],
+          [
+            31,
+            "Same 3",
+            "Agra",
+            "2026-02-02 02:02:02"
+          ]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO address_history (record_id, customer_id, street, city, updated_at) VALUES\n  (9, 40, 'Only Way', 'Surat', '2026-06-06 06:06:06');",
+      "expected": {
+        "columns": [
+          "customer_id",
+          "street",
+          "city",
+          "updated_at"
+        ],
+        "rows": [
+          [
+            40,
+            "Only Way",
+            "Surat",
+            "2026-06-06 06:06:06"
+          ]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO address_history (record_id, customer_id, street, city, updated_at) VALUES\n  (1, 50, 'A St', 'Jaipur', '2026-07-01 10:00:00'),\n  (2, 51, 'B St', 'Jaipur', '2026-07-01 10:00:00'),\n  (3, 50, 'C St', 'Udaipur', '2026-07-01 10:00:01'),\n  (4, 51, 'D St', 'Udaipur', '2026-06-30 23:59:59');",
+      "expected": {
+        "columns": [
+          "customer_id",
+          "street",
+          "city",
+          "updated_at"
+        ],
+        "rows": [
+          [
+            50,
+            "C St",
+            "Udaipur",
+            "2026-07-01 10:00:01"
+          ],
+          [
+            51,
+            "B St",
+            "Jaipur",
+            "2026-07-01 10:00:00"
+          ]
+        ]
+      }
+    }
+  ],
+  "reference_time_complexity": "O(n log n) single pass (O(n) with an index on (customer_id, updated_at, record_id))",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Number each customer's rows with ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY updated_at DESC, record_id DESC) and keep row number 1. This is one pass over the table and handles timestamp ties deterministically. The common alternative of joining to SELECT customer_id, MAX(updated_at) returns duplicates on ties and reads the table twice.",
+  "common_mistakes": [
+    "Joining to MAX(updated_at) per customer, which returns two rows when timestamps tie.",
+    "Selecting street and city alongside MAX(updated_at) in a GROUP BY and relying on SQLite's bare-column behaviour.",
+    "Taking MAX(record_id) only, which ignores that ids are not in timestamp order.",
+    "Using DISTINCT, which removes nothing because the rows differ."
+  ],
+  "hints": [
+    "You need a total order inside each customer: what is the tie-breaker?"
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "sql_latest_address_per_customer"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "SQL"
+  ],
+  "exercise_type": "sql",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

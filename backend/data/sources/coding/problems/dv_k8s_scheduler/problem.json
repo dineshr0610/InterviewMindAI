@@ -1,0 +1,515 @@
+{
+  "id": "dv_k8s_scheduler",
+  "title": "Kubernetes Pod Scheduling: Filter and Score",
+  "kind": "function",
+  "statement": "Implement a simplified kube-scheduler to explain why pods land where they do. Pods are scheduled one at a time in the given order and each placement consumes node capacity (no cluster is involved).\n\nA node has `name`, allocatable `cpu` (millicores) and `memory` (MiB), optional `labels` and optional `taints` (`{key, value?, effect}` with effect `NoSchedule`, `PreferNoSchedule` or `NoExecute`). A pod has `name`, requested `cpu` and `memory`, optional `nodeSelector` and optional `tolerations` (`{key?, operator?, value?, effect?}`).\n\n**Toleration matching** (Kubernetes rules): a toleration with an `effect` only matches taints with that effect (no effect matches all effects). With `operator: \"Exists\"` it matches any taint with the same key, or every taint if it has no key. With operator `Equal` (the default) it matches when the key is equal and the values are equal (a missing value counts as `\"\"`).\n\n**Filter.** A node is feasible if every `nodeSelector` key/value is among its labels, every `NoSchedule` and `NoExecute` taint is tolerated by at least one toleration, and its remaining cpu and memory (allocatable minus the requests of pods already placed on it) are at least the pod's requests.\n\n**Score.** For each feasible node compute, after placing the pod, `score = (floor(cpu_left*100/cpu) + floor(mem_left*100/memory)) / 2` with integer (floor) division (least-allocated: prefer emptier nodes). Pick the node with the fewest untolerated `PreferNoSchedule` taints, then the highest score, then the smallest name.\n\nReturn one line per pod: `<pod> -> <node>`, or `<pod> Pending` if no node is feasible (a pending pod consumes nothing).",
+  "input_format": "nodes: list of node objects; pods: list of pod objects.",
+  "output_format": "list of strings, one per pod in input order.",
+  "constraints": "1 <= len(nodes) <= 100; len(pods) <= 1000; capacities and requests are integers in [0, 10^7] (node capacities >= 1).",
+  "difficulty": "medium",
+  "interview_level": "advanced",
+  "estimated_minutes": 40,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "containers",
+  "topics": [
+    "containers",
+    "greedy",
+    "simulation"
+  ],
+  "signature": {
+    "function": "schedule_pods",
+    "params": [
+      {
+        "name": "nodes",
+        "type": "json"
+      },
+      {
+        "name": "pods",
+        "type": "json"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "python",
+    "javascript",
+    "typescript"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          {
+            "name": "node-a",
+            "cpu": 4000,
+            "memory": 8192,
+            "labels": {
+              "zone": "a",
+              "disk": "ssd"
+            }
+          },
+          {
+            "name": "node-b",
+            "cpu": 4000,
+            "memory": 8192,
+            "labels": {
+              "zone": "b"
+            }
+          },
+          {
+            "name": "gpu-1",
+            "cpu": 8000,
+            "memory": 32768,
+            "labels": {
+              "zone": "a",
+              "accel": "gpu"
+            },
+            "taints": [
+              {
+                "key": "nvidia.com/gpu",
+                "value": "true",
+                "effect": "NoSchedule"
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "name": "web-1",
+            "cpu": 1000,
+            "memory": 2048
+          },
+          {
+            "name": "web-2",
+            "cpu": 1000,
+            "memory": 2048
+          },
+          {
+            "name": "db",
+            "cpu": 2000,
+            "memory": 4096,
+            "nodeSelector": {
+              "disk": "ssd"
+            }
+          },
+          {
+            "name": "train",
+            "cpu": 6000,
+            "memory": 16384,
+            "tolerations": [
+              {
+                "key": "nvidia.com/gpu",
+                "operator": "Exists",
+                "effect": "NoSchedule"
+              }
+            ]
+          },
+          {
+            "name": "big",
+            "cpu": 5000,
+            "memory": 1024
+          }
+        ]
+      ],
+      "expected": [
+        "web-1 -> node-a",
+        "web-2 -> node-b",
+        "db -> node-a",
+        "train -> gpu-1",
+        "big Pending"
+      ],
+      "explanation": "web-1 ties on score between node-a and node-b (gpu-1 is tainted) and takes node-a by name; web-2 then prefers the emptier node-b. db must go to the SSD node. train tolerates the GPU taint and only gpu-1 fits. big fits nowhere."
+    },
+    {
+      "args": [
+        [
+          {
+            "name": "n1",
+            "cpu": 1000,
+            "memory": 1000,
+            "taints": [
+              {
+                "key": "spot",
+                "effect": "PreferNoSchedule"
+              }
+            ]
+          },
+          {
+            "name": "n2",
+            "cpu": 1000,
+            "memory": 1000
+          }
+        ],
+        [
+          {
+            "name": "p1",
+            "cpu": 900,
+            "memory": 900
+          },
+          {
+            "name": "p2",
+            "cpu": 500,
+            "memory": 500
+          }
+        ]
+      ],
+      "expected": [
+        "p1 -> n2",
+        "p2 -> n1"
+      ],
+      "explanation": "n2 has no soft taint so p1 goes there. p2 no longer fits on n2, so it goes to n1 despite its PreferNoSchedule taint."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          {
+            "name": "n",
+            "cpu": 1,
+            "memory": 1
+          }
+        ],
+        []
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        [
+          {
+            "name": "t1",
+            "cpu": 100,
+            "memory": 100,
+            "taints": [
+              {
+                "key": "dedicated",
+                "value": "db",
+                "effect": "NoSchedule"
+              },
+              {
+                "key": "maint",
+                "effect": "NoExecute"
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "name": "a",
+            "cpu": 1,
+            "memory": 1,
+            "tolerations": [
+              {
+                "key": "dedicated",
+                "value": "db"
+              }
+            ]
+          },
+          {
+            "name": "b",
+            "cpu": 1,
+            "memory": 1,
+            "tolerations": [
+              {
+                "key": "dedicated",
+                "value": "db"
+              },
+              {
+                "key": "maint",
+                "operator": "Exists"
+              }
+            ]
+          },
+          {
+            "name": "c",
+            "cpu": 1,
+            "memory": 1,
+            "tolerations": [
+              {
+                "operator": "Exists"
+              }
+            ]
+          },
+          {
+            "name": "d",
+            "cpu": 1,
+            "memory": 1,
+            "tolerations": [
+              {
+                "operator": "Exists",
+                "effect": "NoSchedule"
+              }
+            ]
+          },
+          {
+            "name": "e",
+            "cpu": 1,
+            "memory": 1,
+            "tolerations": [
+              {
+                "key": "dedicated",
+                "value": "web",
+                "effect": "NoSchedule"
+              },
+              {
+                "key": "maint",
+                "operator": "Exists",
+                "effect": "NoExecute"
+              }
+            ]
+          },
+          {
+            "name": "f",
+            "cpu": 1,
+            "memory": 1,
+            "tolerations": [
+              {
+                "key": "dedicated",
+                "operator": "Exists",
+                "value": "ignored"
+              },
+              {
+                "key": "maint",
+                "operator": "Exists",
+                "effect": "NoExecute"
+              }
+            ]
+          }
+        ]
+      ],
+      "expected": [
+        "a Pending",
+        "b -> t1",
+        "c -> t1",
+        "d Pending",
+        "e Pending",
+        "f -> t1"
+      ]
+    },
+    {
+      "args": [
+        [
+          {
+            "name": "z",
+            "cpu": 100,
+            "memory": 100
+          },
+          {
+            "name": "a",
+            "cpu": 100,
+            "memory": 100
+          }
+        ],
+        [
+          {
+            "name": "p",
+            "cpu": 0,
+            "memory": 0
+          },
+          {
+            "name": "q",
+            "cpu": 100,
+            "memory": 100
+          },
+          {
+            "name": "r",
+            "cpu": 100,
+            "memory": 100
+          },
+          {
+            "name": "s",
+            "cpu": 1,
+            "memory": 0
+          }
+        ]
+      ],
+      "expected": [
+        "p -> a",
+        "q -> a",
+        "r -> z",
+        "s Pending"
+      ]
+    },
+    {
+      "args": [
+        [
+          {
+            "name": "small",
+            "cpu": 1000,
+            "memory": 1000
+          },
+          {
+            "name": "large",
+            "cpu": 3000,
+            "memory": 1000
+          }
+        ],
+        [
+          {
+            "name": "x",
+            "cpu": 500,
+            "memory": 100
+          },
+          {
+            "name": "y",
+            "cpu": 600,
+            "memory": 600
+          },
+          {
+            "name": "w",
+            "cpu": 600,
+            "memory": 500
+          }
+        ]
+      ],
+      "expected": [
+        "x -> large",
+        "y -> large",
+        "w -> small"
+      ]
+    },
+    {
+      "args": [
+        [
+          {
+            "name": "n1",
+            "cpu": 10,
+            "memory": 10,
+            "labels": {
+              "a": "1"
+            },
+            "taints": [
+              {
+                "key": "k",
+                "value": "",
+                "effect": "PreferNoSchedule"
+              },
+              {
+                "key": "k2",
+                "effect": "PreferNoSchedule"
+              }
+            ]
+          },
+          {
+            "name": "n2",
+            "cpu": 10,
+            "memory": 10,
+            "labels": {
+              "a": "1"
+            },
+            "taints": [
+              {
+                "key": "k",
+                "effect": "PreferNoSchedule"
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "name": "p1",
+            "cpu": 9,
+            "memory": 9,
+            "nodeSelector": {
+              "a": "1"
+            }
+          },
+          {
+            "name": "p2",
+            "cpu": 1,
+            "memory": 1,
+            "tolerations": [
+              {
+                "key": "k"
+              }
+            ]
+          },
+          {
+            "name": "p3",
+            "cpu": 1,
+            "memory": 1,
+            "nodeSelector": {
+              "a": "2"
+            }
+          },
+          {
+            "name": "p4",
+            "cpu": 1,
+            "memory": 1,
+            "nodeSelector": {}
+          }
+        ]
+      ],
+      "expected": [
+        "p1 -> n2",
+        "p2 -> n2",
+        "p3 Pending",
+        "p4 -> n1"
+      ]
+    },
+    {
+      "args": [
+        [
+          {
+            "name": "m",
+            "cpu": 3,
+            "memory": 7
+          }
+        ],
+        [
+          {
+            "name": "p",
+            "cpu": 1,
+            "memory": 1
+          },
+          {
+            "name": "q",
+            "cpu": 2,
+            "memory": 7
+          },
+          {
+            "name": "r",
+            "cpu": 2,
+            "memory": 6
+          }
+        ]
+      ],
+      "expected": [
+        "p -> m",
+        "q Pending",
+        "r -> m"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(P * N * (T * L)) for taints T and tolerations L",
+  "reference_space_complexity": "O(N)",
+  "optimal_approach": "Keep the remaining capacity per node. For each pod run the filter plugins (node selector, hard taints vs tolerations, resource fit), then score the survivors with the integer least-allocated formula and choose the minimum of (soft-taint penalty, -score, name). Update the chosen node's remaining capacity before scheduling the next pod.",
+  "common_mistakes": [
+    "Treating `PreferNoSchedule` taints as hard filters (or ignoring them).",
+    "Letting a toleration with a different effect tolerate the taint.",
+    "Requiring the value to match for `Exists` tolerations, or matching every key with an Equal toleration that has no key.",
+    "Scoring with the node's capacity before the pod is placed, or with floats.",
+    "Not subtracting placed pods from node capacity."
+  ],
+  "hints": [
+    "Filter first, then score only the feasible nodes."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "dv_k8s_scheduler"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Kubernetes"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

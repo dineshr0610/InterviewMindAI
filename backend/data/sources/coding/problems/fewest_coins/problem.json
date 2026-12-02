@@ -1,0 +1,171 @@
+{
+  "id": "fewest_coins",
+  "title": "Fewest Coins for an Amount",
+  "kind": "function",
+  "statement": "`coins` lists the available coin denominations, and you have an unlimited supply of each. Return the smallest number of coins whose values add up exactly to `amount`, or -1 if the amount cannot be formed. An amount of 0 needs 0 coins.",
+  "description": null,
+  "input_format": "coins: list of positive integers; amount: integer",
+  "output_format": "integer",
+  "constraints": "1 <= len(coins) <= 50; 1 <= coins[i] <= 10^4; 0 <= amount <= 10^4",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 25,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "dynamic_programming",
+  "topics": [
+    "dynamic_programming",
+    "greedy"
+  ],
+  "signature": {
+    "function": "fewest_coins",
+    "params": [
+      {
+        "name": "coins",
+        "type": "int[]"
+      },
+      {
+        "name": "amount",
+        "type": "int"
+      }
+    ],
+    "returns": "int"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          1,
+          6,
+          10
+        ],
+        12
+      ],
+      "expected": 2,
+      "explanation": "Two coins of 6 beat the greedy choice 10 + 1 + 1 (three coins)."
+    },
+    {
+      "args": [
+        [
+          4,
+          6
+        ],
+        7
+      ],
+      "expected": -1,
+      "explanation": "Every combination of 4s and 6s is even, so 7 cannot be formed."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          3
+        ],
+        0
+      ],
+      "expected": 0
+    },
+    {
+      "args": [
+        [
+          7
+        ],
+        7
+      ],
+      "expected": 1
+    },
+    {
+      "args": [
+        [
+          2
+        ],
+        3
+      ],
+      "expected": -1
+    },
+    {
+      "args": [
+        [
+          1,
+          5,
+          10,
+          25
+        ],
+        63
+      ],
+      "expected": 6
+    },
+    {
+      "args": [
+        [
+          9,
+          6,
+          5,
+          1
+        ],
+        11
+      ],
+      "expected": 2
+    },
+    {
+      "args": [
+        [
+          186,
+          419,
+          83,
+          408
+        ],
+        6249
+      ],
+      "expected": 20
+    },
+    {
+      "args": [
+        [
+          10000
+        ],
+        9999
+      ],
+      "expected": -1
+    },
+    {
+      "args": [
+        [
+          3,
+          7,
+          405,
+          436
+        ],
+        8839
+      ],
+      "expected": 25
+    }
+  ],
+  "reference_time_complexity": "O(amount * len(coins))",
+  "reference_space_complexity": "O(amount)",
+  "optimal_approach": "Dynamic programming over amounts: best[0] = 0 and best[v] = 1 + min(best[v - c]) over coins c <= v whose sub-amount is reachable. Fill best from 1 to amount; best[amount] (or -1 if unreachable) is the answer. A BFS over amounts where each level adds one coin gives the same result. O(amount * k) time, O(amount) space.",
+  "common_mistakes": [
+    "Using the greedy 'largest coin first' rule, which fails for denominations such as [1, 6, 10].",
+    "Plain recursion without memoisation (exponential time).",
+    "Using a sentinel like the maximum integer and then adding 1 to it (overflow).",
+    "Returning 0 instead of -1 for unreachable amounts, or -1 for amount 0."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": null,
+    "original_id": "fewest_coins"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Algorithms"
+  ],
+  "exercise_type": "dsa",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

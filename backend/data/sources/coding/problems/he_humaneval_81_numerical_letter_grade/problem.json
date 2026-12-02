@@ -1,0 +1,186 @@
+{
+  "id": "he_humaneval_81_numerical_letter_grade",
+  "title": "GPA to Letter Grades",
+  "kind": "function",
+  "supersedes": [
+    "he_humaneval_81_numerical_letter_grade"
+  ],
+  "statement": "Given a list of GPAs, return the list of letter grades using this table (thresholds are strict: `> 3.7` means greater than 3.7):\n\n| GPA | Letter |\n|---|---|\n| 4.0 | A+ |\n| > 3.7 | A |\n| > 3.3 | A- |\n| > 3.0 | B+ |\n| > 2.7 | B |\n| > 2.3 | B- |\n| > 2.0 | C+ |\n| > 1.7 | C |\n| > 1.3 | C- |\n| > 1.0 | D+ |\n| > 0.7 | D |\n| > 0.0 | D- |\n| 0.0 | E |\n\nReturn the grades in the same order as the input.",
+  "input_format": "grades: list of numbers between 0.0 and 4.0",
+  "output_format": "list of strings, one letter grade per GPA",
+  "constraints": "0 <= len(grades) <= 10^5; 0.0 <= grades[i] <= 4.0",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 10,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "arrays",
+  "topics": [
+    "arrays",
+    "simulation"
+  ],
+  "signature": {
+    "function": "numerical_letter_grade",
+    "params": [
+      {
+        "name": "grades",
+        "type": "float[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          4.0,
+          3,
+          1.7,
+          2,
+          3.5
+        ]
+      ],
+      "expected": [
+        "A+",
+        "B",
+        "C-",
+        "C",
+        "A-"
+      ],
+      "explanation": "3 is > 2.7 but not > 3.0 (B); 1.7 is not > 1.7, so it falls to > 1.3 (C-); 2 is > 1.7 (C); 3.5 is > 3.3 (A-)."
+    },
+    {
+      "args": [
+        [
+          1.2
+        ]
+      ],
+      "expected": [
+        "D+"
+      ],
+      "explanation": "1.2 is greater than 1.0 but not greater than 1.3."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          0.5
+        ]
+      ],
+      "expected": [
+        "D-"
+      ]
+    },
+    {
+      "args": [
+        [
+          0.0
+        ]
+      ],
+      "expected": [
+        "E"
+      ]
+    },
+    {
+      "args": [
+        [
+          1,
+          0.3,
+          1.5,
+          2.8,
+          3.3
+        ]
+      ],
+      "expected": [
+        "D",
+        "D-",
+        "C-",
+        "B",
+        "B+"
+      ]
+    },
+    {
+      "args": [
+        [
+          0,
+          0.7
+        ]
+      ],
+      "expected": [
+        "E",
+        "D-"
+      ]
+    },
+    {
+      "args": [
+        [
+          3.7,
+          3.71
+        ]
+      ],
+      "expected": [
+        "A-",
+        "A"
+      ]
+    },
+    {
+      "args": [
+        [
+          2.0,
+          2.3,
+          2.7
+        ]
+      ],
+      "expected": [
+        "C",
+        "C+",
+        "B-"
+      ]
+    },
+    {
+      "args": [
+        []
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        [
+          3.99,
+          0.01
+        ]
+      ],
+      "expected": [
+        "A",
+        "D-"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(n)",
+  "reference_space_complexity": "O(n) for the output",
+  "optimal_approach": "Map each GPA independently: check 4.0 first, then walk the thresholds from highest to lowest and take the first one the GPA strictly exceeds, falling back to E. Storing the thresholds in an ordered table keeps the code short; a binary search over the table is possible but unnecessary with 12 entries.",
+  "common_mistakes": [
+    "Using >= instead of > at the boundaries (e.g. grading 3.7 as A instead of A-)",
+    "Checking thresholds from lowest to highest so every positive GPA becomes D-",
+    "Forgetting the special case 4.0 -> A+ or 0.0 -> E",
+    "Returning grades in a different order than the input"
+  ],
+  "source": {
+    "id": "openai_humaneval",
+    "url": "https://huggingface.co/datasets/openai/openai_humaneval",
+    "attribution": "Adapted from OpenAI HumanEval (MIT License, https://github.com/openai/human-eval).",
+    "original_id": "he_humaneval_81_numerical_letter_grade",
+    "license_url": "https://github.com/openai/human-eval/blob/master/LICENSE"
+  },
+  "version": "2.1.0",
+  "skills": [
+    "Algorithms"
+  ],
+  "exercise_type": "dsa",
+  "content_type": "external",
+  "collected_on": "2026-12-01"
+}

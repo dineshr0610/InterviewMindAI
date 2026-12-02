@@ -1,0 +1,228 @@
+{
+  "id": "ex_wordy",
+  "title": "Word Problem Calculator",
+  "kind": "function",
+  "statement": "Parse and evaluate simple maths word problems and return the answer as a decimal string.\n\nA question has the form `What is <number> [<operation> <number>]...?`, where numbers are integers (possibly negative,\nlike `-12`) and the operations are `plus`, `minus`, `multiplied by` and `divided by`. Operations are evaluated strictly\n**left to right**, ignoring the usual precedence: `What is -3 plus 7 multiplied by -2?` is (-3 + 7) x -2 = -8.\nDivision is exact integer division in all tests.\n\nReturn errors as strings:\n\n- `\"error: unknown operation\"` if the question does not start with `What is`, or contains a word that is neither a\n  number nor one of the supported operations (for example `cubed`).\n- `\"error: syntax error\"` for a malformed question made only of numbers and supported operations: a missing operand,\n  two operations in a row, two numbers in a row, or no number at all (`What is?`).\n\nThe unknown-operation check takes precedence over the syntax check.",
+  "input_format": "question: string",
+  "output_format": "string: the integer result (e.g. \"-8\") or an error string",
+  "constraints": "0 <= length of question <= 1000; intermediate results fit in 32-bit integers",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 25,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "strings",
+  "topics": [
+    "strings",
+    "text_processing",
+    "stacks"
+  ],
+  "signature": {
+    "function": "answer",
+    "params": [
+      {
+        "name": "question",
+        "type": "string"
+      }
+    ],
+    "returns": "string"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "What is 5?"
+      ],
+      "expected": "5",
+      "explanation": "Just a number."
+    },
+    {
+      "args": [
+        "What is 0?"
+      ],
+      "expected": "0",
+      "explanation": "Just a zero."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "What is -123?"
+      ],
+      "expected": "-123"
+    },
+    {
+      "args": [
+        "What is 1 plus 1?"
+      ],
+      "expected": "2"
+    },
+    {
+      "args": [
+        "What is 0 plus 2?"
+      ],
+      "expected": "2"
+    },
+    {
+      "args": [
+        "What is 3 plus 0?"
+      ],
+      "expected": "3"
+    },
+    {
+      "args": [
+        "What is 53 plus 2?"
+      ],
+      "expected": "55"
+    },
+    {
+      "args": [
+        "What is -1 plus -10?"
+      ],
+      "expected": "-11"
+    },
+    {
+      "args": [
+        "What is 123 plus 45678?"
+      ],
+      "expected": "45801"
+    },
+    {
+      "args": [
+        "What is 4 minus -12?"
+      ],
+      "expected": "16"
+    },
+    {
+      "args": [
+        "What is -3 multiplied by 25?"
+      ],
+      "expected": "-75"
+    },
+    {
+      "args": [
+        "What is 33 divided by -3?"
+      ],
+      "expected": "-11"
+    },
+    {
+      "args": [
+        "What is 1 plus 1 plus 1?"
+      ],
+      "expected": "3"
+    },
+    {
+      "args": [
+        "What is 1 plus 5 minus -2?"
+      ],
+      "expected": "8"
+    },
+    {
+      "args": [
+        "What is 20 minus 4 minus 13?"
+      ],
+      "expected": "3"
+    },
+    {
+      "args": [
+        "What is 17 minus 6 plus 3?"
+      ],
+      "expected": "14"
+    },
+    {
+      "args": [
+        "What is 2 multiplied by -2 multiplied by 3?"
+      ],
+      "expected": "-12"
+    },
+    {
+      "args": [
+        "What is -3 plus 7 multiplied by -2?"
+      ],
+      "expected": "-8"
+    },
+    {
+      "args": [
+        "What is -12 divided by 2 divided by -3?"
+      ],
+      "expected": "2"
+    },
+    {
+      "args": [
+        "What is 52 cubed?"
+      ],
+      "expected": "error: unknown operation"
+    },
+    {
+      "args": [
+        "Who is the President of the United States?"
+      ],
+      "expected": "error: unknown operation"
+    },
+    {
+      "args": [
+        "What is 1 plus?"
+      ],
+      "expected": "error: syntax error"
+    },
+    {
+      "args": [
+        "What is?"
+      ],
+      "expected": "error: syntax error"
+    },
+    {
+      "args": [
+        "What is 1 plus plus 2?"
+      ],
+      "expected": "error: syntax error"
+    },
+    {
+      "args": [
+        "What is 1 plus 2 1?"
+      ],
+      "expected": "error: syntax error"
+    },
+    {
+      "args": [
+        "What is 1 2 plus?"
+      ],
+      "expected": "error: syntax error"
+    },
+    {
+      "args": [
+        "What is plus 1 2?"
+      ],
+      "expected": "error: syntax error"
+    }
+  ],
+  "reference_time_complexity": "O(n)",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Check the 'What is' prefix and strip the trailing '?'. Tokenise into words, merging 'multiplied by' / 'divided by' into single operator tokens. First reject any token that is neither an integer nor an operator (unknown operation). Then run a small state machine that expects number, operator, number, ...; any violation, or ending after an operator or with no number, is a syntax error. Fold the numbers left to right.",
+  "common_mistakes": [
+    "Applying normal operator precedence instead of left-to-right evaluation",
+    "Treating '-3' as an operator instead of a negative number",
+    "Reporting a syntax error for 'What is 52 cubed?' instead of an unknown operation",
+    "Accepting 'What is 1 2 plus?' (postfix) or a trailing operator"
+  ],
+  "hints": [
+    "Normalise two-word operators into single tokens before parsing.",
+    "Validate the vocabulary first, then the grammar."
+  ],
+  "source": {
+    "id": "exercism_problem_specifications",
+    "url": "https://github.com/exercism/problem-specifications/tree/58a752d5d7678acddf1e8b11009319eaec364520/exercises/wordy",
+    "attribution": "Adapted from exercism/problem-specifications (wordy), Copyright (c) Exercism, MIT License.",
+    "original_id": "problem-specifications/wordy@58a752d5d7678acddf1e8b11009319eaec364520",
+    "license_url": "https://github.com/exercism/problem-specifications/blob/58a752d5d7678acddf1e8b11009319eaec364520/LICENSE"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Algorithms"
+  ],
+  "exercise_type": "practical",
+  "content_type": "external",
+  "collected_on": "2026-12-01"
+}

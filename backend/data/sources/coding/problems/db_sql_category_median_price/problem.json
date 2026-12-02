@@ -1,0 +1,111 @@
+{
+  "id": "db_sql_category_median_price",
+  "title": "Median Price per Category",
+  "kind": "sql",
+  "statement": "Merchandising wants the **median** price of the live (not discontinued) products in each category and how many products are priced above it. SQLite has no MEDIAN aggregate. Write one query (SQLite dialect).\n\nFor every category with at least one product where `discontinued = 0` return:\n\n- `category`\n- `products`: number of live products\n- `median_price`: the middle price when the count is odd, or the average of the two middle prices when it is even, `ROUND(..., 2)`\n- `above_median`: number of live products whose price is strictly greater than the (unrounded) median\n\nRow order does not matter.",
+  "description": null,
+  "input_format": "Table `products(product_id, category, price, discontinued)`.",
+  "output_format": "Columns: category, products, median_price, above_median. Any row order.",
+  "constraints": "At most 500000 products and 1000 categories; prices are positive.",
+  "difficulty": "hard",
+  "interview_level": "advanced",
+  "estimated_minutes": 25,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "sql_window_functions",
+  "topics": ["sql_window_functions", "sql_subqueries", "sql_aggregation"],
+  "sql": {
+    "schema": "CREATE TABLE products (\n  product_id INTEGER PRIMARY KEY,\n  category TEXT NOT NULL,\n  price REAL NOT NULL,\n  discontinued INTEGER NOT NULL  -- 1 = no longer sold\n);"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "sql_rows",
+    "order_matters": false
+  },
+  "examples": [
+    {
+      "data": "INSERT INTO products (product_id, category, price, discontinued) VALUES\n  (1, 'audio', 30.0, 0),\n  (2, 'audio', 10.0, 0),\n  (3, 'audio', 20.0, 0),\n  (4, 'audio', 500.0, 1),\n  (5, 'video', 40.0, 0),\n  (6, 'video', 10.0, 0),\n  (7, 'video', 25.0, 0),\n  (8, 'video', 100.0, 0);",
+      "expected": {
+        "columns": ["category", "products", "median_price", "above_median"],
+        "rows": [
+          ["audio", 3, 20.0, 1],
+          ["video", 4, 32.5, 2]
+        ]
+      },
+      "explanation": "audio (the discontinued product excluded): 10, 20, 30 -> median 20, one product above it. video: 10, 25, 40, 100 -> median (25 + 40) / 2 = 32.5, two products above."
+    },
+    {
+      "data": "INSERT INTO products (product_id, category, price, discontinued) VALUES\n  (1, 'books', 12.0, 0),\n  (2, 'books', 12.0, 0),\n  (3, 'books', 12.0, 0),\n  (4, 'games', 59.99, 0),\n  (5, 'toys', 5.0, 1);",
+      "expected": {
+        "columns": ["category", "products", "median_price", "above_median"],
+        "rows": [
+          ["books", 3, 12.0, 0],
+          ["games", 1, 59.99, 0]
+        ]
+      },
+      "explanation": "All books cost 12, so the median is 12 and nobody is strictly above. A single product is its own median. toys has no live product and is not listed."
+    }
+  ],
+  "tests": [
+    {
+      "data": "",
+      "expected": {
+        "columns": ["category", "products", "median_price", "above_median"],
+        "rows": []
+      }
+    },
+    {
+      "data": "INSERT INTO products (product_id, category, price, discontinued) VALUES\n  (1, 'a', 1.0, 1),\n  (2, 'a', 2.0, 1);",
+      "expected": {
+        "columns": ["category", "products", "median_price", "above_median"],
+        "rows": []
+      }
+    },
+    {
+      "data": "INSERT INTO products (product_id, category, price, discontinued) VALUES\n  (1, 'garden', 62.5, 0),\n  (2, 'office', 27.0, 0),\n  (3, 'kitchen', 89.5, 0),\n  (4, 'garden', 54.0, 0),\n  (5, 'office', 19.5, 0),\n  (6, 'kitchen', 81.0, 0),\n  (7, 'garden', 46.5, 0),\n  (8, 'office', 11.0, 0),\n  (9, 'kitchen', 73.5, 0),\n  (10, 'garden', 38.0, 0),\n  (11, 'office', 3.5, 1),\n  (12, 'kitchen', 65.0, 0),\n  (13, 'garden', 30.5, 0),\n  (14, 'office', 92.0, 0),\n  (15, 'kitchen', 57.5, 0),\n  (16, 'garden', 22.0, 0),\n  (17, 'office', 84.5, 0),\n  (18, 'kitchen', 49.0, 0),\n  (19, 'garden', 14.5, 0),\n  (20, 'office', 76.0, 0),\n  (21, 'kitchen', 41.5, 0),\n  (22, 'garden', 6.0, 1),\n  (23, 'office', 68.5, 0),\n  (24, 'kitchen', 33.0, 0),\n  (25, 'garden', 95.5, 0),\n  (26, 'office', 60.0, 0),\n  (27, 'kitchen', 25.5, 0),\n  (28, 'garden', 87.0, 0),\n  (29, 'office', 52.5, 0),\n  (30, 'kitchen', 17.0, 0),\n  (31, 'garden', 79.5, 0),\n  (32, 'office', 44.0, 0),\n  (33, 'kitchen', 9.5, 1),\n  (34, 'garden', 71.0, 0),\n  (35, 'office', 36.5, 0),\n  (36, 'kitchen', 1.0, 0),\n  (37, 'garden', 63.5, 0),\n  (38, 'office', 28.0, 0),\n  (39, 'kitchen', 90.5, 0),\n  (40, 'garden', 55.0, 0),\n  (41, 'office', 20.5, 0),\n  (42, 'kitchen', 82.0, 0),\n  (43, 'garden', 47.5, 0),\n  (44, 'office', 12.0, 1),\n  (45, 'kitchen', 74.5, 0),\n  (46, 'garden', 39.0, 0),\n  (47, 'office', 4.5, 0),\n  (48, 'kitchen', 66.0, 0),\n  (49, 'garden', 31.5, 0),\n  (50, 'office', 93.0, 0),\n  (51, 'kitchen', 58.5, 0),\n  (52, 'garden', 23.0, 0),\n  (53, 'office', 85.5, 0),\n  (54, 'kitchen', 50.0, 0),\n  (55, 'garden', 15.5, 1),\n  (56, 'office', 77.0, 0),\n  (57, 'kitchen', 42.5, 0),\n  (58, 'garden', 7.0, 0),\n  (59, 'office', 69.5, 0);",
+      "expected": {
+        "columns": ["category", "products", "median_price", "above_median"],
+        "rows": [
+          ["garden", 18, 47.0, 9],
+          ["kitchen", 18, 58.0, 9],
+          ["office", 18, 56.25, 9]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO products (product_id, category, price, discontinued) VALUES\n  (1, 'x', 1.0, 0),\n  (2, 'x', 2.0, 0),\n  (3, 'x', 2.0, 0),\n  (4, 'x', 9.0, 0),\n  (5, 'y', 3.0, 0),\n  (6, 'y', 3.0, 0),\n  (7, 'y', 4.0, 0),\n  (8, 'y', 4.0, 0);",
+      "expected": {
+        "columns": ["category", "products", "median_price", "above_median"],
+        "rows": [
+          ["x", 4, 2.0, 1],
+          ["y", 4, 3.5, 2]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO products (product_id, category, price, discontinued) VALUES\n  (1, 'z', 0.01, 0),\n  (2, 'z', 0.05, 0);",
+      "expected": {
+        "columns": ["category", "products", "median_price", "above_median"],
+        "rows": [
+          ["z", 2, 0.03, 1]
+        ]
+      }
+    }
+  ],
+  "reference_time_complexity": "O(n log n)",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Number the live products of each category by price with ROW_NUMBER() and attach the category size with COUNT(*) OVER (PARTITION BY category). The middle positions are (n + 1) / 2 and (n + 2) / 2 with integer division: the same row when n is odd, the two middle rows when n is even, so AVG(price) over those rows is the median. A correlated subquery (or a join back) counts the live products priced above it.",
+  "common_mistakes": ["Using AVG(price) (the mean) instead of the median.", "Taking only one middle row for even counts.", "Using RANK/DENSE_RANK, which gives tied prices the same number so the middle positions may not exist.", "Counting discontinued products in either the median or the above-median count."],
+  "hints": ["With n rows numbered 1..n, which positions are the middle ones for odd and even n?"],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "db_sql_category_median_price"
+  },
+  "version": "1.0.0",
+  "skills": ["SQL", "Data Analysis"],
+  "exercise_type": "sql",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

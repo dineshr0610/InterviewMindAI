@@ -1,0 +1,91 @@
+{
+  "id": "dv_sh_process_triage",
+  "title": "Process Triage: Zombie Parents and Stuck Processes",
+  "kind": "stdio",
+  "statement": "An on-call runbook collects `ps -eo pid,ppid,stat,etimes,comm` from a misbehaving host. Write a script that summarises the two usual suspects from the captured text (no live process table is read):\n\n- **zombies** (STAT starts with `Z`): a zombie stays until its parent reaps it, so the fix is the parent. Count zombies per parent pid.\n- **stuck processes** in uninterruptible sleep (STAT starts with `D`) whose elapsed time is at least a threshold (usually blocked on I/O such as a hung NFS mount).\n\nThe first line is the threshold in seconds. Every other line is a process if it has at least five whitespace-separated fields and PID, PPID and ELAPSED (fields 1, 2 and 4) are ASCII digit strings; the command is field 5 to the end joined by single spaces (it may contain spaces). The header and malformed lines are ignored. PIDs are unique.\n\nOutput:\n\n1. one line per parent with zombies: `ZOMBIES ppid=<ppid> parent=<command of the parent, or ? if the parent is not in the snapshot> count=<n>`, ordered by count descending then ppid ascending (numerically);\n2. then one line per stuck process: `STUCK pid=<pid> comm=<command> elapsed=<seconds>`, ordered by elapsed descending then pid ascending.\n\nIf there is nothing to report print `HEALTHY`.",
+  "input_format": "Line 1: threshold seconds. Then `ps` output lines (with a header).",
+  "output_format": "ZOMBIES lines, then STUCK lines, or `HEALTHY`.",
+  "constraints": "At most 10^5 processes; numbers are below 2^31.",
+  "difficulty": "easy",
+  "interview_level": "intermediate",
+  "estimated_minutes": 15,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "automation_scripting",
+  "topics": [
+    "automation_scripting",
+    "log_processing",
+    "hashing",
+    "sorting"
+  ],
+  "languages": [
+    "bash"
+  ],
+  "comparison": {
+    "mode": "text"
+  },
+  "examples": [
+    {
+      "stdin": "300\n    PID    PPID STAT  ELAPSED COMMAND\n      1       0 Ss    90000 systemd\n    812       1 Ssl   80000 php-fpm: master process\n   9001     812 Z       120 php-fpm\n   9002     812 Z        60 php-fpm\n   4410       1 D       900 rsync\n   4411       1 D        30 cp\n",
+      "expected": "ZOMBIES ppid=812 parent=php-fpm: master process count=2\nSTUCK pid=4410 comm=rsync elapsed=900\n",
+      "explanation": "php-fpm master (812) has two zombie children. rsync has been in D state for 900 s >= 300; cp only for 30 s."
+    },
+    {
+      "stdin": "60\n    PID    PPID STAT  ELAPSED COMMAND\n      1       0 Ss    5000 init\n     20       1 S+      10 bash\n",
+      "expected": "HEALTHY\n",
+      "explanation": "No zombies and no D-state processes: `HEALTHY`."
+    }
+  ],
+  "tests": [
+    {
+      "stdin": "10\n",
+      "expected": "HEALTHY\n"
+    },
+    {
+      "stdin": "10\n    PID    PPID STAT  ELAPSED COMMAND\n  5  4321 Z 1 defunct\n  6  4321 Z+ 1 defunct\n  7  99 Zs 1 x\n  8  100 Z 1 y\n 100  1 S 1 parent one\n",
+      "expected": "ZOMBIES ppid=4321 parent=? count=2\nZOMBIES ppid=99 parent=? count=1\nZOMBIES ppid=100 parent=parent one count=1\n"
+    },
+    {
+      "stdin": "0\n    PID    PPID STAT  ELAPSED COMMAND\n  10 1 D 0 a\n  11 1 D 5 b\n  9 1 D< 5 c\n  12 1 R 999 d\n  13 1 SD 999 e\n",
+      "expected": "STUCK pid=9 comm=c elapsed=5\nSTUCK pid=11 comm=b elapsed=5\nSTUCK pid=10 comm=a elapsed=0\n"
+    },
+    {
+      "stdin": "50\n    PID    PPID STAT  ELAPSED COMMAND\n  2 1 Z 1 z\n  3 1 Z 1 z\n  4 9 Z 1 z\n  5 9 Z 1 z\n  6 1 Z 1 z\n  7 8 Z 1 z\n  8 1 Ss 1 holder\n  9 1 Ss 1 other\n  1 0 Ss 1 init\n",
+      "expected": "ZOMBIES ppid=1 parent=init count=3\nZOMBIES ppid=9 parent=other count=2\nZOMBIES ppid=8 parent=holder count=1\n"
+    },
+    {
+      "stdin": "100\n    PID    PPID STAT  ELAPSED COMMAND\nabc 1 D 500 bad\n 20 x D 500 bad\n 21 1 D 5x bad\n 22 1 D\n 23 1 D 100 Web Content  Helper\n",
+      "expected": "STUCK pid=23 comm=Web Content Helper elapsed=100\n"
+    },
+    {
+      "stdin": "1\n    PID    PPID STAT  ELAPSED COMMAND\n 2147483646 2147483647 Z 2147483647 big\n 2147483645 1 D 2147483647 io wait\n",
+      "expected": "ZOMBIES ppid=2147483647 parent=? count=1\nSTUCK pid=2147483645 comm=io wait elapsed=2147483647\n"
+    }
+  ],
+  "reference_time_complexity": "O(n log n)",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "One awk pass remembers every pid's command, counts zombies per ppid and prints stuck processes immediately; the zombie groups are printed in `END` (the parent may appear after its zombies). Each record carries a section rank and numeric sort keys, so a single `sort -k1,1n -k2,2nr -k3,3n` produces the final order before the keys are cut away.",
+  "common_mistakes": [
+    "Counting zombies per zombie command instead of per parent.",
+    "Looking up the parent name before the whole snapshot has been read.",
+    "Matching `D` or `Z` anywhere in STAT (e.g. `Ss`, `S<`) instead of the first character.",
+    "Truncating commands that contain spaces.",
+    "Sorting numeric keys as strings."
+  ],
+  "hints": [
+    "Defer zombie output to END so that parents listed later are found."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "dv_sh_process_triage"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Bash"
+  ],
+  "exercise_type": "scripting",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

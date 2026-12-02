@@ -1,0 +1,235 @@
+{
+  "id": "jv_rest_user_controller",
+  "title": "REST Controller With Validation and DTO Mapping in Plain Java",
+  "kind": "function",
+  "statement": "Write the controller layer of a small user service in plain Java (no framework): routing, request validation, status codes, and mapping the internal entity to a response DTO that hides internal fields. Declare top-level types without `public`.\n\nProvided by the judge (do not declare them):\n```java\nfinal class HttpRequest {\n    String method(); String path();                 // path without the query string\n    String query(String name);                     // null if absent\n    String header(String name);                    // case-insensitive, null if absent\n    Map<String, String> json();                    // parsed flat JSON body, or null if there is no body\n}\nfinal class HttpResponse { HttpResponse(int status, String body); }\n```\n\nImplement `class UserController` with `HttpResponse handle(HttpRequest request)`. Users are stored in memory as `record User(long id, String name, String email, int age)`; ids are assigned 1, 2, 3, ... and never reused. Responses expose a DTO rendered as `\"id=<id>;name=<name>;email=<email>\"` (the age is **not** exposed).\n\n- `POST /users` — body fields `name`, `email`, `age`. No body -> `400 \"invalid: body\"`. Validation: `name` trimmed, 1..50 characters; `email` matches `[^@\\s]+@[^@\\s]+\\.[A-Za-z]{2,}` and is stored lower-cased; `age` an integer (`Integer.parseInt`) in 13..120. Any invalid or missing field -> `400 \"invalid: <field names sorted, joined by ,>\"`. An email already used (ignoring case) -> `409 \"conflict: email\"`. Otherwise `201 <dto>`.\n- `GET /users/{id}` — `{id}` must parse as a positive `long`, else `400 \"invalid: id\"`; unknown -> `404 \"not found\"`; else `200 <dto>`.\n- `GET /users` — query `minAge` (default 0, must be an integer, else `400 \"invalid: minAge\"`) and `sort` (`id` default, or `name` = by name then id; anything else `400 \"invalid: sort\"`): `200` with the DTOs of users with `age >= minAge` joined by `|` (empty body if none).\n- `DELETE /users/{id}` — requires header `X-Role: admin`, else `403 \"forbidden\"`; then the id rules of GET; deleted -> `204 \"\"`.\n- A known path (`/users` or `/users/{x}`) with another method -> `405 \"method not allowed\"`; any other path -> `404 \"not found\"`. Empty path segments are ignored (`/users/` is `/users`).\n\nA hidden driver turns each `\"METHOD target|body|headers\"` line (`body` and `headers` as `k=v;k=v`, `-` for none) into an `HttpRequest` and prints `\"<status> <body>\"`.",
+  "description": null,
+  "input_format": "requests: list of \"METHOD target|body|headers\" lines; body/headers are k=v pairs separated by ; or - for none",
+  "output_format": "one \"<status> <body>\" line per request",
+  "constraints": "1 <= len(requests) <= 500",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 40,
+  "time_limit_ms": 4000,
+  "memory_limit_mb": 256,
+  "primary_topic": "rest_api",
+  "topics": [
+    "rest_api",
+    "java",
+    "api_design"
+  ],
+  "signature": {
+    "function": "handle_requests",
+    "params": [
+      {
+        "name": "requests",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "java"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "POST /users|name= Ann ;email=Ann@Example.com;age=34|-",
+          "POST /users|name=Bob;email=ann@example.COM;age=40|-",
+          "POST /users|name=;email=bad;age=9|-",
+          "GET /users/1|-|-",
+          "GET /users?minAge=30|-|-"
+        ]
+      ],
+      "expected": [
+        "201 id=1;name=Ann;email=ann@example.com",
+        "409 conflict: email",
+        "400 invalid: age,email,name",
+        "200 id=1;name=Ann;email=ann@example.com",
+        "200 id=1;name=Ann;email=ann@example.com"
+      ],
+      "explanation": "Ann is created with id 1 (name trimmed, email lower-cased, age hidden); Bob's email collides ignoring case; the third request fails on all three fields."
+    },
+    {
+      "args": [
+        [
+          "POST /users|name=Cy;email=cy@x.io;age=20|-",
+          "DELETE /users/1|-|-",
+          "DELETE /users/1|-|x-role=admin",
+          "GET /users/1|-|-",
+          "PUT /users/1|-|-",
+          "GET /orders|-|-"
+        ]
+      ],
+      "expected": [
+        "201 id=1;name=Cy;email=cy@x.io",
+        "403 forbidden",
+        "204 ",
+        "404 not found",
+        "405 method not allowed",
+        "404 not found"
+      ],
+      "explanation": "Deleting needs the admin role header (name case-insensitive); after deletion the user is gone; PUT on a known path is 405, an unknown path 404."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          "GET /users|-|-",
+          "POST /users|-|-",
+          "GET /users/abc|-|-",
+          "GET /users/0|-|-",
+          "GET /users/-4|-|-",
+          "GET /users/99|-|-"
+        ]
+      ],
+      "expected": [
+        "200 ",
+        "400 invalid: body",
+        "400 invalid: id",
+        "400 invalid: id",
+        "400 invalid: id",
+        "404 not found"
+      ]
+    },
+    {
+      "args": [
+        [
+          "POST /users|name=Zed;email=z@z.io;age=120|-",
+          "POST /users|name=Amy;email=a@a.io;age=13|-",
+          "POST /users|name=Amy;email=b@a.io;age=50|-",
+          "GET /users?sort=name|-|-",
+          "GET /users?sort=age|-|-",
+          "GET /users?minAge=x|-|-",
+          "GET /users?minAge=50&sort=name|-|-",
+          "GET /users/|-|-"
+        ]
+      ],
+      "expected": [
+        "201 id=1;name=Zed;email=z@z.io",
+        "201 id=2;name=Amy;email=a@a.io",
+        "201 id=3;name=Amy;email=b@a.io",
+        "200 id=2;name=Amy;email=a@a.io|id=3;name=Amy;email=b@a.io|id=1;name=Zed;email=z@z.io",
+        "400 invalid: sort",
+        "400 invalid: minAge",
+        "200 id=3;name=Amy;email=b@a.io|id=1;name=Zed;email=z@z.io",
+        "200 id=1;name=Zed;email=z@z.io|id=2;name=Amy;email=a@a.io|id=3;name=Amy;email=b@a.io"
+      ]
+    },
+    {
+      "args": [
+        [
+          "POST /users|name=X;email=x@x.io;age=12|-",
+          "POST /users|name=X;email=x@x.io;age=121|-",
+          "POST /users|name=X;email=x@x.io;age=1e2|-",
+          "POST /users|name=X;email=x@x.i;age=20|-",
+          "POST /users|name=X;email=x y@x.io;age=20|-",
+          "POST /users|email=x@x.io;age=20|-",
+          "POST /users|name=X;email=x@x.io|-"
+        ]
+      ],
+      "expected": [
+        "400 invalid: age",
+        "400 invalid: age",
+        "400 invalid: age",
+        "400 invalid: email",
+        "400 invalid: email",
+        "400 invalid: name",
+        "400 invalid: age"
+      ]
+    },
+    {
+      "args": [
+        [
+          "POST /users|name=A;email=a@a.io;age=20|-",
+          "DELETE /users/1|-|X-ROLE=admin",
+          "POST /users|name=A2;email=A@a.io;age=21|-",
+          "GET /users|-|-",
+          "DELETE /users/1|-|x-role=Admin",
+          "DELETE /users/x|-|x-role=admin",
+          "DELETE /users/5|-|x-role=admin"
+        ]
+      ],
+      "expected": [
+        "201 id=1;name=A;email=a@a.io",
+        "204 ",
+        "201 id=2;name=A2;email=a@a.io",
+        "200 id=2;name=A2;email=a@a.io",
+        "403 forbidden",
+        "400 invalid: id",
+        "404 not found"
+      ]
+    },
+    {
+      "args": [
+        [
+          "PATCH /users|-|-",
+          "GET /users/1/orders|-|-",
+          "GET /|-|-",
+          "GET //users//|-|-",
+          "POST /users/3|name=A;email=a@a.io;age=20|-"
+        ]
+      ],
+      "expected": [
+        "405 method not allowed",
+        "404 not found",
+        "404 not found",
+        "200 ",
+        "405 method not allowed"
+      ]
+    },
+    {
+      "args": [
+        [
+          "POST /users|name=0123456789012345678901234567890123456789012345678901;email=l@l.io;age=30|-",
+          "POST /users|name=01234567890123456789012345678901234567890123456789;email=l@l.io;age=30|-",
+          "GET /users?minAge=-5|-|-"
+        ]
+      ],
+      "expected": [
+        "400 invalid: name",
+        "201 id=1;name=01234567890123456789012345678901234567890123456789;email=l@l.io",
+        "200 id=1;name=01234567890123456789012345678901234567890123456789;email=l@l.io"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(1) per request except listing (O(u log u) for u users)",
+  "reference_space_complexity": "O(u)",
+  "optimal_approach": "Split the path into non-empty segments and dispatch on (segments, method). Keep users in a LinkedHashMap<Long, User> plus a set of lower-cased emails. Validation collects field names into a TreeSet so the error message is sorted. Map entities to the DTO with one function (or a UserDto record with a render method) so no endpoint can leak the age. Parse ids with Long.parseLong inside try/catch and reject values <= 0.",
+  "common_mistakes": [
+    "Returning the entity (including age) instead of a DTO.",
+    "Reporting only the first invalid field instead of all of them, or unsorted.",
+    "Comparing emails case-sensitively for the conflict check.",
+    "Returning 404 for a known path with an unsupported method (should be 405).",
+    "Reusing the id of a deleted user.",
+    "Checking authorization after looking the user up (leaks existence to non-admins)."
+  ],
+  "hints": [
+    "Decide the route from the path segments first, then the method; that gives 404 vs 405 naturally."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "jv_rest_user_controller"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "REST API",
+    "Backend Development"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "java": "import java.util.*;\nimport java.util.regex.Pattern;\n\n// HttpRequest and HttpResponse are provided by the judge.\n\nrecord User(long id, String name, String email, int age) {}\n\nclass UserController {\n    HttpResponse handle(HttpRequest request) {\n        // TODO: routing, validation, DTO mapping\n        return new HttpResponse(501, \"not implemented\");\n    }\n}\n"
+  },
+  "drivers": {
+    "java": "final class HttpRequest {\n  private final String method, path;\n  private final java.util.Map<String, String> query, headers, json;\n  HttpRequest(String method, String path, java.util.Map<String, String> query, java.util.Map<String, String> headers, java.util.Map<String, String> json) {\n    this.method = method; this.path = path; this.query = query; this.headers = headers; this.json = json;\n  }\n  String method() { return method; }\n  String path() { return path; }\n  String query(String name) { return query.get(name); }\n  String header(String name) { return headers.get(name.toLowerCase(java.util.Locale.ROOT)); }\n  java.util.Map<String, String> json() { return json == null ? null : java.util.Collections.unmodifiableMap(json); }\n}\n\nfinal class HttpResponse {\n  final int status; final String body;\n  HttpResponse(int status, String body) { this.status = status; this.body = body; }\n}\n\nclass Driver {\n  static java.util.Map<String, String> pairs(String s, String sep, boolean lower) {\n    java.util.Map<String, String> m = new java.util.LinkedHashMap<>();\n    if (s.isEmpty()) return m;\n    for (String kv : s.split(sep)) { int e = kv.indexOf('='); String k = e < 0 ? kv : kv.substring(0, e); m.put(lower ? k.toLowerCase(java.util.Locale.ROOT) : k, e < 0 ? \"\" : kv.substring(e + 1)); }\n    return m;\n  }\n\n  static String[] handleRequests(String[] requests) {\n    UserController c = new UserController();\n    String[] out = new String[requests.length];\n    for (int i = 0; i < requests.length; i++) {\n      String[] parts = requests[i].split(\"\\\\|\", -1);\n      String[] mt = parts[0].split(\" \", 2);\n      String target = mt[1];\n      int q = target.indexOf('?');\n      String path = q < 0 ? target : target.substring(0, q);\n      java.util.Map<String, String> query = q < 0 ? new java.util.HashMap<>() : pairs(target.substring(q + 1), \"&\", false);\n      java.util.Map<String, String> json = parts.length < 2 || parts[1].equals(\"-\") ? null : pairs(parts[1], \";\", false);\n      java.util.Map<String, String> headers = parts.length < 3 || parts[2].equals(\"-\") ? new java.util.HashMap<>() : pairs(parts[2], \";\", true);\n      HttpResponse r = c.handle(new HttpRequest(mt[0], path, query, headers, json));\n      out[i] = r.status + \" \" + r.body;\n    }\n    return out;\n  }\n}\n"
+  }
+}

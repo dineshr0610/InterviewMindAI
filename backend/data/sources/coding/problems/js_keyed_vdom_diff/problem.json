@@ -1,0 +1,3792 @@
+{
+ "id": "js_keyed_vdom_diff",
+ "title": "Keyed Virtual Tree Diff With Minimal Moves",
+ "kind": "function",
+ "statement": "A view library re-renders a component into a new virtual tree and must compute the patches that turn the old tree into the new one. Implement `diffTrees(oldTree, newTree)` returning the list of patch strings.\n\nA node is a text string or an element `{ type, key?, props?, children? }` (`props` and `children` may be missing = empty). Paths use child positions **in the new tree**: the root is `/`, its first child `/0`, that child's third child `/0/2`.\n\n`diff(a, b, path)`:\n1. Both text: if they differ emit `TEXT <path> <JSON of new text>`.\n2. One text and one element, different `type`, or different `key` (a missing key counts as its own value): emit `REPLACE <path>` and stop.\n3. Same element type and key: for every prop name in the **sorted** union of old and new prop names: missing in the new props -> `UNSET <path> <name>`; otherwise if the values differ (compare `JSON.stringify`) -> `SET <path> <name>=<JSON value>`.\n4. Children, **keyed mode** if every old and new child is an element with a key (and there is at least one child), else **index mode**.\n   - Index mode: with `m = min(old count, new count)`: emit `REMOVE <path>/<i>` for every old index i >= new count from the last down to the first, then `INSERT <path>/<i>` for every new index i >= old count ascending, then `diff` the first m pairs in index order.\n   - Keyed mode: emit `REMOVE <path> key=<k>` for old keys missing in the new list (old order), then `INSERT <path> key=<k> at <i>` for new keys missing in the old list (new order, i = new index). For the keys present in both, take their old positions in new order; the minimum number of moves is the count of such keys minus the length of the longest **strictly increasing** subsequence of these positions; emit `MOVES <path> <n>` if n > 0. Then `diff` every kept pair in new order.\nKeys are unique within a children list. Patches of a node come before the patches of its descendants (pre-order).",
+ "description": null,
+ "input_format": "old_tree, new_tree: virtual nodes",
+ "output_format": "list of patch strings",
+ "constraints": "at most 5000 nodes per tree; keyed lists up to 2000 children",
+ "difficulty": "hard",
+ "interview_level": "advanced",
+ "estimated_minutes": 50,
+ "time_limit_ms": 2000,
+ "memory_limit_mb": 256,
+ "primary_topic": "ui_logic",
+ "topics": [
+  "ui_logic",
+  "dynamic_programming",
+  "trees"
+ ],
+ "signature": {
+  "function": "diff_trees",
+  "params": [
+   {
+    "name": "old_tree",
+    "type": "json"
+   },
+   {
+    "name": "new_tree",
+    "type": "json"
+   }
+  ],
+  "returns": "string[]"
+ },
+ "languages": [
+  "javascript",
+  "typescript"
+ ],
+ "comparison": {
+  "mode": "exact"
+ },
+ "examples": [
+  {
+   "args": [
+    {
+     "type": "ul",
+     "props": {
+      "class": "list"
+     },
+     "children": [
+      {
+       "type": "li",
+       "key": "a",
+       "children": [
+        "item a"
+       ]
+      },
+      {
+       "type": "li",
+       "key": "b",
+       "children": [
+        "item b"
+       ]
+      },
+      {
+       "type": "li",
+       "key": "c",
+       "children": [
+        "item c"
+       ]
+      },
+      {
+       "type": "li",
+       "key": "d",
+       "children": [
+        "item d"
+       ]
+      }
+     ]
+    },
+    {
+     "type": "ul",
+     "props": {
+      "class": "list dark"
+     },
+     "children": [
+      {
+       "type": "li",
+       "key": "d",
+       "children": [
+        "item d"
+       ]
+      },
+      {
+       "type": "li",
+       "key": "a",
+       "children": [
+        "item a"
+       ]
+      },
+      {
+       "type": "li",
+       "key": "b",
+       "children": [
+        "item b"
+       ]
+      },
+      {
+       "type": "li",
+       "key": "e",
+       "children": [
+        "item e"
+       ]
+      }
+     ]
+    }
+   ],
+   "expected": [
+    "SET / class=\"list dark\"",
+    "REMOVE / key=c",
+    "INSERT / key=e at 3",
+    "MOVES / 1"
+   ],
+   "explanation": "The class changed. Key c is removed and e inserted at index 3. Kept keys in new order have old positions [3, 0, 1]; the longest increasing subsequence is [0, 1], so one move (d) is enough."
+  },
+  {
+   "args": [
+    {
+     "type": "div",
+     "props": {
+      "id": "x",
+      "hidden": true
+     },
+     "children": [
+      "Hello",
+      {
+       "type": "span",
+       "children": [
+        "a"
+       ]
+      },
+      {
+       "type": "b"
+      }
+     ]
+    },
+    {
+     "type": "div",
+     "props": {
+      "id": "x",
+      "title": "t"
+     },
+     "children": [
+      "Hello!",
+      {
+       "type": "em",
+       "children": [
+        "a"
+       ]
+      }
+     ]
+    }
+   ],
+   "expected": [
+    "UNSET / hidden",
+    "SET / title=\"t\"",
+    "REMOVE /2",
+    "TEXT /0 \"Hello!\"",
+    "REPLACE /1"
+   ],
+   "explanation": "hidden is unset and title set; unkeyed children use index mode: the third child is removed, the text changes and span -> em is a replacement."
+  }
+ ],
+ "tests": [
+  {
+   "args": [
+    "same",
+    "same"
+   ],
+   "expected": []
+  },
+  {
+   "args": [
+    "old",
+    "new"
+   ],
+   "expected": [
+    "TEXT / \"new\""
+   ]
+  },
+  {
+   "args": [
+    "text",
+    {
+     "type": "p"
+    }
+   ],
+   "expected": [
+    "REPLACE /"
+   ]
+  },
+  {
+   "args": [
+    {
+     "type": "p",
+     "key": "k1"
+    },
+    {
+     "type": "p",
+     "key": "k2"
+    }
+   ],
+   "expected": [
+    "REPLACE /"
+   ]
+  },
+  {
+   "args": [
+    {
+     "type": "p",
+     "props": {
+      "a": 1,
+      "b": [
+       1,
+       2
+      ]
+     }
+    },
+    {
+     "type": "p",
+     "props": {
+      "b": [
+       1,
+       2
+      ],
+      "c": {
+       "x": 1
+      },
+      "a": 2
+     }
+    }
+   ],
+   "expected": [
+    "SET / a=2",
+    "SET / c={\"x\":1}"
+   ]
+  },
+  {
+   "args": [
+    {
+     "type": "ul",
+     "children": [
+      {
+       "type": "li",
+       "key": "a",
+       "children": [
+        "item a"
+       ]
+      },
+      {
+       "type": "li",
+       "key": "b",
+       "children": [
+        "item b"
+       ]
+      },
+      {
+       "type": "li",
+       "key": "c",
+       "children": [
+        "item c"
+       ]
+      }
+     ]
+    },
+    {
+     "type": "ul",
+     "children": [
+      {
+       "type": "li",
+       "key": "x",
+       "children": [
+        "item x"
+       ]
+      },
+      {
+       "type": "li",
+       "key": "a",
+       "children": [
+        "item a"
+       ]
+      },
+      {
+       "type": "li",
+       "key": "b",
+       "children": [
+        "item b"
+       ]
+      },
+      {
+       "type": "li",
+       "key": "c",
+       "children": [
+        "item c"
+       ]
+      }
+     ]
+    }
+   ],
+   "expected": [
+    "INSERT / key=x at 0"
+   ]
+  },
+  {
+   "args": [
+    {
+     "type": "ul",
+     "children": [
+      {
+       "type": "li",
+       "key": "a",
+       "children": [
+        "item a"
+       ]
+      },
+      {
+       "type": "li",
+       "key": "b",
+       "children": [
+        "item b"
+       ]
+      },
+      {
+       "type": "li",
+       "key": "c",
+       "children": [
+        "item c"
+       ]
+      },
+      {
+       "type": "li",
+       "key": "d",
+       "children": [
+        "item d"
+       ]
+      },
+      {
+       "type": "li",
+       "key": "e",
+       "children": [
+        "item e"
+       ]
+      }
+     ]
+    },
+    {
+     "type": "ul",
+     "children": [
+      {
+       "type": "li",
+       "key": "e",
+       "children": [
+        "item e"
+       ]
+      },
+      {
+       "type": "li",
+       "key": "d",
+       "children": [
+        "item d"
+       ]
+      },
+      {
+       "type": "li",
+       "key": "c",
+       "children": [
+        "item c"
+       ]
+      },
+      {
+       "type": "li",
+       "key": "b",
+       "children": [
+        "item b"
+       ]
+      },
+      {
+       "type": "li",
+       "key": "a",
+       "children": [
+        "item a"
+       ]
+      }
+     ]
+    }
+   ],
+   "expected": [
+    "MOVES / 4"
+   ]
+  },
+  {
+   "args": [
+    {
+     "type": "ul",
+     "children": [
+      {
+       "type": "li",
+       "key": "a"
+      },
+      {
+       "type": "li"
+      }
+     ]
+    },
+    {
+     "type": "ul",
+     "children": [
+      {
+       "type": "li",
+       "key": "a"
+      },
+      {
+       "type": "li",
+       "key": "b"
+      }
+     ]
+    }
+   ],
+   "expected": [
+    "REPLACE /1"
+   ]
+  },
+  {
+   "args": [
+    {
+     "type": "ul",
+     "children": [
+      {
+       "type": "li",
+       "key": "a",
+       "children": [
+        "item a"
+       ]
+      },
+      {
+       "type": "li",
+       "key": "b",
+       "children": [
+        "item b"
+       ]
+      }
+     ]
+    },
+    {
+     "type": "ul"
+    }
+   ],
+   "expected": [
+    "REMOVE / key=a",
+    "REMOVE / key=b"
+   ]
+  },
+  {
+   "args": [
+    {
+     "type": "ul"
+    },
+    {
+     "type": "ul",
+     "children": [
+      {
+       "type": "li",
+       "key": "a",
+       "children": [
+        "item a"
+       ]
+      },
+      {
+       "type": "li",
+       "key": "b",
+       "children": [
+        "item b"
+       ]
+      }
+     ]
+    }
+   ],
+   "expected": [
+    "INSERT / key=a at 0",
+    "INSERT / key=b at 1"
+   ]
+  },
+  {
+   "args": [
+    {
+     "type": "table",
+     "children": [
+      {
+       "type": "tr",
+       "key": "r1",
+       "children": [
+        {
+         "type": "td",
+         "children": [
+          "1"
+         ]
+        },
+        {
+         "type": "td",
+         "children": [
+          "2"
+         ]
+        }
+       ]
+      },
+      {
+       "type": "tr",
+       "key": "r2",
+       "children": [
+        {
+         "type": "td",
+         "children": [
+          "3"
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "children": [
+      {
+       "type": "tr",
+       "key": "r2",
+       "children": [
+        {
+         "type": "td",
+         "props": {
+          "class": "hl"
+         },
+         "children": [
+          "3"
+         ]
+        }
+       ]
+      },
+      {
+       "type": "tr",
+       "key": "r1",
+       "children": [
+        {
+         "type": "td",
+         "children": [
+          "1"
+         ]
+        },
+        {
+         "type": "td",
+         "children": [
+          "two"
+         ]
+        },
+        {
+         "type": "td",
+         "children": [
+          "x"
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "expected": [
+    "MOVES / 1",
+    "SET /0/0 class=\"hl\"",
+    "INSERT /1/2",
+    "TEXT /1/1/0 \"two\""
+   ]
+  },
+  {
+   "args": [
+    {
+     "type": "ol",
+     "children": [
+      {
+       "type": "li",
+       "key": "k0"
+      },
+      {
+       "type": "li",
+       "key": "k1"
+      },
+      {
+       "type": "li",
+       "key": "k2"
+      },
+      {
+       "type": "li",
+       "key": "k3"
+      },
+      {
+       "type": "li",
+       "key": "k4"
+      },
+      {
+       "type": "li",
+       "key": "k5"
+      },
+      {
+       "type": "li",
+       "key": "k6"
+      },
+      {
+       "type": "li",
+       "key": "k7"
+      },
+      {
+       "type": "li",
+       "key": "k8"
+      },
+      {
+       "type": "li",
+       "key": "k9"
+      },
+      {
+       "type": "li",
+       "key": "k10"
+      },
+      {
+       "type": "li",
+       "key": "k11"
+      },
+      {
+       "type": "li",
+       "key": "k12"
+      },
+      {
+       "type": "li",
+       "key": "k13"
+      },
+      {
+       "type": "li",
+       "key": "k14"
+      },
+      {
+       "type": "li",
+       "key": "k15"
+      },
+      {
+       "type": "li",
+       "key": "k16"
+      },
+      {
+       "type": "li",
+       "key": "k17"
+      },
+      {
+       "type": "li",
+       "key": "k18"
+      },
+      {
+       "type": "li",
+       "key": "k19"
+      },
+      {
+       "type": "li",
+       "key": "k20"
+      },
+      {
+       "type": "li",
+       "key": "k21"
+      },
+      {
+       "type": "li",
+       "key": "k22"
+      },
+      {
+       "type": "li",
+       "key": "k23"
+      },
+      {
+       "type": "li",
+       "key": "k24"
+      },
+      {
+       "type": "li",
+       "key": "k25"
+      },
+      {
+       "type": "li",
+       "key": "k26"
+      },
+      {
+       "type": "li",
+       "key": "k27"
+      },
+      {
+       "type": "li",
+       "key": "k28"
+      },
+      {
+       "type": "li",
+       "key": "k29"
+      },
+      {
+       "type": "li",
+       "key": "k30"
+      },
+      {
+       "type": "li",
+       "key": "k31"
+      },
+      {
+       "type": "li",
+       "key": "k32"
+      },
+      {
+       "type": "li",
+       "key": "k33"
+      },
+      {
+       "type": "li",
+       "key": "k34"
+      },
+      {
+       "type": "li",
+       "key": "k35"
+      },
+      {
+       "type": "li",
+       "key": "k36"
+      },
+      {
+       "type": "li",
+       "key": "k37"
+      },
+      {
+       "type": "li",
+       "key": "k38"
+      },
+      {
+       "type": "li",
+       "key": "k39"
+      },
+      {
+       "type": "li",
+       "key": "k40"
+      },
+      {
+       "type": "li",
+       "key": "k41"
+      },
+      {
+       "type": "li",
+       "key": "k42"
+      },
+      {
+       "type": "li",
+       "key": "k43"
+      },
+      {
+       "type": "li",
+       "key": "k44"
+      },
+      {
+       "type": "li",
+       "key": "k45"
+      },
+      {
+       "type": "li",
+       "key": "k46"
+      },
+      {
+       "type": "li",
+       "key": "k47"
+      },
+      {
+       "type": "li",
+       "key": "k48"
+      },
+      {
+       "type": "li",
+       "key": "k49"
+      },
+      {
+       "type": "li",
+       "key": "k50"
+      },
+      {
+       "type": "li",
+       "key": "k51"
+      },
+      {
+       "type": "li",
+       "key": "k52"
+      },
+      {
+       "type": "li",
+       "key": "k53"
+      },
+      {
+       "type": "li",
+       "key": "k54"
+      },
+      {
+       "type": "li",
+       "key": "k55"
+      },
+      {
+       "type": "li",
+       "key": "k56"
+      },
+      {
+       "type": "li",
+       "key": "k57"
+      },
+      {
+       "type": "li",
+       "key": "k58"
+      },
+      {
+       "type": "li",
+       "key": "k59"
+      },
+      {
+       "type": "li",
+       "key": "k60"
+      },
+      {
+       "type": "li",
+       "key": "k61"
+      },
+      {
+       "type": "li",
+       "key": "k62"
+      },
+      {
+       "type": "li",
+       "key": "k63"
+      },
+      {
+       "type": "li",
+       "key": "k64"
+      },
+      {
+       "type": "li",
+       "key": "k65"
+      },
+      {
+       "type": "li",
+       "key": "k66"
+      },
+      {
+       "type": "li",
+       "key": "k67"
+      },
+      {
+       "type": "li",
+       "key": "k68"
+      },
+      {
+       "type": "li",
+       "key": "k69"
+      },
+      {
+       "type": "li",
+       "key": "k70"
+      },
+      {
+       "type": "li",
+       "key": "k71"
+      },
+      {
+       "type": "li",
+       "key": "k72"
+      },
+      {
+       "type": "li",
+       "key": "k73"
+      },
+      {
+       "type": "li",
+       "key": "k74"
+      },
+      {
+       "type": "li",
+       "key": "k75"
+      },
+      {
+       "type": "li",
+       "key": "k76"
+      },
+      {
+       "type": "li",
+       "key": "k77"
+      },
+      {
+       "type": "li",
+       "key": "k78"
+      },
+      {
+       "type": "li",
+       "key": "k79"
+      },
+      {
+       "type": "li",
+       "key": "k80"
+      },
+      {
+       "type": "li",
+       "key": "k81"
+      },
+      {
+       "type": "li",
+       "key": "k82"
+      },
+      {
+       "type": "li",
+       "key": "k83"
+      },
+      {
+       "type": "li",
+       "key": "k84"
+      },
+      {
+       "type": "li",
+       "key": "k85"
+      },
+      {
+       "type": "li",
+       "key": "k86"
+      },
+      {
+       "type": "li",
+       "key": "k87"
+      },
+      {
+       "type": "li",
+       "key": "k88"
+      },
+      {
+       "type": "li",
+       "key": "k89"
+      },
+      {
+       "type": "li",
+       "key": "k90"
+      },
+      {
+       "type": "li",
+       "key": "k91"
+      },
+      {
+       "type": "li",
+       "key": "k92"
+      },
+      {
+       "type": "li",
+       "key": "k93"
+      },
+      {
+       "type": "li",
+       "key": "k94"
+      },
+      {
+       "type": "li",
+       "key": "k95"
+      },
+      {
+       "type": "li",
+       "key": "k96"
+      },
+      {
+       "type": "li",
+       "key": "k97"
+      },
+      {
+       "type": "li",
+       "key": "k98"
+      },
+      {
+       "type": "li",
+       "key": "k99"
+      },
+      {
+       "type": "li",
+       "key": "k100"
+      },
+      {
+       "type": "li",
+       "key": "k101"
+      },
+      {
+       "type": "li",
+       "key": "k102"
+      },
+      {
+       "type": "li",
+       "key": "k103"
+      },
+      {
+       "type": "li",
+       "key": "k104"
+      },
+      {
+       "type": "li",
+       "key": "k105"
+      },
+      {
+       "type": "li",
+       "key": "k106"
+      },
+      {
+       "type": "li",
+       "key": "k107"
+      },
+      {
+       "type": "li",
+       "key": "k108"
+      },
+      {
+       "type": "li",
+       "key": "k109"
+      },
+      {
+       "type": "li",
+       "key": "k110"
+      },
+      {
+       "type": "li",
+       "key": "k111"
+      },
+      {
+       "type": "li",
+       "key": "k112"
+      },
+      {
+       "type": "li",
+       "key": "k113"
+      },
+      {
+       "type": "li",
+       "key": "k114"
+      },
+      {
+       "type": "li",
+       "key": "k115"
+      },
+      {
+       "type": "li",
+       "key": "k116"
+      },
+      {
+       "type": "li",
+       "key": "k117"
+      },
+      {
+       "type": "li",
+       "key": "k118"
+      },
+      {
+       "type": "li",
+       "key": "k119"
+      },
+      {
+       "type": "li",
+       "key": "k120"
+      },
+      {
+       "type": "li",
+       "key": "k121"
+      },
+      {
+       "type": "li",
+       "key": "k122"
+      },
+      {
+       "type": "li",
+       "key": "k123"
+      },
+      {
+       "type": "li",
+       "key": "k124"
+      },
+      {
+       "type": "li",
+       "key": "k125"
+      },
+      {
+       "type": "li",
+       "key": "k126"
+      },
+      {
+       "type": "li",
+       "key": "k127"
+      },
+      {
+       "type": "li",
+       "key": "k128"
+      },
+      {
+       "type": "li",
+       "key": "k129"
+      },
+      {
+       "type": "li",
+       "key": "k130"
+      },
+      {
+       "type": "li",
+       "key": "k131"
+      },
+      {
+       "type": "li",
+       "key": "k132"
+      },
+      {
+       "type": "li",
+       "key": "k133"
+      },
+      {
+       "type": "li",
+       "key": "k134"
+      },
+      {
+       "type": "li",
+       "key": "k135"
+      },
+      {
+       "type": "li",
+       "key": "k136"
+      },
+      {
+       "type": "li",
+       "key": "k137"
+      },
+      {
+       "type": "li",
+       "key": "k138"
+      },
+      {
+       "type": "li",
+       "key": "k139"
+      },
+      {
+       "type": "li",
+       "key": "k140"
+      },
+      {
+       "type": "li",
+       "key": "k141"
+      },
+      {
+       "type": "li",
+       "key": "k142"
+      },
+      {
+       "type": "li",
+       "key": "k143"
+      },
+      {
+       "type": "li",
+       "key": "k144"
+      },
+      {
+       "type": "li",
+       "key": "k145"
+      },
+      {
+       "type": "li",
+       "key": "k146"
+      },
+      {
+       "type": "li",
+       "key": "k147"
+      },
+      {
+       "type": "li",
+       "key": "k148"
+      },
+      {
+       "type": "li",
+       "key": "k149"
+      },
+      {
+       "type": "li",
+       "key": "k150"
+      },
+      {
+       "type": "li",
+       "key": "k151"
+      },
+      {
+       "type": "li",
+       "key": "k152"
+      },
+      {
+       "type": "li",
+       "key": "k153"
+      },
+      {
+       "type": "li",
+       "key": "k154"
+      },
+      {
+       "type": "li",
+       "key": "k155"
+      },
+      {
+       "type": "li",
+       "key": "k156"
+      },
+      {
+       "type": "li",
+       "key": "k157"
+      },
+      {
+       "type": "li",
+       "key": "k158"
+      },
+      {
+       "type": "li",
+       "key": "k159"
+      },
+      {
+       "type": "li",
+       "key": "k160"
+      },
+      {
+       "type": "li",
+       "key": "k161"
+      },
+      {
+       "type": "li",
+       "key": "k162"
+      },
+      {
+       "type": "li",
+       "key": "k163"
+      },
+      {
+       "type": "li",
+       "key": "k164"
+      },
+      {
+       "type": "li",
+       "key": "k165"
+      },
+      {
+       "type": "li",
+       "key": "k166"
+      },
+      {
+       "type": "li",
+       "key": "k167"
+      },
+      {
+       "type": "li",
+       "key": "k168"
+      },
+      {
+       "type": "li",
+       "key": "k169"
+      },
+      {
+       "type": "li",
+       "key": "k170"
+      },
+      {
+       "type": "li",
+       "key": "k171"
+      },
+      {
+       "type": "li",
+       "key": "k172"
+      },
+      {
+       "type": "li",
+       "key": "k173"
+      },
+      {
+       "type": "li",
+       "key": "k174"
+      },
+      {
+       "type": "li",
+       "key": "k175"
+      },
+      {
+       "type": "li",
+       "key": "k176"
+      },
+      {
+       "type": "li",
+       "key": "k177"
+      },
+      {
+       "type": "li",
+       "key": "k178"
+      },
+      {
+       "type": "li",
+       "key": "k179"
+      },
+      {
+       "type": "li",
+       "key": "k180"
+      },
+      {
+       "type": "li",
+       "key": "k181"
+      },
+      {
+       "type": "li",
+       "key": "k182"
+      },
+      {
+       "type": "li",
+       "key": "k183"
+      },
+      {
+       "type": "li",
+       "key": "k184"
+      },
+      {
+       "type": "li",
+       "key": "k185"
+      },
+      {
+       "type": "li",
+       "key": "k186"
+      },
+      {
+       "type": "li",
+       "key": "k187"
+      },
+      {
+       "type": "li",
+       "key": "k188"
+      },
+      {
+       "type": "li",
+       "key": "k189"
+      },
+      {
+       "type": "li",
+       "key": "k190"
+      },
+      {
+       "type": "li",
+       "key": "k191"
+      },
+      {
+       "type": "li",
+       "key": "k192"
+      },
+      {
+       "type": "li",
+       "key": "k193"
+      },
+      {
+       "type": "li",
+       "key": "k194"
+      },
+      {
+       "type": "li",
+       "key": "k195"
+      },
+      {
+       "type": "li",
+       "key": "k196"
+      },
+      {
+       "type": "li",
+       "key": "k197"
+      },
+      {
+       "type": "li",
+       "key": "k198"
+      },
+      {
+       "type": "li",
+       "key": "k199"
+      },
+      {
+       "type": "li",
+       "key": "k200"
+      },
+      {
+       "type": "li",
+       "key": "k201"
+      },
+      {
+       "type": "li",
+       "key": "k202"
+      },
+      {
+       "type": "li",
+       "key": "k203"
+      },
+      {
+       "type": "li",
+       "key": "k204"
+      },
+      {
+       "type": "li",
+       "key": "k205"
+      },
+      {
+       "type": "li",
+       "key": "k206"
+      },
+      {
+       "type": "li",
+       "key": "k207"
+      },
+      {
+       "type": "li",
+       "key": "k208"
+      },
+      {
+       "type": "li",
+       "key": "k209"
+      },
+      {
+       "type": "li",
+       "key": "k210"
+      },
+      {
+       "type": "li",
+       "key": "k211"
+      },
+      {
+       "type": "li",
+       "key": "k212"
+      },
+      {
+       "type": "li",
+       "key": "k213"
+      },
+      {
+       "type": "li",
+       "key": "k214"
+      },
+      {
+       "type": "li",
+       "key": "k215"
+      },
+      {
+       "type": "li",
+       "key": "k216"
+      },
+      {
+       "type": "li",
+       "key": "k217"
+      },
+      {
+       "type": "li",
+       "key": "k218"
+      },
+      {
+       "type": "li",
+       "key": "k219"
+      },
+      {
+       "type": "li",
+       "key": "k220"
+      },
+      {
+       "type": "li",
+       "key": "k221"
+      },
+      {
+       "type": "li",
+       "key": "k222"
+      },
+      {
+       "type": "li",
+       "key": "k223"
+      },
+      {
+       "type": "li",
+       "key": "k224"
+      },
+      {
+       "type": "li",
+       "key": "k225"
+      },
+      {
+       "type": "li",
+       "key": "k226"
+      },
+      {
+       "type": "li",
+       "key": "k227"
+      },
+      {
+       "type": "li",
+       "key": "k228"
+      },
+      {
+       "type": "li",
+       "key": "k229"
+      },
+      {
+       "type": "li",
+       "key": "k230"
+      },
+      {
+       "type": "li",
+       "key": "k231"
+      },
+      {
+       "type": "li",
+       "key": "k232"
+      },
+      {
+       "type": "li",
+       "key": "k233"
+      },
+      {
+       "type": "li",
+       "key": "k234"
+      },
+      {
+       "type": "li",
+       "key": "k235"
+      },
+      {
+       "type": "li",
+       "key": "k236"
+      },
+      {
+       "type": "li",
+       "key": "k237"
+      },
+      {
+       "type": "li",
+       "key": "k238"
+      },
+      {
+       "type": "li",
+       "key": "k239"
+      },
+      {
+       "type": "li",
+       "key": "k240"
+      },
+      {
+       "type": "li",
+       "key": "k241"
+      },
+      {
+       "type": "li",
+       "key": "k242"
+      },
+      {
+       "type": "li",
+       "key": "k243"
+      },
+      {
+       "type": "li",
+       "key": "k244"
+      },
+      {
+       "type": "li",
+       "key": "k245"
+      },
+      {
+       "type": "li",
+       "key": "k246"
+      },
+      {
+       "type": "li",
+       "key": "k247"
+      },
+      {
+       "type": "li",
+       "key": "k248"
+      },
+      {
+       "type": "li",
+       "key": "k249"
+      },
+      {
+       "type": "li",
+       "key": "k250"
+      },
+      {
+       "type": "li",
+       "key": "k251"
+      },
+      {
+       "type": "li",
+       "key": "k252"
+      },
+      {
+       "type": "li",
+       "key": "k253"
+      },
+      {
+       "type": "li",
+       "key": "k254"
+      },
+      {
+       "type": "li",
+       "key": "k255"
+      },
+      {
+       "type": "li",
+       "key": "k256"
+      },
+      {
+       "type": "li",
+       "key": "k257"
+      },
+      {
+       "type": "li",
+       "key": "k258"
+      },
+      {
+       "type": "li",
+       "key": "k259"
+      },
+      {
+       "type": "li",
+       "key": "k260"
+      },
+      {
+       "type": "li",
+       "key": "k261"
+      },
+      {
+       "type": "li",
+       "key": "k262"
+      },
+      {
+       "type": "li",
+       "key": "k263"
+      },
+      {
+       "type": "li",
+       "key": "k264"
+      },
+      {
+       "type": "li",
+       "key": "k265"
+      },
+      {
+       "type": "li",
+       "key": "k266"
+      },
+      {
+       "type": "li",
+       "key": "k267"
+      },
+      {
+       "type": "li",
+       "key": "k268"
+      },
+      {
+       "type": "li",
+       "key": "k269"
+      },
+      {
+       "type": "li",
+       "key": "k270"
+      },
+      {
+       "type": "li",
+       "key": "k271"
+      },
+      {
+       "type": "li",
+       "key": "k272"
+      },
+      {
+       "type": "li",
+       "key": "k273"
+      },
+      {
+       "type": "li",
+       "key": "k274"
+      },
+      {
+       "type": "li",
+       "key": "k275"
+      },
+      {
+       "type": "li",
+       "key": "k276"
+      },
+      {
+       "type": "li",
+       "key": "k277"
+      },
+      {
+       "type": "li",
+       "key": "k278"
+      },
+      {
+       "type": "li",
+       "key": "k279"
+      },
+      {
+       "type": "li",
+       "key": "k280"
+      },
+      {
+       "type": "li",
+       "key": "k281"
+      },
+      {
+       "type": "li",
+       "key": "k282"
+      },
+      {
+       "type": "li",
+       "key": "k283"
+      },
+      {
+       "type": "li",
+       "key": "k284"
+      },
+      {
+       "type": "li",
+       "key": "k285"
+      },
+      {
+       "type": "li",
+       "key": "k286"
+      },
+      {
+       "type": "li",
+       "key": "k287"
+      },
+      {
+       "type": "li",
+       "key": "k288"
+      },
+      {
+       "type": "li",
+       "key": "k289"
+      },
+      {
+       "type": "li",
+       "key": "k290"
+      },
+      {
+       "type": "li",
+       "key": "k291"
+      },
+      {
+       "type": "li",
+       "key": "k292"
+      },
+      {
+       "type": "li",
+       "key": "k293"
+      },
+      {
+       "type": "li",
+       "key": "k294"
+      },
+      {
+       "type": "li",
+       "key": "k295"
+      },
+      {
+       "type": "li",
+       "key": "k296"
+      },
+      {
+       "type": "li",
+       "key": "k297"
+      },
+      {
+       "type": "li",
+       "key": "k298"
+      },
+      {
+       "type": "li",
+       "key": "k299"
+      },
+      {
+       "type": "li",
+       "key": "k300"
+      },
+      {
+       "type": "li",
+       "key": "k301"
+      },
+      {
+       "type": "li",
+       "key": "k302"
+      },
+      {
+       "type": "li",
+       "key": "k303"
+      },
+      {
+       "type": "li",
+       "key": "k304"
+      },
+      {
+       "type": "li",
+       "key": "k305"
+      },
+      {
+       "type": "li",
+       "key": "k306"
+      },
+      {
+       "type": "li",
+       "key": "k307"
+      },
+      {
+       "type": "li",
+       "key": "k308"
+      },
+      {
+       "type": "li",
+       "key": "k309"
+      },
+      {
+       "type": "li",
+       "key": "k310"
+      },
+      {
+       "type": "li",
+       "key": "k311"
+      },
+      {
+       "type": "li",
+       "key": "k312"
+      },
+      {
+       "type": "li",
+       "key": "k313"
+      },
+      {
+       "type": "li",
+       "key": "k314"
+      },
+      {
+       "type": "li",
+       "key": "k315"
+      },
+      {
+       "type": "li",
+       "key": "k316"
+      },
+      {
+       "type": "li",
+       "key": "k317"
+      },
+      {
+       "type": "li",
+       "key": "k318"
+      },
+      {
+       "type": "li",
+       "key": "k319"
+      },
+      {
+       "type": "li",
+       "key": "k320"
+      },
+      {
+       "type": "li",
+       "key": "k321"
+      },
+      {
+       "type": "li",
+       "key": "k322"
+      },
+      {
+       "type": "li",
+       "key": "k323"
+      },
+      {
+       "type": "li",
+       "key": "k324"
+      },
+      {
+       "type": "li",
+       "key": "k325"
+      },
+      {
+       "type": "li",
+       "key": "k326"
+      },
+      {
+       "type": "li",
+       "key": "k327"
+      },
+      {
+       "type": "li",
+       "key": "k328"
+      },
+      {
+       "type": "li",
+       "key": "k329"
+      },
+      {
+       "type": "li",
+       "key": "k330"
+      },
+      {
+       "type": "li",
+       "key": "k331"
+      },
+      {
+       "type": "li",
+       "key": "k332"
+      },
+      {
+       "type": "li",
+       "key": "k333"
+      },
+      {
+       "type": "li",
+       "key": "k334"
+      },
+      {
+       "type": "li",
+       "key": "k335"
+      },
+      {
+       "type": "li",
+       "key": "k336"
+      },
+      {
+       "type": "li",
+       "key": "k337"
+      },
+      {
+       "type": "li",
+       "key": "k338"
+      },
+      {
+       "type": "li",
+       "key": "k339"
+      },
+      {
+       "type": "li",
+       "key": "k340"
+      },
+      {
+       "type": "li",
+       "key": "k341"
+      },
+      {
+       "type": "li",
+       "key": "k342"
+      },
+      {
+       "type": "li",
+       "key": "k343"
+      },
+      {
+       "type": "li",
+       "key": "k344"
+      },
+      {
+       "type": "li",
+       "key": "k345"
+      },
+      {
+       "type": "li",
+       "key": "k346"
+      },
+      {
+       "type": "li",
+       "key": "k347"
+      },
+      {
+       "type": "li",
+       "key": "k348"
+      },
+      {
+       "type": "li",
+       "key": "k349"
+      },
+      {
+       "type": "li",
+       "key": "k350"
+      },
+      {
+       "type": "li",
+       "key": "k351"
+      },
+      {
+       "type": "li",
+       "key": "k352"
+      },
+      {
+       "type": "li",
+       "key": "k353"
+      },
+      {
+       "type": "li",
+       "key": "k354"
+      },
+      {
+       "type": "li",
+       "key": "k355"
+      },
+      {
+       "type": "li",
+       "key": "k356"
+      },
+      {
+       "type": "li",
+       "key": "k357"
+      },
+      {
+       "type": "li",
+       "key": "k358"
+      },
+      {
+       "type": "li",
+       "key": "k359"
+      },
+      {
+       "type": "li",
+       "key": "k360"
+      },
+      {
+       "type": "li",
+       "key": "k361"
+      },
+      {
+       "type": "li",
+       "key": "k362"
+      },
+      {
+       "type": "li",
+       "key": "k363"
+      },
+      {
+       "type": "li",
+       "key": "k364"
+      },
+      {
+       "type": "li",
+       "key": "k365"
+      },
+      {
+       "type": "li",
+       "key": "k366"
+      },
+      {
+       "type": "li",
+       "key": "k367"
+      },
+      {
+       "type": "li",
+       "key": "k368"
+      },
+      {
+       "type": "li",
+       "key": "k369"
+      },
+      {
+       "type": "li",
+       "key": "k370"
+      },
+      {
+       "type": "li",
+       "key": "k371"
+      },
+      {
+       "type": "li",
+       "key": "k372"
+      },
+      {
+       "type": "li",
+       "key": "k373"
+      },
+      {
+       "type": "li",
+       "key": "k374"
+      },
+      {
+       "type": "li",
+       "key": "k375"
+      },
+      {
+       "type": "li",
+       "key": "k376"
+      },
+      {
+       "type": "li",
+       "key": "k377"
+      },
+      {
+       "type": "li",
+       "key": "k378"
+      },
+      {
+       "type": "li",
+       "key": "k379"
+      },
+      {
+       "type": "li",
+       "key": "k380"
+      },
+      {
+       "type": "li",
+       "key": "k381"
+      },
+      {
+       "type": "li",
+       "key": "k382"
+      },
+      {
+       "type": "li",
+       "key": "k383"
+      },
+      {
+       "type": "li",
+       "key": "k384"
+      },
+      {
+       "type": "li",
+       "key": "k385"
+      },
+      {
+       "type": "li",
+       "key": "k386"
+      },
+      {
+       "type": "li",
+       "key": "k387"
+      },
+      {
+       "type": "li",
+       "key": "k388"
+      },
+      {
+       "type": "li",
+       "key": "k389"
+      },
+      {
+       "type": "li",
+       "key": "k390"
+      },
+      {
+       "type": "li",
+       "key": "k391"
+      },
+      {
+       "type": "li",
+       "key": "k392"
+      },
+      {
+       "type": "li",
+       "key": "k393"
+      },
+      {
+       "type": "li",
+       "key": "k394"
+      },
+      {
+       "type": "li",
+       "key": "k395"
+      },
+      {
+       "type": "li",
+       "key": "k396"
+      },
+      {
+       "type": "li",
+       "key": "k397"
+      },
+      {
+       "type": "li",
+       "key": "k398"
+      },
+      {
+       "type": "li",
+       "key": "k399"
+      }
+     ]
+    },
+    {
+     "type": "ol",
+     "children": [
+      {
+       "type": "li",
+       "key": "k40"
+      },
+      {
+       "type": "li",
+       "key": "k170"
+      },
+      {
+       "type": "li",
+       "key": "k14"
+      },
+      {
+       "type": "li",
+       "key": "k74"
+      },
+      {
+       "type": "li",
+       "key": "k331"
+      },
+      {
+       "type": "li",
+       "key": "k307"
+      },
+      {
+       "type": "li",
+       "key": "k152"
+      },
+      {
+       "type": "li",
+       "key": "k249"
+      },
+      {
+       "type": "li",
+       "key": "k103"
+      },
+      {
+       "type": "li",
+       "key": "k95"
+      },
+      {
+       "type": "li",
+       "key": "k125"
+      },
+      {
+       "type": "li",
+       "key": "k387"
+      },
+      {
+       "type": "li",
+       "key": "k12"
+      },
+      {
+       "type": "li",
+       "key": "k371"
+      },
+      {
+       "type": "li",
+       "key": "k4"
+      },
+      {
+       "type": "li",
+       "key": "k140"
+      },
+      {
+       "type": "li",
+       "key": "k362"
+      },
+      {
+       "type": "li",
+       "key": "k369"
+      },
+      {
+       "type": "li",
+       "key": "k365"
+      },
+      {
+       "type": "li",
+       "key": "k346"
+      },
+      {
+       "type": "li",
+       "key": "k182"
+      },
+      {
+       "type": "li",
+       "key": "k379"
+      },
+      {
+       "type": "li",
+       "key": "k388"
+      },
+      {
+       "type": "li",
+       "key": "k104"
+      },
+      {
+       "type": "li",
+       "key": "k192"
+      },
+      {
+       "type": "li",
+       "key": "k99"
+      },
+      {
+       "type": "li",
+       "key": "k169"
+      },
+      {
+       "type": "li",
+       "key": "k161"
+      },
+      {
+       "type": "li",
+       "key": "k211"
+      },
+      {
+       "type": "li",
+       "key": "k281"
+      },
+      {
+       "type": "li",
+       "key": "k80"
+      },
+      {
+       "type": "li",
+       "key": "k342"
+      },
+      {
+       "type": "li",
+       "key": "k172"
+      },
+      {
+       "type": "li",
+       "key": "k257"
+      },
+      {
+       "type": "li",
+       "key": "k97"
+      },
+      {
+       "type": "li",
+       "key": "k209"
+      },
+      {
+       "type": "li",
+       "key": "k359"
+      },
+      {
+       "type": "li",
+       "key": "k234"
+      },
+      {
+       "type": "li",
+       "key": "k9"
+      },
+      {
+       "type": "li",
+       "key": "k130"
+      },
+      {
+       "type": "li",
+       "key": "k62"
+      },
+      {
+       "type": "li",
+       "key": "k69"
+      },
+      {
+       "type": "li",
+       "key": "k325"
+      },
+      {
+       "type": "li",
+       "key": "k98"
+      },
+      {
+       "type": "li",
+       "key": "k184"
+      },
+      {
+       "type": "li",
+       "key": "k271"
+      },
+      {
+       "type": "li",
+       "key": "k350"
+      },
+      {
+       "type": "li",
+       "key": "k201"
+      },
+      {
+       "type": "li",
+       "key": "k195"
+      },
+      {
+       "type": "li",
+       "key": "k264"
+      },
+      {
+       "type": "li",
+       "key": "k34"
+      },
+      {
+       "type": "li",
+       "key": "k284"
+      },
+      {
+       "type": "li",
+       "key": "k339"
+      },
+      {
+       "type": "li",
+       "key": "k375"
+      },
+      {
+       "type": "li",
+       "key": "k314"
+      },
+      {
+       "type": "li",
+       "key": "k108"
+      },
+      {
+       "type": "li",
+       "key": "k65"
+      },
+      {
+       "type": "li",
+       "key": "k166"
+      },
+      {
+       "type": "li",
+       "key": "k399"
+      },
+      {
+       "type": "li",
+       "key": "k27"
+      },
+      {
+       "type": "li",
+       "key": "k395"
+      },
+      {
+       "type": "li",
+       "key": "k213"
+      },
+      {
+       "type": "li",
+       "key": "k226"
+      },
+      {
+       "type": "li",
+       "key": "k206"
+      },
+      {
+       "type": "li",
+       "key": "k2"
+      },
+      {
+       "type": "li",
+       "key": "k258"
+      },
+      {
+       "type": "li",
+       "key": "k323"
+      },
+      {
+       "type": "li",
+       "key": "k312"
+      },
+      {
+       "type": "li",
+       "key": "k134"
+      },
+      {
+       "type": "li",
+       "key": "k340"
+      },
+      {
+       "type": "li",
+       "key": "k191"
+      },
+      {
+       "type": "li",
+       "key": "k329"
+      },
+      {
+       "type": "li",
+       "key": "k196"
+      },
+      {
+       "type": "li",
+       "key": "k186"
+      },
+      {
+       "type": "li",
+       "key": "k244"
+      },
+      {
+       "type": "li",
+       "key": "k75"
+      },
+      {
+       "type": "li",
+       "key": "k3"
+      },
+      {
+       "type": "li",
+       "key": "k16"
+      },
+      {
+       "type": "li",
+       "key": "k178"
+      },
+      {
+       "type": "li",
+       "key": "k237"
+      },
+      {
+       "type": "li",
+       "key": "k344"
+      },
+      {
+       "type": "li",
+       "key": "k358"
+      },
+      {
+       "type": "li",
+       "key": "k283"
+      },
+      {
+       "type": "li",
+       "key": "k50"
+      },
+      {
+       "type": "li",
+       "key": "k287"
+      },
+      {
+       "type": "li",
+       "key": "k241"
+      },
+      {
+       "type": "li",
+       "key": "k55"
+      },
+      {
+       "type": "li",
+       "key": "k22"
+      },
+      {
+       "type": "li",
+       "key": "k117"
+      },
+      {
+       "type": "li",
+       "key": "k224"
+      },
+      {
+       "type": "li",
+       "key": "k193"
+      },
+      {
+       "type": "li",
+       "key": "k266"
+      },
+      {
+       "type": "li",
+       "key": "k267"
+      },
+      {
+       "type": "li",
+       "key": "k188"
+      },
+      {
+       "type": "li",
+       "key": "k309"
+      },
+      {
+       "type": "li",
+       "key": "k151"
+      },
+      {
+       "type": "li",
+       "key": "k106"
+      },
+      {
+       "type": "li",
+       "key": "k10"
+      },
+      {
+       "type": "li",
+       "key": "k82"
+      },
+      {
+       "type": "li",
+       "key": "k279"
+      },
+      {
+       "type": "li",
+       "key": "k385"
+      },
+      {
+       "type": "li",
+       "key": "k83"
+      },
+      {
+       "type": "li",
+       "key": "k231"
+      },
+      {
+       "type": "li",
+       "key": "k180"
+      },
+      {
+       "type": "li",
+       "key": "k225"
+      },
+      {
+       "type": "li",
+       "key": "k78"
+      },
+      {
+       "type": "li",
+       "key": "k302"
+      },
+      {
+       "type": "li",
+       "key": "k361"
+      },
+      {
+       "type": "li",
+       "key": "k129"
+      },
+      {
+       "type": "li",
+       "key": "k275"
+      },
+      {
+       "type": "li",
+       "key": "k207"
+      },
+      {
+       "type": "li",
+       "key": "k146"
+      },
+      {
+       "type": "li",
+       "key": "k239"
+      },
+      {
+       "type": "li",
+       "key": "k56"
+      },
+      {
+       "type": "li",
+       "key": "k308"
+      },
+      {
+       "type": "li",
+       "key": "k354"
+      },
+      {
+       "type": "li",
+       "key": "k89"
+      },
+      {
+       "type": "li",
+       "key": "k374"
+      },
+      {
+       "type": "li",
+       "key": "k396"
+      },
+      {
+       "type": "li",
+       "key": "k149"
+      },
+      {
+       "type": "li",
+       "key": "k304"
+      },
+      {
+       "type": "li",
+       "key": "k120"
+      },
+      {
+       "type": "li",
+       "key": "k71"
+      },
+      {
+       "type": "li",
+       "key": "k141"
+      },
+      {
+       "type": "li",
+       "key": "k7"
+      },
+      {
+       "type": "li",
+       "key": "k243"
+      },
+      {
+       "type": "li",
+       "key": "k159"
+      },
+      {
+       "type": "li",
+       "key": "k51"
+      },
+      {
+       "type": "li",
+       "key": "k58"
+      },
+      {
+       "type": "li",
+       "key": "k216"
+      },
+      {
+       "type": "li",
+       "key": "k61"
+      },
+      {
+       "type": "li",
+       "key": "k155"
+      },
+      {
+       "type": "li",
+       "key": "k128"
+      },
+      {
+       "type": "li",
+       "key": "k57"
+      },
+      {
+       "type": "li",
+       "key": "k91"
+      },
+      {
+       "type": "li",
+       "key": "k260"
+      },
+      {
+       "type": "li",
+       "key": "k391"
+      },
+      {
+       "type": "li",
+       "key": "k171"
+      },
+      {
+       "type": "li",
+       "key": "k278"
+      },
+      {
+       "type": "li",
+       "key": "k364"
+      },
+      {
+       "type": "li",
+       "key": "k76"
+      },
+      {
+       "type": "li",
+       "key": "k168"
+      },
+      {
+       "type": "li",
+       "key": "k376"
+      },
+      {
+       "type": "li",
+       "key": "k139"
+      },
+      {
+       "type": "li",
+       "key": "k247"
+      },
+      {
+       "type": "li",
+       "key": "k328"
+      },
+      {
+       "type": "li",
+       "key": "k135"
+      },
+      {
+       "type": "li",
+       "key": "k5"
+      },
+      {
+       "type": "li",
+       "key": "k132"
+      },
+      {
+       "type": "li",
+       "key": "k210"
+      },
+      {
+       "type": "li",
+       "key": "k306"
+      },
+      {
+       "type": "li",
+       "key": "k310"
+      },
+      {
+       "type": "li",
+       "key": "k208"
+      },
+      {
+       "type": "li",
+       "key": "k270"
+      },
+      {
+       "type": "li",
+       "key": "k36"
+      },
+      {
+       "type": "li",
+       "key": "k21"
+      },
+      {
+       "type": "li",
+       "key": "k79"
+      },
+      {
+       "type": "li",
+       "key": "k336"
+      },
+      {
+       "type": "li",
+       "key": "k122"
+      },
+      {
+       "type": "li",
+       "key": "k256"
+      },
+      {
+       "type": "li",
+       "key": "k393"
+      },
+      {
+       "type": "li",
+       "key": "k389"
+      },
+      {
+       "type": "li",
+       "key": "k305"
+      },
+      {
+       "type": "li",
+       "key": "k291"
+      },
+      {
+       "type": "li",
+       "key": "k154"
+      },
+      {
+       "type": "li",
+       "key": "k88"
+      },
+      {
+       "type": "li",
+       "key": "k64"
+      },
+      {
+       "type": "li",
+       "key": "k378"
+      },
+      {
+       "type": "li",
+       "key": "k397"
+      },
+      {
+       "type": "li",
+       "key": "k347"
+      },
+      {
+       "type": "li",
+       "key": "k198"
+      },
+      {
+       "type": "li",
+       "key": "k373"
+      },
+      {
+       "type": "li",
+       "key": "k255"
+      },
+      {
+       "type": "li",
+       "key": "k355"
+      },
+      {
+       "type": "li",
+       "key": "k93"
+      },
+      {
+       "type": "li",
+       "key": "k366"
+      },
+      {
+       "type": "li",
+       "key": "k137"
+      },
+      {
+       "type": "li",
+       "key": "k290"
+      },
+      {
+       "type": "li",
+       "key": "k0"
+      },
+      {
+       "type": "li",
+       "key": "k332"
+      },
+      {
+       "type": "li",
+       "key": "k324"
+      },
+      {
+       "type": "li",
+       "key": "k87"
+      },
+      {
+       "type": "li",
+       "key": "k28"
+      },
+      {
+       "type": "li",
+       "key": "k273"
+      },
+      {
+       "type": "li",
+       "key": "k112"
+      },
+      {
+       "type": "li",
+       "key": "k53"
+      },
+      {
+       "type": "li",
+       "key": "k17"
+      },
+      {
+       "type": "li",
+       "key": "k392"
+      },
+      {
+       "type": "li",
+       "key": "k15"
+      },
+      {
+       "type": "li",
+       "key": "k221"
+      },
+      {
+       "type": "li",
+       "key": "k162"
+      },
+      {
+       "type": "li",
+       "key": "k26"
+      },
+      {
+       "type": "li",
+       "key": "k227"
+      },
+      {
+       "type": "li",
+       "key": "k102"
+      },
+      {
+       "type": "li",
+       "key": "k101"
+      },
+      {
+       "type": "li",
+       "key": "k100"
+      },
+      {
+       "type": "li",
+       "key": "k303"
+      },
+      {
+       "type": "li",
+       "key": "k223"
+      },
+      {
+       "type": "li",
+       "key": "k199"
+      },
+      {
+       "type": "li",
+       "key": "k384"
+      },
+      {
+       "type": "li",
+       "key": "k230"
+      },
+      {
+       "type": "li",
+       "key": "k116"
+      },
+      {
+       "type": "li",
+       "key": "k13"
+      },
+      {
+       "type": "li",
+       "key": "k189"
+      },
+      {
+       "type": "li",
+       "key": "k173"
+      },
+      {
+       "type": "li",
+       "key": "k167"
+      },
+      {
+       "type": "li",
+       "key": "k353"
+      },
+      {
+       "type": "li",
+       "key": "k131"
+      },
+      {
+       "type": "li",
+       "key": "k219"
+      },
+      {
+       "type": "li",
+       "key": "k343"
+      },
+      {
+       "type": "li",
+       "key": "k81"
+      },
+      {
+       "type": "li",
+       "key": "k144"
+      },
+      {
+       "type": "li",
+       "key": "k156"
+      },
+      {
+       "type": "li",
+       "key": "k94"
+      },
+      {
+       "type": "li",
+       "key": "k136"
+      },
+      {
+       "type": "li",
+       "key": "k107"
+      },
+      {
+       "type": "li",
+       "key": "k317"
+      },
+      {
+       "type": "li",
+       "key": "k1"
+      },
+      {
+       "type": "li",
+       "key": "k72"
+      },
+      {
+       "type": "li",
+       "key": "k67"
+      },
+      {
+       "type": "li",
+       "key": "k380"
+      },
+      {
+       "type": "li",
+       "key": "k150"
+      },
+      {
+       "type": "li",
+       "key": "k265"
+      },
+      {
+       "type": "li",
+       "key": "k348"
+      },
+      {
+       "type": "li",
+       "key": "k6"
+      },
+      {
+       "type": "li",
+       "key": "k119"
+      },
+      {
+       "type": "li",
+       "key": "k315"
+      },
+      {
+       "type": "li",
+       "key": "k261"
+      },
+      {
+       "type": "li",
+       "key": "k90"
+      },
+      {
+       "type": "li",
+       "key": "k118"
+      },
+      {
+       "type": "li",
+       "key": "k194"
+      },
+      {
+       "type": "li",
+       "key": "k183"
+      },
+      {
+       "type": "li",
+       "key": "k212"
+      },
+      {
+       "type": "li",
+       "key": "k269"
+      },
+      {
+       "type": "li",
+       "key": "k220"
+      },
+      {
+       "type": "li",
+       "key": "k70"
+      },
+      {
+       "type": "li",
+       "key": "k205"
+      },
+      {
+       "type": "li",
+       "key": "k320"
+      },
+      {
+       "type": "li",
+       "key": "k85"
+      },
+      {
+       "type": "li",
+       "key": "k326"
+      },
+      {
+       "type": "li",
+       "key": "k301"
+      },
+      {
+       "type": "li",
+       "key": "k200"
+      },
+      {
+       "type": "li",
+       "key": "k367"
+      },
+      {
+       "type": "li",
+       "key": "k126"
+      },
+      {
+       "type": "li",
+       "key": "k66"
+      },
+      {
+       "type": "li",
+       "key": "k319"
+      },
+      {
+       "type": "li",
+       "key": "k111"
+      },
+      {
+       "type": "li",
+       "key": "k341"
+      },
+      {
+       "type": "li",
+       "key": "k252"
+      },
+      {
+       "type": "li",
+       "key": "k59"
+      },
+      {
+       "type": "li",
+       "key": "k181"
+      },
+      {
+       "type": "li",
+       "key": "k236"
+      },
+      {
+       "type": "li",
+       "key": "k11"
+      },
+      {
+       "type": "li",
+       "key": "k177"
+      },
+      {
+       "type": "li",
+       "key": "k197"
+      },
+      {
+       "type": "li",
+       "key": "k145"
+      },
+      {
+       "type": "li",
+       "key": "k228"
+      },
+      {
+       "type": "li",
+       "key": "k158"
+      },
+      {
+       "type": "li",
+       "key": "k370"
+      },
+      {
+       "type": "li",
+       "key": "k33"
+      },
+      {
+       "type": "li",
+       "key": "k242"
+      },
+      {
+       "type": "li",
+       "key": "k138"
+      },
+      {
+       "type": "li",
+       "key": "k47"
+      },
+      {
+       "type": "li",
+       "key": "k382"
+      },
+      {
+       "type": "li",
+       "key": "k233"
+      },
+      {
+       "type": "li",
+       "key": "k296"
+      },
+      {
+       "type": "li",
+       "key": "k338"
+      },
+      {
+       "type": "li",
+       "key": "k174"
+      },
+      {
+       "type": "li",
+       "key": "k335"
+      },
+      {
+       "type": "li",
+       "key": "k293"
+      },
+      {
+       "type": "li",
+       "key": "k363"
+      },
+      {
+       "type": "li",
+       "key": "k39"
+      },
+      {
+       "type": "li",
+       "key": "k215"
+      },
+      {
+       "type": "li",
+       "key": "k250"
+      },
+      {
+       "type": "li",
+       "key": "k398"
+      },
+      {
+       "type": "li",
+       "key": "k372"
+      },
+      {
+       "type": "li",
+       "key": "k84"
+      },
+      {
+       "type": "li",
+       "key": "k360"
+      },
+      {
+       "type": "li",
+       "key": "k262"
+      },
+      {
+       "type": "li",
+       "key": "k357"
+      },
+      {
+       "type": "li",
+       "key": "k394"
+      },
+      {
+       "type": "li",
+       "key": "k311"
+      },
+      {
+       "type": "li",
+       "key": "k147"
+      },
+      {
+       "type": "li",
+       "key": "k229"
+      },
+      {
+       "type": "li",
+       "key": "k175"
+      },
+      {
+       "type": "li",
+       "key": "k253"
+      },
+      {
+       "type": "li",
+       "key": "k268"
+      },
+      {
+       "type": "li",
+       "key": "k330"
+      },
+      {
+       "type": "li",
+       "key": "k294"
+      },
+      {
+       "type": "li",
+       "key": "k41"
+      },
+      {
+       "type": "li",
+       "key": "k124"
+      },
+      {
+       "type": "li",
+       "key": "k352"
+      },
+      {
+       "type": "li",
+       "key": "k127"
+      },
+      {
+       "type": "li",
+       "key": "k153"
+      },
+      {
+       "type": "li",
+       "key": "k185"
+      },
+      {
+       "type": "li",
+       "key": "k368"
+      },
+      {
+       "type": "li",
+       "key": "k160"
+      },
+      {
+       "type": "li",
+       "key": "k218"
+      },
+      {
+       "type": "li",
+       "key": "k272"
+      },
+      {
+       "type": "li",
+       "key": "k254"
+      },
+      {
+       "type": "li",
+       "key": "k105"
+      },
+      {
+       "type": "li",
+       "key": "k316"
+      },
+      {
+       "type": "li",
+       "key": "k377"
+      },
+      {
+       "type": "li",
+       "key": "k288"
+      },
+      {
+       "type": "li",
+       "key": "k32"
+      },
+      {
+       "type": "li",
+       "key": "k280"
+      },
+      {
+       "type": "li",
+       "key": "k190"
+      },
+      {
+       "type": "li",
+       "key": "k96"
+      },
+      {
+       "type": "li",
+       "key": "k327"
+      },
+      {
+       "type": "li",
+       "key": "k356"
+      },
+      {
+       "type": "li",
+       "key": "k297"
+      },
+      {
+       "type": "li",
+       "key": "k52"
+      },
+      {
+       "type": "li",
+       "key": "k92"
+      },
+      {
+       "type": "li",
+       "key": "k349"
+      },
+      {
+       "type": "li",
+       "key": "k286"
+      },
+      {
+       "type": "li",
+       "key": "k157"
+      },
+      {
+       "type": "li",
+       "key": "k292"
+      },
+      {
+       "type": "li",
+       "key": "k60"
+      },
+      {
+       "type": "li",
+       "key": "k276"
+      },
+      {
+       "type": "li",
+       "key": "k73"
+      },
+      {
+       "type": "li",
+       "key": "k68"
+      },
+      {
+       "type": "li",
+       "key": "k285"
+      },
+      {
+       "type": "li",
+       "key": "k23"
+      },
+      {
+       "type": "li",
+       "key": "k113"
+      },
+      {
+       "type": "li",
+       "key": "k203"
+      },
+      {
+       "type": "li",
+       "key": "k299"
+      },
+      {
+       "type": "li",
+       "key": "k295"
+      },
+      {
+       "type": "li",
+       "key": "k31"
+      },
+      {
+       "type": "li",
+       "key": "k390"
+      },
+      {
+       "type": "li",
+       "key": "k321"
+      },
+      {
+       "type": "li",
+       "key": "k322"
+      },
+      {
+       "type": "li",
+       "key": "k114"
+      },
+      {
+       "type": "li",
+       "key": "k63"
+      },
+      {
+       "type": "li",
+       "key": "k289"
+      },
+      {
+       "type": "li",
+       "key": "k30"
+      },
+      {
+       "type": "li",
+       "key": "k217"
+      },
+      {
+       "type": "li",
+       "key": "k282"
+      },
+      {
+       "type": "li",
+       "key": "k46"
+      },
+      {
+       "type": "li",
+       "key": "k123"
+      },
+      {
+       "type": "li",
+       "key": "k35"
+      },
+      {
+       "type": "li",
+       "key": "k222"
+      },
+      {
+       "type": "li",
+       "key": "k44"
+      },
+      {
+       "type": "li",
+       "key": "k19"
+      },
+      {
+       "type": "li",
+       "key": "k109"
+      },
+      {
+       "type": "li",
+       "key": "k259"
+      },
+      {
+       "type": "li",
+       "key": "k29"
+      },
+      {
+       "type": "li",
+       "key": "k298"
+      },
+      {
+       "type": "li",
+       "key": "k187"
+      },
+      {
+       "type": "li",
+       "key": "k48"
+      },
+      {
+       "type": "li",
+       "key": "k274"
+      },
+      {
+       "type": "li",
+       "key": "k24"
+      },
+      {
+       "type": "li",
+       "key": "k333"
+      },
+      {
+       "type": "li",
+       "key": "k202"
+      },
+      {
+       "type": "li",
+       "key": "k77"
+      },
+      {
+       "type": "li",
+       "key": "k165"
+      },
+      {
+       "type": "li",
+       "key": "n0"
+      },
+      {
+       "type": "li",
+       "key": "n1"
+      },
+      {
+       "type": "li",
+       "key": "n2"
+      },
+      {
+       "type": "li",
+       "key": "n3"
+      },
+      {
+       "type": "li",
+       "key": "n4"
+      },
+      {
+       "type": "li",
+       "key": "n5"
+      },
+      {
+       "type": "li",
+       "key": "n6"
+      },
+      {
+       "type": "li",
+       "key": "n7"
+      },
+      {
+       "type": "li",
+       "key": "n8"
+      },
+      {
+       "type": "li",
+       "key": "n9"
+      },
+      {
+       "type": "li",
+       "key": "n10"
+      },
+      {
+       "type": "li",
+       "key": "n11"
+      },
+      {
+       "type": "li",
+       "key": "n12"
+      },
+      {
+       "type": "li",
+       "key": "n13"
+      },
+      {
+       "type": "li",
+       "key": "n14"
+      },
+      {
+       "type": "li",
+       "key": "n15"
+      },
+      {
+       "type": "li",
+       "key": "n16"
+      },
+      {
+       "type": "li",
+       "key": "n17"
+      },
+      {
+       "type": "li",
+       "key": "n18"
+      },
+      {
+       "type": "li",
+       "key": "n19"
+      }
+     ]
+    }
+   ],
+   "expected": [
+    "REMOVE / key=k8",
+    "REMOVE / key=k18",
+    "REMOVE / key=k20",
+    "REMOVE / key=k25",
+    "REMOVE / key=k37",
+    "REMOVE / key=k38",
+    "REMOVE / key=k42",
+    "REMOVE / key=k43",
+    "REMOVE / key=k45",
+    "REMOVE / key=k49",
+    "REMOVE / key=k54",
+    "REMOVE / key=k86",
+    "REMOVE / key=k110",
+    "REMOVE / key=k115",
+    "REMOVE / key=k121",
+    "REMOVE / key=k133",
+    "REMOVE / key=k142",
+    "REMOVE / key=k143",
+    "REMOVE / key=k148",
+    "REMOVE / key=k163",
+    "REMOVE / key=k164",
+    "REMOVE / key=k176",
+    "REMOVE / key=k179",
+    "REMOVE / key=k204",
+    "REMOVE / key=k214",
+    "REMOVE / key=k232",
+    "REMOVE / key=k235",
+    "REMOVE / key=k238",
+    "REMOVE / key=k240",
+    "REMOVE / key=k245",
+    "REMOVE / key=k246",
+    "REMOVE / key=k248",
+    "REMOVE / key=k251",
+    "REMOVE / key=k263",
+    "REMOVE / key=k277",
+    "REMOVE / key=k300",
+    "REMOVE / key=k313",
+    "REMOVE / key=k318",
+    "REMOVE / key=k334",
+    "REMOVE / key=k337",
+    "REMOVE / key=k345",
+    "REMOVE / key=k351",
+    "REMOVE / key=k381",
+    "REMOVE / key=k383",
+    "REMOVE / key=k386",
+    "INSERT / key=n0 at 355",
+    "INSERT / key=n1 at 356",
+    "INSERT / key=n2 at 357",
+    "INSERT / key=n3 at 358",
+    "INSERT / key=n4 at 359",
+    "INSERT / key=n5 at 360",
+    "INSERT / key=n6 at 361",
+    "INSERT / key=n7 at 362",
+    "INSERT / key=n8 at 363",
+    "INSERT / key=n9 at 364",
+    "INSERT / key=n10 at 365",
+    "INSERT / key=n11 at 366",
+    "INSERT / key=n12 at 367",
+    "INSERT / key=n13 at 368",
+    "INSERT / key=n14 at 369",
+    "INSERT / key=n15 at 370",
+    "INSERT / key=n16 at 371",
+    "INSERT / key=n17 at 372",
+    "INSERT / key=n18 at 373",
+    "INSERT / key=n19 at 374",
+    "MOVES / 322"
+   ]
+  }
+ ],
+ "reference_time_complexity": "O(n log n) overall (LIS by patience sorting per keyed list)",
+ "reference_space_complexity": "O(n)",
+ "optimal_approach": "Recurse over the two trees. Handle text, replace and props first, then decide the children mode. In keyed mode build a Map from old key to old index, emit removals and insertions, collect the old indices of kept keys in new order and compute the longest strictly increasing subsequence with patience sorting (binary search over pile tops) so that moves = kept - LIS; then recurse into kept pairs with their new indices.",
+ "common_mistakes": [
+  "Counting moves as the number of keys whose index changed (an insertion at the front shifts every index but needs no moves).",
+  "Quadratic LIS on large keyed lists.",
+  "Using old indices in child paths instead of new ones.",
+  "Falling back to keyed mode when only some children have keys.",
+  "Emitting props in insertion order instead of sorted order, or comparing object props by reference."
+ ],
+ "hints": [
+  "Insertions and removals never require moves; only the relative order of kept keys matters.",
+  "The kept keys that do not move form an increasing subsequence of old positions."
+ ],
+ "source": {
+  "id": "interviewmind_curated",
+  "url": null,
+  "attribution": "Original problem written for InterviewMind.",
+  "original_id": "js_keyed_vdom_diff"
+ },
+ "version": "1.0.0",
+ "skills": [
+  "Algorithms"
+ ],
+ "exercise_type": "practical",
+ "content_type": "original",
+ "collected_on": "2026-12-01"
+}

@@ -63,8 +63,10 @@ async def run(args) -> int:
         engine = create_async_engine(url, **kwargs)
         try:
             if args.apply or args.plan:
+                from app.data.importer import CODING_ENTITIES
+
                 results = await import_bundle(engine, bundle, create_tables=url.startswith("sqlite") and args.apply,
-                                              commit=bool(args.apply))
+                                              commit=bool(args.apply), only=CODING_ENTITIES if args.only_coding else None)
                 report["mode"] = "apply" if args.apply else "plan (rolled back)"
                 if args.plan:
                     changes = sum(s.get("inserted", 0) + s.get("updated", 0) for s in results.values() if isinstance(s, dict))
@@ -106,6 +108,8 @@ def main() -> None:
     parser.add_argument("--plan", action="store_true",
                         help="database-aware dry run: run the upserts in a transaction, report changes, roll back")
     parser.add_argument("--target", choices=["configured", "local"], default="configured")
+    parser.add_argument("--only-coding", action="store_true",
+                        help="write only the Stage 3 coding catalogue (problems, tests, topics, blueprints, sources)")
     parser.add_argument("--database-url", default=None, help="explicit async SQLAlchemy URL (e.g. for tests)")
     parser.add_argument("--report", default=None)
     sys.exit(asyncio.run(run(parser.parse_args())))

@@ -1,0 +1,195 @@
+{
+  "id": "ex_luhn",
+  "title": "Luhn Checksum",
+  "kind": "function",
+  "statement": "Return true if `value` passes the Luhn checksum. Spaces are ignored; any other non-digit character makes it invalid, and fewer than two digits is invalid. Starting from the rightmost digit, double every second digit (subtract 9 if the result exceeds 9) and sum all digits; the value is valid if the sum is divisible by 10.",
+  "description": "The Luhn formula is a simple checksum used to validate identifiers such as credit card numbers.",
+  "input_format": "value: string of digits, spaces and possibly other characters",
+  "output_format": "bool",
+  "constraints": "0 <= len(value) <= 1000; printable ASCII",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 12,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "input_validation",
+  "topics": [
+    "input_validation",
+    "strings",
+    "math"
+  ],
+  "signature": {
+    "function": "luhn_valid",
+    "params": [
+      {
+        "name": "value",
+        "type": "string"
+      }
+    ],
+    "returns": "bool"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "055 444 285"
+      ],
+      "expected": true,
+      "explanation": "Doubling every second digit from the right gives a digit sum of 40, divisible by 10."
+    },
+    {
+      "args": [
+        "055 444 286"
+      ],
+      "expected": false,
+      "explanation": "Changing the last digit makes the sum 41, which is not divisible by 10."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "1"
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        "0"
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        "059"
+      ],
+      "expected": true
+    },
+    {
+      "args": [
+        "59"
+      ],
+      "expected": true
+    },
+    {
+      "args": [
+        "8273 1232 7352 0569"
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        "1 2345 6789 1234 5678 9012"
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        "1 2345 6789 1234 5678 9013"
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        "095 245 88"
+      ],
+      "expected": true
+    },
+    {
+      "args": [
+        "234 567 891 234"
+      ],
+      "expected": true
+    },
+    {
+      "args": [
+        "059a"
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        "055-444-285"
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        "055# 444$ 285"
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        " 0"
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        "0000 0"
+      ],
+      "expected": true
+    },
+    {
+      "args": [
+        "091"
+      ],
+      "expected": true
+    },
+    {
+      "args": [
+        "9999999999 9999999999 9999999999 9999999999"
+      ],
+      "expected": true
+    },
+    {
+      "args": [
+        "109"
+      ],
+      "expected": true
+    },
+    {
+      "args": [
+        "055b 444 285"
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        ":9"
+      ],
+      "expected": false
+    },
+    {
+      "args": [
+        "59%59"
+      ],
+      "expected": false
+    }
+  ],
+  "reference_time_complexity": "O(n)",
+  "reference_space_complexity": "O(1)",
+  "optimal_approach": "Walk the string from right to left, skipping spaces and rejecting any other non-digit. Keep a count of digits seen; every second digit is doubled and reduced by 9 when above 9. After the scan, require at least two digits and a total divisible by 10.",
+  "common_mistakes": [
+    "Doubling from the left instead of the right",
+    "Treating a single '0' (or ' 0') as valid",
+    "Allowing hyphens or letters instead of rejecting them",
+    "Parsing the value as an integer, which overflows for long inputs"
+  ],
+  "source": {
+    "id": "exercism_problem_specifications",
+    "url": "https://github.com/exercism/problem-specifications/tree/main/exercises/luhn",
+    "attribution": "Adapted from exercism/problem-specifications (luhn), Copyright (c) 2014, 2019, 2021 Exercism, MIT License.",
+    "original_id": "luhn@58a752d5d7678acddf1e8b11009319eaec364520 (fetched 2026-12-01)",
+    "license_url": "https://github.com/exercism/problem-specifications/blob/main/LICENSE"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Algorithms"
+  ],
+  "exercise_type": "practical",
+  "content_type": "external",
+  "collected_on": "2026-12-01"
+}

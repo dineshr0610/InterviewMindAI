@@ -1,0 +1,118 @@
+{
+  "id": "db_sql_scd2_segment_at_order_time",
+  "title": "Revenue by Customer Segment As Of Order Date",
+  "kind": "sql",
+  "statement": "Customers move between segments over time, and the warehouse keeps every version in a **type-2 slowly changing dimension** `dim_customer`: each version is valid from `valid_from` (inclusive) to `valid_to` (exclusive), and the current version has `valid_to = NULL`. Versions of a customer never overlap. Write one query (SQLite dialect).\n\nAttribute every order to the segment the customer was in **on the order date** and return per segment:\n\n- `segment` (orders with no version valid on their date, including customers missing from the dimension, use `'unknown'`)\n- `orders`: number of orders\n- `revenue`: total `amount`, `ROUND(..., 2)`\n\nRow order does not matter. Segments without orders are not listed.",
+  "description": null,
+  "input_format": "Tables `dim_customer(customer_sk, customer_id, segment, valid_from, valid_to)` and `orders(order_id, customer_id, order_date, amount)`.",
+  "output_format": "Columns: segment, orders, revenue. Any row order.",
+  "constraints": "At most 1000000 orders and 200000 dimension rows. Dates are ISO 'YYYY-MM-DD' text.",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 20,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "sql_joins",
+  "topics": ["sql_joins", "sql_aggregation", "database_design"],
+  "sql": {
+    "schema": "CREATE TABLE dim_customer (\n  customer_sk INTEGER PRIMARY KEY,  -- surrogate key, one per version\n  customer_id INTEGER NOT NULL,     -- business key\n  segment TEXT NOT NULL,\n  valid_from TEXT NOT NULL,         -- 'YYYY-MM-DD', inclusive\n  valid_to TEXT                     -- 'YYYY-MM-DD', exclusive; NULL = current version\n);\nCREATE TABLE orders (\n  order_id INTEGER PRIMARY KEY,\n  customer_id INTEGER NOT NULL,     -- business key\n  order_date TEXT NOT NULL,         -- 'YYYY-MM-DD'\n  amount REAL NOT NULL\n);"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "sql_rows",
+    "order_matters": false
+  },
+  "examples": [
+    {
+      "data": "INSERT INTO dim_customer (customer_sk, customer_id, segment, valid_from, valid_to) VALUES\n  (1, 10, 'smb', '2024-01-01', '2025-07-01'),\n  (2, 10, 'mid_market', '2025-07-01', NULL),\n  (3, 20, 'enterprise', '2024-06-15', NULL),\n  (4, 30, 'smb', '2025-01-01', '2025-03-01'),\n  (5, 30, 'enterprise', '2025-03-01', '2026-01-01'),\n  (6, 30, 'mid_market', '2026-01-01', NULL);\nINSERT INTO orders (order_id, customer_id, order_date, amount) VALUES\n  (1, 10, '2025-06-30', 100.0),\n  (2, 10, '2025-07-01', 250.0),\n  (3, 20, '2025-01-10', 900.0),\n  (4, 30, '2025-02-28', 50.0),\n  (5, 30, '2025-12-31', 400.0),\n  (6, 40, '2025-05-05', 75.0);",
+      "expected": {
+        "columns": ["segment", "orders", "revenue"],
+        "rows": [
+          ["enterprise", 2, 1300.0],
+          ["mid_market", 1, 250.0],
+          ["smb", 2, 150.0],
+          ["unknown", 1, 75.0]
+        ]
+      },
+      "explanation": "Order 1 is the last day of customer 10's smb version (valid_to is exclusive); order 2, on 2025-07-01, already belongs to mid_market. Customer 30 was smb on 2025-02-28 and enterprise on 2025-12-31. Customer 40 has no dimension row, so the order is 'unknown'."
+    },
+    {
+      "data": "INSERT INTO dim_customer (customer_sk, customer_id, segment, valid_from, valid_to) VALUES\n  (1, 10, 'smb', '2024-01-01', '2025-07-01'),\n  (2, 10, 'mid_market', '2025-07-01', NULL),\n  (3, 20, 'enterprise', '2024-06-15', NULL),\n  (4, 30, 'smb', '2025-01-01', '2025-03-01'),\n  (5, 30, 'enterprise', '2025-03-01', '2026-01-01'),\n  (6, 30, 'mid_market', '2026-01-01', NULL);\nINSERT INTO orders (order_id, customer_id, order_date, amount) VALUES\n  (1, 20, '2024-06-14', 10.0),\n  (2, 20, '2024-06-15', 20.0),\n  (3, 30, '2026-05-01', 30.0);",
+      "expected": {
+        "columns": ["segment", "orders", "revenue"],
+        "rows": [
+          ["enterprise", 1, 20.0],
+          ["mid_market", 1, 30.0],
+          ["unknown", 1, 10.0]
+        ]
+      },
+      "explanation": "Order 1 predates customer 20's first version (unknown); order 2 falls on its first day (enterprise). Order 3 hits customer 30's current version (valid_to NULL)."
+    }
+  ],
+  "tests": [
+    {
+      "data": "INSERT INTO dim_customer (customer_sk, customer_id, segment, valid_from, valid_to) VALUES\n  (1, 10, 'smb', '2024-01-01', '2025-07-01'),\n  (2, 10, 'mid_market', '2025-07-01', NULL),\n  (3, 20, 'enterprise', '2024-06-15', NULL),\n  (4, 30, 'smb', '2025-01-01', '2025-03-01'),\n  (5, 30, 'enterprise', '2025-03-01', '2026-01-01'),\n  (6, 30, 'mid_market', '2026-01-01', NULL);",
+      "expected": {
+        "columns": ["segment", "orders", "revenue"],
+        "rows": []
+      }
+    },
+    {
+      "data": "INSERT INTO orders (order_id, customer_id, order_date, amount) VALUES\n  (1, 1, '2025-01-01', 5.0),\n  (2, 2, '2025-01-02', 7.5);",
+      "expected": {
+        "columns": ["segment", "orders", "revenue"],
+        "rows": [
+          ["unknown", 2, 12.5]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO dim_customer (customer_sk, customer_id, segment, valid_from, valid_to) VALUES\n  (1, 10, 'smb', '2024-01-01', '2025-07-01'),\n  (2, 10, 'mid_market', '2025-07-01', NULL),\n  (3, 20, 'enterprise', '2024-06-15', NULL),\n  (4, 30, 'smb', '2025-01-01', '2025-03-01'),\n  (5, 30, 'enterprise', '2025-03-01', '2026-01-01'),\n  (6, 30, 'mid_market', '2026-01-01', NULL);\nINSERT INTO orders (order_id, customer_id, order_date, amount) VALUES\n  (1, 20, '2024-01-24', 9.75),\n  (2, 30, '2024-02-16', 19.5),\n  (3, 40, '2024-03-10', 29.25),\n  (4, 10, '2024-04-02', 39.0),\n  (5, 20, '2024-04-25', 48.75),\n  (6, 30, '2024-05-18', 58.5),\n  (7, 40, '2024-06-10', 68.25),\n  (8, 10, '2024-07-03', 78.0),\n  (9, 20, '2024-07-26', 87.75),\n  (10, 30, '2024-08-18', 97.5),\n  (11, 40, '2024-09-10', 107.25),\n  (12, 10, '2024-10-03', 117.0),\n  (13, 20, '2024-10-26', 126.75),\n  (14, 30, '2024-11-18', 136.5),\n  (15, 40, '2024-12-11', 146.25),\n  (16, 10, '2025-01-03', 156.0),\n  (17, 20, '2025-01-26', 165.75),\n  (18, 30, '2025-02-18', 175.5),\n  (19, 40, '2025-03-13', 185.25),\n  (20, 10, '2025-04-05', 195.0),\n  (21, 20, '2025-04-28', 204.75),\n  (22, 30, '2025-05-21', 214.5),\n  (23, 40, '2025-06-13', 224.25),\n  (24, 10, '2025-07-06', 234.0),\n  (25, 20, '2025-07-29', 243.75),\n  (26, 30, '2025-08-21', 253.5),\n  (27, 40, '2025-09-13', 263.25),\n  (28, 10, '2025-10-06', 273.0),\n  (29, 20, '2025-10-29', 282.75),\n  (30, 30, '2025-11-21', 292.5),\n  (31, 40, '2025-12-14', 302.25),\n  (32, 10, '2026-01-06', 312.0),\n  (33, 20, '2026-01-29', 321.75),\n  (34, 30, '2026-02-21', 331.5),\n  (35, 40, '2026-03-16', 341.25),\n  (36, 10, '2026-04-08', 351.0),\n  (37, 20, '2026-05-01', 360.75),\n  (38, 30, '2026-05-24', 370.5),\n  (39, 40, '2026-06-16', 380.25),\n  (40, 10, '2026-07-09', 390.0),\n  (41, 20, '2026-08-01', 399.75),\n  (42, 30, '2026-08-24', 409.5),\n  (43, 40, '2026-09-16', 419.25),\n  (44, 10, '2026-10-09', 429.0);",
+      "expected": {
+        "columns": ["segment", "orders", "revenue"],
+        "rows": [
+          ["enterprise", 12, 2954.25],
+          ["mid_market", 9, 3100.5],
+          ["smb", 6, 760.5],
+          ["unknown", 17, 2837.25]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO dim_customer (customer_sk, customer_id, segment, valid_from, valid_to) VALUES\n  (1, 10, 'smb', '2024-01-01', '2025-07-01'),\n  (2, 10, 'mid_market', '2025-07-01', NULL),\n  (3, 20, 'enterprise', '2024-06-15', NULL),\n  (4, 30, 'smb', '2025-01-01', '2025-03-01'),\n  (5, 30, 'enterprise', '2025-03-01', '2026-01-01'),\n  (6, 30, 'mid_market', '2026-01-01', NULL);\nINSERT INTO orders (order_id, customer_id, order_date, amount) VALUES\n  (1, 30, '2025-03-01', 1.0),\n  (2, 30, '2026-01-01', 2.0),\n  (3, 30, '2024-12-31', 4.0),\n  (4, 10, '2023-12-31', 8.0);",
+      "expected": {
+        "columns": ["segment", "orders", "revenue"],
+        "rows": [
+          ["enterprise", 1, 1.0],
+          ["mid_market", 1, 2.0],
+          ["unknown", 2, 12.0]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO dim_customer (customer_sk, customer_id, segment, valid_from, valid_to) VALUES\n  (1, 5, 'smb', '2025-01-01', NULL);\nINSERT INTO orders (order_id, customer_id, order_date, amount) VALUES\n  (1, 5, '2030-01-01', 99.99),\n  (2, 5, '2025-01-01', 0.01);",
+      "expected": {
+        "columns": ["segment", "orders", "revenue"],
+        "rows": [
+          ["smb", 2, 100.0]
+        ]
+      }
+    }
+  ],
+  "reference_time_complexity": "O(o * v) per customer with an index on customer_id",
+  "reference_space_complexity": "O(segments)",
+  "optimal_approach": "LEFT JOIN orders to dim_customer on the business key plus the as-of range condition `order_date >= valid_from AND (valid_to IS NULL OR order_date < valid_to)`; since versions do not overlap, at most one version matches. Map the unmatched rows to 'unknown' with COALESCE and group by that expression.",
+  "common_mistakes": ["Joining on customer_id only, which multiplies each order by the number of versions.", "Joining only to the current version (valid_to IS NULL), attributing history to today's segment.", "Using BETWEEN valid_from AND valid_to, which double-counts orders on the boundary day.", "Forgetting that valid_to IS NULL means 'still valid' (a comparison with NULL is never true).", "Using an inner join and losing orders without a matching version."],
+  "hints": ["Treat each version as a half-open date range."],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "db_sql_scd2_segment_at_order_time"
+  },
+  "version": "1.0.0",
+  "skills": ["SQL", "Data Warehousing"],
+  "exercise_type": "sql",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

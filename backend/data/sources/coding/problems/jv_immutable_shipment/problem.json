@@ -1,0 +1,271 @@
+{
+  "id": "jv_immutable_shipment",
+  "title": "Immutable Shipment With Defensive Copies",
+  "kind": "function",
+  "statement": "Shipments are shared between threads and cached, so the class must be truly **immutable**: no caller may change a shipment after it is built, neither through the objects it passed in nor through the objects it gets back.\n\nImplement `final class Shipment` (declare top-level types without `public`):\n\n- `Shipment(String id, List<String> parcels, Map<String, Integer> weights)`\n  - throws `IllegalArgumentException` if `id` is `null` or blank, if `parcels` contains a duplicate, or if a parcel has no weight in `weights` or a weight `<= 0`;\n  - keeps its own copies: later changes to the caller's list or map must not affect the shipment. Weights of keys that are not parcels are ignored (not stored).\n- `String id()`, `List<String> parcels()` (in the given order), `Map<String, Integer> weights()` — the returned collections must be **unmodifiable** (mutators throw `UnsupportedOperationException`).\n- `int totalWeight()` — the sum of the parcel weights.\n- `Shipment withParcel(String parcel, int weight)` — a **new** shipment with the parcel appended (same validation); `this` is unchanged.\n- `equals`/`hashCode` based on id, parcel order and weights.\n\nA hidden driver builds the list and map from the input (`weights[i]` belongs to `parcels[i]`), constructs the shipment and returns (or `[\"invalid\"]` if the constructor throws):\n1. `\"parcels=<p1,p2,...> total=<t>\"`\n2. the same line again after it appended `\"smuggled\"` to its list and set the first parcel's weight to 999 in its map\n3. `\"list=blocked\"` / `\"list=mutable\"` after trying `parcels().add(\"x\")`, and `\"map=blocked\"` / `\"map=mutable\"` after trying `weights().put(\"x\", 1)`\n4. `\"with parcels=... total=...\"` for `withParcel(extra_parcel, extra_weight)` or `\"with=invalid\"`\n5. the line from step 1 for the original shipment again\n6. `\"equalsCopy=<b> sameHash=<b> equalsWith=<b>\"`, comparing with a shipment rebuilt from `id()`, `parcels()` and `weights()`, and with the result of step 4.",
+  "description": null,
+  "input_format": "id: string; parcels: list of names; weights: int list with the same length; extra_parcel: string; extra_weight: int",
+  "output_format": "list of observation strings as described, or [\"invalid\"]",
+  "constraints": "0 <= len(parcels) <= 100; -10^6 <= weights[i] <= 10^6",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 20,
+  "time_limit_ms": 4000,
+  "memory_limit_mb": 256,
+  "primary_topic": "oop",
+  "topics": [
+    "oop",
+    "java",
+    "collections"
+  ],
+  "signature": {
+    "function": "inspect_shipment",
+    "params": [
+      {
+        "name": "id",
+        "type": "string"
+      },
+      {
+        "name": "parcels",
+        "type": "string[]"
+      },
+      {
+        "name": "weights",
+        "type": "int[]"
+      },
+      {
+        "name": "extra_parcel",
+        "type": "string"
+      },
+      {
+        "name": "extra_weight",
+        "type": "int"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "java"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "SHP-1",
+        [
+          "box",
+          "tube"
+        ],
+        [
+          1200,
+          300
+        ],
+        "crate",
+        5000
+      ],
+      "expected": [
+        "parcels=box,tube total=1500",
+        "parcels=box,tube total=1500",
+        "list=blocked",
+        "map=blocked",
+        "with parcels=box,tube,crate total=6500",
+        "parcels=box,tube total=1500",
+        "equalsCopy=true sameHash=true equalsWith=false"
+      ],
+      "explanation": "External changes to the caller's list and map do not leak in; withParcel returns a new shipment and the original keeps two parcels."
+    },
+    {
+      "args": [
+        "SHP-2",
+        [
+          "box",
+          "box"
+        ],
+        [
+          10,
+          20
+        ],
+        "x",
+        1
+      ],
+      "expected": [
+        "invalid"
+      ],
+      "explanation": "Duplicate parcel names are rejected by the constructor."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        " ",
+        [
+          "a"
+        ],
+        [
+          1
+        ],
+        "b",
+        1
+      ],
+      "expected": [
+        "invalid"
+      ]
+    },
+    {
+      "args": [
+        "S",
+        [],
+        [],
+        "only",
+        7
+      ],
+      "expected": [
+        "parcels= total=0",
+        "parcels= total=0",
+        "list=blocked",
+        "map=blocked",
+        "with parcels=only total=7",
+        "parcels= total=0",
+        "equalsCopy=true sameHash=true equalsWith=false"
+      ]
+    },
+    {
+      "args": [
+        "S",
+        [
+          "a",
+          "b"
+        ],
+        [
+          5,
+          0
+        ],
+        "c",
+        1
+      ],
+      "expected": [
+        "invalid"
+      ]
+    },
+    {
+      "args": [
+        "S",
+        [
+          "a"
+        ],
+        [
+          5
+        ],
+        "a",
+        3
+      ],
+      "expected": [
+        "parcels=a total=5",
+        "parcels=a total=5",
+        "list=blocked",
+        "map=blocked",
+        "with=invalid",
+        "parcels=a total=5",
+        "equalsCopy=true sameHash=true equalsWith=false"
+      ]
+    },
+    {
+      "args": [
+        "S",
+        [
+          "a"
+        ],
+        [
+          5
+        ],
+        "b",
+        -1
+      ],
+      "expected": [
+        "parcels=a total=5",
+        "parcels=a total=5",
+        "list=blocked",
+        "map=blocked",
+        "with=invalid",
+        "parcels=a total=5",
+        "equalsCopy=true sameHash=true equalsWith=false"
+      ]
+    },
+    {
+      "args": [
+        "S",
+        [
+          "z",
+          "y",
+          "x"
+        ],
+        [
+          1,
+          2,
+          3
+        ],
+        "w",
+        1000000
+      ],
+      "expected": [
+        "parcels=z,y,x total=6",
+        "parcels=z,y,x total=6",
+        "list=blocked",
+        "map=blocked",
+        "with parcels=z,y,x,w total=1000006",
+        "parcels=z,y,x total=6",
+        "equalsCopy=true sameHash=true equalsWith=false"
+      ]
+    },
+    {
+      "args": [
+        "S",
+        [
+          "a"
+        ],
+        [
+          -4
+        ],
+        "b",
+        1
+      ],
+      "expected": [
+        "invalid"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(n) per construction",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Validate first, then copy: List.copyOf(parcels) and a new LinkedHashMap restricted to the parcels wrapped with Collections.unmodifiableMap (or Map.copyOf). Because the stored collections are already unmodifiable they can be returned directly from the getters. withParcel builds a new list and map and calls the constructor so validation is shared. Generate equals/hashCode from all three fields.",
+  "common_mistakes": [
+    "Storing the caller's list or map directly, so external changes leak into the shipment.",
+    "Returning the internal mutable collections from the getters.",
+    "Implementing withParcel by mutating this and returning it.",
+    "Forgetting to reject duplicate parcels or non-positive weights."
+  ],
+  "hints": [
+    "List.copyOf and Map.copyOf create unmodifiable snapshots in one call."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "jv_immutable_shipment"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Java",
+    "Object Oriented Programming"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "java": "import java.util.*;\n\nfinal class Shipment {\n    Shipment(String id, List<String> parcels, Map<String, Integer> weights) {\n        // TODO: validate, then copy defensively\n    }\n\n    String id() { return null; }\n\n    List<String> parcels() { return null; }\n\n    Map<String, Integer> weights() { return null; }\n\n    int totalWeight() { return 0; }\n\n    Shipment withParcel(String parcel, int weight) {\n        return null;\n    }\n\n    // TODO: equals and hashCode\n}\n"
+  },
+  "drivers": {
+    "java": "class Driver {\n  static String line(Shipment s) { return \"parcels=\" + String.join(\",\", s.parcels()) + \" total=\" + s.totalWeight(); }\n\n  static String[] inspectShipment(String id, String[] parcels, int[] weights, String extraParcel, int extraWeight) {\n    java.util.List<String> ps = new java.util.ArrayList<>(java.util.Arrays.asList(parcels));\n    java.util.Map<String, Integer> ws = new java.util.HashMap<>();\n    for (int i = 0; i < parcels.length; i++) ws.put(parcels[i], weights[i]);\n    Shipment s;\n    try { s = new Shipment(id, ps, ws); } catch (IllegalArgumentException e) { return new String[] {\"invalid\"}; }\n    java.util.List<String> out = new java.util.ArrayList<>();\n    out.add(line(s));\n    ps.add(\"smuggled\");\n    if (parcels.length > 0) ws.put(parcels[0], 999);\n    out.add(line(s));\n    try { s.parcels().add(\"x\"); out.add(\"list=mutable\"); } catch (UnsupportedOperationException e) { out.add(\"list=blocked\"); }\n    try { s.weights().put(\"x\", 1); out.add(\"map=mutable\"); } catch (UnsupportedOperationException e) { out.add(\"map=blocked\"); }\n    Shipment t = null;\n    try { t = s.withParcel(extraParcel, extraWeight); out.add(\"with \" + line(t)); } catch (IllegalArgumentException e) { out.add(\"with=invalid\"); }\n    out.add(line(s));\n    Shipment copy = new Shipment(s.id(), new java.util.ArrayList<>(s.parcels()), new java.util.HashMap<>(s.weights()));\n    out.add(\"equalsCopy=\" + s.equals(copy) + \" sameHash=\" + (s.hashCode() == copy.hashCode()) + \" equalsWith=\" + s.equals(t));\n    return out.toArray(new String[0]);\n  }\n}\n"
+  }
+}

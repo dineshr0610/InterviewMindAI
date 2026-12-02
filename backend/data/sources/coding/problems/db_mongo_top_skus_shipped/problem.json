@@ -1,0 +1,1138 @@
+{
+  "id": "db_mongo_top_skus_shipped",
+  "title": "Top Three SKUs by Shipped Revenue",
+  "kind": "mongo",
+  "statement": "Write the answer in MongoDB query syntax (supported subset; see the description): submit one JSON document (a find query or an aggregation pipeline).\n\nEach `orders` document embeds its line items: `items` is an array of `{sku, qty, unit_price}`. Considering only orders whose `status` is `\"shipped\"` or `\"delivered\"`, compute per SKU:\n\n- `sku`\n- `units`: total `qty`\n- `revenue`: total `qty * unit_price`\n- `orders`: number of **distinct** orders containing the SKU (an order may list the same SKU on several lines)\n\nReturn the **top 3** SKUs by `revenue` descending, ties by `sku` ascending, with exactly those four fields.",
+  "description": "Submit one JSON document in MongoDB query syntax (supported subset): either a find query `{\"collection\": ..., \"find\": {...}, \"projection\": {...}, \"sort\": {...}, \"skip\": n, \"limit\": n}` or an aggregation `{\"collection\": ..., \"aggregate\": [stages...]}`. The query runs against an in-sandbox MongoDB-compatible engine that supports a documented subset: query operators $eq $ne $gt $gte $lt $lte $in $nin $and $or $nor $not $exists $size $all $elemMatch $regex (with $options), dotted paths, inclusion or exclusion projections, sort/skip/limit, and the stages $match $project $addFields/$set $group ($sum $avg $min $max $first $last $push $addToSet $count) $sort $skip $limit $unwind $count, with field references and the expressions $add $subtract $multiply $divide $concat $toUpper $toLower $size $cond $ifNull $round and comparison expressions. $lookup, $expr and $facet are not available.",
+  "input_format": "Collection `orders`: `{_id: int, status: string, customer: string, items: [{sku: string, qty: int, unit_price: int}]}`.",
+  "output_format": "Array of at most 3 `{sku, units, revenue, orders}` documents.",
+  "constraints": "0 <= number of orders <= 20000; at most 50 items per order; qty >= 1; unit_price >= 0.",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 20,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "data_manipulation",
+  "topics": [
+    "data_manipulation",
+    "query_optimization"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "data": {
+        "orders": [
+          {
+            "_id": 1,
+            "status": "shipped",
+            "customer": "cust1",
+            "items": [
+              {
+                "sku": "MUG-01",
+                "qty": 2,
+                "unit_price": 12
+              },
+              {
+                "sku": "TEE-M",
+                "qty": 1,
+                "unit_price": 20
+              }
+            ]
+          },
+          {
+            "_id": 2,
+            "status": "delivered",
+            "customer": "cust2",
+            "items": [
+              {
+                "sku": "TEE-M",
+                "qty": 3,
+                "unit_price": 20
+              },
+              {
+                "sku": "CAP-1",
+                "qty": 1,
+                "unit_price": 15
+              }
+            ]
+          },
+          {
+            "_id": 3,
+            "status": "cancelled",
+            "customer": "cust3",
+            "items": [
+              {
+                "sku": "MUG-01",
+                "qty": 50,
+                "unit_price": 12
+              }
+            ]
+          },
+          {
+            "_id": 4,
+            "status": "shipped",
+            "customer": "cust0",
+            "items": [
+              {
+                "sku": "MUG-01",
+                "qty": 1,
+                "unit_price": 12
+              },
+              {
+                "sku": "MUG-01",
+                "qty": 1,
+                "unit_price": 10
+              }
+            ]
+          },
+          {
+            "_id": 5,
+            "status": "delivered",
+            "customer": "cust1",
+            "items": [
+              {
+                "sku": "PIN-9",
+                "qty": 4,
+                "unit_price": 2
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "sku": "TEE-M",
+          "units": 4,
+          "revenue": 80,
+          "orders": 2
+        },
+        {
+          "sku": "MUG-01",
+          "units": 4,
+          "revenue": 46,
+          "orders": 2
+        },
+        {
+          "sku": "CAP-1",
+          "units": 1,
+          "revenue": 15,
+          "orders": 1
+        }
+      ],
+      "explanation": "TEE-M: 4 units, 80 revenue, in orders 1 and 2. MUG-01: 2*12 + 1*12 + 1*10 = 46 over 4 units; order 4 lists it twice but it counts as one order (orders = 2). CAP-1 earns 15, PIN-9 only 8, so it is cut by the top-3 limit. The cancelled order is ignored."
+    },
+    {
+      "data": {
+        "orders": [
+          {
+            "_id": 1,
+            "status": "shipped",
+            "customer": "cust1",
+            "items": [
+              {
+                "sku": "B",
+                "qty": 1,
+                "unit_price": 10
+              }
+            ]
+          },
+          {
+            "_id": 2,
+            "status": "shipped",
+            "customer": "cust2",
+            "items": [
+              {
+                "sku": "A",
+                "qty": 2,
+                "unit_price": 5
+              }
+            ]
+          },
+          {
+            "_id": 3,
+            "status": "pending",
+            "customer": "cust3",
+            "items": [
+              {
+                "sku": "C",
+                "qty": 9,
+                "unit_price": 9
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "sku": "A",
+          "units": 2,
+          "revenue": 10,
+          "orders": 1
+        },
+        {
+          "sku": "B",
+          "units": 1,
+          "revenue": 10,
+          "orders": 1
+        }
+      ],
+      "explanation": "A and B both earn 10; the tie is broken by sku ascending. The pending order does not count, and only two SKUs qualify."
+    }
+  ],
+  "tests": [
+    {
+      "data": {
+        "orders": []
+      },
+      "expected": []
+    },
+    {
+      "data": {
+        "orders": [
+          {
+            "_id": 1,
+            "status": "shipped",
+            "customer": "cust1",
+            "items": []
+          },
+          {
+            "_id": 2,
+            "status": "returned",
+            "customer": "cust2",
+            "items": [
+              {
+                "sku": "X",
+                "qty": 1,
+                "unit_price": 1
+              }
+            ]
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "data": {
+        "orders": [
+          {
+            "_id": 1,
+            "status": "delivered",
+            "customer": "cust1",
+            "items": [
+              {
+                "sku": "SKU-1",
+                "qty": 3,
+                "unit_price": 5
+              },
+              {
+                "sku": "SKU-2",
+                "qty": 4,
+                "unit_price": 6
+              }
+            ]
+          },
+          {
+            "_id": 2,
+            "status": "pending",
+            "customer": "cust2",
+            "items": [
+              {
+                "sku": "SKU-2",
+                "qty": 4,
+                "unit_price": 8
+              },
+              {
+                "sku": "SKU-4",
+                "qty": 5,
+                "unit_price": 9
+              },
+              {
+                "sku": "SKU-6",
+                "qty": 1,
+                "unit_price": 10
+              }
+            ]
+          },
+          {
+            "_id": 3,
+            "status": "cancelled",
+            "customer": "cust3",
+            "items": [
+              {
+                "sku": "SKU-3",
+                "qty": 5,
+                "unit_price": 11
+              },
+              {
+                "sku": "SKU-6",
+                "qty": 1,
+                "unit_price": 12
+              },
+              {
+                "sku": "SKU-2",
+                "qty": 2,
+                "unit_price": 13
+              },
+              {
+                "sku": "SKU-5",
+                "qty": 3,
+                "unit_price": 14
+              }
+            ]
+          },
+          {
+            "_id": 4,
+            "status": "shipped",
+            "customer": "cust0",
+            "items": [
+              {
+                "sku": "SKU-4",
+                "qty": 1,
+                "unit_price": 14
+              }
+            ]
+          },
+          {
+            "_id": 5,
+            "status": "delivered",
+            "customer": "cust1",
+            "items": [
+              {
+                "sku": "SKU-5",
+                "qty": 2,
+                "unit_price": 17
+              },
+              {
+                "sku": "SKU-3",
+                "qty": 3,
+                "unit_price": 18
+              }
+            ]
+          },
+          {
+            "_id": 6,
+            "status": "pending",
+            "customer": "cust2",
+            "items": [
+              {
+                "sku": "SKU-6",
+                "qty": 3,
+                "unit_price": 20
+              },
+              {
+                "sku": "SKU-5",
+                "qty": 4,
+                "unit_price": 1
+              },
+              {
+                "sku": "SKU-4",
+                "qty": 5,
+                "unit_price": 2
+              }
+            ]
+          },
+          {
+            "_id": 7,
+            "status": "cancelled",
+            "customer": "cust3",
+            "items": [
+              {
+                "sku": "SKU-0",
+                "qty": 4,
+                "unit_price": 3
+              },
+              {
+                "sku": "SKU-0",
+                "qty": 5,
+                "unit_price": 4
+              },
+              {
+                "sku": "SKU-0",
+                "qty": 1,
+                "unit_price": 5
+              },
+              {
+                "sku": "SKU-0",
+                "qty": 2,
+                "unit_price": 6
+              }
+            ]
+          },
+          {
+            "_id": 8,
+            "status": "shipped",
+            "customer": "cust0",
+            "items": [
+              {
+                "sku": "SKU-1",
+                "qty": 5,
+                "unit_price": 6
+              }
+            ]
+          },
+          {
+            "_id": 9,
+            "status": "delivered",
+            "customer": "cust1",
+            "items": [
+              {
+                "sku": "SKU-2",
+                "qty": 1,
+                "unit_price": 9
+              },
+              {
+                "sku": "SKU-4",
+                "qty": 2,
+                "unit_price": 10
+              }
+            ]
+          },
+          {
+            "_id": 10,
+            "status": "pending",
+            "customer": "cust2",
+            "items": [
+              {
+                "sku": "SKU-3",
+                "qty": 2,
+                "unit_price": 12
+              },
+              {
+                "sku": "SKU-6",
+                "qty": 3,
+                "unit_price": 13
+              },
+              {
+                "sku": "SKU-2",
+                "qty": 4,
+                "unit_price": 14
+              }
+            ]
+          },
+          {
+            "_id": 11,
+            "status": "cancelled",
+            "customer": "cust3",
+            "items": [
+              {
+                "sku": "SKU-4",
+                "qty": 3,
+                "unit_price": 15
+              },
+              {
+                "sku": "SKU-1",
+                "qty": 4,
+                "unit_price": 16
+              },
+              {
+                "sku": "SKU-5",
+                "qty": 5,
+                "unit_price": 17
+              },
+              {
+                "sku": "SKU-2",
+                "qty": 1,
+                "unit_price": 18
+              }
+            ]
+          },
+          {
+            "_id": 12,
+            "status": "shipped",
+            "customer": "cust0",
+            "items": [
+              {
+                "sku": "SKU-5",
+                "qty": 4,
+                "unit_price": 18
+              }
+            ]
+          },
+          {
+            "_id": 13,
+            "status": "delivered",
+            "customer": "cust1",
+            "items": [
+              {
+                "sku": "SKU-6",
+                "qty": 5,
+                "unit_price": 1
+              },
+              {
+                "sku": "SKU-5",
+                "qty": 1,
+                "unit_price": 2
+              }
+            ]
+          },
+          {
+            "_id": 14,
+            "status": "pending",
+            "customer": "cust2",
+            "items": [
+              {
+                "sku": "SKU-0",
+                "qty": 1,
+                "unit_price": 4
+              },
+              {
+                "sku": "SKU-0",
+                "qty": 2,
+                "unit_price": 5
+              },
+              {
+                "sku": "SKU-0",
+                "qty": 3,
+                "unit_price": 6
+              }
+            ]
+          },
+          {
+            "_id": 15,
+            "status": "cancelled",
+            "customer": "cust3",
+            "items": [
+              {
+                "sku": "SKU-1",
+                "qty": 2,
+                "unit_price": 7
+              },
+              {
+                "sku": "SKU-2",
+                "qty": 3,
+                "unit_price": 8
+              },
+              {
+                "sku": "SKU-3",
+                "qty": 4,
+                "unit_price": 9
+              },
+              {
+                "sku": "SKU-4",
+                "qty": 5,
+                "unit_price": 10
+              }
+            ]
+          },
+          {
+            "_id": 16,
+            "status": "shipped",
+            "customer": "cust0",
+            "items": [
+              {
+                "sku": "SKU-2",
+                "qty": 3,
+                "unit_price": 10
+              }
+            ]
+          },
+          {
+            "_id": 17,
+            "status": "delivered",
+            "customer": "cust1",
+            "items": [
+              {
+                "sku": "SKU-3",
+                "qty": 4,
+                "unit_price": 13
+              },
+              {
+                "sku": "SKU-6",
+                "qty": 5,
+                "unit_price": 14
+              }
+            ]
+          },
+          {
+            "_id": 18,
+            "status": "pending",
+            "customer": "cust2",
+            "items": [
+              {
+                "sku": "SKU-4",
+                "qty": 5,
+                "unit_price": 16
+              },
+              {
+                "sku": "SKU-1",
+                "qty": 1,
+                "unit_price": 17
+              },
+              {
+                "sku": "SKU-5",
+                "qty": 2,
+                "unit_price": 18
+              }
+            ]
+          },
+          {
+            "_id": 19,
+            "status": "cancelled",
+            "customer": "cust3",
+            "items": [
+              {
+                "sku": "SKU-5",
+                "qty": 1,
+                "unit_price": 19
+              },
+              {
+                "sku": "SKU-3",
+                "qty": 2,
+                "unit_price": 20
+              },
+              {
+                "sku": "SKU-1",
+                "qty": 3,
+                "unit_price": 1
+              },
+              {
+                "sku": "SKU-6",
+                "qty": 4,
+                "unit_price": 2
+              }
+            ]
+          },
+          {
+            "_id": 20,
+            "status": "shipped",
+            "customer": "cust0",
+            "items": [
+              {
+                "sku": "SKU-6",
+                "qty": 2,
+                "unit_price": 2
+              }
+            ]
+          },
+          {
+            "_id": 21,
+            "status": "delivered",
+            "customer": "cust1",
+            "items": [
+              {
+                "sku": "SKU-0",
+                "qty": 3,
+                "unit_price": 5
+              },
+              {
+                "sku": "SKU-0",
+                "qty": 4,
+                "unit_price": 6
+              }
+            ]
+          },
+          {
+            "_id": 22,
+            "status": "pending",
+            "customer": "cust2",
+            "items": [
+              {
+                "sku": "SKU-1",
+                "qty": 4,
+                "unit_price": 8
+              },
+              {
+                "sku": "SKU-2",
+                "qty": 5,
+                "unit_price": 9
+              },
+              {
+                "sku": "SKU-3",
+                "qty": 1,
+                "unit_price": 10
+              }
+            ]
+          },
+          {
+            "_id": 23,
+            "status": "cancelled",
+            "customer": "cust3",
+            "items": [
+              {
+                "sku": "SKU-2",
+                "qty": 5,
+                "unit_price": 11
+              },
+              {
+                "sku": "SKU-4",
+                "qty": 1,
+                "unit_price": 12
+              },
+              {
+                "sku": "SKU-6",
+                "qty": 2,
+                "unit_price": 13
+              },
+              {
+                "sku": "SKU-1",
+                "qty": 3,
+                "unit_price": 14
+              }
+            ]
+          },
+          {
+            "_id": 24,
+            "status": "shipped",
+            "customer": "cust0",
+            "items": [
+              {
+                "sku": "SKU-3",
+                "qty": 1,
+                "unit_price": 14
+              }
+            ]
+          },
+          {
+            "_id": 25,
+            "status": "delivered",
+            "customer": "cust1",
+            "items": [
+              {
+                "sku": "SKU-4",
+                "qty": 2,
+                "unit_price": 17
+              },
+              {
+                "sku": "SKU-1",
+                "qty": 3,
+                "unit_price": 18
+              }
+            ]
+          },
+          {
+            "_id": 26,
+            "status": "pending",
+            "customer": "cust2",
+            "items": [
+              {
+                "sku": "SKU-5",
+                "qty": 3,
+                "unit_price": 20
+              },
+              {
+                "sku": "SKU-3",
+                "qty": 4,
+                "unit_price": 1
+              },
+              {
+                "sku": "SKU-1",
+                "qty": 5,
+                "unit_price": 2
+              }
+            ]
+          },
+          {
+            "_id": 27,
+            "status": "cancelled",
+            "customer": "cust3",
+            "items": [
+              {
+                "sku": "SKU-6",
+                "qty": 4,
+                "unit_price": 3
+              },
+              {
+                "sku": "SKU-5",
+                "qty": 5,
+                "unit_price": 4
+              },
+              {
+                "sku": "SKU-4",
+                "qty": 1,
+                "unit_price": 5
+              },
+              {
+                "sku": "SKU-3",
+                "qty": 2,
+                "unit_price": 6
+              }
+            ]
+          },
+          {
+            "_id": 28,
+            "status": "shipped",
+            "customer": "cust0",
+            "items": [
+              {
+                "sku": "SKU-0",
+                "qty": 5,
+                "unit_price": 6
+              }
+            ]
+          },
+          {
+            "_id": 29,
+            "status": "delivered",
+            "customer": "cust1",
+            "items": [
+              {
+                "sku": "SKU-1",
+                "qty": 1,
+                "unit_price": 9
+              },
+              {
+                "sku": "SKU-2",
+                "qty": 2,
+                "unit_price": 10
+              }
+            ]
+          },
+          {
+            "_id": 30,
+            "status": "pending",
+            "customer": "cust2",
+            "items": [
+              {
+                "sku": "SKU-2",
+                "qty": 2,
+                "unit_price": 12
+              },
+              {
+                "sku": "SKU-4",
+                "qty": 3,
+                "unit_price": 13
+              },
+              {
+                "sku": "SKU-6",
+                "qty": 4,
+                "unit_price": 14
+              }
+            ]
+          },
+          {
+            "_id": 31,
+            "status": "cancelled",
+            "customer": "cust3",
+            "items": [
+              {
+                "sku": "SKU-3",
+                "qty": 3,
+                "unit_price": 15
+              },
+              {
+                "sku": "SKU-6",
+                "qty": 4,
+                "unit_price": 16
+              },
+              {
+                "sku": "SKU-2",
+                "qty": 5,
+                "unit_price": 17
+              },
+              {
+                "sku": "SKU-5",
+                "qty": 1,
+                "unit_price": 18
+              }
+            ]
+          },
+          {
+            "_id": 32,
+            "status": "shipped",
+            "customer": "cust0",
+            "items": [
+              {
+                "sku": "SKU-4",
+                "qty": 4,
+                "unit_price": 18
+              }
+            ]
+          },
+          {
+            "_id": 33,
+            "status": "delivered",
+            "customer": "cust1",
+            "items": [
+              {
+                "sku": "SKU-5",
+                "qty": 5,
+                "unit_price": 1
+              },
+              {
+                "sku": "SKU-3",
+                "qty": 1,
+                "unit_price": 2
+              }
+            ]
+          },
+          {
+            "_id": 34,
+            "status": "pending",
+            "customer": "cust2",
+            "items": [
+              {
+                "sku": "SKU-6",
+                "qty": 1,
+                "unit_price": 4
+              },
+              {
+                "sku": "SKU-5",
+                "qty": 2,
+                "unit_price": 5
+              },
+              {
+                "sku": "SKU-4",
+                "qty": 3,
+                "unit_price": 6
+              }
+            ]
+          },
+          {
+            "_id": 35,
+            "status": "cancelled",
+            "customer": "cust3",
+            "items": [
+              {
+                "sku": "SKU-0",
+                "qty": 2,
+                "unit_price": 7
+              },
+              {
+                "sku": "SKU-0",
+                "qty": 3,
+                "unit_price": 8
+              },
+              {
+                "sku": "SKU-0",
+                "qty": 4,
+                "unit_price": 9
+              },
+              {
+                "sku": "SKU-0",
+                "qty": 5,
+                "unit_price": 10
+              }
+            ]
+          },
+          {
+            "_id": 36,
+            "status": "shipped",
+            "customer": "cust0",
+            "items": [
+              {
+                "sku": "SKU-1",
+                "qty": 3,
+                "unit_price": 10
+              }
+            ]
+          },
+          {
+            "_id": 37,
+            "status": "delivered",
+            "customer": "cust1",
+            "items": [
+              {
+                "sku": "SKU-2",
+                "qty": 4,
+                "unit_price": 13
+              },
+              {
+                "sku": "SKU-4",
+                "qty": 5,
+                "unit_price": 14
+              }
+            ]
+          },
+          {
+            "_id": 38,
+            "status": "pending",
+            "customer": "cust2",
+            "items": [
+              {
+                "sku": "SKU-3",
+                "qty": 5,
+                "unit_price": 16
+              },
+              {
+                "sku": "SKU-6",
+                "qty": 1,
+                "unit_price": 17
+              },
+              {
+                "sku": "SKU-2",
+                "qty": 2,
+                "unit_price": 18
+              }
+            ]
+          },
+          {
+            "_id": 39,
+            "status": "cancelled",
+            "customer": "cust3",
+            "items": [
+              {
+                "sku": "SKU-4",
+                "qty": 1,
+                "unit_price": 19
+              },
+              {
+                "sku": "SKU-1",
+                "qty": 2,
+                "unit_price": 20
+              },
+              {
+                "sku": "SKU-5",
+                "qty": 3,
+                "unit_price": 1
+              },
+              {
+                "sku": "SKU-2",
+                "qty": 4,
+                "unit_price": 2
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "sku": "SKU-4",
+          "units": 14,
+          "revenue": 210,
+          "orders": 5
+        },
+        {
+          "sku": "SKU-1",
+          "units": 15,
+          "revenue": 138,
+          "orders": 5
+        },
+        {
+          "sku": "SKU-2",
+          "units": 14,
+          "revenue": 135,
+          "orders": 5
+        }
+      ]
+    },
+    {
+      "data": {
+        "orders": [
+          {
+            "_id": 1,
+            "status": "delivered",
+            "customer": "cust1",
+            "items": [
+              {
+                "sku": "Z",
+                "qty": 1,
+                "unit_price": 0
+              },
+              {
+                "sku": "Y",
+                "qty": 2,
+                "unit_price": 0
+              }
+            ]
+          },
+          {
+            "_id": 2,
+            "status": "Shipped",
+            "customer": "cust2",
+            "items": [
+              {
+                "sku": "Q",
+                "qty": 1,
+                "unit_price": 100
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "sku": "Y",
+          "units": 2,
+          "revenue": 0,
+          "orders": 1
+        },
+        {
+          "sku": "Z",
+          "units": 1,
+          "revenue": 0,
+          "orders": 1
+        }
+      ]
+    },
+    {
+      "data": {
+        "orders": [
+          {
+            "_id": 1,
+            "status": "shipped",
+            "customer": "cust1",
+            "items": [
+              {
+                "sku": "A",
+                "qty": 1,
+                "unit_price": 30
+              },
+              {
+                "sku": "B",
+                "qty": 1,
+                "unit_price": 30
+              },
+              {
+                "sku": "C",
+                "qty": 1,
+                "unit_price": 30
+              },
+              {
+                "sku": "D",
+                "qty": 1,
+                "unit_price": 30
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "sku": "A",
+          "units": 1,
+          "revenue": 30,
+          "orders": 1
+        },
+        {
+          "sku": "B",
+          "units": 1,
+          "revenue": 30,
+          "orders": 1
+        },
+        {
+          "sku": "C",
+          "units": 1,
+          "revenue": 30,
+          "orders": 1
+        }
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(L + s log s) for L line items and s SKUs",
+  "reference_space_complexity": "O(s + L)",
+  "optimal_approach": "`$match` the eligible statuses first, `$unwind` the items so each line becomes a document, then `$group` by `$items.sku` summing qty and `$multiply` of qty and price, collecting the order ids with `$addToSet` so duplicate lines of one order count once. `$project` turns the set into a count with `$size`, then `$sort` with the tie-breaker and `$limit: 3`.",
+  "common_mistakes": [
+    "Counting orders with `{$sum: 1}` after the unwind, which counts lines, not orders.",
+    "Summing unit_price only, ignoring quantities.",
+    "Limiting before sorting.",
+    "Filtering statuses after the group (the status is gone by then)."
+  ],
+  "hints": [
+    "`$addToSet` followed by `$size` counts distinct values."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "db_mongo_top_skus_shipped"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "MongoDB"
+  ],
+  "exercise_type": "mongodb",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

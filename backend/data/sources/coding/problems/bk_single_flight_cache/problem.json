@@ -1,0 +1,762 @@
+{
+  "id": "bk_single_flight_cache",
+  "title": "Cache Stampede Protection With Single-Flight Loads",
+  "kind": "function",
+  "statement": "When a popular cache entry expires, hundreds of concurrent requests can all miss and hit the backend at once (a *cache stampede*). Simulate a cache that prevents this with **single-flight** loading and **stale-while-revalidate**.\n\nEach key has a load duration (`loads` entries `\"key:duration\"`; keys may themselves contain `:`, the duration is the part after the **last** colon). Each request is `[t, key]` with non-decreasing times. For every key the cache remembers the completion time `v` of its latest finished load (none at first) and at most one load in flight, which finishes at time `e`.\n\nFor a request at time `t` on key `k`:\n1. If a load of `k` is in flight with `e <= t`, it completes first: `v = e`, nothing is in flight any more.\n2. If `v` exists and `t < v + ttl`: answer `\"hit\"`.\n3. Else if `v` exists and `t < v + ttl + stale`: answer `\"stale\"` (the old value is served immediately); if no load of `k` is in flight, start one in the background now (it finishes at `t + duration`).\n4. Otherwise the caller must wait for fresh data: if a load is in flight answer `\"wait <e>\"` (it joins that load); else start a load finishing at `t + duration` and answer `\"load <t + duration>\"`.\n\nReturn the answers followed by a final element `\"loads=<n>\"`, the number of loads started.",
+  "description": null,
+  "input_format": "ttl, stale: ints; loads: list of \"key:duration\"; requests: list of [t, key]",
+  "output_format": "list of answers, then \"loads=<n>\"",
+  "constraints": "1 <= ttl <= 10^6; 0 <= stale <= 10^6; 1 <= duration <= 10^6; 0 <= len(requests) <= 10^5; 0 <= t <= 10^12; every requested key has a duration",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "caching",
+  "topics": [
+    "caching",
+    "concurrency",
+    "hashing"
+  ],
+  "signature": {
+    "function": "simulate_cache",
+    "params": [
+      {
+        "name": "ttl",
+        "type": "int"
+      },
+      {
+        "name": "stale",
+        "type": "int"
+      },
+      {
+        "name": "loads",
+        "type": "string[]"
+      },
+      {
+        "name": "requests",
+        "type": "string[][]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        100,
+        0,
+        [
+          "home:30"
+        ],
+        [
+          [
+            "0",
+            "home"
+          ],
+          [
+            "5",
+            "home"
+          ],
+          [
+            "29",
+            "home"
+          ],
+          [
+            "30",
+            "home"
+          ],
+          [
+            "129",
+            "home"
+          ],
+          [
+            "130",
+            "home"
+          ],
+          [
+            "131",
+            "home"
+          ]
+        ]
+      ],
+      "expected": [
+        "load 30",
+        "wait 30",
+        "wait 30",
+        "hit",
+        "hit",
+        "load 160",
+        "wait 160",
+        "loads=2"
+      ],
+      "explanation": "Requests at 5 and 29 join the load started at 0 instead of starting their own. At 30 the load completed (fresh until 130). At 130 the entry expired, a new load starts and the request at 131 joins it: 2 loads."
+    },
+    {
+      "args": [
+        100,
+        50,
+        [
+          "feed:10"
+        ],
+        [
+          [
+            "0",
+            "feed"
+          ],
+          [
+            "10",
+            "feed"
+          ],
+          [
+            "115",
+            "feed"
+          ],
+          [
+            "116",
+            "feed"
+          ],
+          [
+            "125",
+            "feed"
+          ],
+          [
+            "200",
+            "feed"
+          ]
+        ]
+      ],
+      "expected": [
+        "load 10",
+        "hit",
+        "stale",
+        "stale",
+        "hit",
+        "hit",
+        "loads=2"
+      ],
+      "explanation": "At 115 the value (fresh until 110) is stale but within the 50 s window: it is served and one background refresh starts (done at 125). The request at 116 is also served stale without a second refresh. At 125 the refresh has completed."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        10,
+        5,
+        [],
+        []
+      ],
+      "expected": [
+        "loads=0"
+      ]
+    },
+    {
+      "args": [
+        10,
+        0,
+        [
+          "a:5",
+          "b:7"
+        ],
+        [
+          [
+            "0",
+            "a"
+          ],
+          [
+            "0",
+            "b"
+          ],
+          [
+            "1",
+            "a"
+          ],
+          [
+            "5",
+            "a"
+          ],
+          [
+            "6",
+            "b"
+          ],
+          [
+            "7",
+            "b"
+          ],
+          [
+            "15",
+            "a"
+          ],
+          [
+            "17",
+            "b"
+          ]
+        ]
+      ],
+      "expected": [
+        "load 5",
+        "load 7",
+        "wait 5",
+        "hit",
+        "wait 7",
+        "hit",
+        "load 20",
+        "load 24",
+        "loads=4"
+      ]
+    },
+    {
+      "args": [
+        10,
+        5,
+        [
+          "a:20"
+        ],
+        [
+          [
+            "0",
+            "a"
+          ],
+          [
+            "20",
+            "a"
+          ],
+          [
+            "30",
+            "a"
+          ],
+          [
+            "34",
+            "a"
+          ],
+          [
+            "35",
+            "a"
+          ],
+          [
+            "50",
+            "a"
+          ],
+          [
+            "54",
+            "a"
+          ],
+          [
+            "55",
+            "a"
+          ]
+        ]
+      ],
+      "expected": [
+        "load 20",
+        "hit",
+        "stale",
+        "stale",
+        "wait 50",
+        "hit",
+        "hit",
+        "hit",
+        "loads=2"
+      ]
+    },
+    {
+      "args": [
+        10,
+        100,
+        [
+          "x:1"
+        ],
+        [
+          [
+            "0",
+            "x"
+          ],
+          [
+            "1",
+            "x"
+          ],
+          [
+            "50",
+            "x"
+          ],
+          [
+            "51",
+            "x"
+          ],
+          [
+            "51",
+            "x"
+          ],
+          [
+            "200",
+            "x"
+          ]
+        ]
+      ],
+      "expected": [
+        "load 1",
+        "hit",
+        "stale",
+        "hit",
+        "hit",
+        "load 201",
+        "loads=3"
+      ]
+    },
+    {
+      "args": [
+        1,
+        0,
+        [
+          "k:1"
+        ],
+        [
+          [
+            "0",
+            "k"
+          ],
+          [
+            "1",
+            "k"
+          ],
+          [
+            "2",
+            "k"
+          ],
+          [
+            "3",
+            "k"
+          ],
+          [
+            "4",
+            "k"
+          ],
+          [
+            "5",
+            "k"
+          ],
+          [
+            "6",
+            "k"
+          ],
+          [
+            "7",
+            "k"
+          ],
+          [
+            "8",
+            "k"
+          ],
+          [
+            "9",
+            "k"
+          ]
+        ]
+      ],
+      "expected": [
+        "load 1",
+        "hit",
+        "load 3",
+        "hit",
+        "load 5",
+        "hit",
+        "load 7",
+        "hit",
+        "load 9",
+        "hit",
+        "loads=5"
+      ]
+    },
+    {
+      "args": [
+        1000000,
+        1000000,
+        [
+          "a:b:1000000"
+        ],
+        [
+          [
+            "0",
+            "a:b"
+          ],
+          [
+            "999999",
+            "a:b"
+          ],
+          [
+            "1000000",
+            "a:b"
+          ],
+          [
+            "2999999",
+            "a:b"
+          ],
+          [
+            "3000000",
+            "a:b"
+          ],
+          [
+            "3999999",
+            "a:b"
+          ],
+          [
+            "4000000",
+            "a:b"
+          ]
+        ]
+      ],
+      "expected": [
+        "load 1000000",
+        "wait 1000000",
+        "hit",
+        "stale",
+        "wait 3999999",
+        "hit",
+        "hit",
+        "loads=2"
+      ]
+    },
+    {
+      "args": [
+        50,
+        20,
+        [
+          "p:15",
+          "q:40"
+        ],
+        [
+          [
+            "0",
+            "q"
+          ],
+          [
+            "7",
+            "p"
+          ],
+          [
+            "14",
+            "p"
+          ],
+          [
+            "21",
+            "q"
+          ],
+          [
+            "28",
+            "p"
+          ],
+          [
+            "35",
+            "p"
+          ],
+          [
+            "42",
+            "q"
+          ],
+          [
+            "49",
+            "p"
+          ],
+          [
+            "56",
+            "p"
+          ],
+          [
+            "63",
+            "q"
+          ],
+          [
+            "70",
+            "p"
+          ],
+          [
+            "77",
+            "p"
+          ],
+          [
+            "84",
+            "q"
+          ],
+          [
+            "91",
+            "p"
+          ],
+          [
+            "98",
+            "p"
+          ],
+          [
+            "105",
+            "q"
+          ],
+          [
+            "112",
+            "p"
+          ],
+          [
+            "119",
+            "p"
+          ],
+          [
+            "126",
+            "q"
+          ],
+          [
+            "133",
+            "p"
+          ],
+          [
+            "140",
+            "p"
+          ],
+          [
+            "147",
+            "q"
+          ],
+          [
+            "154",
+            "p"
+          ],
+          [
+            "161",
+            "p"
+          ],
+          [
+            "168",
+            "q"
+          ],
+          [
+            "175",
+            "p"
+          ],
+          [
+            "182",
+            "p"
+          ],
+          [
+            "189",
+            "q"
+          ],
+          [
+            "196",
+            "p"
+          ],
+          [
+            "203",
+            "p"
+          ],
+          [
+            "210",
+            "q"
+          ],
+          [
+            "217",
+            "p"
+          ],
+          [
+            "224",
+            "p"
+          ],
+          [
+            "231",
+            "q"
+          ],
+          [
+            "238",
+            "p"
+          ],
+          [
+            "245",
+            "p"
+          ],
+          [
+            "252",
+            "q"
+          ],
+          [
+            "259",
+            "p"
+          ],
+          [
+            "266",
+            "p"
+          ],
+          [
+            "273",
+            "q"
+          ],
+          [
+            "280",
+            "p"
+          ],
+          [
+            "287",
+            "p"
+          ],
+          [
+            "294",
+            "q"
+          ],
+          [
+            "301",
+            "p"
+          ],
+          [
+            "308",
+            "p"
+          ],
+          [
+            "315",
+            "q"
+          ],
+          [
+            "322",
+            "p"
+          ],
+          [
+            "329",
+            "p"
+          ],
+          [
+            "336",
+            "q"
+          ],
+          [
+            "343",
+            "p"
+          ],
+          [
+            "350",
+            "p"
+          ],
+          [
+            "357",
+            "q"
+          ],
+          [
+            "364",
+            "p"
+          ],
+          [
+            "371",
+            "p"
+          ],
+          [
+            "378",
+            "q"
+          ],
+          [
+            "385",
+            "p"
+          ],
+          [
+            "392",
+            "p"
+          ],
+          [
+            "399",
+            "q"
+          ],
+          [
+            "406",
+            "p"
+          ],
+          [
+            "413",
+            "p"
+          ]
+        ]
+      ],
+      "expected": [
+        "load 40",
+        "load 22",
+        "wait 22",
+        "wait 40",
+        "hit",
+        "hit",
+        "hit",
+        "hit",
+        "hit",
+        "hit",
+        "hit",
+        "stale",
+        "hit",
+        "stale",
+        "hit",
+        "stale",
+        "hit",
+        "hit",
+        "wait 145",
+        "hit",
+        "hit",
+        "hit",
+        "stale",
+        "stale",
+        "hit",
+        "hit",
+        "hit",
+        "hit",
+        "hit",
+        "hit",
+        "stale",
+        "hit",
+        "stale",
+        "wait 250",
+        "stale",
+        "hit",
+        "hit",
+        "hit",
+        "hit",
+        "hit",
+        "hit",
+        "hit",
+        "hit",
+        "stale",
+        "stale",
+        "stale",
+        "hit",
+        "hit",
+        "wait 355",
+        "hit",
+        "hit",
+        "hit",
+        "hit",
+        "stale",
+        "hit",
+        "stale",
+        "hit",
+        "hit",
+        "hit",
+        "hit",
+        "loads=10"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(n)",
+  "reference_space_complexity": "O(number of keys)",
+  "optimal_approach": "Per key keep the completion time of the last finished load and the end time of the load in flight. Each request first settles a finished in-flight load, then classifies itself as hit, stale (triggering at most one background refresh) or miss (joining the in-flight load or starting the only one). Because loads are tracked per key, concurrent misses never start a second load.",
+  "common_mistakes": [
+    "Starting a new load for every miss while one is already in flight (the stampede).",
+    "Starting a second background refresh for each stale request.",
+    "Making callers wait during the stale window instead of serving the old value.",
+    "Forgetting that a load finishing exactly at t is already complete.",
+    "Using the load start time instead of its completion time as the freshness origin."
+  ],
+  "hints": [],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "bk_single_flight_cache"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Caching"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

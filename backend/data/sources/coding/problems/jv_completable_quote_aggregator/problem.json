@@ -1,0 +1,289 @@
+{
+  "id": "jv_completable_quote_aggregator",
+  "title": "Non-Blocking Quote Aggregation With CompletableFuture",
+  "kind": "function",
+  "statement": "A pricing service asks two suppliers for quotes in parallel and combines the answers **without blocking** a thread. Implement it with `CompletableFuture` composition (`thenCombine`, `handle`/`exceptionally`, `allOf`, `thenApply`); declare top-level types without `public`.\n\nProvided by the judge (do not declare it): `interface QuoteService { CompletableFuture<Long> quote(String sku); }` — the returned future may already be complete, may complete later on another thread, or may complete exceptionally.\n\nImplement:\n- `class NoQuoteException extends RuntimeException` — message `\"no quote for <sku>\"`.\n- `class PriceAggregator` with constructor `(QuoteService primary, QuoteService secondary)`:\n  - `CompletableFuture<Long> bestPrice(String sku)` — asks both services; the lower price if both succeed, the successful one if only one succeeds, otherwise a future completed exceptionally with `NoQuoteException`.\n  - `CompletableFuture<SortedMap<String, Long>> bestPrices(List<String> skus)` — best prices of all SKUs (sorted by SKU); SKUs without any quote are left out.\n  - `CompletableFuture<Long> totalWithTax(List<String> skus, CompletableFuture<Integer> taxPercent)` — `total + total * percent / 100` (integer arithmetic) where `total` sums `bestPrices(skus)`; if `taxPercent` fails, the result fails with the same exception.\n- **None of these methods may block** (`join`, `get`, sleeping, busy waiting). The judge completes its asynchronous quotes only *after* your method has returned, so a blocking implementation times out.\n\nThe hidden driver builds both services from `\"sku=price\"`, `\"sku=FAIL\"` entries (suffix `@async` = completed later on another thread; unknown SKUs fail with `NoSuchElementException`) and returns `\"best <sku>=<price>\"` or `\"best <sku>=error:<SimpleClassName>:<message>\"` for each SKU (unwrapping `CompletionException`/`ExecutionException`), then `\"all=<sku=price,...>\"` and `\"tax=<value>\"` or `\"tax=error:<SimpleClassName>:<message>\"` (`tax_percent` -1 makes the tax future fail with `IllegalStateException(\"tax service down\")`).\n\nSandbox note: the judge forbids `ExecutorService.shutdown()` and `new ForkJoinPool(...)`; the default async executor of `CompletableFuture` is fine.",
+  "description": null,
+  "input_format": "primary, secondary: quote specs \"sku=price\", \"sku=FAIL\", optionally suffixed with @async; skus: list; tax_percent: int (-1 = failing tax service)",
+  "output_format": "one line per SKU, then the all= and tax= lines",
+  "constraints": "0 <= len(skus) <= 100 (distinct); prices 0..10^9; 0 <= tax_percent <= 100 or -1",
+  "difficulty": "medium",
+  "interview_level": "advanced",
+  "estimated_minutes": 40,
+  "time_limit_ms": 6000,
+  "memory_limit_mb": 256,
+  "primary_topic": "concurrency",
+  "topics": [
+    "concurrency",
+    "java",
+    "functional"
+  ],
+  "signature": {
+    "function": "aggregate_quotes",
+    "params": [
+      {
+        "name": "primary",
+        "type": "string[]"
+      },
+      {
+        "name": "secondary",
+        "type": "string[]"
+      },
+      {
+        "name": "skus",
+        "type": "string[]"
+      },
+      {
+        "name": "tax_percent",
+        "type": "int"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "java"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "A1=1200",
+          "B2=FAIL",
+          "C3=500@async"
+        ],
+        [
+          "A1=1100@async",
+          "B2=900"
+        ],
+        [
+          "A1",
+          "B2",
+          "C3",
+          "D4"
+        ],
+        10
+      ],
+      "expected": [
+        "best A1=1100",
+        "best B2=900",
+        "best C3=500",
+        "best D4=error:NoQuoteException:no quote for D4",
+        "all=A1=1100,B2=900,C3=500",
+        "tax=2750"
+      ],
+      "explanation": "A1 takes the lower quote 1100; B2 only has the secondary quote; C3 only the primary (unknown to the secondary); D4 has none. Total 2500 plus 10% = 2750."
+    },
+    {
+      "args": [
+        [
+          "X=FAIL@async"
+        ],
+        [
+          "X=FAIL"
+        ],
+        [
+          "X"
+        ],
+        -1
+      ],
+      "expected": [
+        "best X=error:NoQuoteException:no quote for X",
+        "all=",
+        "tax=error:IllegalStateException:tax service down"
+      ],
+      "explanation": "Both suppliers fail for X, so bestPrice fails with NoQuoteException and X is missing from the map; the tax future itself fails."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [],
+        [],
+        [],
+        0
+      ],
+      "expected": [
+        "all=",
+        "tax=0"
+      ]
+    },
+    {
+      "args": [
+        [],
+        [],
+        [],
+        -1
+      ],
+      "expected": [
+        "all=",
+        "tax=error:IllegalStateException:tax service down"
+      ]
+    },
+    {
+      "args": [
+        [
+          "S=0"
+        ],
+        [
+          "S=0@async"
+        ],
+        [
+          "S"
+        ],
+        100
+      ],
+      "expected": [
+        "best S=0",
+        "all=S=0",
+        "tax=0"
+      ]
+    },
+    {
+      "args": [
+        [
+          "A=5@async",
+          "B=7@async",
+          "C=9@async"
+        ],
+        [
+          "A=6@async",
+          "B=6@async",
+          "C=FAIL@async"
+        ],
+        [
+          "C",
+          "B",
+          "A"
+        ],
+        3
+      ],
+      "expected": [
+        "best C=9",
+        "best B=6",
+        "best A=5",
+        "all=A=5,B=6,C=9",
+        "tax=20"
+      ]
+    },
+    {
+      "args": [
+        [
+          "P=1000000000"
+        ],
+        [
+          "Q=1000000000"
+        ],
+        [
+          "P",
+          "Q",
+          "R"
+        ],
+        17
+      ],
+      "expected": [
+        "best P=1000000000",
+        "best Q=1000000000",
+        "best R=error:NoQuoteException:no quote for R",
+        "all=P=1000000000,Q=1000000000",
+        "tax=2340000000"
+      ]
+    },
+    {
+      "args": [
+        [
+          "K=10",
+          "L=FAIL",
+          "M=30@async"
+        ],
+        [
+          "K=FAIL@async",
+          "L=FAIL@async",
+          "M=29"
+        ],
+        [
+          "K",
+          "L",
+          "M"
+        ],
+        -1
+      ],
+      "expected": [
+        "best K=10",
+        "best L=error:NoQuoteException:no quote for L",
+        "best M=29",
+        "all=K=10,M=29",
+        "tax=error:IllegalStateException:tax service down"
+      ]
+    },
+    {
+      "args": [
+        [
+          "a=1",
+          "b=2",
+          "c=3",
+          "d=4",
+          "e=5"
+        ],
+        [
+          "a=5@async",
+          "b=4@async",
+          "c=3@async",
+          "d=2@async",
+          "e=1@async"
+        ],
+        [
+          "e",
+          "d",
+          "c",
+          "b",
+          "a"
+        ],
+        33
+      ],
+      "expected": [
+        "best e=1",
+        "best d=2",
+        "best c=3",
+        "best b=2",
+        "best a=1",
+        "all=a=1,b=2,c=3,d=2,e=1",
+        "tax=11"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(n log n) for n SKUs, no blocking",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "bestPrice turns each quote into a future of Optional<Long> with handle((v, e) -> e == null ? Optional.of(v) : Optional.empty()), combines the two with thenCombine into the minimum of the present values, and maps an empty result to a failed future (thenCompose(o -> o.map(CompletableFuture::completedFuture).orElseGet(() -> CompletableFuture.failedFuture(new NoQuoteException(...))))). bestPrices launches all bestPrice futures, waits for them with allOf(...).thenApply(...) and reads the completed futures with getNow / handle (they are complete at that point). totalWithTax is bestPrices(...).thenCombine(taxPercent, (m, p) -> ...).",
+  "common_mistakes": [
+    "Calling join() or get() inside the aggregator, which blocks and here even deadlocks because quotes complete only after the method returns.",
+    "Letting one failed quote fail the whole bestPrices result instead of omitting that SKU.",
+    "Wrapping NoQuoteException twice or replacing it with a generic exception.",
+    "Losing the tax service's original exception."
+  ],
+  "hints": [
+    "handle((value, error) -> ...) turns a failed future into a normal value you can combine."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "jv_completable_quote_aggregator"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Java",
+    "Concurrency"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "java": "import java.util.*;\nimport java.util.concurrent.*;\n\n// QuoteService is provided by the judge.\n\nclass NoQuoteException extends RuntimeException {\n    NoQuoteException(String sku) {\n        super(\"no quote for \" + sku);\n    }\n}\n\nclass PriceAggregator {\n    PriceAggregator(QuoteService primary, QuoteService secondary) {\n        // TODO\n    }\n\n    CompletableFuture<Long> bestPrice(String sku) {\n        return new CompletableFuture<>();\n    }\n\n    CompletableFuture<SortedMap<String, Long>> bestPrices(List<String> skus) {\n        return new CompletableFuture<>();\n    }\n\n    CompletableFuture<Long> totalWithTax(List<String> skus, CompletableFuture<Integer> taxPercent) {\n        return new CompletableFuture<>();\n    }\n}\n"
+  },
+  "drivers": {
+    "java": "interface QuoteService {\n  java.util.concurrent.CompletableFuture<Long> quote(String sku);\n}\n\nclass ScriptedQuotes implements QuoteService {\n  final String name;\n  final java.util.Map<String, String> specs = new java.util.HashMap<>();\n  static volatile java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(0);\n  ScriptedQuotes(String name, String[] entries) {\n    this.name = name;\n    for (String e : entries) { int k = e.indexOf('='); specs.put(e.substring(0, k), e.substring(k + 1)); }\n  }\n  public java.util.concurrent.CompletableFuture<Long> quote(String sku) {\n    String s = specs.get(sku);\n    java.util.concurrent.CompletableFuture<Long> f = new java.util.concurrent.CompletableFuture<>();\n    if (s == null) { f.completeExceptionally(new java.util.NoSuchElementException(name + \" has no \" + sku)); return f; }\n    boolean async = s.endsWith(\"@async\");\n    String v = async ? s.substring(0, s.length() - 6) : s;\n    Runnable complete = () -> {\n      if (v.equals(\"FAIL\")) f.completeExceptionally(new IllegalStateException(name + \" down for \" + sku));\n      else f.complete(Long.parseLong(v));\n    };\n    if (!async) { complete.run(); return f; }\n    java.util.concurrent.CountDownLatch gate = release;\n    Thread t = new Thread(() -> { try { gate.await(); } catch (InterruptedException e) { return; } complete.run(); });\n    t.setDaemon(true);\n    t.start();\n    return f;\n  }\n}\n\nclass Driver {\n  static Throwable unwrap(Throwable t) {\n    while ((t instanceof java.util.concurrent.CompletionException || t instanceof java.util.concurrent.ExecutionException) && t.getCause() != null) t = t.getCause();\n    return t;\n  }\n\n  static <T> String await(java.util.function.Supplier<java.util.concurrent.CompletableFuture<T>> call, java.util.function.Function<T, String> show) {\n    java.util.concurrent.CountDownLatch gate = new java.util.concurrent.CountDownLatch(1);\n    ScriptedQuotes.release = gate;\n    final Object[] box = new Object[1];\n    Thread t = new Thread(() -> { box[0] = call.get(); });\n    t.setDaemon(true);\n    t.start();\n    try {\n      t.join(3000);\n      if (t.isAlive()) { gate.countDown(); return \"timeout (blocking call)\"; }\n      gate.countDown();\n      @SuppressWarnings(\"unchecked\") java.util.concurrent.CompletableFuture<T> ff = (java.util.concurrent.CompletableFuture<T>) box[0];\n      return show.apply(ff.get(3, java.util.concurrent.TimeUnit.SECONDS));\n    } catch (java.util.concurrent.TimeoutException e) {\n      return \"timeout\";\n    } catch (Exception e) {\n      Throwable c = unwrap(e);\n      return \"error:\" + c.getClass().getSimpleName() + \":\" + c.getMessage();\n    }\n  }\n\n  static String[] aggregateQuotes(String[] primary, String[] secondary, String[] skus, int taxPercent) {\n    PriceAggregator agg = new PriceAggregator(new ScriptedQuotes(\"primary\", primary), new ScriptedQuotes(\"secondary\", secondary));\n    java.util.List<String> out = new java.util.ArrayList<>();\n    for (String s : skus) out.add(\"best \" + s + \"=\" + await(() -> agg.bestPrice(s), String::valueOf));\n    java.util.List<String> list = java.util.Arrays.asList(skus);\n    out.add(\"all=\" + await(() -> agg.bestPrices(list), m -> { java.util.StringJoiner j = new java.util.StringJoiner(\",\"); m.forEach((k, v) -> j.add(k + \"=\" + v)); return j.toString(); }));\n    out.add(\"tax=\" + await(() -> {\n      java.util.concurrent.CompletableFuture<Integer> tax = new java.util.concurrent.CompletableFuture<>();\n      if (taxPercent < 0) tax.completeExceptionally(new IllegalStateException(\"tax service down\")); else tax.complete(taxPercent);\n      return agg.totalWithTax(list, tax);\n    }, String::valueOf));\n    return out.toArray(new String[0]);\n  }\n}\n"
+  }
+}

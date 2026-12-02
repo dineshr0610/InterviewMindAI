@@ -1,0 +1,432 @@
+{
+  "id": "bk_session_timeouts",
+  "title": "Session Idle and Absolute Timeouts",
+  "kind": "function",
+  "statement": "A web application keeps server-side login sessions. A session ends after `idle` seconds without a request, after `absolute` seconds since login no matter how active it is, on logout, or when the user opens too many sessions. Simulate the session store.\n\nSession ids are `s1, s2, ...` in creation order. Times are non-decreasing integers.\n\n- `[\"login\", t, user]`: create a session (last activity = `t`). If the user then has more than `max_per_user` live sessions, the user's **oldest** live session (earliest login) is ended. Return the new id, followed by `\" evicted <id>\"` if a session was ended.\n- `[\"request\", t, sid]`: for a live session: if `t >= login + absolute` -> end it and return `\"expired absolute\"`; else if `t >= last + idle` -> end it and return `\"expired idle\"`; else set `last = t` and return `\"ok\"`. A session that does not exist or has already ended -> `\"unknown\"`.\n- `[\"logout\", t, sid]`: end a live session -> `\"ok\"`, otherwise `\"unknown\"`. (A session that has timed out but was not yet noticed is ended and answers `\"unknown\"`.)\n- `[\"logout_all\", t, user]`: end every live session of the user -> `\"ended <n>\"`, counting only sessions that had not timed out.\n\nA session counts as **live** at time `t` if it was not ended and neither timeout has been reached at `t`. Timed-out sessions never count toward `max_per_user`.",
+  "description": null,
+  "input_format": "idle, absolute, max_per_user: ints; ops: list of string rows",
+  "output_format": "list of answers, one per operation",
+  "constraints": "1 <= idle <= absolute <= 10^9; 1 <= max_per_user <= 100; 0 <= len(ops) <= 10^4; 0 <= t <= 10^12",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 20,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "authentication",
+  "topics": [
+    "authentication",
+    "hashing",
+    "queues"
+  ],
+  "signature": {
+    "function": "session_store",
+    "params": [
+      {
+        "name": "idle",
+        "type": "int"
+      },
+      {
+        "name": "absolute",
+        "type": "int"
+      },
+      {
+        "name": "max_per_user",
+        "type": "int"
+      },
+      {
+        "name": "ops",
+        "type": "string[][]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        30,
+        100,
+        2,
+        [
+          [
+            "login",
+            "0",
+            "ann"
+          ],
+          [
+            "request",
+            "20",
+            "s1"
+          ],
+          [
+            "request",
+            "45",
+            "s1"
+          ],
+          [
+            "request",
+            "70",
+            "s1"
+          ],
+          [
+            "request",
+            "95",
+            "s1"
+          ],
+          [
+            "request",
+            "100",
+            "s1"
+          ]
+        ]
+      ],
+      "expected": [
+        "s1",
+        "ok",
+        "ok",
+        "ok",
+        "ok",
+        "expired absolute"
+      ],
+      "explanation": "Each request comes within 30 s of the previous one, so the idle timeout never fires, but at t=100 the absolute lifetime is over."
+    },
+    {
+      "args": [
+        30,
+        100,
+        2,
+        [
+          [
+            "login",
+            "0",
+            "ann"
+          ],
+          [
+            "login",
+            "1",
+            "ann"
+          ],
+          [
+            "login",
+            "2",
+            "ann"
+          ],
+          [
+            "request",
+            "3",
+            "s1"
+          ],
+          [
+            "request",
+            "25",
+            "s3"
+          ],
+          [
+            "request",
+            "40",
+            "s2"
+          ],
+          [
+            "logout_all",
+            "40",
+            "ann"
+          ]
+        ]
+      ],
+      "expected": [
+        "s1",
+        "s2",
+        "s3 evicted s1",
+        "unknown",
+        "ok",
+        "expired idle",
+        "ended 1"
+      ],
+      "explanation": "The third login exceeds the limit of 2 and evicts the oldest session s1. s3 is used at 25; s2 was idle for 39 s and expires. logout_all ends s3, the only session still live."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        10,
+        10,
+        1,
+        []
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        10,
+        10,
+        1,
+        [
+          [
+            "request",
+            "0",
+            "s1"
+          ],
+          [
+            "logout",
+            "0",
+            "s1"
+          ],
+          [
+            "logout_all",
+            "0",
+            "x"
+          ]
+        ]
+      ],
+      "expected": [
+        "unknown",
+        "unknown",
+        "ended 0"
+      ]
+    },
+    {
+      "args": [
+        10,
+        50,
+        1,
+        [
+          [
+            "login",
+            "0",
+            "a"
+          ],
+          [
+            "request",
+            "9",
+            "s1"
+          ],
+          [
+            "request",
+            "19",
+            "s1"
+          ],
+          [
+            "logout",
+            "20",
+            "s1"
+          ],
+          [
+            "logout",
+            "20",
+            "s1"
+          ],
+          [
+            "request",
+            "21",
+            "s1"
+          ]
+        ]
+      ],
+      "expected": [
+        "s1",
+        "ok",
+        "expired idle",
+        "unknown",
+        "unknown",
+        "unknown"
+      ]
+    },
+    {
+      "args": [
+        10,
+        50,
+        1,
+        [
+          [
+            "login",
+            "0",
+            "a"
+          ],
+          [
+            "login",
+            "10",
+            "a"
+          ],
+          [
+            "request",
+            "10",
+            "s1"
+          ],
+          [
+            "login",
+            "15",
+            "b"
+          ],
+          [
+            "login",
+            "19",
+            "a"
+          ],
+          [
+            "request",
+            "19",
+            "s2"
+          ]
+        ]
+      ],
+      "expected": [
+        "s1",
+        "s2",
+        "expired idle",
+        "s3",
+        "s4 evicted s2",
+        "unknown"
+      ]
+    },
+    {
+      "args": [
+        10,
+        50,
+        2,
+        [
+          [
+            "login",
+            "0",
+            "a"
+          ],
+          [
+            "login",
+            "5",
+            "a"
+          ],
+          [
+            "logout",
+            "15",
+            "s2"
+          ],
+          [
+            "logout_all",
+            "15",
+            "a"
+          ],
+          [
+            "request",
+            "16",
+            "s1"
+          ]
+        ]
+      ],
+      "expected": [
+        "s1",
+        "s2",
+        "unknown",
+        "ended 0",
+        "unknown"
+      ]
+    },
+    {
+      "args": [
+        100,
+        100,
+        3,
+        [
+          [
+            "login",
+            "0",
+            "u"
+          ],
+          [
+            "login",
+            "1",
+            "u"
+          ],
+          [
+            "login",
+            "2",
+            "u"
+          ],
+          [
+            "request",
+            "99",
+            "s1"
+          ],
+          [
+            "login",
+            "100",
+            "u"
+          ],
+          [
+            "request",
+            "100",
+            "s1"
+          ],
+          [
+            "logout_all",
+            "101",
+            "u"
+          ]
+        ]
+      ],
+      "expected": [
+        "s1",
+        "s2",
+        "s3",
+        "ok",
+        "s4",
+        "expired absolute",
+        "ended 2"
+      ]
+    },
+    {
+      "args": [
+        1000000000,
+        1000000000,
+        2,
+        [
+          [
+            "login",
+            "999999999999",
+            "x"
+          ],
+          [
+            "request",
+            "1000999999998",
+            "s1"
+          ],
+          [
+            "request",
+            "1000999999999",
+            "s1"
+          ]
+        ]
+      ],
+      "expected": [
+        "s1",
+        "ok",
+        "expired absolute"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(n * s) with s sessions per user",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Store each session with user, login time, last activity and an ended flag, and per user the session ids in login order. A helper alive(session, t) checks the flag and both timeouts. Login filters the user's live sessions and evicts the oldest when over the limit; request checks absolute before idle; logout_all counts live sessions before ending them.",
+  "common_mistakes": [
+    "Letting activity extend the absolute timeout.",
+    "Checking idle before absolute (wrong reason reported).",
+    "Counting timed-out sessions toward the per-user limit and evicting a live session unnecessarily.",
+    "Refreshing last activity on a request that found the session expired.",
+    "Off-by-one: a session is expired at exactly last + idle."
+  ],
+  "hints": [],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "bk_session_timeouts"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Authentication"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

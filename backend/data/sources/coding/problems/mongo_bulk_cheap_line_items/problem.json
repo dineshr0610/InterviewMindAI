@@ -1,0 +1,657 @@
+{
+  "id": "mongo_bulk_cheap_line_items",
+  "title": "Orders With a Bulk Cheap Line Item",
+  "statement": "Write the answer in MongoDB query syntax (find or aggregation pipeline): submit one JSON document.\n\nThe `orders` collection stores `_id`, `customer` and `items`, an array of line items `{sku, qty, price}`.\n\nWarehouse staff want the orders that contain **at least one single line item** with `qty >= 5` **and** `price < 10`. Both conditions must hold for the *same* line item: an order with one item of quantity 6 costing 25 and another item of quantity 1 costing 3 does **not** qualify.\n\nOrders with no `items` field or an empty `items` array never qualify. Return documents with exactly `_id` and `customer`, sorted by `_id` ascending.",
+  "input_format": "Collection `orders`: documents `{_id: int, customer: string, items?: [{sku: string, qty: int, price: number}]}`.",
+  "output_format": "Array of `{_id, customer}` documents sorted by `_id` ascending.",
+  "constraints": "0 <= number of orders <= 5000; at most 50 items per order; 0 <= qty <= 10^4; 0 <= price <= 10^5.",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 12,
+  "primary_topic": "data_manipulation",
+  "topics": [
+    "data_manipulation",
+    "database_design",
+    "backend_logic"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "reference_time_complexity": "O(n * k + n log n)",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Use `$elemMatch` on `items` with both conditions (`{qty: {$gte: 5}, price: {$lt: 10}}`) so they are evaluated against the same array element. Project `customer` (keeping `_id`) and sort by `_id`. Dotted conditions (`items.qty`, `items.price`) would each be satisfied by any element, possibly different ones.",
+  "common_mistakes": [
+    "Writing `{\"items.qty\": {$gte: 5}, \"items.price\": {$lt: 10}}`, which lets two different items satisfy the two conditions.",
+    "Using `$gt: 5` instead of `$gte: 5`.",
+    "Returning the whole order document instead of only `_id` and `customer`."
+  ],
+  "hints": [
+    "Which operator applies several conditions to one array element?"
+  ],
+  "kind": "mongo",
+  "description": "Submit one JSON document in MongoDB query syntax: either a find query `{\"collection\": ..., \"find\": {...}, \"projection\": {...}, \"sort\": {...}, \"skip\": n, \"limit\": n}` or an aggregation `{\"collection\": ..., \"aggregate\": [stages...]}`. The query runs against an in-sandbox MongoDB-compatible engine that supports a documented subset: query operators $eq $ne $gt $gte $lt $lte $in $nin $and $or $nor $not $exists $size $all $elemMatch $regex (with $options), dotted paths, inclusion or exclusion projections, sort/skip/limit, and the stages $match $project $addFields/$set $group ($sum $avg $min $max $first $last $push $addToSet $count) $sort $skip $limit $unwind $count, with field references and the expressions $add $subtract $multiply $divide $concat $toUpper $toLower $size $cond $ifNull $round and comparison expressions.",
+  "examples": [
+    {
+      "data": {
+        "orders": [
+          {
+            "_id": 2,
+            "customer": "Halden Co",
+            "items": [
+              {
+                "sku": "A1",
+                "qty": 6,
+                "price": 4.5
+              }
+            ]
+          },
+          {
+            "_id": 1,
+            "customer": "Brook Ltd",
+            "items": [
+              {
+                "sku": "B7",
+                "qty": 6,
+                "price": 25
+              },
+              {
+                "sku": "C2",
+                "qty": 1,
+                "price": 3
+              }
+            ]
+          },
+          {
+            "_id": 3,
+            "customer": "Pell & Sons",
+            "items": [
+              {
+                "sku": "D4",
+                "qty": 2,
+                "price": 9
+              },
+              {
+                "sku": "E5",
+                "qty": 12,
+                "price": 8
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "_id": 2,
+          "customer": "Halden Co"
+        },
+        {
+          "_id": 3,
+          "customer": "Pell & Sons"
+        }
+      ],
+      "explanation": "Order 1 has the quantity condition on one item and the price condition on another, so it does not qualify. Orders 2 and 3 each have a single item meeting both."
+    },
+    {
+      "data": {
+        "orders": [
+          {
+            "_id": 5,
+            "customer": "Ivo",
+            "items": []
+          },
+          {
+            "_id": 6,
+            "customer": "Jun",
+            "items": [
+              {
+                "sku": "F1",
+                "qty": 5,
+                "price": 9.99
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "_id": 6,
+          "customer": "Jun"
+        }
+      ],
+      "explanation": "Order 5 has no items. Order 6 sits exactly on the quantity boundary (5 >= 5) and below the price limit."
+    }
+  ],
+  "tests": [
+    {
+      "data": {
+        "orders": []
+      },
+      "expected": []
+    },
+    {
+      "data": {
+        "orders": [
+          {
+            "_id": 1,
+            "customer": "A",
+            "items": [
+              {
+                "sku": "x",
+                "qty": 4,
+                "price": 1
+              }
+            ]
+          },
+          {
+            "_id": 2,
+            "customer": "B",
+            "items": [
+              {
+                "sku": "y",
+                "qty": 50,
+                "price": 10
+              }
+            ]
+          },
+          {
+            "_id": 3,
+            "customer": "C"
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "data": {
+        "orders": [
+          {
+            "_id": 9,
+            "customer": "Nine",
+            "items": [
+              {
+                "sku": "a",
+                "qty": 5,
+                "price": 0
+              }
+            ]
+          },
+          {
+            "_id": 4,
+            "customer": "Four",
+            "items": [
+              {
+                "sku": "b",
+                "qty": 100,
+                "price": 9.5
+              },
+              {
+                "sku": "c",
+                "qty": 7,
+                "price": 2
+              }
+            ]
+          },
+          {
+            "_id": 7,
+            "customer": "Seven",
+            "items": [
+              {
+                "sku": "d",
+                "qty": 1,
+                "price": 1
+              },
+              {
+                "sku": "e",
+                "qty": 9,
+                "price": 12
+              },
+              {
+                "sku": "f",
+                "qty": 5,
+                "price": 9
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "_id": 4,
+          "customer": "Four"
+        },
+        {
+          "_id": 7,
+          "customer": "Seven"
+        },
+        {
+          "_id": 9,
+          "customer": "Nine"
+        }
+      ]
+    },
+    {
+      "data": {
+        "orders": [
+          {
+            "_id": 1,
+            "customer": "Split",
+            "items": [
+              {
+                "sku": "p",
+                "qty": 8,
+                "price": 40
+              },
+              {
+                "sku": "q",
+                "qty": 2,
+                "price": 5
+              },
+              {
+                "sku": "r",
+                "qty": 3,
+                "price": 1
+              }
+            ]
+          },
+          {
+            "_id": 2,
+            "customer": "NoPrice",
+            "items": [
+              {
+                "sku": "s",
+                "qty": 8
+              }
+            ]
+          },
+          {
+            "_id": 3,
+            "customer": "Ok",
+            "items": [
+              {
+                "sku": "t",
+                "qty": 8,
+                "price": 9.99
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "_id": 3,
+          "customer": "Ok"
+        }
+      ]
+    },
+    {
+      "data": {
+        "orders": [
+          {
+            "_id": 1,
+            "customer": "c1",
+            "items": [
+              {
+                "sku": "k1",
+                "qty": 1,
+                "price": 4
+              },
+              {
+                "sku": "k2",
+                "qty": 2,
+                "price": 7
+              },
+              {
+                "sku": "k3",
+                "qty": 3,
+                "price": 10
+              }
+            ]
+          },
+          {
+            "_id": 2,
+            "customer": "c2",
+            "items": [
+              {
+                "sku": "k1",
+                "qty": 2,
+                "price": 5
+              },
+              {
+                "sku": "k2",
+                "qty": 4,
+                "price": 8
+              },
+              {
+                "sku": "k3",
+                "qty": 6,
+                "price": 11
+              }
+            ]
+          },
+          {
+            "_id": 3,
+            "customer": "c3",
+            "items": [
+              {
+                "sku": "k1",
+                "qty": 3,
+                "price": 6
+              },
+              {
+                "sku": "k2",
+                "qty": 6,
+                "price": 9
+              },
+              {
+                "sku": "k3",
+                "qty": 9,
+                "price": 12
+              }
+            ]
+          },
+          {
+            "_id": 4,
+            "customer": "c4",
+            "items": [
+              {
+                "sku": "k1",
+                "qty": 4,
+                "price": 7
+              },
+              {
+                "sku": "k2",
+                "qty": 8,
+                "price": 10
+              },
+              {
+                "sku": "k3",
+                "qty": 1,
+                "price": 13
+              }
+            ]
+          },
+          {
+            "_id": 5,
+            "customer": "c5",
+            "items": [
+              {
+                "sku": "k1",
+                "qty": 5,
+                "price": 8
+              },
+              {
+                "sku": "k2",
+                "qty": 10,
+                "price": 11
+              },
+              {
+                "sku": "k3",
+                "qty": 4,
+                "price": 14
+              }
+            ]
+          },
+          {
+            "_id": 6,
+            "customer": "c6",
+            "items": [
+              {
+                "sku": "k1",
+                "qty": 6,
+                "price": 9
+              },
+              {
+                "sku": "k2",
+                "qty": 1,
+                "price": 12
+              },
+              {
+                "sku": "k3",
+                "qty": 7,
+                "price": 15
+              }
+            ]
+          },
+          {
+            "_id": 7,
+            "customer": "c7",
+            "items": [
+              {
+                "sku": "k1",
+                "qty": 7,
+                "price": 10
+              },
+              {
+                "sku": "k2",
+                "qty": 3,
+                "price": 13
+              },
+              {
+                "sku": "k3",
+                "qty": 10,
+                "price": 16
+              }
+            ]
+          },
+          {
+            "_id": 8,
+            "customer": "c8",
+            "items": [
+              {
+                "sku": "k1",
+                "qty": 8,
+                "price": 11
+              },
+              {
+                "sku": "k2",
+                "qty": 5,
+                "price": 14
+              },
+              {
+                "sku": "k3",
+                "qty": 2,
+                "price": 0
+              }
+            ]
+          },
+          {
+            "_id": 9,
+            "customer": "c9",
+            "items": [
+              {
+                "sku": "k1",
+                "qty": 9,
+                "price": 12
+              },
+              {
+                "sku": "k2",
+                "qty": 7,
+                "price": 15
+              },
+              {
+                "sku": "k3",
+                "qty": 5,
+                "price": 1
+              }
+            ]
+          },
+          {
+            "_id": 10,
+            "customer": "c10",
+            "items": [
+              {
+                "sku": "k1",
+                "qty": 10,
+                "price": 13
+              },
+              {
+                "sku": "k2",
+                "qty": 9,
+                "price": 16
+              },
+              {
+                "sku": "k3",
+                "qty": 8,
+                "price": 2
+              }
+            ]
+          },
+          {
+            "_id": 11,
+            "customer": "c11",
+            "items": [
+              {
+                "sku": "k1",
+                "qty": 0,
+                "price": 14
+              },
+              {
+                "sku": "k2",
+                "qty": 0,
+                "price": 0
+              },
+              {
+                "sku": "k3",
+                "qty": 0,
+                "price": 3
+              }
+            ]
+          },
+          {
+            "_id": 12,
+            "customer": "c12",
+            "items": [
+              {
+                "sku": "k1",
+                "qty": 1,
+                "price": 15
+              },
+              {
+                "sku": "k2",
+                "qty": 2,
+                "price": 1
+              },
+              {
+                "sku": "k3",
+                "qty": 3,
+                "price": 4
+              }
+            ]
+          },
+          {
+            "_id": 13,
+            "customer": "c13",
+            "items": [
+              {
+                "sku": "k1",
+                "qty": 2,
+                "price": 16
+              },
+              {
+                "sku": "k2",
+                "qty": 4,
+                "price": 2
+              },
+              {
+                "sku": "k3",
+                "qty": 6,
+                "price": 5
+              }
+            ]
+          },
+          {
+            "_id": 14,
+            "customer": "c14",
+            "items": [
+              {
+                "sku": "k1",
+                "qty": 3,
+                "price": 0
+              },
+              {
+                "sku": "k2",
+                "qty": 6,
+                "price": 3
+              },
+              {
+                "sku": "k3",
+                "qty": 9,
+                "price": 6
+              }
+            ]
+          },
+          {
+            "_id": 15,
+            "customer": "c15",
+            "items": [
+              {
+                "sku": "k1",
+                "qty": 4,
+                "price": 1
+              },
+              {
+                "sku": "k2",
+                "qty": 8,
+                "price": 4
+              },
+              {
+                "sku": "k3",
+                "qty": 1,
+                "price": 7
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "_id": 3,
+          "customer": "c3"
+        },
+        {
+          "_id": 5,
+          "customer": "c5"
+        },
+        {
+          "_id": 6,
+          "customer": "c6"
+        },
+        {
+          "_id": 9,
+          "customer": "c9"
+        },
+        {
+          "_id": 10,
+          "customer": "c10"
+        },
+        {
+          "_id": 13,
+          "customer": "c13"
+        },
+        {
+          "_id": 14,
+          "customer": "c14"
+        },
+        {
+          "_id": 15,
+          "customer": "c15"
+        }
+      ]
+    }
+  ],
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": null,
+    "original_id": null
+  },
+  "version": "1.0.0",
+  "skills": [
+    "MongoDB"
+  ],
+  "exercise_type": "mongodb",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

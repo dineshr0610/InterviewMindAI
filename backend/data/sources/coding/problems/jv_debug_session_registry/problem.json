@@ -1,0 +1,226 @@
+{
+  "id": "jv_debug_session_registry",
+  "title": "Fix the Race Conditions in a Session Registry",
+  "kind": "function",
+  "statement": "The session registry in the starter code passes every single-threaded unit test, yet in production the login counter drifts and users occasionally appear logged in forever. Find and fix the concurrency bugs so that the class is **thread-safe** and behaves as specified. Keep the class and method names; declare top-level types without `public`.\n\nIntended behaviour of `class SessionRegistry`:\n- `void login(String user)` — opens one more session for `user` and counts one login.\n- `void logout(String user)` — closes one session of `user` (no effect if the user has none); a user whose last session is closed is no longer online.\n- `int sessions(String user)` — open sessions of `user` (0 if none).\n- `int totalLogins()` — logins since creation.\n- `int onlineUsers()` — users with at least one open session.\n\nAll methods may be called concurrently from many threads.\n\nThe hidden driver starts `threads` threads behind a start gate; in each of `rounds` rounds every thread calls `login(u)` for every user `u` and, in odd-numbered rounds, `logout(u)` right after it. After joining the threads it returns `\"logins=<totalLogins()>\"`, `\"online=<onlineUsers()>\"` and `\"<user>=<sessions(user)>\"` for each user (input order), or `[\"timeout\"]` if the threads hang.\n\nSandbox note: the judge forbids `ExecutorService.shutdown()` and `new ForkJoinPool(...)`; plain threads are fine.",
+  "description": null,
+  "input_format": "users: distinct user names; threads: int; rounds: int",
+  "output_format": "list of strings as described",
+  "constraints": "1 <= len(users) <= 10; 1 <= threads <= 8; 1 <= rounds <= 4000",
+  "difficulty": "medium",
+  "interview_level": "advanced",
+  "estimated_minutes": 35,
+  "time_limit_ms": 6000,
+  "memory_limit_mb": 256,
+  "primary_topic": "concurrency",
+  "topics": [
+    "concurrency",
+    "java",
+    "hashing"
+  ],
+  "signature": {
+    "function": "hammer_sessions",
+    "params": [
+      {
+        "name": "users",
+        "type": "string[]"
+      },
+      {
+        "name": "threads",
+        "type": "int"
+      },
+      {
+        "name": "rounds",
+        "type": "int"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "java"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "ann",
+          "bob"
+        ],
+        2,
+        3
+      ],
+      "expected": [
+        "logins=12",
+        "online=2",
+        "ann=4",
+        "bob=4"
+      ],
+      "explanation": "Each thread keeps the sessions of rounds 0 and 2 (round 1 logs out again): 2 threads x 2 = 4 sessions per user, 12 logins in total."
+    },
+    {
+      "args": [
+        [
+          "solo"
+        ],
+        1,
+        2
+      ],
+      "expected": [
+        "logins=2",
+        "online=1",
+        "solo=1"
+      ],
+      "explanation": "One thread: login, then login + logout: one session remains."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          "a"
+        ],
+        1,
+        1
+      ],
+      "expected": [
+        "logins=1",
+        "online=1",
+        "a=1"
+      ]
+    },
+    {
+      "args": [
+        [
+          "a",
+          "b",
+          "c",
+          "d"
+        ],
+        8,
+        4000
+      ],
+      "expected": [
+        "logins=128000",
+        "online=4",
+        "a=16000",
+        "b=16000",
+        "c=16000",
+        "d=16000"
+      ]
+    },
+    {
+      "args": [
+        [
+          "u1",
+          "u2"
+        ],
+        6,
+        3001
+      ],
+      "expected": [
+        "logins=36012",
+        "online=2",
+        "u1=9006",
+        "u2=9006"
+      ]
+    },
+    {
+      "args": [
+        [
+          "x"
+        ],
+        8,
+        4000
+      ],
+      "expected": [
+        "logins=32000",
+        "online=1",
+        "x=16000"
+      ]
+    },
+    {
+      "args": [
+        [
+          "p",
+          "q",
+          "r",
+          "s",
+          "t",
+          "u",
+          "v",
+          "w",
+          "y",
+          "z"
+        ],
+        4,
+        1000
+      ],
+      "expected": [
+        "logins=40000",
+        "online=10",
+        "p=2000",
+        "q=2000",
+        "r=2000",
+        "s=2000",
+        "t=2000",
+        "u=2000",
+        "v=2000",
+        "w=2000",
+        "y=2000",
+        "z=2000"
+      ]
+    },
+    {
+      "args": [
+        [
+          "m",
+          "n"
+        ],
+        3,
+        2
+      ],
+      "expected": [
+        "logins=12",
+        "online=2",
+        "m=3",
+        "n=3"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(1) per operation",
+  "reference_space_complexity": "O(users)",
+  "optimal_approach": "Bug 1: logins++ on a volatile int is a read-modify-write and loses increments; use an AtomicInteger (or update it under the same lock). Bug 2: login guards the HashMap with lock while logout synchronizes on this, so the two methods do not exclude each other and corrupt the map; use one lock for every access (or a ConcurrentHashMap with atomic merge/computeIfPresent). Bug 3: sessions reads the HashMap without any synchronization; read under the same lock (or use the concurrent map). A clean fix is ConcurrentHashMap<String, Integer> with merge for login and computeIfPresent(user, (u, n) -> n == 1 ? null : n - 1) for logout, plus an AtomicInteger.",
+  "common_mistakes": [
+    "Believing volatile makes ++ atomic (it only guarantees visibility).",
+    "Synchronizing different methods on different monitors.",
+    "Using ConcurrentHashMap but with get-then-put sequences, which are still racy.",
+    "Leaving users with a count of 0 in the map, so they are counted as online."
+  ],
+  "hints": [
+    "Every access to shared mutable state must use the same lock - or be a single atomic operation."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "jv_debug_session_registry"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Java",
+    "Concurrency",
+    "Multithreading"
+  ],
+  "exercise_type": "debugging",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "java": "import java.util.*;\n\nclass SessionRegistry {\n    private final Map<String, Integer> active = new HashMap<>();\n    private final Object lock = new Object();\n    private volatile int logins = 0;\n\n    void login(String user) {\n        logins++;\n        synchronized (lock) {\n            active.merge(user, 1, Integer::sum);\n        }\n    }\n\n    synchronized void logout(String user) {\n        Integer n = active.get(user);\n        if (n == null) return;\n        if (n == 1) active.remove(user);\n        else active.put(user, n - 1);\n    }\n\n    int sessions(String user) {\n        return active.getOrDefault(user, 0);\n    }\n\n    int totalLogins() {\n        return logins;\n    }\n\n    int onlineUsers() {\n        synchronized (lock) {\n            return active.size();\n        }\n    }\n}\n"
+  },
+  "drivers": {
+    "java": "class Driver {\n  static String[] hammerSessions(String[] users, int threads, int rounds) {\n    SessionRegistry reg = new SessionRegistry();\n    java.util.concurrent.CountDownLatch gate = new java.util.concurrent.CountDownLatch(1);\n    Thread[] ts = new Thread[threads];\n    for (int t = 0; t < threads; t++) {\n      ts[t] = new Thread(() -> {\n        try { gate.await(); } catch (InterruptedException e) { return; }\n        for (int r = 0; r < rounds; r++) {\n          for (String u : users) {\n            reg.login(u);\n            if (r % 2 == 1) reg.logout(u);\n          }\n        }\n      });\n      ts[t].setDaemon(true);\n      ts[t].start();\n    }\n    gate.countDown();\n    try { for (Thread t : ts) { t.join(8000); if (t.isAlive()) return new String[] {\"timeout\"}; } }\n    catch (InterruptedException e) { return new String[] {\"interrupted\"}; }\n    java.util.List<String> out = new java.util.ArrayList<>();\n    out.add(\"logins=\" + reg.totalLogins());\n    out.add(\"online=\" + reg.onlineUsers());\n    for (String u : users) out.add(u + \"=\" + reg.sessions(u));\n    reg.logout(\"nobody\");\n    return out.toArray(new String[0]);\n  }\n}\n"
+  }
+}

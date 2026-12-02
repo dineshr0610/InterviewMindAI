@@ -1,0 +1,213 @@
+{
+  "id": "jv_shift_hours_dst",
+  "title": "Night-Shift Hours Across Daylight Saving Changes",
+  "kind": "function",
+  "statement": "A payroll system pays the hours people **actually** worked. Night shifts are entered as local wall-clock times, so on daylight-saving nights an 8-hour roster can be 7 or 9 real hours. Implement the calculation with `ZonedDateTime`, `ZoneId`, `Duration` and `Instant` semantics (declare top-level types without `public`).\n\n`class ShiftCalculator` with constructor `ShiftCalculator(ZoneId zone)`:\n- `Duration worked(LocalDate date, LocalTime start, LocalTime end)` — the shift starts at `date` + `start` and ends at `date` + `end`, or at the **next day** + `end` if `end` is not after `start`. Each local date-time is resolved with `ZonedDateTime.of(localDateTime, zone)` (a time inside a spring-forward gap moves forward by the gap length, an ambiguous autumn time takes the earlier offset). The result is the real elapsed time between the two instants. If it is not positive, throw `IllegalArgumentException`.\n- `Duration paid(Duration worked)` — subtracts an unpaid break: 45 minutes if `worked` is more than 9 hours, else 30 minutes if it is more than 6 hours, else nothing.\n- `boolean crossesOffsetChange(LocalDate date, LocalTime start, LocalTime end)` — whether the UTC offset at the end of the shift differs from the offset at its start.\n\nA hidden driver creates the calculator with `ZoneId.of(zone)` (returning `[\"invalid zone\"]` if that throws a `DateTimeException`) and for every `\"yyyy-MM-dd HH:mm HH:mm\"` shift returns `\"<date> worked=<Duration> paid=<Duration> dst=<b>\"` (durations printed with `Duration.toString()`, e.g. `PT7H30M`) or `\"<date> invalid\"`, followed by `\"total paid=<sum of the paid durations>\"`.",
+  "description": null,
+  "input_format": "zone: IANA zone id; shifts: list of \"yyyy-MM-dd HH:mm HH:mm\"",
+  "output_format": "one line per shift plus a total line",
+  "constraints": "0 <= len(shifts) <= 400; dates in 2020-2030",
+  "difficulty": "medium",
+  "interview_level": "advanced",
+  "estimated_minutes": 40,
+  "time_limit_ms": 4000,
+  "memory_limit_mb": 256,
+  "primary_topic": "java",
+  "topics": [
+    "java",
+    "simulation"
+  ],
+  "signature": {
+    "function": "shift_report",
+    "params": [
+      {
+        "name": "zone",
+        "type": "string"
+      },
+      {
+        "name": "shifts",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "java"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "Europe/Berlin",
+        [
+          "2026-03-28 22:00 06:00",
+          "2026-10-24 22:00 06:00",
+          "2026-11-02 08:00 14:00"
+        ]
+      ],
+      "expected": [
+        "2026-03-28 worked=PT7H paid=PT6H30M dst=true",
+        "2026-10-24 worked=PT9H paid=PT8H30M dst=true",
+        "2026-11-02 worked=PT6H paid=PT6H dst=false",
+        "total paid=PT21H"
+      ],
+      "explanation": "Clocks jump from 02:00 to 03:00 on 29 March (7 real hours) and fall back on 25 October (9 real hours); a 6-hour day shift has no break."
+    },
+    {
+      "args": [
+        "America/New_York",
+        [
+          "2026-03-07 20:00 08:00",
+          "2026-03-08 02:30 05:00"
+        ]
+      ],
+      "expected": [
+        "2026-03-07 worked=PT11H paid=PT10H15M dst=true",
+        "2026-03-08 worked=PT1H30M paid=PT1H30M dst=false",
+        "total paid=PT11H45M"
+      ],
+      "explanation": "The night of 8 March is one hour shorter (11 hours worked, 45-minute break); 02:30 does not exist and moves to 03:30, so only 1.5 hours are worked."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "Mars/Olympus",
+        [
+          "2026-01-01 08:00 16:00"
+        ]
+      ],
+      "expected": [
+        "invalid zone"
+      ]
+    },
+    {
+      "args": [
+        "Asia/Kolkata",
+        []
+      ],
+      "expected": [
+        "total paid=PT0S"
+      ]
+    },
+    {
+      "args": [
+        "Asia/Kolkata",
+        [
+          "2026-03-29 22:00 06:00",
+          "2026-01-01 09:00 09:00",
+          "2026-01-02 09:00 15:00",
+          "2026-01-03 09:00 15:01"
+        ]
+      ],
+      "expected": [
+        "2026-03-29 worked=PT8H paid=PT7H30M dst=false",
+        "2026-01-01 worked=PT24H paid=PT23H15M dst=false",
+        "2026-01-02 worked=PT6H paid=PT6H dst=false",
+        "2026-01-03 worked=PT6H1M paid=PT5H31M dst=false",
+        "total paid=PT42H16M"
+      ]
+    },
+    {
+      "args": [
+        "Europe/Berlin",
+        [
+          "2026-03-29 02:30 03:00",
+          "2026-03-29 02:00 03:00",
+          "2026-10-25 02:30 02:45",
+          "2026-10-25 01:00 04:00"
+        ]
+      ],
+      "expected": [
+        "2026-03-29 invalid",
+        "2026-03-29 invalid",
+        "2026-10-25 worked=PT15M paid=PT15M dst=false",
+        "2026-10-25 worked=PT4H paid=PT4H dst=true",
+        "total paid=PT4H15M"
+      ]
+    },
+    {
+      "args": [
+        "Australia/Lord_Howe",
+        [
+          "2026-04-04 22:00 06:00",
+          "2026-10-03 22:00 06:00",
+          "2026-07-01 00:00 00:00"
+        ]
+      ],
+      "expected": [
+        "2026-04-04 worked=PT8H30M paid=PT8H dst=true",
+        "2026-10-03 worked=PT7H30M paid=PT7H dst=true",
+        "2026-07-01 worked=PT24H paid=PT23H15M dst=false",
+        "total paid=PT38H15M"
+      ]
+    },
+    {
+      "args": [
+        "America/New_York",
+        [
+          "2026-10-31 23:00 07:00",
+          "2026-11-01 01:30 01:45",
+          "2026-11-01 00:30 09:30"
+        ]
+      ],
+      "expected": [
+        "2026-10-31 worked=PT9H paid=PT8H30M dst=true",
+        "2026-11-01 worked=PT15M paid=PT15M dst=false",
+        "2026-11-01 worked=PT10H paid=PT9H15M dst=true",
+        "total paid=PT18H"
+      ]
+    },
+    {
+      "args": [
+        "UTC",
+        [
+          "2026-06-01 00:00 06:00",
+          "2026-06-02 00:00 09:00",
+          "2026-06-03 00:00 09:01",
+          "2026-06-04 23:59 00:00"
+        ]
+      ],
+      "expected": [
+        "2026-06-01 worked=PT6H paid=PT6H dst=false",
+        "2026-06-02 worked=PT9H paid=PT8H30M dst=false",
+        "2026-06-03 worked=PT9H1M paid=PT8H16M dst=false",
+        "2026-06-04 worked=PT1M paid=PT1M dst=false",
+        "total paid=PT22H47M"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(1) per shift",
+  "reference_space_complexity": "O(1)",
+  "optimal_approach": "Build LocalDateTime s = date.atTime(start) and e = (end.isAfter(start) ? date : date.plusDays(1)).atTime(end); resolve both with ZonedDateTime.of(x, zone) and take Duration.between(zs, ze), which works on instants. paid compares with Duration.ofHours(9) / ofHours(6) using compareTo. crossesOffsetChange compares zs.getOffset() with ze.getOffset(). Never compute with LocalDateTime differences or fixed 24-hour days.",
+  "common_mistakes": [
+    "Computing Duration.between on LocalDateTime values, which ignores the DST change.",
+    "Assuming every offset change is one hour (Lord Howe Island shifts by 30 minutes).",
+    "Applying the break when the shift is exactly 6 or 9 hours.",
+    "Treating end == start as a zero-length shift instead of a 24-hour shift."
+  ],
+  "hints": [
+    "ZonedDateTime.of(LocalDateTime, ZoneId) already implements the gap/overlap rules described."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "jv_shift_hours_dst"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Java"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "java": "import java.time.*;\nimport java.util.*;\n\nclass ShiftCalculator {\n    ShiftCalculator(ZoneId zone) {\n        // TODO\n    }\n\n    Duration worked(LocalDate date, LocalTime start, LocalTime end) {\n        return Duration.ZERO;\n    }\n\n    Duration paid(Duration worked) {\n        return worked;\n    }\n\n    boolean crossesOffsetChange(LocalDate date, LocalTime start, LocalTime end) {\n        return false;\n    }\n}\n"
+  },
+  "drivers": {
+    "java": "class Driver {\n  static String[] shiftReport(String zone, String[] shifts) {\n    ShiftCalculator calc;\n    try { calc = new ShiftCalculator(java.time.ZoneId.of(zone)); } catch (java.time.DateTimeException e) { return new String[] {\"invalid zone\"}; }\n    java.util.List<String> out = new java.util.ArrayList<>();\n    java.time.Duration total = java.time.Duration.ZERO;\n    for (String s : shifts) {\n      String[] p = s.split(\" \");\n      java.time.LocalDate d = java.time.LocalDate.parse(p[0]);\n      java.time.LocalTime a = java.time.LocalTime.parse(p[1]), b = java.time.LocalTime.parse(p[2]);\n      try {\n        java.time.Duration w = calc.worked(d, a, b);\n        java.time.Duration pd = calc.paid(w);\n        total = total.plus(pd);\n        out.add(p[0] + \" worked=\" + w + \" paid=\" + pd + \" dst=\" + calc.crossesOffsetChange(d, a, b));\n      } catch (IllegalArgumentException e) {\n        out.add(p[0] + \" invalid\");\n      }\n    }\n    out.add(\"total paid=\" + total);\n    return out.toArray(new String[0]);\n  }\n}\n"
+  }
+}

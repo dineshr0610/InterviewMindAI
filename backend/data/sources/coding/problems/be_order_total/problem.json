@@ -1,0 +1,364 @@
+{
+  "id": "be_order_total",
+  "title": "Order Total With Business Rules",
+  "kind": "function",
+  "statement": "Compute an order summary for a checkout service. Money is in integer cents.\n\nEach item is `[sku, category, unit_price, qty]` (numbers as decimal strings). `coupons` lists the codes entered by the customer (duplicates allowed; unknown codes are ignored; codes are case-sensitive).\n\n1. `line = unit_price * qty`; `gross` is the sum of all lines.\n2. Line discounts: category `bulk` with `qty >= 10` gets `floor(line * 10 / 100)` off; category `books` gets `floor(qty / 3) * unit_price` off (buy two, get one free).\n3. `merchandise = gross - line discounts`.\n4. Coupons (no stacking: only the larger applicable one is used): `SAVE15` gives `min(floor(merchandise * 15 / 100), 2000)` when `merchandise >= 5000`; `WELCOME5` gives `500` when `merchandise >= 2000`.\n5. `discounted = merchandise - coupon discount`.\n6. Shipping is `0` if there are no items, if `discounted >= 3000`, or if `FREESHIP` was entered; otherwise `499`.\n7. Tax is 8% of `discounted`, rounded half up to the cent: `floor((discounted * 8 + 50) / 100)`.\n\nReturn `[gross, total_discount, shipping, tax, total]` where `total_discount` is line discounts plus the coupon discount and `total = discounted + shipping + tax`.",
+  "description": null,
+  "input_format": "items: list of [sku, category, unit_price, qty]; coupons: list of strings",
+  "output_format": "list of five 64-bit integers",
+  "constraints": "0 <= len(items) <= 1000; 1 <= unit_price <= 10^6; 1 <= qty <= 10^4; 0 <= len(coupons) <= 20",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 20,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "backend_logic",
+  "topics": [
+    "backend_logic",
+    "math"
+  ],
+  "signature": {
+    "function": "order_total",
+    "params": [
+      {
+        "name": "items",
+        "type": "string[][]"
+      },
+      {
+        "name": "coupons",
+        "type": "string[]"
+      }
+    ],
+    "returns": "long[]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          [
+            "B1",
+            "books",
+            "800",
+            "3"
+          ],
+          [
+            "P1",
+            "pens",
+            "150",
+            "4"
+          ]
+        ],
+        [
+          "WELCOME5"
+        ]
+      ],
+      "expected": [
+        3000,
+        1300,
+        499,
+        136,
+        2335
+      ],
+      "explanation": "gross = 2400 + 600 = 3000. The third book is free (800 off), so merchandise = 2200 and WELCOME5 applies (500). discounted = 1700 < 3000, so shipping is 499; tax = round(136.0) = 136."
+    },
+    {
+      "args": [
+        [
+          [
+            "C1",
+            "bulk",
+            "499",
+            "12"
+          ]
+        ],
+        [
+          "SAVE15",
+          "WELCOME5",
+          "FREESHIP"
+        ]
+      ],
+      "expected": [
+        5988,
+        1406,
+        0,
+        367,
+        4949
+      ],
+      "explanation": "gross 5988, bulk discount 598, merchandise 5390. SAVE15 gives 808 which beats WELCOME5. discounted 4582, free shipping, tax floor((36656 + 50) / 100) = 367."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [],
+        []
+      ],
+      "expected": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "args": [
+        [],
+        [
+          "FREESHIP",
+          "SAVE15"
+        ]
+      ],
+      "expected": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            "X",
+            "misc",
+            "2999",
+            "1"
+          ]
+        ],
+        []
+      ],
+      "expected": [
+        2999,
+        0,
+        499,
+        240,
+        3738
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            "X",
+            "misc",
+            "3000",
+            "1"
+          ]
+        ],
+        []
+      ],
+      "expected": [
+        3000,
+        0,
+        0,
+        240,
+        3240
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            "A",
+            "books",
+            "1000",
+            "2"
+          ],
+          [
+            "B",
+            "books",
+            "1000",
+            "7"
+          ]
+        ],
+        [
+          "SAVE15"
+        ]
+      ],
+      "expected": [
+        9000,
+        3050,
+        0,
+        476,
+        6426
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            "A",
+            "bulk",
+            "100",
+            "9"
+          ],
+          [
+            "B",
+            "bulk",
+            "100",
+            "10"
+          ]
+        ],
+        [
+          "save15",
+          "BOGUS",
+          "FREESHIP",
+          "FREESHIP"
+        ]
+      ],
+      "expected": [
+        1900,
+        100,
+        0,
+        144,
+        1944
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            "BIG",
+            "electronics",
+            "1000000",
+            "10000"
+          ]
+        ],
+        [
+          "SAVE15"
+        ]
+      ],
+      "expected": [
+        10000000000,
+        2000,
+        0,
+        799999840,
+        10799997840
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            "Q",
+            "misc",
+            "1999",
+            "1"
+          ],
+          [
+            "R",
+            "misc",
+            "1",
+            "1"
+          ]
+        ],
+        [
+          "WELCOME5"
+        ]
+      ],
+      "expected": [
+        2000,
+        500,
+        499,
+        120,
+        2119
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            "T",
+            "misc",
+            "6",
+            "1"
+          ]
+        ],
+        []
+      ],
+      "expected": [
+        6,
+        0,
+        499,
+        0,
+        505
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            "U",
+            "misc",
+            "19",
+            "1"
+          ]
+        ],
+        []
+      ],
+      "expected": [
+        19,
+        0,
+        499,
+        2,
+        520
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            "S",
+            "misc",
+            "5000",
+            "1"
+          ]
+        ],
+        [
+          "SAVE15",
+          "WELCOME5"
+        ]
+      ],
+      "expected": [
+        5000,
+        750,
+        0,
+        340,
+        4590
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(n + c)",
+  "reference_space_complexity": "O(c)",
+  "optimal_approach": "Accumulate gross and line discounts in one pass with 64-bit integers, apply the coupon rule as the maximum over the applicable coupons, then derive shipping, tax (integer half-up rounding) and total. Keeping every amount in integer cents avoids floating-point rounding errors that are unacceptable in money calculations.",
+  "common_mistakes": [
+    "Using floating point for money and rounding inconsistently.",
+    "Stacking coupons instead of choosing the larger one.",
+    "Checking coupon thresholds against gross instead of the post-line-discount amount.",
+    "Computing tax on the amount including shipping.",
+    "Overflowing 32-bit integers on large orders.",
+    "Charging shipping on an empty order."
+  ],
+  "hints": [
+    "Half-up rounding of x/100 for non-negative x is `(x + 50) // 100`."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "be_order_total"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Backend Development"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

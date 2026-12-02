@@ -1,0 +1,531 @@
+{
+  "id": "py_payment_adapters",
+  "title": "Adapter Pattern for Two Payment Gateways",
+  "kind": "function",
+  "statement": "Checkout code should talk to one interface, but the company uses two payment SDKs with incompatible APIs. Write\n**adapters** (the Adapter pattern).\n\nTarget interface — define it:\n\n```\nclass PaymentProcessor(ABC):\n    @abstractmethod\n    def pay(self, amount: str, currency: str) -> dict: ...\n```\n\n`pay` returns `{\"ok\": bool, \"reference\": str or None, \"error\": None, \"declined\" or \"unavailable\"}`.\nBefore contacting any gateway, validate `amount`: one or more ASCII digits, optionally followed by a dot and one or two\ndigits (e.g. `\"12\"`, `\"12.5\"`, `\"0.01\"`; not `\"1e3\"`, `\"-3\"`, `\".5\"`, `\"5.\"` or `\"1.005\"`), and greater than zero;\notherwise raise `ValueError` and do **not** call the gateway. `currency` is\npassed through upper-cased.\n\nAdaptees (provided by the checker at runtime; do not define them):\n\n- `LegacyGateway.make_payment(amount_cents: int, currency_code: str) -> (code: int, ref: str)`. Code `0` = success\n  (`ref` is the reference), `51` = declined, `91` = unavailable (`ref` is `\"\"` on failure).\n- `ModernClient.charge(amount: Decimal, currency: str) -> {\"id\": str, \"status\": \"succeeded\"}`, which raises\n  `CardDeclined` or `ServiceDown` (both exception classes are globals provided by the checker).\n\nWrite `LegacyGatewayAdapter(gateway)` and `ModernClientAdapter(client)`, both subclasses of `PaymentProcessor`, that\nconvert amounts exactly (no floats: `\"19.99\"` is 1999 cents / `Decimal(\"19.99\")`) and map results/exceptions to the\ncommon dict. Any other exception from an adaptee must propagate unchanged.\n\nThe hidden checker's fakes decline amounts whose cents part is 51, report unavailable for cents part 91, and raise\n`RuntimeError(\"bug\")` for cents part 13; they record what they received. Each payment is `[processor, amount, currency]`.\n",
+  "description": null,
+  "input_format": "payments: list of [\"legacy\" or \"modern\", amount string, currency string]",
+  "output_format": "object {\"results\": per payment the result dict or \"ValueError\"/\"RuntimeError\", \"legacy_calls\": recorded calls, \"modern_calls\": recorded calls, \"is_processor\": bool}",
+  "constraints": "1 <= len(payments) <= 50; amount strings have at most 15 characters",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "oop",
+  "topics": [
+    "oop",
+    "python",
+    "backend_logic"
+  ],
+  "signature": {
+    "function": "run_payments",
+    "params": [
+      {
+        "name": "payments",
+        "type": "json"
+      }
+    ],
+    "returns": "json"
+  },
+  "languages": [
+    "python"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          [
+            "legacy",
+            "19.99",
+            "usd"
+          ],
+          [
+            "modern",
+            "19.99",
+            "eur"
+          ],
+          [
+            "legacy",
+            "5.51",
+            "USD"
+          ],
+          [
+            "modern",
+            "7.91",
+            "USD"
+          ]
+        ]
+      ],
+      "expected": {
+        "results": [
+          {
+            "ok": true,
+            "reference": "L-1",
+            "error": null
+          },
+          {
+            "ok": true,
+            "reference": "M-1",
+            "error": null
+          },
+          {
+            "ok": false,
+            "reference": null,
+            "error": "declined"
+          },
+          {
+            "ok": false,
+            "reference": null,
+            "error": "unavailable"
+          }
+        ],
+        "legacy_calls": [
+          [
+            "int",
+            1999,
+            "USD"
+          ],
+          [
+            "int",
+            551,
+            "USD"
+          ]
+        ],
+        "modern_calls": [
+          [
+            "Decimal",
+            "19.99",
+            "EUR"
+          ],
+          [
+            "Decimal",
+            "7.91",
+            "USD"
+          ]
+        ],
+        "is_processor": true
+      },
+      "explanation": "Both gateways receive the exact amount (1999 cents, Decimal 19.99) and an upper-cased currency. Cents part 51 is a decline from either SDK, 91 means the service is unavailable."
+    },
+    {
+      "args": [
+        [
+          [
+            "legacy",
+            "1.005",
+            "USD"
+          ],
+          [
+            "modern",
+            "-3",
+            "USD"
+          ],
+          [
+            "modern",
+            "0.13",
+            "USD"
+          ],
+          [
+            "legacy",
+            "abc",
+            "USD"
+          ]
+        ]
+      ],
+      "expected": {
+        "results": [
+          "ValueError",
+          "ValueError",
+          "RuntimeError",
+          "ValueError"
+        ],
+        "legacy_calls": [],
+        "modern_calls": [
+          [
+            "Decimal",
+            "0.13",
+            "USD"
+          ]
+        ],
+        "is_processor": true
+      },
+      "explanation": "Too many decimals, a negative amount and a non-number are rejected before any gateway call. Cents part 13 makes the fake raise RuntimeError, which must propagate rather than be reported as a decline."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          [
+            "legacy",
+            "0",
+            "USD"
+          ],
+          [
+            "legacy",
+            "0.00",
+            "USD"
+          ],
+          [
+            "modern",
+            "0.01",
+            "usd"
+          ]
+        ]
+      ],
+      "expected": {
+        "results": [
+          "ValueError",
+          "ValueError",
+          {
+            "ok": true,
+            "reference": "M-1",
+            "error": null
+          }
+        ],
+        "legacy_calls": [],
+        "modern_calls": [
+          [
+            "Decimal",
+            "0.01",
+            "USD"
+          ]
+        ],
+        "is_processor": true
+      }
+    },
+    {
+      "args": [
+        [
+          [
+            "modern",
+            "12",
+            "gbp"
+          ],
+          [
+            "modern",
+            "12.5",
+            "gbp"
+          ],
+          [
+            "legacy",
+            "12.5",
+            "gbp"
+          ],
+          [
+            "legacy",
+            "100000000.10",
+            "jpy"
+          ]
+        ]
+      ],
+      "expected": {
+        "results": [
+          {
+            "ok": true,
+            "reference": "M-1",
+            "error": null
+          },
+          {
+            "ok": true,
+            "reference": "M-2",
+            "error": null
+          },
+          {
+            "ok": true,
+            "reference": "L-1",
+            "error": null
+          },
+          {
+            "ok": true,
+            "reference": "L-2",
+            "error": null
+          }
+        ],
+        "legacy_calls": [
+          [
+            "int",
+            1250,
+            "GBP"
+          ],
+          [
+            "int",
+            10000000010,
+            "JPY"
+          ]
+        ],
+        "modern_calls": [
+          [
+            "Decimal",
+            "12.00",
+            "GBP"
+          ],
+          [
+            "Decimal",
+            "12.50",
+            "GBP"
+          ]
+        ],
+        "is_processor": true
+      }
+    },
+    {
+      "args": [
+        [
+          [
+            "legacy",
+            "NaN",
+            "USD"
+          ],
+          [
+            "modern",
+            "Infinity",
+            "USD"
+          ],
+          [
+            "legacy",
+            "1e3",
+            "USD"
+          ],
+          [
+            "modern",
+            "",
+            "USD"
+          ]
+        ]
+      ],
+      "expected": {
+        "results": [
+          "ValueError",
+          "ValueError",
+          "ValueError",
+          "ValueError"
+        ],
+        "legacy_calls": [],
+        "modern_calls": [],
+        "is_processor": true
+      }
+    },
+    {
+      "args": [
+        [
+          [
+            "modern",
+            "3.51",
+            "USD"
+          ],
+          [
+            "modern",
+            "3.50",
+            "USD"
+          ],
+          [
+            "legacy",
+            "3.13",
+            "USD"
+          ],
+          [
+            "legacy",
+            "3.91",
+            "USD"
+          ],
+          [
+            "legacy",
+            "4.10",
+            "USD"
+          ]
+        ]
+      ],
+      "expected": {
+        "results": [
+          {
+            "ok": false,
+            "reference": null,
+            "error": "declined"
+          },
+          {
+            "ok": true,
+            "reference": "M-2",
+            "error": null
+          },
+          "RuntimeError",
+          {
+            "ok": false,
+            "reference": null,
+            "error": "unavailable"
+          },
+          {
+            "ok": true,
+            "reference": "L-3",
+            "error": null
+          }
+        ],
+        "legacy_calls": [
+          [
+            "int",
+            313,
+            "USD"
+          ],
+          [
+            "int",
+            391,
+            "USD"
+          ],
+          [
+            "int",
+            410,
+            "USD"
+          ]
+        ],
+        "modern_calls": [
+          [
+            "Decimal",
+            "3.51",
+            "USD"
+          ],
+          [
+            "Decimal",
+            "3.50",
+            "USD"
+          ]
+        ],
+        "is_processor": true
+      }
+    },
+    {
+      "args": [
+        [
+          [
+            "legacy",
+            "0.29",
+            "chf"
+          ],
+          [
+            "legacy",
+            "1.15",
+            "chf"
+          ],
+          [
+            "modern",
+            "4.35",
+            "chf"
+          ]
+        ]
+      ],
+      "expected": {
+        "results": [
+          {
+            "ok": true,
+            "reference": "L-1",
+            "error": null
+          },
+          {
+            "ok": true,
+            "reference": "L-2",
+            "error": null
+          },
+          {
+            "ok": true,
+            "reference": "M-1",
+            "error": null
+          }
+        ],
+        "legacy_calls": [
+          [
+            "int",
+            29,
+            "CHF"
+          ],
+          [
+            "int",
+            115,
+            "CHF"
+          ]
+        ],
+        "modern_calls": [
+          [
+            "Decimal",
+            "4.35",
+            "CHF"
+          ]
+        ],
+        "is_processor": true
+      }
+    },
+    {
+      "args": [
+        [
+          [
+            "legacy",
+            ".5",
+            "USD"
+          ],
+          [
+            "modern",
+            "5.",
+            "USD"
+          ],
+          [
+            "legacy",
+            "+5",
+            "USD"
+          ],
+          [
+            "modern",
+            " 5",
+            "USD"
+          ]
+        ]
+      ],
+      "expected": {
+        "results": [
+          "ValueError",
+          "ValueError",
+          "ValueError",
+          "ValueError"
+        ],
+        "legacy_calls": [],
+        "modern_calls": [],
+        "is_processor": true
+      }
+    }
+  ],
+  "reference_time_complexity": "O(1) per payment",
+  "reference_space_complexity": "O(1)",
+  "optimal_approach": "Parse the amount once in a shared helper on the base class: check the shape (digits with an optional dot and one or two decimals, e.g. with a regular expression), convert with Decimal and reject values <= 0. LegacyGatewayAdapter converts to int(value * 100) and maps the integer codes with a small dict; ModernClientAdapter passes the Decimal, and translates CardDeclined/ServiceDown into the common dict while letting other exceptions escape.",
+  "common_mistakes": [
+    "Converting with float(amount) * 100, which turns 19.99 into 1998 cents after int().",
+    "Calling the gateway before validating the amount.",
+    "Catching every Exception from the SDK and reporting it as declined, hiding real bugs.",
+    "Accepting '1.005', '-5', '0', 'NaN' or '1e3' as amounts.",
+    "Changing checkout code per gateway instead of hiding the differences behind pay()."
+  ],
+  "hints": [
+    "Decimal('12.50').as_tuple().exponent is -2."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "py_payment_adapters"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Python",
+    "Design Patterns",
+    "Object Oriented Programming"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "python": "from abc import ABC, abstractmethod\nfrom decimal import Decimal, InvalidOperation\n\n\nclass PaymentProcessor(ABC):\n    @abstractmethod\n    def pay(self, amount, currency):\n        \"\"\"Return {\"ok\": bool, \"reference\": str | None, \"error\": None | \"declined\" | \"unavailable\"}.\"\"\"\n\n\nclass LegacyGatewayAdapter(PaymentProcessor):\n    def __init__(self, gateway):\n        self.gateway = gateway\n\n\nclass ModernClientAdapter(PaymentProcessor):\n    def __init__(self, client):\n        self.client = client\n"
+  },
+  "drivers": {
+    "python": "from decimal import Decimal as _D\n\n\nclass CardDeclined(Exception):\n    pass\n\n\nclass ServiceDown(Exception):\n    pass\n\n\nclass _Legacy:\n    def __init__(self):\n        self.calls = []\n\n    def make_payment(self, amount_cents, currency_code):\n        self.calls.append([type(amount_cents).__name__, amount_cents, currency_code])\n        cents = amount_cents % 100\n        if cents == 13:\n            raise RuntimeError(\"bug\")\n        if cents == 51:\n            return (51, \"\")\n        if cents == 91:\n            return (91, \"\")\n        return (0, \"L-%d\" % len(self.calls))\n\n\nclass _Modern:\n    def __init__(self):\n        self.calls = []\n\n    def charge(self, amount, currency):\n        shown = str(amount.quantize(_D(\"0.01\"))) if isinstance(amount, _D) else repr(amount)\n        self.calls.append([type(amount).__name__, shown, currency])\n        cents = int(amount * 100) % 100\n        if cents == 13:\n            raise RuntimeError(\"bug\")\n        if cents == 51:\n            raise CardDeclined(\"insufficient funds\")\n        if cents == 91:\n            raise ServiceDown(\"try later\")\n        return {\"id\": \"M-%d\" % len(self.calls), \"status\": \"succeeded\"}\n\n\ndef run_payments(payments):\n    legacy, modern = _Legacy(), _Modern()\n    procs = {\"legacy\": LegacyGatewayAdapter(legacy), \"modern\": ModernClientAdapter(modern)}\n    results = []\n    for kind, amount, currency in payments:\n        try:\n            results.append(procs[kind].pay(amount, currency))\n        except ValueError:\n            results.append(\"ValueError\")\n        except RuntimeError:\n            results.append(\"RuntimeError\")\n    return {\"results\": results, \"legacy_calls\": legacy.calls, \"modern_calls\": modern.calls,\n            \"is_processor\": all(isinstance(p, PaymentProcessor) for p in procs.values())}\n"
+  }
+}

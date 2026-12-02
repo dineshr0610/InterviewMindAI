@@ -1,0 +1,236 @@
+{
+  "id": "jv_resource_scope_close_order",
+  "title": "Resource Scope With try-with-resources Close Semantics",
+  "kind": "function",
+  "statement": "A batch job opens a variable number of connections, files and locks, so it cannot list them all in one try-with-resources header. Write a `ResourceScope` that collects resources and closes them with **exactly the semantics of try-with-resources** (declare top-level types without `public`).\n\n`final class ResourceScope implements AutoCloseable`:\n- `<R extends AutoCloseable> R register(R resource)` — remembers the resource and returns it (so `Conn c = scope.register(new Conn())` compiles). `null` throws `IllegalArgumentException`; registering after the scope was closed throws `IllegalStateException`.\n- `void close() throws Exception` — closes the registered resources in **reverse registration order**. Every resource is closed even if an earlier `close()` threw. The first exception thrown by a `close()` becomes the primary exception; every later one is added to it with `addSuppressed`. After all resources were closed, the primary exception (if any) is thrown. A second call to `close()` does nothing.\n- `int size()` — number of registered resources not yet closed.\n\nA hidden driver defines a recording resource (`close()` logs `\"close:<name>\"` and, for names ending in `!`, throws `IllegalStateException(\"close-<name>\")`), then runs\n`try (ResourceScope scope = new ResourceScope()) { ...register each resource, logging \"open:<name>\"...; ...body... }`.\nA resource name ending in `@` fails to open: the driver throws `IllegalStateException(\"open-<name>\")` instead of registering it. The body logs `\"body\"`, or throws `IllegalArgumentException(\"body-fail\")` if `body` is `\"fail\"`.\nIt returns `\"log=<entries joined by ,>\"` and `\"caught=<description>\"`, where a description is the exception message followed, if it has suppressed exceptions, by `[...]` with their descriptions joined by `;` (recursively), or `\"none\"`. Finally it checks a fresh scope: after registering one resource and closing twice it prints `\"closes=<number of close calls>\"`, then `\"late=<rejected|accepted>\"` for a `register` after `close`, and `\"size=<size()>\"`.",
+  "description": null,
+  "input_format": "resources: list of names (suffix ! = fails on close, @ = fails to open); body: \"ok\" or \"fail\"",
+  "output_format": "list of 5 strings as described",
+  "constraints": "0 <= len(resources) <= 50",
+  "difficulty": "medium",
+  "interview_level": "advanced",
+  "estimated_minutes": 40,
+  "time_limit_ms": 4000,
+  "memory_limit_mb": 256,
+  "primary_topic": "java",
+  "topics": [
+    "java",
+    "oop"
+  ],
+  "signature": {
+    "function": "run_scope",
+    "params": [
+      {
+        "name": "resources",
+        "type": "string[]"
+      },
+      {
+        "name": "body",
+        "type": "string"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "java"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "db",
+          "file!",
+          "lock"
+        ],
+        "fail"
+      ],
+      "expected": [
+        "log=open:db,open:file!,open:lock,close:lock,close:file!,close:db",
+        "caught=body-fail[close-file!]",
+        "closes=1",
+        "late=rejected",
+        "size=0"
+      ],
+      "explanation": "Resources close in reverse order; the body exception is primary and the scope's close exception is attached to it as suppressed."
+    },
+    {
+      "args": [
+        [
+          "a!",
+          "b!",
+          "c"
+        ],
+        "ok"
+      ],
+      "expected": [
+        "log=open:a!,open:b!,open:c,body,close:c,close:b!,close:a!",
+        "caught=close-b![close-a!]",
+        "closes=1",
+        "late=rejected",
+        "size=0"
+      ],
+      "explanation": "c, b! and a! are all closed; the first close failure (close-b!) is primary and close-a! is suppressed inside it."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [],
+        "ok"
+      ],
+      "expected": [
+        "log=body",
+        "caught=none",
+        "closes=1",
+        "late=rejected",
+        "size=0"
+      ]
+    },
+    {
+      "args": [
+        [],
+        "fail"
+      ],
+      "expected": [
+        "log=",
+        "caught=body-fail",
+        "closes=1",
+        "late=rejected",
+        "size=0"
+      ]
+    },
+    {
+      "args": [
+        [
+          "only"
+        ],
+        "ok"
+      ],
+      "expected": [
+        "log=open:only,body,close:only",
+        "caught=none",
+        "closes=1",
+        "late=rejected",
+        "size=0"
+      ]
+    },
+    {
+      "args": [
+        [
+          "a",
+          "b@",
+          "c"
+        ],
+        "ok"
+      ],
+      "expected": [
+        "log=open:a,close:a",
+        "caught=open-b@",
+        "closes=1",
+        "late=rejected",
+        "size=0"
+      ]
+    },
+    {
+      "args": [
+        [
+          "a!",
+          "b@"
+        ],
+        "fail"
+      ],
+      "expected": [
+        "log=open:a!,close:a!",
+        "caught=open-b@[close-a!]",
+        "closes=1",
+        "late=rejected",
+        "size=0"
+      ]
+    },
+    {
+      "args": [
+        [
+          "x!",
+          "y!",
+          "z!"
+        ],
+        "fail"
+      ],
+      "expected": [
+        "log=open:x!,open:y!,open:z!,close:z!,close:y!,close:x!",
+        "caught=body-fail[close-z![close-y!;close-x!]]",
+        "closes=1",
+        "late=rejected",
+        "size=0"
+      ]
+    },
+    {
+      "args": [
+        [
+          "p",
+          "q!",
+          "r",
+          "s!"
+        ],
+        "ok"
+      ],
+      "expected": [
+        "log=open:p,open:q!,open:r,open:s!,body,close:s!,close:r,close:q!,close:p",
+        "caught=close-s![close-q!]",
+        "closes=1",
+        "late=rejected",
+        "size=0"
+      ]
+    },
+    {
+      "args": [
+        [
+          "m@"
+        ],
+        "ok"
+      ],
+      "expected": [
+        "log=",
+        "caught=open-m@",
+        "closes=1",
+        "late=rejected",
+        "size=0"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(n)",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Store resources in an ArrayDeque used as a stack (push on register). close() sets a closed flag (returning immediately if it was already set), then pops each resource and closes it inside try/catch(Exception e): if primary == null primary = e else primary.addSuppressed(e). After the loop, throw primary if not null. The language's try-with-resources then attaches the scope's exception as suppressed to a body exception, which the driver observes as nested descriptions.",
+  "common_mistakes": [
+    "Closing in registration order instead of reverse order.",
+    "Stopping at the first failing close and leaking the remaining resources.",
+    "Throwing the last close exception instead of the first, or losing the others instead of suppressing them.",
+    "Declaring register(AutoCloseable) returning AutoCloseable, which forces casts at every call site.",
+    "Closing resources twice when close() is called again."
+  ],
+  "hints": [
+    "Throwable.addSuppressed is exactly what try-with-resources uses internally."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "jv_resource_scope_close_order"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Java"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "java": "import java.util.*;\n\nfinal class ResourceScope implements AutoCloseable {\n    <R extends AutoCloseable> R register(R resource) {\n        // TODO\n        return resource;\n    }\n\n    @Override\n    public void close() throws Exception {\n        // TODO\n    }\n\n    int size() {\n        return 0;\n    }\n}\n"
+  },
+  "drivers": {
+    "java": "class Rec implements AutoCloseable {\n  final String name; final java.util.List<String> log;\n  Rec(String name, java.util.List<String> log) { this.name = name; this.log = log; }\n  public void close() {\n    log.add(\"close:\" + name);\n    if (name.endsWith(\"!\")) throw new IllegalStateException(\"close-\" + name);\n  }\n}\n\nclass Driver {\n  static String describe(Throwable t) {\n    if (t == null) return \"none\";\n    String s = t.getMessage();\n    Throwable[] sup = t.getSuppressed();\n    if (sup.length > 0) {\n      java.util.StringJoiner j = new java.util.StringJoiner(\";\");\n      for (Throwable x : sup) j.add(describe(x));\n      s += \"[\" + j + \"]\";\n    }\n    return s;\n  }\n\n  static String[] runScope(String[] resources, String body) {\n    java.util.List<String> log = new java.util.ArrayList<>();\n    Throwable caught = null;\n    try (ResourceScope scope = new ResourceScope()) {\n      for (String r : resources) {\n        if (r.endsWith(\"@\")) throw new IllegalStateException(\"open-\" + r);\n        Rec rec = scope.register(new Rec(r, log));\n        log.add(\"open:\" + rec.name);\n      }\n      if (body.equals(\"fail\")) throw new IllegalArgumentException(\"body-fail\");\n      log.add(\"body\");\n    } catch (Exception e) {\n      caught = e;\n    }\n    java.util.List<String> out = new java.util.ArrayList<>();\n    out.add(\"log=\" + String.join(\",\", log));\n    out.add(\"caught=\" + describe(caught));\n    java.util.List<String> log2 = new java.util.ArrayList<>();\n    ResourceScope s2 = new ResourceScope();\n    s2.register(new Rec(\"x\", log2));\n    try { s2.close(); s2.close(); } catch (Exception e) { log2.add(\"unexpected\"); }\n    out.add(\"closes=\" + log2.size());\n    try { s2.register(new Rec(\"y\", log2)); out.add(\"late=accepted\"); } catch (IllegalStateException e) { out.add(\"late=rejected\"); }\n    out.add(\"size=\" + s2.size());\n    return out.toArray(new String[0]);\n  }\n}\n"
+  }
+}

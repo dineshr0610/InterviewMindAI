@@ -1,0 +1,482 @@
+{
+  "id": "js_proxy_model",
+  "title": "Schema-Validated Model With Proxy",
+  "kind": "function",
+  "statement": "Implement `createModel(schema, initial)` that returns a **Proxy** guarding a plain object according to a schema.\n\n`schema` maps field names to rules `{ type: \"string\" | \"number\" | \"boolean\", required?: boolean, readonly?: boolean, min?: number, max?: number }` (`min`/`max` only for numbers, inclusive).\n\nValidation of a value for field `f` (in this order):\n1. unknown field -> `TypeError(\"unknown field f\")`\n2. `typeof value` differs from the rule type (for numbers also `NaN`) -> `TypeError(\"f must be <type>\")`\n3. number below `min` or above `max` -> `RangeError(\"f out of range\")`\n\nBehaviour:\n- `createModel` validates every key of `initial` (in its key order), then checks that every required field is present, otherwise `TypeError(\"f is required\")` (first missing field in schema order).\n- **set**: validate; a `readonly` field cannot be assigned after creation -> `TypeError(\"f is read-only\")` (checked after the unknown-field check). Assigning a value equal (`Object.is`) to the current one is allowed and records nothing; otherwise record the change.\n- **delete**: unknown field -> `TypeError(\"unknown field f\")`; required or readonly field -> `TypeError(\"f is required\")` / `TypeError(\"f is read-only\")` (required is checked first); deleting an absent optional field is a no-op.\n- `Object.defineProperty(model, ...)` must throw `TypeError(\"use assignment\")`.\n- Reading the special key `\"$changes\"` returns a new array of change records `\"f: <old> -> <new>\"` where old/new are `JSON.stringify` of the values (`undefined` for a field that was absent / is deleted; deletions are recorded too). `\"$changes\"` must not appear in `Object.keys(model)` and `\"$changes\" in model` must be `false`.\n- Everything else (reading fields, `in`, `Object.keys`, `JSON.stringify`) behaves like the underlying object, with keys in the order fields were first set.\n\nIn strict mode a Proxy trap that returns `false` makes the operation throw a generic `TypeError`; throw the specific errors above instead.",
+  "description": null,
+  "input_format": "schema: object of field rules; initial: object of initial values; ops: list of operation strings (`set f <json>`, `del f`, `get f`, `has f`, `keys`, `json`, `changes`, `define f <json>`)",
+  "output_format": "list of observation strings (the first is `created` or the creation error)",
+  "constraints": "at most 20 fields; 1 <= len(ops) <= 500",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 40,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "javascript",
+  "topics": [
+    "javascript",
+    "input_validation"
+  ],
+  "signature": {
+    "function": "run_model",
+    "params": [
+      {
+        "name": "schema",
+        "type": "json"
+      },
+      {
+        "name": "initial",
+        "type": "json"
+      },
+      {
+        "name": "ops",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "javascript",
+    "typescript"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        {
+          "name": {
+            "type": "string",
+            "required": true
+          },
+          "age": {
+            "type": "number",
+            "min": 0,
+            "max": 150
+          },
+          "admin": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string",
+            "readonly": true
+          }
+        },
+        {
+          "id": "u1",
+          "name": "Ann"
+        },
+        [
+          "set age 31",
+          "set age \"31\"",
+          "set age 200",
+          "set id \"u2\"",
+          "set email \"a@b.c\"",
+          "keys",
+          "changes"
+        ]
+      ],
+      "expected": [
+        "created",
+        "ok",
+        "TypeError:age must be number",
+        "RangeError:age out of range",
+        "TypeError:id is read-only",
+        "TypeError:unknown field email",
+        "keys=id,name,age",
+        "changes=[\"age: undefined -> 31\"]"
+      ],
+      "explanation": "Valid assignments are recorded; a string age, an out-of-range age, the readonly id and an unknown field are rejected with specific errors."
+    },
+    {
+      "args": [
+        {
+          "name": {
+            "type": "string",
+            "required": true
+          },
+          "age": {
+            "type": "number",
+            "min": 0,
+            "max": 150
+          },
+          "admin": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string",
+            "readonly": true
+          }
+        },
+        {
+          "age": 3
+        },
+        [
+          "keys"
+        ]
+      ],
+      "expected": [
+        "create TypeError:name is required"
+      ],
+      "explanation": "The required field `name` is missing, so creation fails."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        {
+          "name": {
+            "type": "string",
+            "required": true
+          },
+          "age": {
+            "type": "number",
+            "min": 0,
+            "max": 150
+          },
+          "admin": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string",
+            "readonly": true
+          }
+        },
+        {
+          "name": "Bo",
+          "age": 0
+        },
+        [
+          "del name",
+          "del age",
+          "del age",
+          "has age",
+          "del id",
+          "del nope",
+          "changes",
+          "json"
+        ]
+      ],
+      "expected": [
+        "created",
+        "TypeError:name is required",
+        "deleted",
+        "deleted",
+        "has=false",
+        "TypeError:id is read-only",
+        "TypeError:unknown field nope",
+        "changes=[\"age: 0 -> undefined\"]",
+        "{\"name\":\"Bo\"}"
+      ]
+    },
+    {
+      "args": [
+        {
+          "name": {
+            "type": "string",
+            "required": true
+          },
+          "age": {
+            "type": "number",
+            "min": 0,
+            "max": 150
+          },
+          "admin": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string",
+            "readonly": true
+          }
+        },
+        {
+          "name": "Cy"
+        },
+        [
+          "has $changes",
+          "keys",
+          "get $changes",
+          "set admin true",
+          "set admin true",
+          "set admin 1",
+          "changes"
+        ]
+      ],
+      "expected": [
+        "created",
+        "has=false",
+        "keys=name",
+        "get=array",
+        "ok",
+        "ok",
+        "TypeError:admin must be boolean",
+        "changes=[\"admin: undefined -> true\"]"
+      ]
+    },
+    {
+      "args": [
+        {
+          "name": {
+            "type": "string",
+            "required": true
+          },
+          "age": {
+            "type": "number",
+            "min": 0,
+            "max": 150
+          },
+          "admin": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string",
+            "readonly": true
+          }
+        },
+        {
+          "name": "Di",
+          "id": "x"
+        },
+        [
+          "define age 5",
+          "get age",
+          "set age 150",
+          "set age -0.5",
+          "set age 0",
+          "set age -0",
+          "changes"
+        ]
+      ],
+      "expected": [
+        "created",
+        "TypeError:use assignment",
+        "get=undefined",
+        "ok",
+        "RangeError:age out of range",
+        "ok",
+        "ok",
+        "changes=[\"age: undefined -> 150\",\"age: 150 -> 0\",\"age: 0 -> 0\"]"
+      ]
+    },
+    {
+      "args": [
+        {
+          "name": {
+            "type": "string",
+            "required": true
+          },
+          "age": {
+            "type": "number",
+            "min": 0,
+            "max": 150
+          },
+          "admin": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string",
+            "readonly": true
+          }
+        },
+        {
+          "name": 5
+        },
+        [
+          "keys"
+        ]
+      ],
+      "expected": [
+        "create TypeError:name must be string"
+      ]
+    },
+    {
+      "args": [
+        {
+          "name": {
+            "type": "string",
+            "required": true
+          },
+          "age": {
+            "type": "number",
+            "min": 0,
+            "max": 150
+          },
+          "admin": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string",
+            "readonly": true
+          }
+        },
+        {
+          "name": "Ed",
+          "zip": "123"
+        },
+        [
+          "keys"
+        ]
+      ],
+      "expected": [
+        "create TypeError:unknown field zip"
+      ]
+    },
+    {
+      "args": [
+        {
+          "name": {
+            "type": "string",
+            "required": true
+          },
+          "age": {
+            "type": "number",
+            "min": 0,
+            "max": 150
+          },
+          "admin": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string",
+            "readonly": true
+          }
+        },
+        {
+          "name": "Fi",
+          "age": null
+        },
+        [
+          "keys"
+        ]
+      ],
+      "expected": [
+        "create TypeError:age must be number"
+      ]
+    },
+    {
+      "args": [
+        {
+          "title": {
+            "type": "string"
+          },
+          "pages": {
+            "type": "number",
+            "min": 1
+          }
+        },
+        {},
+        [
+          "keys",
+          "json",
+          "set pages 0",
+          "set pages 1",
+          "set title \"T\"",
+          "keys",
+          "set title null",
+          "del title",
+          "changes",
+          "json"
+        ]
+      ],
+      "expected": [
+        "created",
+        "keys=",
+        "{}",
+        "RangeError:pages out of range",
+        "ok",
+        "ok",
+        "keys=pages,title",
+        "TypeError:title must be string",
+        "deleted",
+        "changes=[\"pages: undefined -> 1\",\"title: undefined -> \\\"T\\\"\",\"title: \\\"T\\\" -> undefined\"]",
+        "{\"pages\":1}"
+      ]
+    },
+    {
+      "args": [
+        {
+          "n": {
+            "type": "number"
+          }
+        },
+        {
+          "n": 1
+        },
+        [
+          "set n \"NaN\"",
+          "get n",
+          "changes"
+        ]
+      ],
+      "expected": [
+        "created",
+        "TypeError:n must be number",
+        "get=1",
+        "changes=[]"
+      ]
+    },
+    {
+      "args": [
+        {
+          "a": {
+            "type": "string",
+            "required": true,
+            "readonly": true
+          }
+        },
+        {
+          "a": "x"
+        },
+        [
+          "del a",
+          "set a \"x\"",
+          "set a \"y\"",
+          "changes"
+        ]
+      ],
+      "expected": [
+        "created",
+        "TypeError:a is required",
+        "TypeError:a is read-only",
+        "TypeError:a is read-only",
+        "changes=[]"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(1) per trap call (O(c) to copy c change records)",
+  "reference_space_complexity": "O(f + c)",
+  "optimal_approach": "Write one validate(field, value) helper used by the initial load and the set trap. The Proxy handler implements get (intercept \"$changes\", otherwise Reflect.get), set (validate, readonly check, Object.is no-op, record, Reflect.set, return true), deleteProperty (unknown/required/readonly checks, record, Reflect.deleteProperty), has (hide \"$changes\") and defineProperty (always throw). Keep the change log in the closure, not on the target, so it never shows up as a key.",
+  "common_mistakes": [
+    "Returning false from a trap instead of throwing the specific error (the caller then sees an unspecific TypeError).",
+    "Storing the change log on the target object so it leaks into Object.keys/JSON.",
+    "Applying the readonly rule during the initial load.",
+    "Using === for the no-op check (NaN cannot occur, but -0 vs 0 must be treated as a change by Object.is).",
+    "Forgetting that `typeof NaN === 'number'`."
+  ],
+  "hints": [
+    "Reflect.set / Reflect.get / Reflect.deleteProperty perform the default behaviour inside traps.",
+    "The `has` trap controls the `in` operator."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "js_proxy_model"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "JavaScript"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "drivers": {
+    "javascript": "function runModel(schema, initial, ops) {\n  const out = [];\n  let m;\n  try {\n    m = createModel(schema, initial);\n    out.push(\"created\");\n  } catch (e) {\n    out.push(\"create \" + e.name + \":\" + e.message);\n    return out;\n  }\n  for (const op of ops) {\n    const parts = op.split(\" \");\n    const name = parts[0], field = parts[1];\n    const raw = parts.slice(2).join(\" \");\n    try {\n      if (name === \"set\") {\n        const v = raw === \"\\\"NaN\\\"\" ? NaN : raw === \"-0\" ? -0 : JSON.parse(raw);\n        m[field] = v;\n        out.push(\"ok\");\n      } else if (name === \"del\") { delete m[field]; out.push(\"deleted\"); }\n      else if (name === \"get\") { const v = m[field]; out.push(\"get=\" + (v === undefined ? \"undefined\" : Array.isArray(v) ? \"array\" : JSON.stringify(v))); }\n      else if (name === \"has\") { out.push(\"has=\" + (field in m)); }\n      else if (name === \"keys\") { out.push(\"keys=\" + Object.keys(m).join(\",\")); }\n      else if (name === \"json\") { out.push(JSON.stringify(m)); }\n      else if (name === \"changes\") {\n        const c1 = m.$changes;\n        c1.push(\"tamper\");\n        out.push(\"changes=\" + JSON.stringify(m.$changes));\n      }\n      else if (name === \"define\") { Object.defineProperty(m, field, { value: JSON.parse(raw), enumerable: true, configurable: true, writable: true }); out.push(\"defined\"); }\n    } catch (e) {\n      out.push(e.name + \":\" + e.message);\n    }\n  }\n  return out;\n}\n",
+    "typescript": "function runModel(schema, initial, ops) {\n  const out = [];\n  let m;\n  try {\n    m = createModel(schema, initial);\n    out.push(\"created\");\n  } catch (e) {\n    out.push(\"create \" + e.name + \":\" + e.message);\n    return out;\n  }\n  for (const op of ops) {\n    const parts = op.split(\" \");\n    const name = parts[0], field = parts[1];\n    const raw = parts.slice(2).join(\" \");\n    try {\n      if (name === \"set\") {\n        const v = raw === \"\\\"NaN\\\"\" ? NaN : raw === \"-0\" ? -0 : JSON.parse(raw);\n        m[field] = v;\n        out.push(\"ok\");\n      } else if (name === \"del\") { delete m[field]; out.push(\"deleted\"); }\n      else if (name === \"get\") { const v = m[field]; out.push(\"get=\" + (v === undefined ? \"undefined\" : Array.isArray(v) ? \"array\" : JSON.stringify(v))); }\n      else if (name === \"has\") { out.push(\"has=\" + (field in m)); }\n      else if (name === \"keys\") { out.push(\"keys=\" + Object.keys(m).join(\",\")); }\n      else if (name === \"json\") { out.push(JSON.stringify(m)); }\n      else if (name === \"changes\") {\n        const c1 = m.$changes;\n        c1.push(\"tamper\");\n        out.push(\"changes=\" + JSON.stringify(m.$changes));\n      }\n      else if (name === \"define\") { Object.defineProperty(m, field, { value: JSON.parse(raw), enumerable: true, configurable: true, writable: true }); out.push(\"defined\"); }\n    } catch (e) {\n      out.push(e.name + \":\" + e.message);\n    }\n  }\n  return out;\n}\n"
+  },
+  "starter_overrides": {
+    "javascript": "/**\n * @param {Record<string, {type: \"string\"|\"number\"|\"boolean\", required?: boolean, readonly?: boolean, min?: number, max?: number}>} schema\n * @param {Record<string, unknown>} initial\n * @returns {object} a Proxy over the model data\n */\nfunction createModel(schema, initial) {\n  const data = {};\n  // TODO: validate `initial`, then return new Proxy(data, { ...traps })\n  return data;\n}\n",
+    "typescript": "type FieldRule = {\n  type: \"string\" | \"number\" | \"boolean\";\n  required?: boolean;\n  readonly?: boolean;\n  min?: number;\n  max?: number;\n};\ntype Schema = Record<string, FieldRule>;\n\nfunction createModel(schema: Schema, initial: Record<string, unknown>): Record<string, unknown> {\n  const data: Record<string, unknown> = {};\n  // TODO: validate `initial`, then return new Proxy(data, { ...traps })\n  return data;\n}\n"
+  }
+}

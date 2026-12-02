@@ -1,0 +1,476 @@
+{
+  "id": "db_mongo_customer_search",
+  "title": "Search Customers by Domain, Phone and Tier",
+  "kind": "mongo",
+  "statement": "Write the answer in MongoDB query syntax (supported subset; see the description): submit one JSON document (a find query or an aggregation pipeline).\n\nSupport agents need the premium contacts of the customer company Acme. In the `customers` collection, return the customers that satisfy **all** of:\n\n- `email` ends with `@acme.io`, compared **case-insensitively** (an address at a subdomain such as `@sub.acme.io` does not qualify);\n- a `phone` field exists and is not `null` (an empty string counts as present);\n- `tier` is `\"gold\"` or `\"platinum\"` (exact, case-sensitive).\n\nReturn only the fields `name`, `email` and `tier` (no `_id`), sorted by `name` ascending (plain code-point order).",
+  "description": "Submit one JSON document in MongoDB query syntax (supported subset): either a find query `{\"collection\": ..., \"find\": {...}, \"projection\": {...}, \"sort\": {...}, \"skip\": n, \"limit\": n}` or an aggregation `{\"collection\": ..., \"aggregate\": [stages...]}`. The query runs against an in-sandbox MongoDB-compatible engine that supports a documented subset: query operators $eq $ne $gt $gte $lt $lte $in $nin $and $or $nor $not $exists $size $all $elemMatch $regex (with $options), dotted paths, inclusion or exclusion projections, sort/skip/limit, and the stages $match $project $addFields/$set $group ($sum $avg $min $max $first $last $push $addToSet $count) $sort $skip $limit $unwind $count, with field references and the expressions $add $subtract $multiply $divide $concat $toUpper $toLower $size $cond $ifNull $round and comparison expressions. $lookup, $expr and $facet are not available.",
+  "input_format": "Collection `customers`: `{_id: int, name: string, email?: string|null, phone?: string|null, tier?: string}`.",
+  "output_format": "Array of `{name, email, tier}` documents sorted by name.",
+  "constraints": "0 <= number of customers <= 50000; names are unique.",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 10,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "data_manipulation",
+  "topics": ["data_manipulation", "query_optimization"],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "data": {
+        "customers": [
+          {
+            "_id": 1,
+            "name": "Rhea Kapoor",
+            "email": "rhea@acme.io",
+            "phone": "+91 98200 11111",
+            "tier": "gold"
+          },
+          {
+            "_id": 2,
+            "name": "Ian Doyle",
+            "email": "ian@ACME.IO",
+            "phone": "+353 1 555 0101",
+            "tier": "platinum"
+          },
+          {
+            "_id": 3,
+            "name": "Mina Sato",
+            "email": "mina@acme.io.example",
+            "phone": "+81 3 5555 0000",
+            "tier": "gold"
+          },
+          {
+            "_id": 4,
+            "name": "Ola Berg",
+            "email": "ola@acme.io",
+            "tier": "gold"
+          },
+          {
+            "_id": 5,
+            "name": "Abe Lin",
+            "email": "abe@acme.io",
+            "phone": "+1 415 555 0199",
+            "tier": "silver"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "name": "Ian Doyle",
+          "email": "ian@ACME.IO",
+          "tier": "platinum"
+        },
+        {
+          "name": "Rhea Kapoor",
+          "email": "rhea@acme.io",
+          "tier": "gold"
+        }
+      ],
+      "explanation": "Rhea and Ian match (the domain check is case-insensitive). Mina's address only contains '@acme.io' in the middle, Ola has no phone field and Abe is silver. Results are sorted by name."
+    },
+    {
+      "data": {
+        "customers": [
+          {
+            "_id": 1,
+            "name": "Zed",
+            "email": "z@acme.io",
+            "phone": null,
+            "tier": "gold"
+          },
+          {
+            "_id": 2,
+            "name": "Amy",
+            "email": "amy@acme.io",
+            "phone": "",
+            "tier": "platinum"
+          },
+          {
+            "_id": 3,
+            "name": "Bo",
+            "email": "bo@acmexio",
+            "phone": "1",
+            "tier": "gold"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "name": "Amy",
+          "email": "amy@acme.io",
+          "tier": "platinum"
+        }
+      ],
+      "explanation": "Zed's phone is null, which counts as no phone. Amy's empty-string phone is present, so she matches. In the pattern the dot is escaped: 'acmexio' does not match."
+    }
+  ],
+  "tests": [
+    {
+      "data": {
+        "customers": []
+      },
+      "expected": []
+    },
+    {
+      "data": {
+        "customers": [
+          {
+            "_id": 1,
+            "name": "User 01",
+            "email": "u1@Acme.Io",
+            "phone": "+1 555 0101",
+            "tier": "platinum"
+          },
+          {
+            "_id": 2,
+            "name": "User 02",
+            "email": "u2@other.io",
+            "phone": "+1 555 0102",
+            "tier": "silver"
+          },
+          {
+            "_id": 3,
+            "name": "User 03",
+            "email": "u3@acme.io",
+            "phone": "+1 555 0103"
+          },
+          {
+            "_id": 4,
+            "name": "User 04",
+            "email": "u4@Acme.Io",
+            "phone": "+1 555 0104",
+            "tier": "gold"
+          },
+          {
+            "_id": 5,
+            "name": "User 05",
+            "email": "u5@other.io",
+            "tier": "platinum"
+          },
+          {
+            "_id": 6,
+            "name": "User 06",
+            "email": "u6@acme.io",
+            "phone": "+1 555 0106",
+            "tier": "silver"
+          },
+          {
+            "_id": 7,
+            "name": "User 07",
+            "email": "u7@Acme.Io",
+            "phone": "+1 555 0107"
+          },
+          {
+            "_id": 8,
+            "name": "User 08",
+            "email": "u8@other.io",
+            "phone": "+1 555 0108",
+            "tier": "gold"
+          },
+          {
+            "_id": 9,
+            "name": "User 09",
+            "email": "u9@acme.io",
+            "phone": "+1 555 0109",
+            "tier": "platinum"
+          },
+          {
+            "_id": 10,
+            "name": "User 10",
+            "email": "u10@Acme.Io",
+            "tier": "silver"
+          },
+          {
+            "_id": 11,
+            "name": "User 11",
+            "email": "u11@other.io",
+            "phone": "+1 555 0111"
+          },
+          {
+            "_id": 12,
+            "name": "User 12",
+            "email": "u12@acme.io",
+            "phone": "+1 555 0112",
+            "tier": "gold"
+          },
+          {
+            "_id": 13,
+            "name": "User 13",
+            "email": "u13@Acme.Io",
+            "phone": "+1 555 0113",
+            "tier": "platinum"
+          },
+          {
+            "_id": 14,
+            "name": "User 14",
+            "email": "u14@other.io",
+            "phone": "+1 555 0114",
+            "tier": "silver"
+          },
+          {
+            "_id": 15,
+            "name": "User 15",
+            "email": "u15@acme.io"
+          },
+          {
+            "_id": 16,
+            "name": "User 16",
+            "email": "u16@Acme.Io",
+            "phone": "+1 555 0116",
+            "tier": "gold"
+          },
+          {
+            "_id": 17,
+            "name": "User 17",
+            "email": "u17@other.io",
+            "phone": "+1 555 0117",
+            "tier": "platinum"
+          },
+          {
+            "_id": 18,
+            "name": "User 18",
+            "email": "u18@acme.io",
+            "phone": "+1 555 0118",
+            "tier": "silver"
+          },
+          {
+            "_id": 19,
+            "name": "User 19",
+            "email": "u19@Acme.Io",
+            "phone": "+1 555 0119"
+          },
+          {
+            "_id": 20,
+            "name": "User 20",
+            "email": "u20@other.io",
+            "tier": "gold"
+          },
+          {
+            "_id": 21,
+            "name": "User 21",
+            "email": "u21@acme.io",
+            "phone": "+1 555 0121",
+            "tier": "platinum"
+          },
+          {
+            "_id": 22,
+            "name": "User 22",
+            "email": "u22@Acme.Io",
+            "phone": "+1 555 0122",
+            "tier": "silver"
+          },
+          {
+            "_id": 23,
+            "name": "User 23",
+            "email": "u23@other.io",
+            "phone": "+1 555 0123"
+          },
+          {
+            "_id": 24,
+            "name": "User 24",
+            "email": "u24@acme.io",
+            "phone": "+1 555 0124",
+            "tier": "gold"
+          },
+          {
+            "_id": 25,
+            "name": "User 25",
+            "email": "u25@Acme.Io",
+            "tier": "platinum"
+          },
+          {
+            "_id": 26,
+            "name": "User 26",
+            "email": "u26@other.io",
+            "phone": "+1 555 0126",
+            "tier": "silver"
+          },
+          {
+            "_id": 27,
+            "name": "User 27",
+            "email": "u27@acme.io",
+            "phone": "+1 555 0127"
+          },
+          {
+            "_id": 28,
+            "name": "User 28",
+            "email": "u28@Acme.Io",
+            "phone": "+1 555 0128",
+            "tier": "gold"
+          },
+          {
+            "_id": 29,
+            "name": "User 29",
+            "email": "u29@other.io",
+            "phone": "+1 555 0129",
+            "tier": "platinum"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "name": "User 01",
+          "email": "u1@Acme.Io",
+          "tier": "platinum"
+        },
+        {
+          "name": "User 04",
+          "email": "u4@Acme.Io",
+          "tier": "gold"
+        },
+        {
+          "name": "User 09",
+          "email": "u9@acme.io",
+          "tier": "platinum"
+        },
+        {
+          "name": "User 12",
+          "email": "u12@acme.io",
+          "tier": "gold"
+        },
+        {
+          "name": "User 13",
+          "email": "u13@Acme.Io",
+          "tier": "platinum"
+        },
+        {
+          "name": "User 16",
+          "email": "u16@Acme.Io",
+          "tier": "gold"
+        },
+        {
+          "name": "User 21",
+          "email": "u21@acme.io",
+          "tier": "platinum"
+        },
+        {
+          "name": "User 24",
+          "email": "u24@acme.io",
+          "tier": "gold"
+        },
+        {
+          "name": "User 28",
+          "email": "u28@Acme.Io",
+          "tier": "gold"
+        }
+      ]
+    },
+    {
+      "data": {
+        "customers": [
+          {
+            "_id": 1,
+            "name": "A",
+            "phone": "1",
+            "tier": "gold"
+          },
+          {
+            "_id": 2,
+            "name": "B",
+            "email": null,
+            "phone": "1",
+            "tier": "gold"
+          },
+          {
+            "_id": 3,
+            "name": "C",
+            "email": "c@acme.io",
+            "phone": "1"
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "data": {
+        "customers": [
+          {
+            "_id": 1,
+            "name": "Same",
+            "email": "x@acme.io",
+            "phone": "1",
+            "tier": "gold"
+          },
+          {
+            "_id": 2,
+            "name": "Earlier",
+            "email": "y@acme.io",
+            "phone": "2",
+            "tier": "platinum"
+          },
+          {
+            "_id": 3,
+            "name": "same",
+            "email": "w@acme.io",
+            "phone": "3",
+            "tier": "gold"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "name": "Earlier",
+          "email": "y@acme.io",
+          "tier": "platinum"
+        },
+        {
+          "name": "Same",
+          "email": "x@acme.io",
+          "tier": "gold"
+        },
+        {
+          "name": "same",
+          "email": "w@acme.io",
+          "tier": "gold"
+        }
+      ]
+    },
+    {
+      "data": {
+        "customers": [
+          {
+            "_id": 1,
+            "name": "Nia",
+            "email": "nia@sub.acme.io",
+            "phone": "9",
+            "tier": "platinum"
+          },
+          {
+            "_id": 2,
+            "name": "Oli",
+            "email": "oli@acme.io ",
+            "phone": "9",
+            "tier": "gold"
+          },
+          {
+            "_id": 3,
+            "name": "Pam",
+            "email": "pam@acme.io",
+            "phone": "9",
+            "tier": "Gold"
+          }
+        ]
+      },
+      "expected": []
+    }
+  ],
+  "reference_time_complexity": "O(n log n)",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "A find query with three conditions: an anchored, case-insensitive `$regex` (`@acme\\\\.io$` with `$options: \"i\"`, escaping the dot), `phone: {$exists: true, $ne: null}`, and `tier: {$in: [...]}`, plus an inclusion projection that excludes `_id` and `sort: {name: 1}`.",
+  "common_mistakes": ["Forgetting the `$` anchor, so addresses that merely contain '@acme.io' match.", "Not escaping the dot, so '@acmexio' matches.", "Using only `$exists: true`, which keeps documents with `phone: null`.", "Leaving `_id` in the projection."],
+  "hints": ["`$exists` and `$ne` can be combined on the same field."],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "db_mongo_customer_search"
+  },
+  "version": "1.0.0",
+  "skills": ["MongoDB"],
+  "exercise_type": "mongodb",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

@@ -1,0 +1,651 @@
+{
+  "id": "bk_tenant_gateway_limits",
+  "title": "API Gateway Limits per Tenant Plan",
+  "kind": "function",
+  "statement": "A multi-tenant API gateway protects the backend with three limits: a per-tenant number of requests **in flight**, a per-tenant **quota per minute** (fixed windows), and a global in-flight cap for the whole backend. Simulate the admission decisions.\n\n`plans` lists `\"plan:per_minute:concurrency\"`; `tenants` lists `\"tenant:plan\"`; `global_cap` is the global in-flight limit. Minute windows are `[60000*k, 60000*(k+1))` in milliseconds.\n\nEvents (non-decreasing time `t` in ms):\n- `[\"start\", t, tenant, request_id]` -> decide, checking in this order:\n  1. unknown tenant -> `\"401\"`;\n  2. the tenant already has `concurrency` requests in flight -> `\"429 concurrency\"`;\n  3. the tenant has already been admitted `per_minute` times in the current window -> `\"429 quota retry_after=<ms until the next window>\"`;\n  4. `global_cap` requests are in flight in total -> `\"503 overloaded\"`;\n  5. otherwise admit -> `\"200\"`; the request is in flight and counts toward the tenant's quota for this window.\n- `[\"end\", t, request_id]` -> `\"done\"` if the request was in flight (it no longer is), otherwise `\"ignored\"`.\n\nRejected requests do not consume quota. Request ids are unique among `start` events.",
+  "description": null,
+  "input_format": "plans, tenants: lists of strings; global_cap: int; events: list of string rows",
+  "output_format": "list of answers, one per event",
+  "constraints": "1 <= per_minute, concurrency <= 10^6; 1 <= global_cap <= 10^6; 0 <= len(events) <= 10^5; 0 <= t <= 10^12; names are ASCII without spaces or colons",
+  "difficulty": "easy",
+  "interview_level": "intermediate",
+  "estimated_minutes": 25,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "rate_limiting",
+  "topics": [
+    "rate_limiting",
+    "api_design",
+    "hashing"
+  ],
+  "signature": {
+    "function": "gateway",
+    "params": [
+      {
+        "name": "plans",
+        "type": "string[]"
+      },
+      {
+        "name": "tenants",
+        "type": "string[]"
+      },
+      {
+        "name": "global_cap",
+        "type": "int"
+      },
+      {
+        "name": "events",
+        "type": "string[][]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          "free:3:1",
+          "pro:100:3"
+        ],
+        [
+          "acme:pro",
+          "bob:free"
+        ],
+        10,
+        [
+          [
+            "start",
+            "0",
+            "bob",
+            "r1"
+          ],
+          [
+            "start",
+            "10",
+            "bob",
+            "r2"
+          ],
+          [
+            "end",
+            "20",
+            "r1"
+          ],
+          [
+            "start",
+            "30",
+            "bob",
+            "r3"
+          ],
+          [
+            "end",
+            "31",
+            "r3"
+          ],
+          [
+            "start",
+            "40",
+            "bob",
+            "r4"
+          ],
+          [
+            "end",
+            "41",
+            "r4"
+          ],
+          [
+            "start",
+            "50",
+            "bob",
+            "r5"
+          ]
+        ]
+      ],
+      "expected": [
+        "200",
+        "429 concurrency",
+        "done",
+        "200",
+        "done",
+        "200",
+        "done",
+        "429 quota retry_after=59950"
+      ],
+      "explanation": "The free plan allows one request in flight, so r2 is rejected while r1 runs. r1, r3, r4 use up the quota of 3 for the first minute; r5 must wait 60000 - 50 ms."
+    },
+    {
+      "args": [
+        [
+          "free:3:1",
+          "pro:100:3"
+        ],
+        [
+          "acme:pro",
+          "bob:free"
+        ],
+        2,
+        [
+          [
+            "start",
+            "0",
+            "acme",
+            "a1"
+          ],
+          [
+            "start",
+            "0",
+            "acme",
+            "a2"
+          ],
+          [
+            "start",
+            "0",
+            "bob",
+            "b1"
+          ],
+          [
+            "start",
+            "0",
+            "eve",
+            "e1"
+          ],
+          [
+            "end",
+            "1",
+            "b1"
+          ],
+          [
+            "end",
+            "1",
+            "a1"
+          ],
+          [
+            "start",
+            "2",
+            "bob",
+            "b2"
+          ]
+        ]
+      ],
+      "expected": [
+        "200",
+        "200",
+        "503 overloaded",
+        "401",
+        "ignored",
+        "done",
+        "200"
+      ],
+      "explanation": "Two requests already fill the global cap, so bob gets 503 (his quota is not consumed). eve is unknown. Ending b1 is ignored because it was never admitted; after a1 ends, bob is admitted."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          "free:3:1",
+          "pro:100:3"
+        ],
+        [
+          "acme:pro",
+          "bob:free"
+        ],
+        1,
+        []
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        [
+          "free:3:1",
+          "pro:100:3"
+        ],
+        [
+          "acme:pro",
+          "bob:free"
+        ],
+        1,
+        [
+          [
+            "end",
+            "0",
+            "x"
+          ],
+          [
+            "start",
+            "0",
+            "nobody",
+            "x"
+          ],
+          [
+            "start",
+            "0",
+            "acme",
+            "y"
+          ],
+          [
+            "end",
+            "0",
+            "y"
+          ],
+          [
+            "end",
+            "0",
+            "y"
+          ],
+          [
+            "end",
+            "0",
+            "x"
+          ]
+        ]
+      ],
+      "expected": [
+        "ignored",
+        "401",
+        "200",
+        "done",
+        "ignored",
+        "ignored"
+      ]
+    },
+    {
+      "args": [
+        [
+          "free:3:1",
+          "pro:100:3"
+        ],
+        [
+          "acme:pro",
+          "bob:free"
+        ],
+        100,
+        [
+          [
+            "start",
+            "59999",
+            "bob",
+            "a"
+          ],
+          [
+            "end",
+            "59999",
+            "a"
+          ],
+          [
+            "start",
+            "59999",
+            "bob",
+            "b"
+          ],
+          [
+            "end",
+            "59999",
+            "b"
+          ],
+          [
+            "start",
+            "59999",
+            "bob",
+            "c"
+          ],
+          [
+            "end",
+            "59999",
+            "c"
+          ],
+          [
+            "start",
+            "59999",
+            "bob",
+            "d"
+          ],
+          [
+            "start",
+            "60000",
+            "bob",
+            "e"
+          ]
+        ]
+      ],
+      "expected": [
+        "200",
+        "done",
+        "200",
+        "done",
+        "200",
+        "done",
+        "429 quota retry_after=1",
+        "200"
+      ]
+    },
+    {
+      "args": [
+        [
+          "free:3:1",
+          "pro:100:3"
+        ],
+        [
+          "acme:pro",
+          "bob:free"
+        ],
+        100,
+        [
+          [
+            "start",
+            "0",
+            "acme",
+            "a"
+          ],
+          [
+            "start",
+            "0",
+            "acme",
+            "b"
+          ],
+          [
+            "start",
+            "0",
+            "acme",
+            "c"
+          ],
+          [
+            "start",
+            "0",
+            "acme",
+            "d"
+          ],
+          [
+            "end",
+            "5",
+            "b"
+          ],
+          [
+            "start",
+            "6",
+            "acme",
+            "e"
+          ],
+          [
+            "start",
+            "7",
+            "acme",
+            "f"
+          ]
+        ]
+      ],
+      "expected": [
+        "200",
+        "200",
+        "200",
+        "429 concurrency",
+        "done",
+        "200",
+        "429 concurrency"
+      ]
+    },
+    {
+      "args": [
+        [
+          "tiny:1:5",
+          "x:5:5"
+        ],
+        [
+          "t1:tiny",
+          "t2:x"
+        ],
+        3,
+        [
+          [
+            "start",
+            "0",
+            "t2",
+            "q0"
+          ],
+          [
+            "start",
+            "1000",
+            "t1",
+            "q1"
+          ],
+          [
+            "start",
+            "2000",
+            "t2",
+            "q2"
+          ],
+          [
+            "start",
+            "3000",
+            "t1",
+            "q3"
+          ],
+          [
+            "start",
+            "4000",
+            "t2",
+            "q4"
+          ],
+          [
+            "start",
+            "5000",
+            "t1",
+            "q5"
+          ],
+          [
+            "start",
+            "6000",
+            "t2",
+            "q6"
+          ],
+          [
+            "start",
+            "7000",
+            "t1",
+            "q7"
+          ],
+          [
+            "start",
+            "8000",
+            "t2",
+            "q8"
+          ],
+          [
+            "start",
+            "9000",
+            "t1",
+            "q9"
+          ],
+          [
+            "start",
+            "10000",
+            "t2",
+            "q10"
+          ],
+          [
+            "start",
+            "11000",
+            "t1",
+            "q11"
+          ],
+          [
+            "end",
+            "20000",
+            "q0"
+          ],
+          [
+            "end",
+            "20000",
+            "q1"
+          ],
+          [
+            "end",
+            "20000",
+            "q2"
+          ],
+          [
+            "end",
+            "20000",
+            "q3"
+          ],
+          [
+            "end",
+            "20000",
+            "q4"
+          ],
+          [
+            "end",
+            "20000",
+            "q5"
+          ],
+          [
+            "end",
+            "20000",
+            "q6"
+          ],
+          [
+            "end",
+            "20000",
+            "q7"
+          ],
+          [
+            "end",
+            "20000",
+            "q8"
+          ],
+          [
+            "end",
+            "20000",
+            "q9"
+          ],
+          [
+            "end",
+            "20000",
+            "q10"
+          ],
+          [
+            "end",
+            "20000",
+            "q11"
+          ],
+          [
+            "start",
+            "120000",
+            "t1",
+            "z1"
+          ],
+          [
+            "start",
+            "179999",
+            "t1",
+            "z2"
+          ]
+        ]
+      ],
+      "expected": [
+        "200",
+        "200",
+        "200",
+        "429 quota retry_after=57000",
+        "503 overloaded",
+        "429 quota retry_after=55000",
+        "503 overloaded",
+        "429 quota retry_after=53000",
+        "503 overloaded",
+        "429 quota retry_after=51000",
+        "503 overloaded",
+        "429 quota retry_after=49000",
+        "done",
+        "done",
+        "done",
+        "ignored",
+        "ignored",
+        "ignored",
+        "ignored",
+        "ignored",
+        "ignored",
+        "ignored",
+        "ignored",
+        "ignored",
+        "200",
+        "429 quota retry_after=1"
+      ]
+    },
+    {
+      "args": [
+        [
+          "p:2:1"
+        ],
+        [
+          "x:p"
+        ],
+        5,
+        [
+          [
+            "start",
+            "1000000000000",
+            "x",
+            "a"
+          ],
+          [
+            "end",
+            "1000000000001",
+            "a"
+          ],
+          [
+            "start",
+            "1000000000002",
+            "x",
+            "b"
+          ],
+          [
+            "end",
+            "1000000000003",
+            "b"
+          ],
+          [
+            "start",
+            "1000000000004",
+            "x",
+            "c"
+          ]
+        ]
+      ],
+      "expected": [
+        "200",
+        "done",
+        "200",
+        "done",
+        "429 quota retry_after=19996"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(1) per event",
+  "reference_space_complexity": "O(tenants + in-flight requests)",
+  "optimal_approach": "Resolve each tenant's plan once. Track in-flight request ids (with their tenant), per-tenant in-flight counters, a global counter, and per tenant the current window index with its admitted count (reset when the window index changes). Apply the checks in the prescribed order and only count admitted requests.",
+  "common_mistakes": [
+    "Counting rejected requests against the quota.",
+    "Checking the global cap before the per-tenant limits (wrong error and retry hint for the tenant).",
+    "Computing retry_after from the request time instead of the window boundary.",
+    "Decrementing counters for an end of a request that was never admitted.",
+    "Not resetting the quota when a new minute window starts."
+  ],
+  "hints": [],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "bk_tenant_gateway_limits"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "API Design"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

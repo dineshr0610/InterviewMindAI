@@ -1,0 +1,290 @@
+{
+  "id": "py_perf_window_distinct",
+  "title": "Distinct Users per Sliding Window, Fast",
+  "kind": "function",
+  "statement": "A dashboard shows, for every window of `k` consecutive events, how many **distinct** users appear in it. The current\nimplementation (starter code) rebuilds a set for every window:\n\n```python\ndef distinct_per_window(user_ids, k):\n    return [len(set(user_ids[i:i + k])) for i in range(len(user_ids) - k + 1)]\n```\n\nThat is O(n·k) and far too slow for `n = 200 000`, `k = 50 000`. Rewrite `distinct_per_window(user_ids, k)` to run in\nO(n) and return exactly the same list (empty when `k > len(user_ids)`; `k < 1` raises `ValueError`).\n\nThe hidden checker uses explicit small inputs and large generated ones (`n` events, window `k`, `seed`), reporting the\nnumber of windows, their sum, maximum, minimum and the first five counts.\n",
+  "description": null,
+  "input_format": "user_ids: list of integers (used when n == 0); k: window size; n, seed: generated input",
+  "output_format": "object {\"windows\": int, \"sum\": int, \"max\": int or null, \"min\": int or null, \"head\": list} or \"ValueError\"",
+  "constraints": "n <= 2 * 10^5; -1 <= k <= n + 5",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 20,
+  "time_limit_ms": 4000,
+  "memory_limit_mb": 256,
+  "primary_topic": "sliding_window",
+  "topics": [
+    "sliding_window",
+    "python",
+    "hashing"
+  ],
+  "signature": {
+    "function": "run_windows",
+    "params": [
+      {
+        "name": "user_ids",
+        "type": "int[]"
+      },
+      {
+        "name": "k",
+        "type": "int"
+      },
+      {
+        "name": "n",
+        "type": "int"
+      },
+      {
+        "name": "seed",
+        "type": "int"
+      }
+    ],
+    "returns": "json"
+  },
+  "languages": [
+    "python"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          7,
+          3,
+          7,
+          7,
+          2,
+          3
+        ],
+        3,
+        0,
+        0
+      ],
+      "expected": {
+        "windows": 4,
+        "sum": 9,
+        "max": 3,
+        "min": 2,
+        "head": [
+          2,
+          2,
+          2,
+          3
+        ]
+      },
+      "explanation": "Windows [7,3,7], [3,7,7], [7,7,2], [7,2,3] contain 2, 2, 2 and 3 distinct users."
+    },
+    {
+      "args": [
+        [
+          1,
+          2,
+          3
+        ],
+        4,
+        0,
+        0
+      ],
+      "expected": {
+        "windows": 0,
+        "sum": 0,
+        "max": null,
+        "min": null,
+        "head": []
+      },
+      "explanation": "A window longer than the data yields no windows."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          1,
+          2,
+          3
+        ],
+        0,
+        0,
+        0
+      ],
+      "expected": "ValueError"
+    },
+    {
+      "args": [
+        [],
+        1,
+        0,
+        0
+      ],
+      "expected": {
+        "windows": 0,
+        "sum": 0,
+        "max": null,
+        "min": null,
+        "head": []
+      }
+    },
+    {
+      "args": [
+        [
+          5
+        ],
+        1,
+        0,
+        0
+      ],
+      "expected": {
+        "windows": 1,
+        "sum": 1,
+        "max": 1,
+        "min": 1,
+        "head": [
+          1
+        ]
+      }
+    },
+    {
+      "args": [
+        [
+          4,
+          4,
+          4,
+          4
+        ],
+        2,
+        0,
+        0
+      ],
+      "expected": {
+        "windows": 3,
+        "sum": 3,
+        "max": 1,
+        "min": 1,
+        "head": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "args": [
+        [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        5,
+        0,
+        0
+      ],
+      "expected": {
+        "windows": 1,
+        "sum": 5,
+        "max": 5,
+        "min": 5,
+        "head": [
+          5
+        ]
+      }
+    },
+    {
+      "args": [
+        [],
+        50000,
+        200000,
+        11
+      ],
+      "expected": {
+        "windows": 150001,
+        "sum": 3697476931,
+        "max": 31992,
+        "min": 13941,
+        "head": [
+          13941,
+          13941,
+          13942,
+          13942,
+          13942
+        ]
+      }
+    },
+    {
+      "args": [
+        [],
+        1000,
+        200000,
+        5
+      ],
+      "expected": {
+        "windows": 199001,
+        "sum": 194466030,
+        "max": 997,
+        "min": 899,
+        "head": [
+          903,
+          903,
+          903,
+          902,
+          902
+        ]
+      }
+    },
+    {
+      "args": [
+        [],
+        199990,
+        200000,
+        3
+      ],
+      "expected": {
+        "windows": 11,
+        "sum": 483062,
+        "max": 43916,
+        "min": 43914,
+        "head": [
+          43914,
+          43914,
+          43914,
+          43914,
+          43915
+        ]
+      }
+    }
+  ],
+  "reference_time_complexity": "O(n)",
+  "reference_space_complexity": "O(k)",
+  "optimal_approach": "Maintain a dict (or collections.Counter) of counts for the current window and a running number of distinct keys. Add the first k events, record the count, then for each step add the entering event (distinct += 1 when its count goes 0 -> 1) and remove the leaving event (distinct -= 1 when its count drops to 0, deleting the key).",
+  "common_mistakes": [
+    "Calling len(counter) after decrementing without deleting zero entries.",
+    "Rebuilding a set or Counter per window (still O(n*k)).",
+    "Off-by-one in the number of windows (n - k + 1).",
+    "Not handling k > n (no windows) or k < 1."
+  ],
+  "hints": [
+    "Only two elements change between consecutive windows."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "py_perf_window_distinct"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Performance",
+    "Algorithms"
+  ],
+  "exercise_type": "practical",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "python": "def distinct_per_window(user_ids, k):\n    return [len(set(user_ids[i:i + k])) for i in range(len(user_ids) - k + 1)]\n"
+  },
+  "drivers": {
+    "python": "def run_windows(user_ids, k, n, seed):\n    if n:\n        x, ids = seed, []\n        for i in range(n):\n            x = (x * 1103515245 + 12345) % 2147483648\n            ids.append((x >> 8) % (5000 + i // 4))\n        user_ids = ids\n    try:\n        counts = distinct_per_window(user_ids, k)\n    except ValueError:\n        return \"ValueError\"\n    return {\"windows\": len(counts), \"sum\": sum(counts), \"max\": max(counts) if counts else None,\n            \"min\": min(counts) if counts else None, \"head\": list(counts[:5])}\n"
+  }
+}

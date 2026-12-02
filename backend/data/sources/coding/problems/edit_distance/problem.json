@@ -1,0 +1,96 @@
+{
+  "id": "edit_distance",
+  "title": "Minimum Edit Distance",
+  "kind": "function",
+  "statement": "Return the minimum number of single-character operations needed to turn `source` into `target`. The allowed operations are: insert one character, delete one character, or replace one character with another.",
+  "description": null,
+  "input_format": "source: string; target: string",
+  "output_format": "integer",
+  "constraints": "0 <= len(source), len(target) <= 1000; lowercase letters a-z",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 30,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "dynamic_programming",
+  "topics": ["dynamic_programming", "strings"],
+  "signature": {
+    "function": "edit_distance",
+    "params": [
+      {
+        "name": "source",
+        "type": "string"
+      },
+      {
+        "name": "target",
+        "type": "string"
+      }
+    ],
+    "returns": "int"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": ["sprint", "spirit"],
+      "expected": 2,
+      "explanation": "Insert 'i' after 'sp' to get 'spirint', then delete the 'n': 2 operations. No single operation is enough."
+    },
+    {
+      "args": ["lantern", "pattern"],
+      "expected": 2,
+      "explanation": "Replace l with p and the first n with t: 2 operations."
+    }
+  ],
+  "tests": [
+    {
+      "args": ["", ""],
+      "expected": 0
+    },
+    {
+      "args": ["", "abc"],
+      "expected": 3
+    },
+    {
+      "args": ["abc", ""],
+      "expected": 3
+    },
+    {
+      "args": ["same", "same"],
+      "expected": 0
+    },
+    {
+      "args": ["abcdef", "azced"],
+      "expected": 3
+    },
+    {
+      "args": ["playground", "background"],
+      "expected": 4
+    },
+    {
+      "args": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"],
+      "expected": 300
+    },
+    {
+      "args": ["abbdacbccddcaacadcbdddabacdcccbdbaabdbbccacacdcbdabbacacccdcbadbbddcadaadbdcdcdcaacacbdaddbcbcaddadcdccbcbacdbdccdccbabccdadccbcbccbcdbdccabdbdcaabbdbcdacccdcbbcddbbcbccbabdacbaadddbcbbadbadcaadcddccbbccbcdcadbccccccaabdaacdddccabdaccadbaddaabddbccaaaacbabcdcacdcbcccbbbadcddcdadcadbbababbccbbcaacdddbbbbbbabdbacaabdcbddbcdbbdcdbdcadcbdccdcbadcbabdadddaabbadbdbadcaadaabcbcbdddacbacdadbccccbbddadabacdadbdddadcccbbaacbdbccbabdaacabaddbddbcdccdbbbacbadadbcaccddbcbccdacbaaabddbccdacbacbdadcaccbdcaadddddddadcacccacdbdbddddddbcbbccbabcccccddcdcbaccdcddbdbababaacbacacccbdcabcddabdddcbcdaacacaacbbaaadbcbbacbccbcacbcaadcddadcdccbccdcbbddaddcbbcaadccccacbdcdbdcbcacdcadcccbdddbddbacdbabbacabcdcdccccdcaad", "cbcabcbcccccbacbcbadaadcaaadcacbbcbddccdbaaadcbcabdcabbcacdbdacddababdcadbbcdbbbbdaddabbcdddacabbbcabadaaaccddacacdabdadccaababcbdcbccabaaabdacabbaadacbddbcaccbdbccbcdaddbcbaacdcbbbbbcacdbabadbccbbaacccdcbdcccadddaadcddacddcabbcbaacccacbbadcbcdbbccbaabdddaadbbddadddcdcddacabbbcaababdbbddcccbcdadddabcadcaacdcdbbacaadaaddcaacdbbdcbccbbdadaacacadbbcdbbccccdabbdbbdcdccacbbdacadaaaaccbddcacdcabdbdccdcadbbaaabddcbbcbdbdbcdaaaadcbacbbacbadcddddbdbbccadbaadbcdbacbccddaccbacaccbdcabadadabccccdadaacbdaaadcdbdccabdddcdaacabbdbbdcbbadacadacbcbdbcadcbcddbddabadcacaaddadbcacbaadbacabcaaabcabdbddddddcaaacacddbcbcbbabcbcbbddccddddbbbbcbcdaaccdcbbcdbddcdbbbcd"],
+      "expected": 363
+    }
+  ],
+  "reference_time_complexity": "O(n * m)",
+  "reference_space_complexity": "O(min(n, m)) with two rows",
+  "optimal_approach": "Let d[i][j] be the distance between the first i characters of source and the first j of target. d[i][0] = i and d[0][j] = j. If source[i-1] == target[j-1], d[i][j] = d[i-1][j-1]; otherwise d[i][j] = 1 + min(d[i-1][j-1] (replace), d[i-1][j] (delete), d[i][j-1] (insert)). Filling the table row by row needs only the previous row, giving O(n*m) time and O(m) space.",
+  "common_mistakes": ["Plain recursion without memoisation (exponential time).", "Wrong base cases: transforming into or from the empty string costs its length.", "Adding 1 even when the characters match.", "Using a greedy left-to-right comparison, which misses better alignments."],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": null,
+    "original_id": "edit_distance"
+  },
+  "version": "1.0.1",
+  "skills": ["Algorithms"],
+  "exercise_type": "dsa",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}

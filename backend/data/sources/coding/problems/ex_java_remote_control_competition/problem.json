@@ -1,0 +1,200 @@
+{
+  "id": "ex_java_remote_control_competition",
+  "title": "Java Interfaces: Remote Control Car Race",
+  "kind": "function",
+  "statement": "Model remote-controlled cars for a race using Java **interfaces** and `Comparable`.\n\n1. Define an interface `RemoteControlCar` with `void drive()` and `int getDistanceTravelled()`.\n2. `ProductionRemoteControlCar` implements `RemoteControlCar`; each `drive()` adds 10 units. It also has\n   `int getNumberOfVictories()` / `void setNumberOfVictories(int)` and implements\n   `Comparable<ProductionRemoteControlCar>` by number of victories.\n3. `ExperimentalRemoteControlCar` implements `RemoteControlCar`; each `drive()` adds 20 units.\n4. `TestTrack.race(RemoteControlCar car)` (static) drives the given car once - it must work for any implementation.\n5. `TestTrack.getRankedCars(List<ProductionRemoteControlCar> cars)` (static) returns a new list ordered from the most to\n   the fewest victories.\n\nNew cars start with distance 0 and 0 victories.",
+  "input_format": "Implement the classes/methods described above in Java 17 (top-level types must not be public). A hidden test driver (class Driver) calls them; all observations are returned to the judge as strings.",
+  "output_format": "Behave as described; the driver checks return values, thrown exception types/messages and type relationships.",
+  "constraints": "At most 1000 cars; victories are between 0 and 10^6.",
+  "difficulty": "easy",
+  "interview_level": "intermediate",
+  "estimated_minutes": 25,
+  "time_limit_ms": 3000,
+  "memory_limit_mb": 256,
+  "primary_topic": "java",
+  "topics": [
+    "java",
+    "oop",
+    "sorting"
+  ],
+  "signature": {
+    "function": "run_case",
+    "params": [
+      {
+        "name": "task",
+        "type": "string"
+      },
+      {
+        "name": "args",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "java"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        "drive",
+        [
+          "production",
+          "1"
+        ]
+      ],
+      "expected": [
+        "0",
+        "10"
+      ],
+      "explanation": "A production car starts at 0 and travels 10 units per drive."
+    },
+    {
+      "args": [
+        "rank",
+        [
+          "2",
+          "3"
+        ]
+      ],
+      "expected": [
+        "3",
+        "2"
+      ],
+      "explanation": "The car with 3 victories ranks first."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        "is_remote_control_car",
+        []
+      ],
+      "expected": [
+        "true",
+        "true"
+      ]
+    },
+    {
+      "args": [
+        "drive",
+        [
+          "experimental",
+          "1"
+        ]
+      ],
+      "expected": [
+        "0",
+        "20"
+      ]
+    },
+    {
+      "args": [
+        "drive",
+        [
+          "production",
+          "3"
+        ]
+      ],
+      "expected": [
+        "0",
+        "10",
+        "20",
+        "30"
+      ]
+    },
+    {
+      "args": [
+        "race",
+        [
+          "2",
+          "2"
+        ]
+      ],
+      "expected": [
+        "20"
+      ]
+    },
+    {
+      "args": [
+        "comparable",
+        []
+      ],
+      "expected": [
+        "true"
+      ]
+    },
+    {
+      "args": [
+        "rank",
+        [
+          "0",
+          "3",
+          "5",
+          "7",
+          "2",
+          "1"
+        ]
+      ],
+      "expected": [
+        "7",
+        "5",
+        "3",
+        "2",
+        "1",
+        "0"
+      ]
+    },
+    {
+      "args": [
+        "rank",
+        [
+          "1",
+          "4",
+          "1"
+        ]
+      ],
+      "expected": [
+        "4",
+        "1",
+        "1"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(n log n) for ranking",
+  "reference_space_complexity": "O(n)",
+  "optimal_approach": "Declare the interface with the two abstract methods and implement it in both classes with their own distance counters. TestTrack.race only depends on the interface type, so any car can race. ProductionRemoteControlCar.compareTo compares victories with Integer.compare; getRankedCars copies the list and sorts it with the reverse of the natural order.",
+  "common_mistakes": [
+    "Making race take a concrete class instead of the interface",
+    "Sorting ascending (natural order) instead of most victories first",
+    "Sorting the caller's list in place instead of returning a new sorted list",
+    "Not implementing Comparable (the driver checks the type relationship)"
+  ],
+  "hints": [
+    "Collections.sort(copy, Collections.reverseOrder()) or copy.sort(Comparator.reverseOrder())."
+  ],
+  "source": {
+    "id": "exercism_java",
+    "url": "https://github.com/exercism/java/tree/e3b3258aae5cad75345f47f39d4c4840b6936170/exercises/concept/remote-control-competition",
+    "attribution": "Adapted from exercism/java (remote-control-competition), Copyright (c) Exercism, MIT License.",
+    "original_id": "java/remote-control-competition@e3b3258aae5cad75345f47f39d4c4840b6936170",
+    "license_url": "https://github.com/exercism/java/blob/e3b3258aae5cad75345f47f39d4c4840b6936170/LICENSE"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Java",
+    "Object Oriented Programming"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "external",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "java": "import java.util.*;\n\ninterface RemoteControlCar {\n    // TODO: declare drive() and getDistanceTravelled()\n}\n\nclass ProductionRemoteControlCar /* TODO: implements ... */ {\n}\n\nclass ExperimentalRemoteControlCar /* TODO: implements ... */ {\n}\n\nclass TestTrack {\n    static void race(RemoteControlCar car) {\n        throw new UnsupportedOperationException(\"Please implement the TestTrack.race() method\");\n    }\n\n    static List<ProductionRemoteControlCar> getRankedCars(List<ProductionRemoteControlCar> cars) {\n        throw new UnsupportedOperationException(\"Please implement the TestTrack.getRankedCars() method\");\n    }\n}\n"
+  },
+  "drivers": {
+    "java": "class Driver {\n    static String[] runCase(String task, String[] args) {\n        switch (task) {\n            case \"is_remote_control_car\": {\n                Object p = new ProductionRemoteControlCar(), e = new ExperimentalRemoteControlCar();\n                return new String[] {String.valueOf(p instanceof RemoteControlCar), String.valueOf(e instanceof RemoteControlCar)};\n            }\n            case \"drive\": {\n                RemoteControlCar car = args[0].equals(\"production\") ? new ProductionRemoteControlCar() : new ExperimentalRemoteControlCar();\n                java.util.List<String> out = new java.util.ArrayList<>();\n                out.add(String.valueOf(car.getDistanceTravelled()));\n                for (int i = 0; i < Integer.parseInt(args[1]); i++) { car.drive(); out.add(String.valueOf(car.getDistanceTravelled())); }\n                return out.toArray(new String[0]);\n            }\n            case \"race\": {\n                ProductionRemoteControlCar p = new ProductionRemoteControlCar();\n                ExperimentalRemoteControlCar e = new ExperimentalRemoteControlCar();\n                int pr = Integer.parseInt(args[0]), er = Integer.parseInt(args[1]);\n                for (int i = 0; i < pr; i++) TestTrack.race((RemoteControlCar) p);\n                for (int i = 0; i < er; i++) TestTrack.race((RemoteControlCar) e);\n                return new String[] {String.valueOf(e.getDistanceTravelled() - p.getDistanceTravelled())};\n            }\n            case \"comparable\":\n                return new String[] {String.valueOf(Comparable.class.isAssignableFrom(ProductionRemoteControlCar.class))};\n            case \"rank\": {\n                java.util.List<ProductionRemoteControlCar> cars = new java.util.ArrayList<>();\n                for (String a : args) { ProductionRemoteControlCar c = new ProductionRemoteControlCar(); c.setNumberOfVictories(Integer.parseInt(a)); cars.add(c); }\n                java.util.List<ProductionRemoteControlCar> ranked = TestTrack.getRankedCars(cars);\n                String[] out = new String[ranked.size()];\n                for (int i = 0; i < out.length; i++) out[i] = String.valueOf(ranked.get(i).getNumberOfVictories());\n                return out;\n            }\n        }\n        throw new IllegalArgumentException(task);\n    }\n}\n"
+  }
+}

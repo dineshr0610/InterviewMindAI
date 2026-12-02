@@ -1,0 +1,240 @@
+{
+  "id": "ex_change",
+  "title": "Fewest Coins for Change",
+  "kind": "function",
+  "statement": "Given coin denominations `coins` (sorted ascending, unlimited supply of each) and an amount `target`, return the coins of a combination with the fewest coins whose values sum to `target`, sorted ascending. The target is always reachable and the fewest-coin combination is unique. Return [] for a target of 0.",
+  "description": "A greedy choice of the largest coin is not always optimal, for example coins [1, 4, 15, 20, 50] and target 23.",
+  "input_format": "coins: int[] (ascending, distinct); target: int",
+  "output_format": "int[] coin values, ascending",
+  "constraints": "1 <= len(coins) <= 20; 1 <= coins[i] <= 10^4; 0 <= target <= 10^4",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 25,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "dynamic_programming",
+  "topics": [
+    "dynamic_programming",
+    "greedy",
+    "arrays"
+  ],
+  "signature": {
+    "function": "fewest_coins",
+    "params": [
+      {
+        "name": "coins",
+        "type": "int[]"
+      },
+      {
+        "name": "target",
+        "type": "int"
+      }
+    ],
+    "returns": "int[]"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          1,
+          5,
+          10,
+          25,
+          100
+        ],
+        15
+      ],
+      "expected": [
+        5,
+        10
+      ],
+      "explanation": "5 + 10 uses two coins."
+    },
+    {
+      "args": [
+        [
+          1,
+          4,
+          15,
+          20,
+          50
+        ],
+        23
+      ],
+      "expected": [
+        4,
+        4,
+        15
+      ],
+      "explanation": "Greedy would pick 20 + 1 + 1 + 1 (4 coins); 4 + 4 + 15 needs only 3."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          1,
+          5,
+          10,
+          25
+        ],
+        1
+      ],
+      "expected": [
+        1
+      ]
+    },
+    {
+      "args": [
+        [
+          1,
+          5,
+          10,
+          25,
+          100
+        ],
+        25
+      ],
+      "expected": [
+        25
+      ]
+    },
+    {
+      "args": [
+        [
+          1,
+          5,
+          10,
+          21,
+          25
+        ],
+        63
+      ],
+      "expected": [
+        21,
+        21,
+        21
+      ]
+    },
+    {
+      "args": [
+        [
+          1,
+          2,
+          5,
+          10,
+          20,
+          50,
+          100
+        ],
+        999
+      ],
+      "expected": [
+        2,
+        2,
+        5,
+        20,
+        20,
+        50,
+        100,
+        100,
+        100,
+        100,
+        100,
+        100,
+        100,
+        100,
+        100
+      ]
+    },
+    {
+      "args": [
+        [
+          2,
+          5,
+          10,
+          20,
+          50
+        ],
+        21
+      ],
+      "expected": [
+        2,
+        2,
+        2,
+        5,
+        10
+      ]
+    },
+    {
+      "args": [
+        [
+          4,
+          5
+        ],
+        27
+      ],
+      "expected": [
+        4,
+        4,
+        4,
+        5,
+        5,
+        5
+      ]
+    },
+    {
+      "args": [
+        [
+          1,
+          10,
+          11
+        ],
+        20
+      ],
+      "expected": [
+        10,
+        10
+      ]
+    },
+    {
+      "args": [
+        [
+          1,
+          5,
+          10,
+          21,
+          25
+        ],
+        0
+      ],
+      "expected": []
+    }
+  ],
+  "reference_time_complexity": "O(target * len(coins))",
+  "reference_space_complexity": "O(target)",
+  "optimal_approach": "Bottom-up DP: best[a] is the fewest coins summing to a (best[0] = 0, others infinity), and for each a try every coin c <= a with best[a - c] + 1, remembering the coin used. Reconstruct the answer by following the remembered coins back from target, then sort.",
+  "common_mistakes": [
+    "Using a greedy algorithm, which fails for non-canonical coin systems",
+    "Returning only the count instead of the coins",
+    "Not sorting the reconstructed coins",
+    "Exponential recursion without memoisation"
+  ],
+  "source": {
+    "id": "exercism_problem_specifications",
+    "url": "https://github.com/exercism/problem-specifications/tree/main/exercises/change",
+    "attribution": "Adapted from exercism/problem-specifications (change), Copyright (c) 2014, 2019, 2021 Exercism, MIT License.",
+    "original_id": "change@58a752d5d7678acddf1e8b11009319eaec364520 (fetched 2026-12-01)",
+    "license_url": "https://github.com/exercism/problem-specifications/blob/main/LICENSE"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Algorithms"
+  ],
+  "exercise_type": "dsa",
+  "content_type": "external",
+  "collected_on": "2026-12-01"
+}

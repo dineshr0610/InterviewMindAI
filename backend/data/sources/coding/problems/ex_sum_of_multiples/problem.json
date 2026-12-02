@@ -1,0 +1,225 @@
+{
+  "id": "ex_sum_of_multiples",
+  "title": "Sum of Multiples",
+  "kind": "function",
+  "statement": "Return the sum of all distinct positive integers less than `limit` that are a multiple of at least one of `factors`. A factor of 0 has no positive multiples and contributes nothing.",
+  "description": "Each number below the limit is counted at most once, even if several factors divide it.",
+  "input_format": "factors: int[]; limit: int",
+  "output_format": "int",
+  "constraints": "0 <= len(factors) <= 10; 0 <= factors[i] <= 10^4; 1 <= limit <= 10^4; the answer fits in a 32-bit signed integer",
+  "difficulty": "easy",
+  "interview_level": "beginner",
+  "estimated_minutes": 10,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "math",
+  "topics": [
+    "math",
+    "hashing"
+  ],
+  "signature": {
+    "function": "sum_of_multiples",
+    "params": [
+      {
+        "name": "factors",
+        "type": "int[]"
+      },
+      {
+        "name": "limit",
+        "type": "int"
+      }
+    ],
+    "returns": "int"
+  },
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        [
+          3,
+          5
+        ],
+        10
+      ],
+      "expected": 23,
+      "explanation": "Multiples of 3 or 5 below 10 are 3, 5, 6, 9; their sum is 23."
+    },
+    {
+      "args": [
+        [
+          4,
+          6
+        ],
+        15
+      ],
+      "expected": 30,
+      "explanation": "Multiples of 4 or 6 below 15 are 4, 6, 8, 12; 12 is counted once."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        [
+          3,
+          5
+        ],
+        1
+      ],
+      "expected": 0
+    },
+    {
+      "args": [
+        [
+          3,
+          5
+        ],
+        4
+      ],
+      "expected": 3
+    },
+    {
+      "args": [
+        [
+          3
+        ],
+        7
+      ],
+      "expected": 9
+    },
+    {
+      "args": [
+        [
+          3,
+          5
+        ],
+        100
+      ],
+      "expected": 2318
+    },
+    {
+      "args": [
+        [
+          3,
+          5
+        ],
+        1000
+      ],
+      "expected": 233168
+    },
+    {
+      "args": [
+        [
+          7,
+          13,
+          17
+        ],
+        20
+      ],
+      "expected": 51
+    },
+    {
+      "args": [
+        [
+          5,
+          6,
+          8
+        ],
+        150
+      ],
+      "expected": 4419
+    },
+    {
+      "args": [
+        [
+          5,
+          25
+        ],
+        51
+      ],
+      "expected": 275
+    },
+    {
+      "args": [
+        [
+          43,
+          47
+        ],
+        10000
+      ],
+      "expected": 2203160
+    },
+    {
+      "args": [
+        [
+          1
+        ],
+        100
+      ],
+      "expected": 4950
+    },
+    {
+      "args": [
+        [],
+        10000
+      ],
+      "expected": 0
+    },
+    {
+      "args": [
+        [
+          0
+        ],
+        1
+      ],
+      "expected": 0
+    },
+    {
+      "args": [
+        [
+          3,
+          0
+        ],
+        4
+      ],
+      "expected": 3
+    },
+    {
+      "args": [
+        [
+          2,
+          3,
+          5,
+          7,
+          11
+        ],
+        10000
+      ],
+      "expected": 39614537
+    }
+  ],
+  "reference_time_complexity": "O(limit * k) or O(sum(limit / f))",
+  "reference_space_complexity": "O(limit)",
+  "optimal_approach": "Mark every multiple of each non-zero factor below the limit in a boolean array (or a set), then sum the marked numbers. Marking avoids double counting numbers divisible by several factors; an inclusion-exclusion formula also works for small factor counts.",
+  "common_mistakes": [
+    "Counting numbers like 15 twice for factors 3 and 5",
+    "Dividing by or looping with a factor of 0 (infinite loop)",
+    "Including the limit itself",
+    "Not handling an empty factor list"
+  ],
+  "source": {
+    "id": "exercism_problem_specifications",
+    "url": "https://github.com/exercism/problem-specifications/tree/main/exercises/sum-of-multiples",
+    "attribution": "Adapted from exercism/problem-specifications (sum-of-multiples), Copyright (c) 2014, 2019, 2021 Exercism, MIT License.",
+    "original_id": "sum-of-multiples@58a752d5d7678acddf1e8b11009319eaec364520 (fetched 2026-12-01)",
+    "license_url": "https://github.com/exercism/problem-specifications/blob/main/LICENSE"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Algorithms"
+  ],
+  "exercise_type": "practical",
+  "content_type": "external",
+  "collected_on": "2026-12-01"
+}

@@ -1,0 +1,321 @@
+{
+  "id": "jv_command_undo_history",
+  "title": "Undo/Redo for Account Operations With the Command Pattern",
+  "kind": "function",
+  "statement": "A back-office tool lets operators undo and redo account operations. Model every operation as a **command** object (declare top-level types without `public`). The starter provides:\n\n```java\nclass Account {   // given\n    Account(String id, long balance); String id(); long balance();\n    void deposit(long amount);\n    void withdraw(long amount);   // throws IllegalStateException(\"insufficient funds\") and changes nothing if amount > balance\n}\n```\n\nImplement:\n- `interface Command { void execute(); void undo(); String label(); }`\n- `Deposit(Account a, long amount)` — label `\"deposit <amount> to <id>\"`; `Withdraw(Account a, long amount)` — `\"withdraw <amount> from <id>\"`; `Transfer(Account from, Account to, long amount)` — `\"transfer <amount> <from>-><to>\"` (withdraw, then deposit). Amounts `<= 0` throw `IllegalArgumentException` in the constructor. `undo` reverses exactly what `execute` did.\n- `MacroCommand(String label, List<Command> steps)` — executes the steps in order; if a step throws, the steps already executed are undone in reverse order and the exception is rethrown (all or nothing). `undo` undoes all steps in reverse order.\n- `CommandHistory(int capacity)` (`capacity < 1` throws `IllegalArgumentException`):\n  - `void execute(Command c)` — runs it; if it throws, nothing is recorded and the exception propagates. Otherwise it is recorded as the most recent undoable command (the oldest is forgotten beyond `capacity`) and the redo list is cleared.\n  - `boolean undo()` / `boolean redo()` — `false` if there is nothing to undo/redo; a redone command becomes undoable again.\n  - `List<String> undoLabels()` — labels, most recent first.\n\nA hidden driver creates accounts from `\"ID=balance\"` entries and runs ops: `\"dep <id> <amt>\"`, `\"wd <id> <amt>\"`, `\"tr <from> <to> <amt>\"`, `\"macro <label> = <op> | <op> ...\"` (steps use the same syntax) -> `\"ok\"`, `\"error: <message of the IllegalStateException>\"` or `\"invalid\"` (for `IllegalArgumentException`); `\"undo\"` / `\"redo\"` -> `\"true\"`/`\"false\"`; `\"hist\"` -> labels joined by `\", \"` (or `\"-\"`); `\"bal\"` -> balances `\"ID=...\"` in input order joined by `,`. If `capacity` is invalid the result is `[\"invalid capacity\"]`.",
+  "description": null,
+  "input_format": "capacity: int; balances: list of \"ID=balance\"; ops: list of operations",
+  "output_format": "list of strings, one per op",
+  "constraints": "-1 <= capacity <= 100; 1 <= len(balances) <= 10; 0 <= len(ops) <= 1000; amounts fit in a long",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 35,
+  "time_limit_ms": 4000,
+  "memory_limit_mb": 256,
+  "primary_topic": "oop",
+  "topics": [
+    "oop",
+    "java",
+    "stacks"
+  ],
+  "signature": {
+    "function": "run_commands",
+    "params": [
+      {
+        "name": "capacity",
+        "type": "int"
+      },
+      {
+        "name": "balances",
+        "type": "string[]"
+      },
+      {
+        "name": "ops",
+        "type": "string[]"
+      }
+    ],
+    "returns": "string[]"
+  },
+  "languages": [
+    "java"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        3,
+        [
+          "A=100",
+          "B=50"
+        ],
+        [
+          "tr A B 30",
+          "wd B 100",
+          "bal",
+          "undo",
+          "bal",
+          "redo",
+          "hist"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "error: insufficient funds",
+        "A=70,B=80",
+        "true",
+        "A=100,B=50",
+        "true",
+        "transfer 30 A->B"
+      ],
+      "explanation": "The failed withdrawal is not recorded; undo reverses the transfer and redo applies it again."
+    },
+    {
+      "args": [
+        2,
+        [
+          "A=10",
+          "B=0"
+        ],
+        [
+          "macro pay = tr A B 5 | wd B 50",
+          "bal",
+          "macro pay2 = tr A B 5 | wd B 5",
+          "bal",
+          "hist",
+          "undo",
+          "bal"
+        ]
+      ],
+      "expected": [
+        "error: insufficient funds",
+        "A=10,B=0",
+        "ok",
+        "A=5,B=0",
+        "pay2",
+        "true",
+        "A=10,B=0"
+      ],
+      "explanation": "The first macro fails on its second step, so the transfer is rolled back; the second macro succeeds and is undone as one unit."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        0,
+        [
+          "A=1"
+        ],
+        [
+          "dep A 1"
+        ]
+      ],
+      "expected": [
+        "invalid capacity"
+      ]
+    },
+    {
+      "args": [
+        1,
+        [
+          "A=0"
+        ],
+        [
+          "undo",
+          "redo",
+          "hist",
+          "bal"
+        ]
+      ],
+      "expected": [
+        "false",
+        "false",
+        "-",
+        "A=0"
+      ]
+    },
+    {
+      "args": [
+        2,
+        [
+          "A=0"
+        ],
+        [
+          "dep A 1",
+          "dep A 2",
+          "dep A 3",
+          "hist",
+          "undo",
+          "undo",
+          "undo",
+          "bal",
+          "redo",
+          "redo",
+          "redo",
+          "bal"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "ok",
+        "deposit 3 to A, deposit 2 to A",
+        "true",
+        "true",
+        "false",
+        "A=1",
+        "true",
+        "true",
+        "false",
+        "A=6"
+      ]
+    },
+    {
+      "args": [
+        5,
+        [
+          "A=5"
+        ],
+        [
+          "dep A 0",
+          "wd A -3",
+          "tr A A 1",
+          "bal",
+          "hist"
+        ]
+      ],
+      "expected": [
+        "invalid",
+        "invalid",
+        "ok",
+        "A=5",
+        "transfer 1 A->A"
+      ]
+    },
+    {
+      "args": [
+        5,
+        [
+          "A=100",
+          "B=0"
+        ],
+        [
+          "wd A 60",
+          "undo",
+          "dep A 1",
+          "redo",
+          "hist",
+          "bal"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "true",
+        "ok",
+        "false",
+        "deposit 1 to A",
+        "A=101,B=0"
+      ]
+    },
+    {
+      "args": [
+        4,
+        [
+          "X=10",
+          "Y=10",
+          "Z=10"
+        ],
+        [
+          "macro rot = tr X Y 10 | tr Y Z 20 | tr Z X 30",
+          "bal",
+          "undo",
+          "bal",
+          "redo",
+          "bal",
+          "macro big = tr X Y 1 | tr Y Z 1000",
+          "bal",
+          "hist"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "X=30,Y=0,Z=0",
+        "true",
+        "X=10,Y=10,Z=10",
+        "true",
+        "X=30,Y=0,Z=0",
+        "error: insufficient funds",
+        "X=30,Y=0,Z=0",
+        "rot"
+      ]
+    },
+    {
+      "args": [
+        3,
+        [
+          "A=50",
+          "B=0"
+        ],
+        [
+          "tr A B 50",
+          "wd B 50",
+          "undo",
+          "undo",
+          "bal",
+          "redo",
+          "bal",
+          "dep B 1",
+          "redo",
+          "hist"
+        ]
+      ],
+      "expected": [
+        "ok",
+        "ok",
+        "true",
+        "true",
+        "A=50,B=0",
+        "true",
+        "A=0,B=50",
+        "ok",
+        "false",
+        "deposit 1 to B, transfer 50 A->B"
+      ]
+    }
+  ],
+  "reference_time_complexity": "O(1) per execute/undo/redo (O(k) for a macro with k steps)",
+  "reference_space_complexity": "O(capacity)",
+  "optimal_approach": "Use two ArrayDeques: undo (bounded: after push, removeLast while size > capacity) and redo. execute runs the command first and only then pushes it and clears redo. undo pops from undo, calls undo(), pushes onto redo; redo pops from redo, calls execute(), pushes onto undo. MacroCommand keeps a list of executed steps while executing; in the catch block it undoes them in reverse and rethrows.",
+  "common_mistakes": [
+    "Recording a command before it executed successfully.",
+    "Forgetting to clear the redo list after a new command.",
+    "A macro that leaves earlier steps applied when a later step fails.",
+    "Undoing a transfer by depositing first and then withdrawing from the wrong account.",
+    "Dropping the newest instead of the oldest command when the history is full."
+  ],
+  "hints": [
+    "ArrayDeque works as a stack with push/pop and can drop from the other end with removeLast."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "jv_command_undo_history"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Java",
+    "Object Oriented Programming",
+    "Design Patterns"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "java": "import java.util.*;\n\nclass Account {\n    private final String id;\n    private long balance;\n\n    Account(String id, long balance) {\n        this.id = id;\n        this.balance = balance;\n    }\n\n    String id() { return id; }\n\n    long balance() { return balance; }\n\n    void deposit(long amount) { balance += amount; }\n\n    void withdraw(long amount) {\n        if (amount > balance) throw new IllegalStateException(\"insufficient funds\");\n        balance -= amount;\n    }\n}\n\ninterface Command {\n    void execute();\n\n    void undo();\n\n    String label();\n}\n\n// TODO: Deposit, Withdraw, Transfer, MacroCommand\n\nclass CommandHistory {\n    CommandHistory(int capacity) {}\n\n    void execute(Command c) { c.execute(); }\n\n    boolean undo() { return false; }\n\n    boolean redo() { return false; }\n\n    List<String> undoLabels() { return List.of(); }\n}\n"
+  },
+  "drivers": {
+    "java": "class Driver {\n  static java.util.Map<String, Account> acc;\n\n  static Command parse(String s) {\n    String[] p = s.trim().split(\" \");\n    switch (p[0]) {\n      case \"dep\": return new Deposit(acc.get(p[1]), Long.parseLong(p[2]));\n      case \"wd\": return new Withdraw(acc.get(p[1]), Long.parseLong(p[2]));\n      case \"tr\": return new Transfer(acc.get(p[1]), acc.get(p[2]), Long.parseLong(p[3]));\n      default: {\n        int eq = s.indexOf('=');\n        String label = s.substring(6, eq).trim();\n        java.util.List<Command> steps = new java.util.ArrayList<>();\n        for (String st : s.substring(eq + 1).split(\"\\\\|\")) steps.add(parse(st));\n        return new MacroCommand(label, steps);\n      }\n    }\n  }\n\n  static String[] runCommands(int capacity, String[] balances, String[] ops) {\n    CommandHistory h;\n    try { h = new CommandHistory(capacity); } catch (IllegalArgumentException e) { return new String[] {\"invalid capacity\"}; }\n    acc = new java.util.LinkedHashMap<>();\n    for (String b : balances) { String[] p = b.split(\"=\"); acc.put(p[0], new Account(p[0], Long.parseLong(p[1]))); }\n    String[] out = new String[ops.length];\n    for (int i = 0; i < ops.length; i++) {\n      String op = ops[i];\n      try {\n        if (op.equals(\"undo\")) out[i] = String.valueOf(h.undo());\n        else if (op.equals(\"redo\")) out[i] = String.valueOf(h.redo());\n        else if (op.equals(\"hist\")) { java.util.List<String> l = h.undoLabels(); out[i] = l.isEmpty() ? \"-\" : String.join(\", \", l); }\n        else if (op.equals(\"bal\")) { java.util.StringJoiner j = new java.util.StringJoiner(\",\"); for (Account a : acc.values()) j.add(a.id() + \"=\" + a.balance()); out[i] = j.toString(); }\n        else { h.execute(parse(op)); out[i] = \"ok\"; }\n      } catch (IllegalStateException e) {\n        out[i] = \"error: \" + e.getMessage();\n      } catch (IllegalArgumentException e) {\n        out[i] = \"invalid\";\n      }\n    }\n    return out;\n  }\n}\n"
+  }
+}

@@ -1,0 +1,249 @@
+{
+  "id": "py_thread_safe_lazy_value",
+  "title": "Thread-Safe Lazy Initialisation (Run the Factory Once)",
+  "kind": "function",
+  "statement": "A service lazily creates an expensive client (a connection pool) the first time any request thread needs it.\nImplement `class LazyValue` with:\n\n- `LazyValue(factory)` — `factory` is a zero-argument callable; nothing is created in the constructor.\n- `get()` returns the value, calling `factory()` **only when no value is stored**. Under concurrency the factory must\n  run **once**: threads arriving while it runs wait and then receive the same value.\n- If `factory()` raises, the exception propagates to the caller that ran it and nothing is stored; the next caller\n  (including a thread that was waiting) runs the factory again.\n- `reset()` forgets the stored value (thread-safe); `is_set` (property) tells whether a value is stored.\n\nThe hidden checker starts `n_threads` threads behind a barrier so they call `get()` at the same moment. Its factory\nsleeps for a moment (to widen any race window), counts its calls and returns `\"v<call number>\"`; with `fail_first` the\nfirst call raises `RuntimeError`. It reports the factory call count, the sorted values the threads received\n(`\"error\"` for an exception), and the result of `reset()` followed by one more `get()`.\n",
+  "description": null,
+  "input_format": "n_threads: integer; fail_first: bool",
+  "output_format": "object {\"calls\": int, \"seen\": sorted list, \"is_set_before\": bool, \"after_reset\": string, \"calls_after_reset\": int}",
+  "constraints": "1 <= n_threads <= 32",
+  "difficulty": "easy",
+  "interview_level": "intermediate",
+  "estimated_minutes": 20,
+  "time_limit_ms": 4000,
+  "memory_limit_mb": 256,
+  "primary_topic": "concurrency",
+  "topics": [
+    "concurrency",
+    "python"
+  ],
+  "signature": {
+    "function": "run_lazy",
+    "params": [
+      {
+        "name": "n_threads",
+        "type": "int"
+      },
+      {
+        "name": "fail_first",
+        "type": "bool"
+      }
+    ],
+    "returns": "json"
+  },
+  "languages": [
+    "python"
+  ],
+  "comparison": {
+    "mode": "exact"
+  },
+  "examples": [
+    {
+      "args": [
+        8,
+        false
+      ],
+      "expected": {
+        "calls": 1,
+        "seen": [
+          "v1",
+          "v1",
+          "v1",
+          "v1",
+          "v1",
+          "v1",
+          "v1",
+          "v1"
+        ],
+        "is_set_before": false,
+        "after_reset": "v2",
+        "calls_after_reset": 2,
+        "is_set_after": true
+      },
+      "explanation": "Eight threads call get() at once; the factory runs once and every thread receives 'v1'. After reset() the next get() runs the factory again ('v2')."
+    },
+    {
+      "args": [
+        5,
+        true
+      ],
+      "expected": {
+        "calls": 2,
+        "seen": [
+          "error",
+          "v2",
+          "v2",
+          "v2",
+          "v2"
+        ],
+        "is_set_before": false,
+        "after_reset": "v3",
+        "calls_after_reset": 3,
+        "is_set_after": true
+      },
+      "explanation": "The first factory call raises for the thread that ran it; one of the waiting threads then retries successfully and everyone else gets that value, so the factory ran twice."
+    }
+  ],
+  "tests": [
+    {
+      "args": [
+        1,
+        false
+      ],
+      "expected": {
+        "calls": 1,
+        "seen": [
+          "v1"
+        ],
+        "is_set_before": false,
+        "after_reset": "v2",
+        "calls_after_reset": 2,
+        "is_set_after": true
+      }
+    },
+    {
+      "args": [
+        1,
+        true
+      ],
+      "expected": {
+        "calls": 1,
+        "seen": [
+          "error"
+        ],
+        "is_set_before": false,
+        "after_reset": "v2",
+        "calls_after_reset": 2,
+        "is_set_after": true
+      }
+    },
+    {
+      "args": [
+        32,
+        false
+      ],
+      "expected": {
+        "calls": 1,
+        "seen": [
+          "v1",
+          "v1",
+          "v1",
+          "v1",
+          "v1",
+          "v1",
+          "v1",
+          "v1",
+          "v1",
+          "v1",
+          "v1",
+          "v1",
+          "v1",
+          "v1",
+          "v1",
+          "v1",
+          "v1",
+          "v1",
+          "v1",
+          "v1",
+          "v1",
+          "v1",
+          "v1",
+          "v1",
+          "v1",
+          "v1",
+          "v1",
+          "v1",
+          "v1",
+          "v1",
+          "v1",
+          "v1"
+        ],
+        "is_set_before": false,
+        "after_reset": "v2",
+        "calls_after_reset": 2,
+        "is_set_after": true
+      }
+    },
+    {
+      "args": [
+        16,
+        true
+      ],
+      "expected": {
+        "calls": 2,
+        "seen": [
+          "error",
+          "v2",
+          "v2",
+          "v2",
+          "v2",
+          "v2",
+          "v2",
+          "v2",
+          "v2",
+          "v2",
+          "v2",
+          "v2",
+          "v2",
+          "v2",
+          "v2",
+          "v2"
+        ],
+        "is_set_before": false,
+        "after_reset": "v3",
+        "calls_after_reset": 3,
+        "is_set_after": true
+      }
+    },
+    {
+      "args": [
+        2,
+        false
+      ],
+      "expected": {
+        "calls": 1,
+        "seen": [
+          "v1",
+          "v1"
+        ],
+        "is_set_before": false,
+        "after_reset": "v2",
+        "calls_after_reset": 2,
+        "is_set_after": true
+      }
+    }
+  ],
+  "reference_time_complexity": "O(1) per get after initialisation",
+  "reference_space_complexity": "O(1)",
+  "optimal_approach": "Use double-checked locking: if a value is already stored return it without locking; otherwise take a threading.Lock, check again (another thread may have finished while we waited) and only then call the factory inside the lock. Store the value only after the factory returns, so an exception leaves the object empty and the next thread holding the lock retries. A sentinel object distinguishes 'not set' from a stored None.",
+  "common_mistakes": [
+    "Checking for the value without a lock and then calling the factory: every racing thread calls it.",
+    "Calling the factory outside the lock after the second check.",
+    "Using None as the 'not set' marker, so a factory returning None runs repeatedly.",
+    "Caching the exception so every later caller fails forever.",
+    "Making reset() replace the lock, which breaks threads already waiting on the old one."
+  ],
+  "hints": [
+    "Re-check the stored value after acquiring the lock."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "py_thread_safe_lazy_value"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "Python",
+    "Concurrency"
+  ],
+  "exercise_type": "language_specific",
+  "content_type": "original",
+  "collected_on": "2026-12-01",
+  "starter_overrides": {
+    "python": "import threading\n\n\nclass LazyValue:\n    def __init__(self, factory):\n        pass\n\n    def get(self):\n        pass\n\n    def reset(self):\n        pass\n\n    @property\n    def is_set(self):\n        pass\n"
+  },
+  "drivers": {
+    "python": "import threading as _threading\nimport time as _time\n\n\ndef run_lazy(n_threads, fail_first):\n    calls = [0]\n    count_lock = _threading.Lock()\n\n    def factory():\n        with count_lock:\n            calls[0] += 1\n            number = calls[0]\n        _time.sleep(0.03)\n        if fail_first and number == 1:\n            raise RuntimeError(\"cold start failed\")\n        return \"v%d\" % number\n\n    lazy = LazyValue(factory)\n    before = bool(lazy.is_set)\n    barrier = _threading.Barrier(n_threads)\n    seen = []\n    seen_lock = _threading.Lock()\n\n    def worker():\n        barrier.wait()\n        try:\n            value = lazy.get()\n        except RuntimeError:\n            value = \"error\"\n        with seen_lock:\n            seen.append(value)\n\n    threads = [_threading.Thread(target=worker) for _ in range(n_threads)]\n    for t in threads:\n        t.start()\n    for t in threads:\n        t.join(5)\n    first_calls = calls[0]\n    lazy.reset()\n    after = lazy.get()\n    return {\"calls\": first_calls, \"seen\": sorted(seen), \"is_set_before\": before, \"after_reset\": after,\n            \"calls_after_reset\": calls[0], \"is_set_after\": bool(lazy.is_set)}\n"
+  }
+}

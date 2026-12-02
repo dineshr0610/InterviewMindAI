@@ -1,0 +1,201 @@
+{
+  "id": "sql_month_over_month_revenue",
+  "title": "Month-over-Month Revenue Change",
+  "kind": "sql",
+  "statement": "Build a monthly revenue trend. Ignore orders with `status = 'refunded'`. For every calendar month that has at least one remaining order, return:\n\n- `month`: `'YYYY-MM'` (e.g. `strftime('%Y-%m', ordered_at)`)\n- `revenue`: total amount for the month, `ROUND(..., 2)`\n- `prev_revenue`: the revenue of the **previous row of this result** (the closest earlier month that has revenue), `ROUND(..., 2)`; `NULL` for the first month\n- `pct_change`: `100 * (revenue - prev_revenue) / prev_revenue`, `ROUND(..., 2)`; `NULL` for the first month\n\nReturn the columns in that order, sorted by `month` ascending.",
+  "description": null,
+  "input_format": "Table `orders(order_id, ordered_at, amount, status)`; status is 'paid' or 'refunded'.",
+  "output_format": "Columns: month, revenue, prev_revenue, pct_change. Ordered by month ASC.",
+  "constraints": "At most 50000 orders spanning at most 10 years. amount > 0 with at most 2 decimals.",
+  "difficulty": "medium",
+  "interview_level": "intermediate",
+  "estimated_minutes": 20,
+  "time_limit_ms": 2000,
+  "memory_limit_mb": 256,
+  "primary_topic": "sql_window_functions",
+  "topics": [
+    "sql_window_functions",
+    "sql_aggregation"
+  ],
+  "sql": {
+    "schema": "CREATE TABLE orders (\n  order_id INTEGER PRIMARY KEY,\n  ordered_at TEXT NOT NULL,     -- 'YYYY-MM-DD HH:MM:SS'\n  amount REAL NOT NULL,         -- > 0\n  status TEXT NOT NULL          -- 'paid' or 'refunded'\n);"
+  },
+  "languages": null,
+  "comparison": {
+    "mode": "sql_rows",
+    "order_matters": true
+  },
+  "examples": [
+    {
+      "data": "INSERT INTO orders (order_id, ordered_at, amount, status) VALUES\n  (1, '2026-01-05 10:00:00', 100.0, 'paid'),\n  (2, '2026-01-20 18:30:00', 100.0, 'paid'),\n  (3, '2026-02-02 09:15:00', 250.0, 'paid'),\n  (4, '2026-02-14 12:00:00', 80.0, 'refunded'),\n  (5, '2026-03-01 00:00:01', 125.0, 'paid');",
+      "expected": {
+        "columns": [
+          "month",
+          "revenue",
+          "prev_revenue",
+          "pct_change"
+        ],
+        "rows": [
+          [
+            "2026-01",
+            200.0,
+            null,
+            null
+          ],
+          [
+            "2026-02",
+            250.0,
+            200.0,
+            25.0
+          ],
+          [
+            "2026-03",
+            125.0,
+            250.0,
+            -50.0
+          ]
+        ]
+      },
+      "explanation": "January revenue is 200.00. February is 250.00 (the refunded order is ignored), +25.00% on January. March is 125.00, -50.00% on February."
+    }
+  ],
+  "tests": [
+    {
+      "data": "INSERT INTO orders (order_id, ordered_at, amount, status) VALUES\n  (1, '2025-12-31 23:59:59', 40.0, 'paid'),\n  (2, '2026-01-01 00:00:00', 60.0, 'paid'),\n  (3, '2026-03-15 12:00:00', 30.0, 'paid');",
+      "expected": {
+        "columns": [
+          "month",
+          "revenue",
+          "prev_revenue",
+          "pct_change"
+        ],
+        "rows": [
+          [
+            "2025-12",
+            40.0,
+            null,
+            null
+          ],
+          [
+            "2026-01",
+            60.0,
+            40.0,
+            50.0
+          ],
+          [
+            "2026-03",
+            30.0,
+            60.0,
+            -50.0
+          ]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO orders (order_id, ordered_at, amount, status) VALUES\n  (1, '2026-04-01 08:00:00', 19.99, 'paid'),\n  (2, '2026-04-30 22:00:00', 0.01, 'paid'),\n  (3, '2026-05-10 10:00:00', 33.33, 'paid'),\n  (4, '2026-06-10 10:00:00', 99.0, 'refunded');",
+      "expected": {
+        "columns": [
+          "month",
+          "revenue",
+          "prev_revenue",
+          "pct_change"
+        ],
+        "rows": [
+          [
+            "2026-04",
+            20.0,
+            null,
+            null
+          ],
+          [
+            "2026-05",
+            33.33,
+            20.0,
+            66.65
+          ]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO orders (order_id, ordered_at, amount, status) VALUES\n  (1, '2025-07-01 10:00:00', 10.0, 'paid'),\n  (2, '2026-07-01 10:00:00', 30.0, 'paid'),\n  (3, '2026-07-02 10:00:00', 5.0, 'refunded');",
+      "expected": {
+        "columns": [
+          "month",
+          "revenue",
+          "prev_revenue",
+          "pct_change"
+        ],
+        "rows": [
+          [
+            "2025-07",
+            10.0,
+            null,
+            null
+          ],
+          [
+            "2026-07",
+            30.0,
+            10.0,
+            200.0
+          ]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO orders (order_id, ordered_at, amount, status) VALUES\n  (1, '2026-08-08 08:08:08', 77.7, 'paid');",
+      "expected": {
+        "columns": [
+          "month",
+          "revenue",
+          "prev_revenue",
+          "pct_change"
+        ],
+        "rows": [
+          [
+            "2026-08",
+            77.7,
+            null,
+            null
+          ]
+        ]
+      }
+    },
+    {
+      "data": "INSERT INTO orders (order_id, ordered_at, amount, status) VALUES\n  (1, '2026-09-01 10:00:00', 500.0, 'refunded');",
+      "expected": {
+        "columns": [
+          "month",
+          "revenue",
+          "prev_revenue",
+          "pct_change"
+        ],
+        "rows": []
+      }
+    }
+  ],
+  "reference_time_complexity": "O(n + m log m) for n orders and m months",
+  "reference_space_complexity": "O(m)",
+  "optimal_approach": "Aggregate revenue per month in a CTE (WHERE status <> 'refunded', GROUP BY strftime('%Y-%m', ordered_at)). In the outer query use LAG(revenue) OVER (ORDER BY month) to fetch the previous month's value and compute the percentage with a floating-point multiplier (100.0) so integer division cannot truncate. Round only the final values.",
+  "common_mistakes": [
+    "Applying LAG to individual orders before aggregating by month.",
+    "Integer division when amounts are whole numbers (use 100.0, not 100).",
+    "Grouping by the full timestamp or by month number only, merging the same month of different years.",
+    "Forgetting to exclude refunded orders or to sort the final output."
+  ],
+  "hints": [
+    "Aggregate in one step, compare neighbours in the next."
+  ],
+  "source": {
+    "id": "interviewmind_curated",
+    "url": null,
+    "attribution": "Original problem written for InterviewMind.",
+    "original_id": "sql_month_over_month_revenue"
+  },
+  "version": "1.0.0",
+  "skills": [
+    "SQL"
+  ],
+  "exercise_type": "sql",
+  "content_type": "original",
+  "collected_on": "2026-12-01"
+}
