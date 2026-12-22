@@ -264,6 +264,7 @@ def build_summary(*, session: Dict[str, Any], problems: List[Dict[str, Any]], ca
     lang_scores: Dict[str, List[float]] = {}
     passed = total = 0
     eff_assessed = eff_met = 0
+    eff_fractions: List[float] = []
     quality_values: List[float] = []
     minutes_used: List[float] = []
     for p in sorted(problems, key=lambda x: x["position"]):
@@ -286,6 +287,7 @@ def build_summary(*, session: Dict[str, Any], problems: List[Dict[str, Any]], ca
         complexity = (ev.get("breakdown") or {}).get("complexity") or {}
         if complexity.get("status") in ("estimated", "measured"):
             eff_assessed += 1
+            eff_fractions.append(min(1.0, float(ev.get("efficiency_score") or 0) / 15.0))
             if (ev.get("efficiency_score") or 0) >= 12:
                 eff_met += 1
         if ev.get("quality_score") is not None and p["status"] == "submitted" and (ex.get("passed") or 0) > 0:
@@ -345,7 +347,8 @@ def build_summary(*, session: Dict[str, Any], problems: List[Dict[str, Any]], ca
         "weak_areas": weak, "strong_areas": strong,
         "not_assessed_areas": sorted(topic_names.get(t, t) for t in skipped_topics if t not in topic_scores),
         "complexity_understanding": ({"assessed": eff_assessed, "met_expected": eff_met,
-                                      "rate": round(eff_met / eff_assessed, 2)} if eff_assessed else
+                                      # graded: the mean efficiency score, so partial credit counts (was met/assessed)
+                                      "rate": round(sum(eff_fractions) / eff_assessed, 2)} if eff_assessed else
                                      {"assessed": 0, "met_expected": 0, "rate": None,
                                       "note": "Not enough passing submissions to assess complexity."}),
         "code_quality": ({"average_score_10": round(sum(quality_values) / len(quality_values), 1),
@@ -369,7 +372,7 @@ def legacy_coding_result(summary: Dict[str, Any]) -> Dict[str, Any]:
     total = sum(r["tests_total"] or 0 for r in submitted)
     rate = (summary.get("complexity_understanding") or {}).get("rate")
     return {
-        "coding_score": round((summary["coding_score"] or 0) / 10, 1),
+        "coding_score": round((summary["coding_score"] or 0) / 10, 2),
         "passed": passed, "total": total, "failed": total - passed,
         "coding_topic": (weakest or {}).get("primary_topic"),
         "compile_error": next(("A submission did not compile." for r in submitted

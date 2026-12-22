@@ -266,9 +266,20 @@ def evaluate(problem: Dict[str, Any], language: str, source: str, report: Dict[s
         eff_notes.append("All queries completed within the limits on the provided data.")
     elif est:
         est_rank = COMPLEXITY_RANK.get(est, 2)
-        efficiency = WEIGHTS["efficiency"] if est_rank <= ref_rank else max(0.0, WEIGHTS["efficiency"] - 5.0 * (est_rank - ref_rank))
+        gap = max(0, est_rank - ref_rank)
+        # Graded, not all-or-nothing: each growth class above the expected one costs 3 of the 15 points.
+        efficiency = max(0.0, WEIGHTS["efficiency"] - 3.0 * gap)
         eff_status = "estimated"
         eff_notes.append(f"Estimated time complexity {est} (static loop analysis) vs expected {ref or 'n/a'}.")
+        if gap and passed == total and total:
+            # The static estimate is a heuristic (it cannot see early exits, bounded inputs or library calls). When
+            # every test, hidden ones included, ran inside the limits, that is real evidence the solution is fast
+            # enough, so a correct solution is never scored as if it were inefficient.
+            floor = round(0.6 * WEIGHTS["efficiency"], 2)
+            if efficiency < floor:
+                efficiency = floor
+            eff_notes.append("All tests, including the hidden ones, passed within the time and memory limits, so the "
+                             "static estimate is not treated as a failure.")
     else:
         efficiency, eff_status = None, "not_assessed"
         eff_notes.append("Not assessed: the code could not be analysed.")

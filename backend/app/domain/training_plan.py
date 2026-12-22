@@ -79,6 +79,10 @@ def build_stage_scores(
     answered = [m for m in messages if m.get("answer")]
     llm_reasoning = [m.get("reasoning") for m in answered if m.get("evaluation_source") == "llm" and m.get("reasoning") is not None]
     coding_score = (coding or {}).get("coding_score")
+    round_summary = (coding or {}).get("coding_round") or {}
+    if isinstance(round_summary.get("coding_score"), (int, float)):
+        # One source of truth: the Stage 3 summary (0-100). The legacy /10 field is only a rounded copy of it.
+        coding_score = round_summary["coding_score"] / 10
     coding_complexity = (coding or {}).get("complexity_score")
     problem_solving_parts = []
     if llm_reasoning:

@@ -1,0 +1,27 @@
+{
+  "name": "@codeprepdev/open-interview-questions",
+  "version": "1.0.0",
+  "description": "A free, curated CC-BY-4.0 dataset of software-engineering interview questions with answers and explanations.",
+  "license": "CC-BY-4.0",
+  "homepage": "https://codeprep.dev",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/codeprepdev/codeprep-questions.git"
+  },
+  "files": [
+    "data/questions.json",
+    "schema.json"
+  ],
+  "main": "data/questions.json",
+  "keywords": [
+    "interview",
+    "interview-questions",
+    "coding-interview",
+    "quiz",
+    "dataset",
+    "javascript",
+    "typescript",
+    "react",
+    "system-design"
+  ]
+}

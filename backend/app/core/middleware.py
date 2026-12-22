@@ -67,6 +67,37 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
             raise
 
 
+_DOC_PATHS = ("/docs", "/redoc", "/openapi.json")
+_API_CSP = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+_DOCS_CSP = ("default-src 'self'; img-src 'self' data: https://fastapi.tiangolo.com; "
+             "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+             "frame-ancestors 'none'")
+
+
+class SecurityHeadersMiddleware(BaseHTTPMiddleware):
+    """Security headers on every response, and a request-size guard (413) before any body is read."""
+
+    async def dispatch(self, request: Request, call_next: Callable) -> Response:
+        declared = request.headers.get("content-length")
+        if declared and declared.isdigit() and int(declared) > settings.MAX_REQUEST_BODY_BYTES:
+            from starlette.responses import JSONResponse
+
+            response: Response = JSONResponse(
+                status_code=413, content={"success": False, "message": "The request is too large.", "error_code": "PAYLOAD_TOO_LARGE"})
+        else:
+            response = await call_next(request)
+        h = response.headers
+        h["X-Content-Type-Options"] = "nosniff"
+        h["X-Frame-Options"] = "DENY"
+        h["Referrer-Policy"] = "no-referrer"
+        h["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+        h["Cache-Control"] = h.get("Cache-Control", "no-store")
+        h["Content-Security-Policy"] = _DOCS_CSP if request.url.path.startswith(_DOC_PATHS) else _API_CSP
+        if settings.HSTS_ENABLED or request.headers.get("x-forwarded-proto") == "https" or request.url.scheme == "https":
+            h["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+        return response
+
+
 def setup_middleware(app: FastAPI) -> None:
     """
     Configure all middleware for the FastAPI application.
@@ -76,6 +107,7 @@ def setup_middleware(app: FastAPI) -> None:
     """
     # Request logging middleware
     app.add_middleware(RequestLoggingMiddleware)
+    app.add_middleware(SecurityHeadersMiddleware)
 
     # CORS middleware (must be added last so it runs first on incoming requests)
     app.add_middleware(

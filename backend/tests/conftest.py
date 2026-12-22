@@ -86,6 +86,34 @@ def isolated_database(request, monkeypatch, _unit_test_db_url):
         pass
 
 
+@pytest.fixture(autouse=True)
+def default_test_user(request, monkeypatch):
+    """Most tests exercise features, not login: the auth dependency resolves to a fixed administrator.
+
+    Tests that verify authentication itself carry ``@pytest.mark.real_auth``; they get the real dependency.
+    Rate-limit counters are reset for every test.
+    """
+    from uuid import UUID
+
+    from app.core.auth import AuthUser, get_current_user
+    from app.core.ratelimit import reset_rate_limits
+    from main import app
+
+    reset_rate_limits()
+    if request.node.get_closest_marker("real_auth"):
+        from app.core.config import settings
+
+        monkeypatch.setattr(settings, "AUTH_REQUIRED", True)  # these tests cover the sign-in-required deployment mode
+        app.dependency_overrides.pop(get_current_user, None)
+        yield
+        return
+    user = AuthUser(id=UUID("00000000-0000-0000-0000-00000000aaaa"), email="test@example.com",
+                    display_name="Test User", role="admin")
+    app.dependency_overrides[get_current_user] = lambda: user
+    yield
+    app.dependency_overrides.pop(get_current_user, None)
+
+
 @pytest.fixture(scope="session")
 def event_loop() -> Generator[asyncio.AbstractEventLoop, None, None]:
     """Create a single event loop for the test session."""

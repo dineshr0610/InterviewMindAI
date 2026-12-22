@@ -54,7 +54,8 @@ async def health_check():
 
     chat_installed = _model("chat_model").get("installed")
     resume_ai = "off" if mode == "off" else ("ok" if ai.get("status") == "ok" and chat_installed else "unavailable")
-    overall = "healthy" if (db["status"] == "ok" and data.get("loaded") and ai.get("status") == "ok") else "degraded"
+    overall = "healthy" if (db["status"] == "ok" and not db.get("fallback_active") and data.get("loaded")
+                            and ai.get("status") == "ok") else "degraded"
     response = health_response(
         status_str=overall,
         version=settings.APP_VERSION,
@@ -80,15 +81,20 @@ async def _database_health(db_module) -> dict:
 
     kind = "sqlite_fallback" if db_module.using_fallback_db else (
         "sqlite" if str(db_module.db_url).startswith("sqlite") else "postgresql")
+    info = {"kind": kind, "backend_mode": db_module.database_backend, "target": db_module.describe_target(),
+            "fallback_active": bool(db_module.using_fallback_db)}
+    if db_module.using_fallback_db:
+        info["warning"] = ("The configured PostgreSQL/Supabase database was unreachable; this process is running on "
+                           "the local SQLite fallback. Data written now is NOT in Supabase.")
     started = time.perf_counter()
     try:
         async def ping():
             async with db_module.engine.connect() as conn:
                 await conn.execute(text("SELECT 1"))
         await asyncio.wait_for(ping(), timeout=4)
-        return {"status": "ok", "kind": kind, "latency_ms": round((time.perf_counter() - started) * 1000)}
+        return {"status": "ok", **info, "latency_ms": round((time.perf_counter() - started) * 1000)}
     except Exception as exc:  # never leak connection strings
-        return {"status": "unreachable", "kind": kind, "error": type(exc).__name__}
+        return {"status": "unreachable", **info, "error": type(exc).__name__}
 
 
 def _ai_health() -> dict:

@@ -33,6 +33,11 @@ class Settings(BaseSettings):
     # Supabase is the primary database. Switching to the local SQLite file is an explicit opt-in
     # (DB_FALLBACK_TO_SQLITE=true); it is labelled 'local_sqlite' everywhere when used.
     DB_FALLBACK_TO_SQLITE: bool = False
+    # Explicit database selection:
+    #   auto     - DATABASE_URL decides (default); DB_FALLBACK_TO_SQLITE may swap to SQLite if it is unreachable.
+    #   postgres - DATABASE_URL must be PostgreSQL; never falls back (a dead Supabase fails loudly).
+    #   sqlite   - SQLITE_FALLBACK_URL is the primary database by choice; DATABASE_URL is ignored.
+    DATABASE_BACKEND: str = "auto"
     SQLITE_FALLBACK_URL: str = "sqlite+aiosqlite:///./interviewmind_local.db"
 
     # Supabase Credentials
@@ -46,6 +51,24 @@ class Settings(BaseSettings):
     AI_WARMUP_ON_STARTUP: bool = False
     # Build (or load from cache) the local semantic index of the question bank at startup.
     LOCAL_SEMANTIC_INDEX: bool = True
+
+    # Authentication (see app/core/auth.py). The JWT secret comes from AUTH_JWT_SECRET (>= 32 chars). When it is not
+    # set, a random secret is generated once and stored in backend/data/.auth_secret (git-ignored), so tokens
+    # survive restarts without anything being written to .env.
+    AUTH_JWT_SECRET: str = ""
+    AUTH_TOKEN_TTL_MINUTES: int = 720
+    AUTH_MIN_PASSWORD_LENGTH: int = 10
+    AUTH_ALLOW_REGISTRATION: bool = True
+    # False (default): no sign-in is needed; callers without a token are anonymous guests (no ownership filtering, never
+    # administrators). True: every interview / coding endpoint demands a valid Bearer token and enforces ownership.
+    AUTH_REQUIRED: bool = False
+    # Comma-separated e-mail addresses that become administrators when they register.
+    AUTH_ADMIN_EMAILS: str = ""
+
+    # Request protection
+    MAX_REQUEST_BODY_BYTES: int = 6 * 1024 * 1024  # resume limit is 5 MB plus multipart overhead
+    RATE_LIMITS_ENABLED: bool = True
+    HSTS_ENABLED: bool = False  # enable behind HTTPS only
 
     # CORS Configuration
     CORS_ORIGINS: List[str] = [

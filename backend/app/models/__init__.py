@@ -2,6 +2,7 @@
 SQLAlchemy ORM models package.
 """
 
+from app.models.user import User  # noqa: F401  (must register before Interview: FK)
 from app.models.interview import Interview
 from app.models.message import InterviewMessage
 from app.models.code_submission import CodeSubmission

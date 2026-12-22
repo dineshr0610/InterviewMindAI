@@ -1,4 +1,4 @@
-﻿import axios from 'axios'
+import axios from 'axios'
 
 const API_BASE_URL =
   (import.meta as any).env.VITE_API_URL || 'http://localhost:8000'
@@ -15,11 +15,6 @@ export const api = axios.create({
 // Debug request
 api.interceptors.request.use(
   (config) => {
-    console.log(
-      '[API] Request:',
-      config.method?.toUpperCase(),
-      config.url
-    )
     return config
   },
   (error) => {
@@ -31,11 +26,6 @@ api.interceptors.request.use(
 // Debug response
 api.interceptors.response.use(
   (response) => {
-    console.log(
-      '[API] Response:',
-      response.status,
-      response.config.url
-    )
     return response
   },
   (error) => {
@@ -50,7 +40,6 @@ api.interceptors.response.use(
       // No HTTP response at all: the backend is not running or not reachable.
       error.message = `Cannot reach the backend at ${API_BASE_URL}. Check that it is running (run.bat starts it).`
     }
-    console.error('[API] Response error:', error.response?.status, error.message)
     return Promise.reject(error)
   }
 )

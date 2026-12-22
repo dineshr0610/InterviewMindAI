@@ -1,0 +1,79 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "backend-local-sqlite",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "uvicorn",
+        "main:app",
+        "--port",
+        "8010",
+        "--app-dir",
+        "E:/interview/backend"
+      ],
+      "cwd": "E:/interview/backend",
+      "env": {
+        "DATABASE_URL": "sqlite+aiosqlite:///E:/interview/backend/interviewmind_local.db",
+        "DB_FALLBACK_TO_SQLITE": "false",
+        "LOCAL_SEMANTIC_INDEX": "false",
+        "CORS_ORIGINS": "[\"http://localhost:3010\",\"http://127.0.0.1:3010\"]"
+      },
+      "port": 8010
+    },
+    {
+      "name": "frontend-preview",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "vite",
+        "E:/interview/frontend",
+        "--port",
+        "3010",
+        "--strictPort"
+      ],
+      "cwd": "E:/interview/frontend",
+      "env": {
+        "VITE_API_URL": "http://localhost:8010",
+        "BROWSER": "none"
+      },
+      "port": 3010
+    },
+    {
+      "name": "backend-supabase",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "uvicorn",
+        "main:app",
+        "--port",
+        "8000",
+        "--app-dir",
+        "E:/interview/backend"
+      ],
+      "cwd": "E:/interview/backend",
+      "env": {
+        "LOCAL_SEMANTIC_INDEX": "false",
+        "CORS_ORIGINS": "[\"http://localhost:5173\",\"http://localhost:5174\",\"http://127.0.0.1:5173\"]"
+      },
+      "port": 8000
+    },
+    {
+      "name": "frontend-dev",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "vite",
+        "E:/interview/frontend",
+        "--port",
+        "5173",
+        "--strictPort"
+      ],
+      "cwd": "E:/interview/frontend",
+      "env": {
+        "VITE_API_URL": "http://localhost:8000",
+        "BROWSER": "none"
+      },
+      "port": 5173
+    }
+  ]
+}

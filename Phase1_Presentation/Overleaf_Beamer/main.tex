@@ -1,0 +1,360 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,calc}
+\graphicspath{{figures/}}
+
+\definecolor{navy}{HTML}{12355B}
+\definecolor{accent}{HTML}{1F5FA8}
+\definecolor{okgreen}{HTML}{1B7F4E}
+\definecolor{lblue}{HTML}{DCEBFA}
+\definecolor{lgreen}{HTML}{DDF3E8}
+\definecolor{lgrey}{HTML}{F2F2F2}
+\definecolor{lamber}{HTML}{FFF1D6}
+\definecolor{amber}{HTML}{B7791F}
+
+\usetheme{Madrid}
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=accent,fg=white}
+\setbeamercolor{palette tertiary}{bg=navy,fg=white}
+\setbeamercolor{palette quaternary}{bg=navy,fg=white}
+\setbeamercolor{structure}{fg=navy}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=accent,fg=white}
+\setbeamercolor{block body}{bg=lblue,fg=black}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{itemize items}[circle]
+\setbeamerfont{frametitle}{size=\Large,series=\bfseries}
+
+\title[InterviewMind AI]{InterviewMind AI: An AI-Powered Interview Preparation Platform}
+\subtitle{Phase 1 Project Review: Resume Analysis and First Technical Interview Stage}
+\author[Phase 1 Review]{[To be provided by the team]}
+\date{}
+
+\begin{document}
+
+\begin{frame}[plain]
+\titlepage
+\vspace{-0.3cm}
+\footnotesize
+\begin{tabular}{@{}p{7.2cm}p{7.2cm}@{}}
+Team members / register numbers: [To be provided by the team] & Guide: [To be provided by the team] \\
+Department: [To be provided by the team] & College: [To be provided by the team] \\
+Academic year: [To be provided by the team] & Review designation: Phase 1 Review \\
+\end{tabular}
+\end{frame}
+
+\section{Project Overview}
+\begin{frame}{Problem Statement}
+\small
+\begin{tabularx}{\linewidth}{@{}>{\bfseries\color{navy}}p{3.3cm}X@{}}
+Fragmented preparation & Candidates review resumes, practise questions, solve coding problems and plan study in separate tools, so no one view of readiness exists. \\[4pt]
+Generic practice & Question lists are not matched to a target role or to the skills actually shown on the candidate's resume. \\[4pt]
+Hidden skill gaps & Without evidence-based matching, candidates cannot tell which required skills are missing or only listed. \\[4pt]
+Manual evaluation is slow and uneven & Mentors give inconsistent feedback on free-text answers, and one person rarely covers many technical areas. \\[4pt]
+Need & An integrated, adaptive, AI-assisted platform that is role-aware, explainable and gives repeatable scores. \\
+\end{tabularx}
+\end{frame}
+
+\begin{frame}{Project Overview and Objectives}
+\begin{columns}[T]
+\begin{column}{0.52\textwidth}
+\textbf{\color{navy}Objectives}
+{\small \begin{itemize}
+\item Analyse a resume against one of 10 job roles with transparent skill evidence.
+\item Run an adaptive, resume-grounded technical interview with per-answer feedback.
+\item Keep scores deterministic and explainable; AI explains but never changes a score.
+\item Run all AI locally (Ollama), with no cloud AI keys.
+\end{itemize}}
+\textbf{\color{navy}Users and benefits}\\
+{\small Students and job seekers preparing for software roles; mentors and placement cells as reviewers.\\ Benefits: Role-specific practice; Evidence for every skill match; Consistent, repeatable scoring; Private: runs on a local machine}
+\end{column}
+\begin{column}{0.44\textwidth}
+\textbf{\color{navy}Overall vision: four stages}\\[4pt]
+\begin{tikzpicture}[box/.style={draw,rounded corners,minimum width=5.3cm,minimum height=0.8cm,font=\small\bfseries,align=center}]
+\node[box,fill=lblue,draw=accent] (a) {1. Resume analysis and job-role matching \\[-1pt]{\scriptsize\mdseries Phase 1 complete}};
+\node[box,fill=lblue,draw=accent,below=0.15cm of a] (b) {2. Adaptive technical interview \\[-1pt]{\scriptsize\mdseries Phase 1 complete}};
+\node[box,fill=lgrey,draw=gray,dashed,below=0.15cm of b] (c) {3. Coding assessment \\[-1pt]{\scriptsize\mdseries after Phase 1}};
+\node[box,fill=lgrey,draw=gray,dashed,below=0.15cm of c] (d) {4. Final evaluation and report \\[-1pt]{\scriptsize\mdseries after Phase 1}};
+\end{tikzpicture}\\[4pt]
+{\scriptsize Phase 1 delivered Stages 1 and 2 only. Stages 3 and 4 exist in code but are not Phase 1 deliverables.}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Architecture / Design Diagram}
+\centering
+\begin{tikzpicture}[
+  n/.style={draw,rounded corners=3pt,thick,align=center,font=\scriptsize,minimum height=0.95cm,inner sep=3pt},
+  p1/.style={n,fill=lblue,draw=accent},
+  post/.style={n,fill=lgreen,draw=okgreen},
+  plan/.style={n,fill=lgrey,draw=gray,dashed},
+  ext/.style={n,fill=lamber,draw=amber},
+  ar/.style={-{Stealth[length=2.2mm]},thick,draw=black!70},
+  bi/.style={{Stealth[length=2.2mm]}-{Stealth[length=2.2mm]},thick,draw=black!70}]
+\node[ext,minimum width=1.9cm] (user) at (1.0,5.4) {Candidate\\(browser)};
+\node[p1,minimum width=3.6cm] (fe) at (4.2,5.4) {React 18 + Vite + TS\\resume, interview, reports};
+\node[p1,minimum width=3.2cm] (api) at (8.0,5.4) {FastAPI backend\\/api/interview, /api/health};
+\node[post,minimum width=3.4cm] (s3) at (12.0,5.4) {Stage 3: coding round\\(after Phase 1)};
+\node[p1,minimum width=4.4cm] (s1) at (2.3,3.4) {Stage 1: Resume analysis\\extract, skill aliases, evidence\\role match, gaps};
+\node[p1,minimum width=4.4cm] (s2) at (7.0,3.4) {Stage 2: Technical interview\\question controller, adaptive\\difficulty, evaluation, feedback};
+\node[p1,minimum width=3.6cm] (db) at (12.0,3.4) {Supabase PostgreSQL\\SQLAlchemy, Alembic\\SQLite fallback};
+\node[p1,minimum width=3.9cm] (ol) at (2.05,1.5) {Ollama client (local)\\qwen3:4b; fallback qwen3:1.7b};
+\node[p1,minimum width=3.7cm] (em) at (6.0,1.5) {Embeddings\\qwen3-embedding:0.6b, 1024-d};
+\node[p1,minimum width=2.9cm] (ix) at (9.5,1.5) {Local semantic index\\3,146 questions};
+\node[post,minimum width=2.6cm] (s4) at (12.4,1.5) {Stage 4: report\\(after Phase 1)};
+\node[plan,minimum width=6.0cm] (pl) at (3.2,0.0) {Planned / not enabled:\\authentication, pgvector retrieval, JD upload};
+\draw[ar] (user) -- (fe);
+\draw[bi] (fe) -- (api);
+\draw[ar] (api) -- (s3);
+\draw[ar] (api) -- (s1);
+\draw[ar] (api) -- (s2);
+\draw[ar] (api.south east) -- (db.north west);
+\draw[bi] (s2) -- (db);
+\draw[ar] (s3) -- (db);
+\draw[ar] (db) -- (s4);
+\draw[ar] (s2.south west) -- (ol.north east);
+\draw[ar] (s2.south) -- (em.north);
+\draw[ar] (s2.south east) -- (ix.north);
+\draw[bi] (em) -- (ix);
+\draw[bi] (ol) -- (em);
+\node[p1,minimum width=0.5cm,minimum height=0.3cm,inner sep=1pt] at (7.2,0.0) {};
+\node[font=\tiny,anchor=west] at (7.5,0.0) {Implemented (Phase 1 scope)};
+\node[post,minimum width=0.5cm,minimum height=0.3cm,inner sep=1pt] at (10.4,0.0) {};
+\node[font=\tiny,anchor=west] at (10.7,0.0) {After Phase 1};
+\end{tikzpicture}
+\end{frame}
+
+\begin{frame}{Phase 1 Outcome}
+\begin{columns}[T]
+\begin{column}{0.5\textwidth}
+\textbf{\color{accent}Module 1: Resume Analysis}
+{\scriptsize \begin{itemize}\setlength{\itemsep}{1pt}
+\item Resume upload (PDF or DOCX) and text extraction (pypdf, python-docx)
+\item Section detection and skill-alias normalisation (173 skills)
+\item Evidence model: direct, equivalent, partial or listed-only, with phrase, section and confidence
+\item Role match against 1 of 10 roles: 60\% required + 15\% preferred + 25\% practical evidence
+\item Results: breakdown, matched / partial / missing skills, gaps, background AI insights
+\end{itemize}}
+\textbf{\color{accent}Module 2: First Technical Interview}
+{\scriptsize \begin{itemize}\setlength{\itemsep}{1pt}
+\item Questions chosen from a 3,146-question bank by role, difficulty, resume and semantic similarity
+\item Adaptive difficulty, bounded follow-ups, duplicate prevention
+\item Typed or spoken answer (browser speech API) submitted to the backend
+\item Local LLM evaluation under a JSON schema: scores, feedback, misconceptions; labelled fallback
+\item Results: performance analysis, strengths and areas to improve
+\end{itemize}}
+\end{column}
+\begin{column}{0.5\textwidth}
+\centering
+\includegraphics[height=2.15cm]{screenshots/shot_home_stage1.png}\hspace{2pt}\includegraphics[height=2.15cm]{screenshots/shot_stage1_breakdown.png}\\[1pt]
+{\tiny Resume and role chosen \hspace{0.4cm} How the match score is calculated}\\[3pt]
+\includegraphics[height=2.15cm]{screenshots/shot_stage2_interview.png}\hspace{2pt}\includegraphics[height=2.15cm]{screenshots/shot_stage2_results.png}\\[1pt]
+{\tiny Adaptive question \hspace{0.6cm} Performance analysis}\\[3pt]
+{\scriptsize\color{okgreen}\bfseries Synthetic candidate, current build. Coding assessment and final evaluation are not Phase 1 deliverables.}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Phase 1 Outcome: Verified Results}
+\small
+\begin{itemize}
+\item 10 roles, 173 skills, 258 role-skill links in the catalogue
+\item 3,146 canonical questions; 1,209 reference answers (AI drafts, not human-verified)
+\item Measured locally (RTX 2050 4 GB): question about 3 s, answer evaluation about 20 s
+\item Interview start 122 s to 2.5 s with the bank fallback (documented measurement)
+\item Screenshots below use a synthetic candidate, not a real person
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Summary of Panel's Feedback from Phase 1}
+{\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\linewidth}{lXXX}
+\toprule
+\textbf{\#} & \textbf{Panel observation} & \textbf{Identified concern} & \textbf{Expected improvement} \\ \midrule
+Comment 1 & [Panel comment to be provided] & [Concern to be provided] & [Expected improvement to be provided] \\
+Comment 2 & [Panel comment to be provided] & [Concern to be provided] & [Expected improvement to be provided] \\
+Comment 3 & [Panel comment to be provided] & [Concern to be provided] & [Expected improvement to be provided] \\
+\bottomrule
+\end{tabularx}}
+\vspace{0.4cm}
+\begin{block}{Missing information}
+\small No panel feedback exists in the repository or project documents. Original comments were not supplied, so none are shown. Rows are placeholders.
+\end{block}
+\end{frame}
+
+\section{Progress and Demonstration}
+\begin{frame}{Response to Phase 1 Comments / Action Taken}
+{\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\linewidth}{lXXXX}
+\toprule
+\textbf{\#} & \textbf{Panel feedback} & \textbf{Action taken} & \textbf{Current status} & \textbf{Evidence} \\ \midrule
+Comment 1 & [Awaiting panel comment] & [Not assessable] & [Pending] & [Evidence pending] \\
+Comment 2 & [Awaiting panel comment] & [Not assessable] & [Pending] & [Evidence pending] \\
+Comment 3 & [Awaiting panel comment] & [Not assessable] & [Pending] & [Evidence pending] \\
+\bottomrule
+\end{tabularx}}
+\vspace{0.4cm}
+
+{\small No action is claimed as completed until the panel comments are provided and each action can be linked to a commit or test.}
+\end{frame}
+
+\begin{frame}{GitHub Link for Code and Demonstration}
+\begin{columns}[c]
+\begin{column}{0.64\textwidth}
+{\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\linewidth}{lX}
+\toprule
+\textbf{Item} & \textbf{Details} \\ \midrule
+Repository & https://github.com/dineshr0610/InterviewMindAI \\
+Source & backend/ (FastAPI, ai\_engine), frontend/ (React), docs/ \\
+Demonstration & Not available (no verified demo URL or video exists) \\
+\bottomrule
+\end{tabularx}}
+
+\vspace{0.3cm}
+{\small Default branch: main. Current working branch: fix/efficiency-tracker-and-report.}
+\end{column}
+\begin{column}{0.32\textwidth}
+\centering
+\includegraphics[height=3.2cm]{qr_github.png}\\[2pt]
+{\small Scan to open the repository}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Progress Made Since Phase 1 (1/2)}
+{\small
+\renewcommand{\arraystretch}{1.4}
+\begin{tabularx}{\linewidth}{lX}
+\toprule
+\textbf{Area} & \textbf{Verified progress} \\ \midrule
+Frontend & Stage 3 coding UI (Monaco editor) and Stage 4 report UI; design-token system; accessible dialogs; loading, empty and error states \\
+Backend & Gemini replaced by one local Ollama provider; background AI queue; fast question fallback; Stage 3 sandbox; Stage 4 scoring and training plan \\
+Database & Canonical dataset catalogue loaded from the database; migrations 001 to 013; row-level security on all tables; startup and outage recovery \\
+AI / ML & qwen3:4b with qwen3:1.7b fallback; qwen3-embedding:0.6b (1024-d); local semantic index; grounded resume insights \\
+\bottomrule
+\end{tabularx}}
+\vspace{0.3cm}
+
+{\small\bfseries\color{okgreen} Stages 3 and 4 were built after Phase 1 and are implemented in code but not yet validated by users. Phase 1 baseline assumed: commit cdc28d7, 28 Sep 2026 (to be confirmed).}
+\end{frame}
+
+\begin{frame}{Progress Made Since Phase 1 (2/2)}
+\begin{columns}[T]
+\begin{column}{0.58\textwidth}
+{\footnotesize
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\linewidth}{lX}
+\toprule
+\textbf{Area} & \textbf{Verified progress} \\ \midrule
+Resume analysis & Scoring v2.1 (60/15/25); evidence classes; real-world parser fixes; labelled synthetic resume set \\
+Technical interview & Structured evaluation fields and partial scores; second pass for misconceptions; adaptive selection; duplicate prevention \\
+Testing & Backend suite run 17 Dec 2026: 1,064 passed, 35 skipped; four-stage end-to-end tests; Vitest on the frontend \\
+Integration & One interview id carries Stage 1 to Stage 4; health endpoint checks database, dataset and AI provider \\
+\bottomrule
+\end{tabularx}}
+\end{column}
+\begin{column}{0.4\textwidth}
+\begin{block}{Still under development}
+{\footnotesize \begin{itemize}\setlength{\itemsep}{1pt}
+\item No real-user validation; evidence so far uses synthetic candidates
+\item No authentication (single-user local design)
+\item Reference answers not human-verified (995 AI drafts, 214 pending, 0 verified)
+\item pgvector retrieval not enabled; local semantic index is used
+\item 17 Bash coding problems unverified (judge provider outage)
+\item No OCR for scanned PDFs; raw resume text retained per session
+\end{itemize}}
+\end{block}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{List of Tools Explored}
+{\scriptsize
+\renewcommand{\arraystretch}{1.05}
+\begin{tabularx}{\linewidth}{lXl}
+\toprule
+\textbf{Category} & \textbf{Tools} & \textbf{Status} \\ \midrule
+Programming & Python 3.12, TypeScript 5, SQL & Used \\
+Backend & FastAPI, Uvicorn, SQLAlchemy 2 (async), Alembic, Pydantic v2, httpx & Used \\
+Frontend & React 18.3, Vite 5, Tailwind CSS 4, React Router 6, axios, Monaco & Used \\
+Database & Supabase PostgreSQL via asyncpg; SQLite fallback (aiosqlite) & Used \\
+Document parsing & pypdf, python-docx & Used \\
+AI / inference & Ollama; qwen3:4b, qwen3:1.7b; LangGraph, langchain-core & Used \\
+Embeddings / search & qwen3-embedding:0.6b (1024-d); numpy local semantic index & Used \\
+Testing & pytest, pytest-asyncio; Vitest, Testing Library & Used \\
+Version control / docs & Git and GitHub; Markdown docs in docs/ & Used \\
+Earlier stack & Google Gemini (LLM, embeddings) with pgvector RAG; Vercel and Render deployment & Used in Phase 1, replaced \\
+Experimented & Supabase pgvector retrieval (code and migration exist; disabled); Judge0 as code-execution provider & Experimented \\
+Considered only & Larger models (qwen3:8b; documented as too large for 4 GB GPU); container or VM sandbox; OCR & Considered \\
+\bottomrule
+\end{tabularx}}
+\end{frame}
+
+\begin{frame}{Plan of Action Moving Forward}
+\begin{columns}[T]
+\begin{column}{0.32\textwidth}
+\begin{block}{Now}
+{\scriptsize
+\begin{itemize}\setlength{\itemsep}{3pt}
+\item \textbf{Refine Stage 1}: Add OCR for scanned PDFs; review role requirements; clear retained resume text
+\item \textbf{Improve Stage 2}: Human-verify reference answers; widen evaluation test cases
+\end{itemize}}
+\end{block}
+\end{column}
+\begin{column}{0.32\textwidth}
+\begin{block}{Next}
+{\scriptsize
+\begin{itemize}\setlength{\itemsep}{3pt}
+\item \textbf{Validate coding stage}: Code exists; fix 17 Bash problems; test with users
+\item \textbf{Harden code execution}: Container or Judge0 isolation for untrusted use
+\item \textbf{Validate final report}: Check stage weights and training plan with mentors
+\end{itemize}}
+\end{block}
+\end{column}
+\begin{column}{0.32\textwidth}
+\begin{block}{Later}
+{\scriptsize
+\begin{itemize}\setlength{\itemsep}{3pt}
+\item \textbf{End-to-end integration}: GPU-hosted AI service, authentication, deployment
+\item \textbf{Comprehensive testing}: Functional, integration, performance and security tests
+\item \textbf{Real-user testing}: Collect feedback from students and mentors
+\item \textbf{Accuracy and UX}: Tune scoring, evaluation reliability and interface
+\end{itemize}}
+\end{block}
+\end{column}
+\end{columns}
+\vspace{0.2cm}
+
+{\scriptsize Immediate next steps: Now and Next. Longer-term goals: Later. None of this is completed work.}
+\end{frame}
+
+\section{Closing}
+\begin{frame}{Conclusion}
+\small
+\begin{tabularx}{\linewidth}{@{}>{\bfseries\color{navy}}p{3.2cm}X@{}}
+Objective & An integrated, explainable, local AI platform for interview preparation. \\[8pt]
+Phase 1 achieved & Resume analysis with evidence-based role matching, and a first adaptive technical interview with AI evaluation. \\[8pt]
+Current status & Stages 3 and 4 are implemented in code after Phase 1; validation with real users is pending. \\[8pt]
+Next milestones & Validate coding and report stages, harden security, run user testing. \\
+\end{tabularx}
+\end{frame}
+
+\begin{frame}[plain]
+\centering
+\vspace{1.4cm}
+{\Huge\bfseries\color{navy} Thank You}\\[0.6cm]
+{\Large Questions and suggestions are welcome}\\[0.8cm]
+{\small https://github.com/dineshr0610/InterviewMindAI}
+\end{frame}
+
+\end{document}

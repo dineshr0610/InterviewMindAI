@@ -166,6 +166,9 @@ def clean_text(text: str) -> str:
     """Clean extracted resume text while preserving structural paragraphs."""
     if not text:
         return ""
+    from app.utils.resume import normalize_unicode
+
+    text = normalize_unicode(text)
     # Remove null and non-printable characters
     cleaned = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", "", text)
     # Normalize bullet points and dashes

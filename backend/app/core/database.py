@@ -64,7 +64,17 @@ def _build_engine(url: str) -> AsyncEngine:
     return create_async_engine(url, **kwargs)
 
 
-db_url = get_async_db_url(settings.DATABASE_URL)
+def _validated_backend() -> str:
+    mode = (settings.DATABASE_BACKEND or "auto").strip().lower()
+    if mode not in {"auto", "postgres", "sqlite"}:
+        raise RuntimeError(f"DATABASE_BACKEND must be auto, postgres or sqlite (got {mode!r}).")
+    return mode
+
+
+database_backend = _validated_backend()
+db_url = get_async_db_url(settings.SQLITE_FALLBACK_URL if database_backend == "sqlite" else settings.DATABASE_URL)
+if database_backend == "postgres" and db_url.startswith("sqlite"):
+    raise RuntimeError("DATABASE_BACKEND=postgres but DATABASE_URL is not a PostgreSQL URL.")
 
 engine: AsyncEngine = _build_engine(db_url)
 
@@ -76,6 +86,17 @@ async_session_factory = async_sessionmaker(
 
 # True when the app is running on the local SQLite fallback database.
 using_fallback_db: bool = False
+
+
+def describe_target(url: str | None = None) -> dict:
+    """Driver and host of the active database. Never includes credentials, database names or file paths."""
+    from urllib.parse import urlparse
+
+    url = url or db_url
+    if url.startswith("sqlite"):
+        return {"driver": "sqlite", "host": "local file"}
+    parsed = urlparse(url.replace("postgresql+asyncpg://", "postgresql://", 1))
+    return {"driver": "postgresql", "host": parsed.hostname or "unknown", "port": parsed.port}
 
 
 def get_session_factory() -> async_sessionmaker[AsyncSession]:
@@ -118,11 +139,47 @@ async def get_db() -> AsyncSession:
             await session.close()
 
 
+def _backup_sqlite_file() -> None:
+    """Copy the local SQLite file to backups/ before a schema change (additive changes only, but data is precious)."""
+    import shutil
+    from datetime import datetime
+    from pathlib import Path
+    from urllib.parse import unquote
+
+    raw = db_url.split("///", 1)[-1]
+    path = Path(unquote(raw))
+    if not path.is_absolute():
+        path = Path.cwd() / path
+    if path.exists() and path.stat().st_size > 0:
+        dest = path.parent.parent / "backups" / f"pre-auth-{datetime.now():%Y%m%dT%H%M%S}"
+        dest.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(path, dest / path.name)
+        logger.warning("Backed up %s to %s before adding interviews.user_id", path.name, dest)
+
+
+def _add_owner_column(sync_conn) -> None:
+    """Additive upgrade for databases created before accounts existed (no data is changed or removed)."""
+    from sqlalchemy import inspect, text
+
+    inspector = inspect(sync_conn)
+    if "interviews" not in inspector.get_table_names():
+        return
+    if "user_id" in {c["name"] for c in inspector.get_columns("interviews")}:
+        return
+    if sync_conn.dialect.name == "sqlite":
+        _backup_sqlite_file()
+        sync_conn.execute(text("ALTER TABLE interviews ADD COLUMN user_id CHAR(32) REFERENCES users(id) ON DELETE SET NULL"))
+    else:
+        sync_conn.execute(text("ALTER TABLE interviews ADD COLUMN user_id UUID REFERENCES users(id) ON DELETE SET NULL"))
+    sync_conn.execute(text("CREATE INDEX IF NOT EXISTS ix_interviews_user_id ON interviews (user_id)"))
+
+
 async def _create_tables() -> None:
-    from app.models import CodeSubmission, Interview, InterviewMessage  # noqa: F401
+    from app.models import CodeSubmission, Interview, InterviewMessage, User  # noqa: F401
 
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+        await conn.run_sync(_add_owner_column)
 
 
 async def init_db() -> None:
@@ -137,7 +194,7 @@ async def init_db() -> None:
     try:
         await _create_tables()
     except Exception as exc:
-        if db_url.startswith("sqlite") or not settings.DB_FALLBACK_TO_SQLITE:
+        if db_url.startswith("sqlite") or database_backend != "auto" or not settings.DB_FALLBACK_TO_SQLITE:
             raise
         logger.error(
             "Primary database unreachable (%s). Falling back to local SQLite: %s",

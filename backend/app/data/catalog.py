@@ -205,6 +205,38 @@ def catalog_from_bundle(bundle) -> Catalog:
     return _assemble("source_bundle", bundle.version, bundle.tables)
 
 
+def _describe_load_failure(exc: BaseException, source: str) -> str:
+    """Say what actually failed: a connection problem is not a missing dataset, and vice versa.
+
+    Only exception types and SQLSTATE-style hints are used; the message never contains the connection URL.
+    """
+    chain = []
+    cur: Optional[BaseException] = exc
+    while cur is not None and len(chain) < 5:
+        chain.append(cur)
+        cur = cur.__cause__ or cur.__context__
+    names = " ".join(type(e).__name__.lower() for e in chain)
+    text = " ".join(str(getattr(e, "orig", e)).lower() for e in chain)
+    label = type(exc).__name__
+    if any(k in names for k in ("undefinedtable", "no such table")) or "does not exist" in text or "no such table" in text:
+        return (f"The {source} database is reachable but the catalogue tables are missing ({label}). "
+                "Run `alembic upgrade head` (PostgreSQL) and `python scripts/import_datasets.py --apply`.")
+    if "insufficientprivilege" in names or "permission denied" in text:
+        return (f"The {source} database is reachable but this database user may not read the catalogue tables ({label}). "
+                "Check the table permissions of the role in DATABASE_URL.")
+    if "invalidpassword" in names or "password authentication failed" in text or "invalidauthorization" in names:
+        return (f"The {source} database rejected the login ({label}). "
+                "Check the user name and password in DATABASE_URL (not shown here).")
+    connection_markers = ("timeout", "connectionerror", "connectionrefused", "connectiondoesnotexist", "cannotconnect",
+                          "gaierror", "oserror", "interfaceerror", "operationalerror", "connection")
+    if any(k in names for k in connection_markers) or any(k in text for k in ("timed out", "connection refused", "could not connect")):
+        return (f"Cannot connect to the {source} database ({label}). This is a network or connection problem, "
+                "not missing data: check that the PostgreSQL host and port in DATABASE_URL are reachable from this "
+                "network (outbound port 5432/6543 may be blocked) and that the database is running.")
+    return (f"Could not read the dataset catalogue from the {source} database ({label}). "
+            "See the backend log for details; the cause was not recognised as a connection, login, permission or missing-table problem.")
+
+
 async def load_catalog(engine: AsyncEngine, source: str) -> Catalog:
     """Read every catalogue table from the database. Raises CatalogUnavailable if empty/missing."""
     from app.models import catalog as m
@@ -243,11 +275,8 @@ async def load_catalog(engine: AsyncEngine, source: str) -> Catalog:
             version_row = (await conn.execute(
                 select(m.DatasetVersion.__table__.c.version).order_by(m.DatasetVersion.__table__.c.id.desc()).limit(1)
             )).first()
-    except Exception as exc:  # missing tables, unreachable DB, permissions ...
-        raise CatalogUnavailable(
-            f"Could not read the dataset catalogue from the {source} database ({type(exc).__name__}). "
-            "Run `alembic upgrade head` (PostgreSQL) and `python scripts/import_datasets.py --apply`."
-        ) from exc
+    except Exception as exc:  # unreachable DB, missing tables, permissions ...
+        raise CatalogUnavailable(_describe_load_failure(exc, source)) from exc
     if not data["job_roles"] or not data["technical_questions"]:
         raise CatalogUnavailable(
             f"The {source} database has no imported dataset. Run `python scripts/import_datasets.py --apply`."

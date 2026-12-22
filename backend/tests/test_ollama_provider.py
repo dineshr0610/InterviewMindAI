@@ -104,6 +104,24 @@ def test_server_down_raises_unavailable_after_bounded_retries():
     assert attempts["n"] == CFG.max_retries + 1  # no fallback-model retry for a dead server
 
 
+def test_server_down_is_remembered_so_later_calls_fail_fast():
+    """After the retries are exhausted the next calls must not repeat the retry/backoff (QA: ~30 s per answer)."""
+    calls: List[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request.url.path)
+        raise httpx.ConnectError("refused")
+
+    client = make_client(handler)
+    with pytest.raises(OllamaUnavailableError):
+        client.chat([{"role": "user", "content": "hi"}])
+    first = len(calls)
+    assert first == CFG.max_retries + 1
+    with pytest.raises(OllamaUnavailableError):
+        client.embed(["x"])
+    assert len(calls) == first  # no new HTTP attempt inside the cooldown
+
+
 def test_bad_request_is_not_retried():
     attempts = {"n": 0}
 

@@ -37,6 +37,8 @@ export default function InterviewPage() {
     error,
     submitAnswer,
     endInterview,
+    restoring,
+    restoreInterview,
   } = useInterviewContext()
 
   const [toasts, setToasts] = useState<ToastProps[]>([])
@@ -95,10 +97,17 @@ export default function InterviewPage() {
   }, [])
 
   useEffect(() => {
-    if (!session) {
-      navigate('/')
+    if (session) return
+    // A refresh empties the in-memory session: rebuild it from the server before giving up.
+    let alive = true
+    restoreInterview().then((ok) => {
+      if (alive && !ok) navigate('/')
+    })
+    return () => {
+      alive = false
     }
-  }, [session, navigate])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session])
 
   useEffect(() => {
     if (error) {
@@ -192,7 +201,7 @@ export default function InterviewPage() {
   }
 
   if (!session) {
-    return null
+    return restoring ? <LoadingState title="Restoring your interview..." /> : null
   }
 
   const isComplete = Boolean(session.endTime)

@@ -107,7 +107,7 @@ export function ResultsView({ summary, status }: { summary: CodingSummary; statu
             <h4 className="text-sm font-semibold text-text">Complexity understanding <span className="font-normal text-text-secondary">(automated estimate)</span></h4>
             <p className="text-sm text-text-secondary">
               {cu && cu.rate != null
-                ? `Met the expected complexity on ${cu.met_expected} of ${cu.assessed} assessed problem${cu.assessed === 1 ? '' : 's'} (${Math.round(cu.rate * 100)}%).`
+                ? `Efficiency averaged ${Math.round(cu.rate * 100)}% of the available points over ${cu.assessed} assessed problem${cu.assessed === 1 ? '' : 's'}; ${cu.met_expected} reached the expected complexity.`
                 : `Not assessed${cu?.note ? `: ${cu.note}` : '.'}`}
             </p>
           </section>

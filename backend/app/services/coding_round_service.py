@@ -99,14 +99,23 @@ def config() -> Dict[str, Any]:
 
 
 class CodingRoundService:
-    def __init__(self, session: AsyncSession) -> None:
+    def __init__(self, session: AsyncSession, user: Any = None) -> None:
         self.db = session
+        self.user = user  # AuthUser; None only for internal/offline callers
+
+    def _check_owner(self, interview: Interview, code: str = "interview_not_found", message: str = "Interview not found.") -> None:
+        """Another user's data is reported as not found. Ownerless legacy rows are administrator-only."""
+        if self.user is None or getattr(self.user, "is_admin", False) or getattr(self.user, "is_guest", False):
+            return
+        if interview.user_id != self.user.id:
+            raise CodingRoundError(404, code, message)
 
     # ========================================================================= helpers
     async def _interview(self, interview_id: uuid.UUID) -> Interview:
         interview = await self.db.get(Interview, interview_id)
         if interview is None:
             raise CodingRoundError(404, "interview_not_found", "Interview not found.")
+        self._check_owner(interview)
         return interview
 
     async def _session(self, session_id: uuid.UUID, token: Optional[str], *, lock: bool = False) -> CodingSession:
@@ -118,6 +127,9 @@ class CodingRoundService:
         row = (await self.db.execute(stmt)).scalar_one_or_none()
         if row is None:
             raise CodingRoundError(404, "session_not_found", "Coding session not found.")
+        owner_of = await self.db.get(Interview, row.interview_id)
+        if owner_of is not None:
+            self._check_owner(owner_of, "session_not_found", "Coding session not found.")
         if not hmac.compare_digest(row.access_token_hash, _hash_token(token)):
             raise CodingRoundError(403, "forbidden", "This coding session belongs to someone else.")
         await self._expire_if_due(row)

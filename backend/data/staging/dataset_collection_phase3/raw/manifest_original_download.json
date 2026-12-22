@@ -1,0 +1,397 @@
+{
+ "skillspan": {
+  "repo": "jjzha/skillspan",
+  "kind": "hf",
+  "licence": "CC-BY-4.0",
+  "restricted": false,
+  "files": [
+   {
+    "url": "https://huggingface.co/datasets/jjzha/skillspan/resolve/main/README.md",
+    "file": "downloads/skillspan/README.md",
+    "bytes": 1291,
+    "sha256": "5f30719a8689118ddc6933df468d363efeae54a220b80e90661e24f9815dbd68",
+    "downloaded_utc": "2026-11-29T00:47:21+00:00"
+   },
+   {
+    "url": "https://huggingface.co/datasets/jjzha/skillspan/resolve/main/train.json",
+    "file": "downloads/skillspan/train.json",
+    "bytes": 2207996,
+    "sha256": "5e884c3426087d14fc437d328eb72132082edbfe1e776292ae0e6e9b36c1e1f6",
+    "downloaded_utc": "2026-11-29T00:47:22+00:00"
+   },
+   {
+    "url": "https://huggingface.co/datasets/jjzha/skillspan/resolve/main/dev.json",
+    "file": "downloads/skillspan/dev.json",
+    "bytes": 1036099,
+    "sha256": "3732937c6869fe191c749b4efe7ffd597ce84eea1192f09b7fe3bd1eb459e2b4",
+    "downloaded_utc": "2026-11-29T00:47:23+00:00"
+   },
+   {
+    "url": "https://huggingface.co/datasets/jjzha/skillspan/resolve/main/test.json",
+    "file": "downloads/skillspan/test.json",
+    "bytes": 1116219,
+    "sha256": "8438eda34939a5877b984ea5daf9e6ff39b2d5c7e3d73cca0499d3de3784d24a",
+    "downloaded_utc": "2026-11-29T00:47:24+00:00"
+   }
+  ]
+ },
+ "techwolf_skill_extraction_tech": {
+  "repo": "TechWolf/skill-extraction-tech",
+  "kind": "hf",
+  "licence": "CC-BY-4.0",
+  "restricted": false,
+  "files": [
+   {
+    "url": "https://huggingface.co/datasets/TechWolf/skill-extraction-tech/resolve/main/README.md",
+    "file": "downloads/techwolf_skill_extraction_tech/README.md",
+    "bytes": 1991,
+    "sha256": "04cd728ad5048c693330aa998442a1dbe84357ac4ee24e6a956ae114881656f1",
+    "downloaded_utc": "2026-11-29T00:47:24+00:00"
+   },
+   {
+    "url": "https://huggingface.co/datasets/TechWolf/skill-extraction-tech/resolve/main/test.csv",
+    "file": "downloads/techwolf_skill_extraction_tech/test.csv",
+    "bytes": 170210,
+    "sha256": "9c9fe96da61d730a29d410ff3a534d5a6bb4bfafe1ecb17c9ad49d1ba31b401d",
+    "downloaded_utc": "2026-11-29T00:47:25+00:00"
+   },
+   {
+    "url": "https://huggingface.co/datasets/TechWolf/skill-extraction-tech/resolve/main/validation.csv",
+    "file": "downloads/techwolf_skill_extraction_tech/validation.csv",
+    "bytes": 44853,
+    "sha256": "7efcc66c2759fe5381152f36d1d1ff473378aa10744d5763b0542776a4c624a6",
+    "downloaded_utc": "2026-11-29T00:47:25+00:00"
+   }
+  ]
+ },
+ "techwolf_skill_extraction_house": {
+  "repo": "TechWolf/skill-extraction-house",
+  "kind": "hf",
+  "licence": "CC-BY-4.0",
+  "restricted": false,
+  "files": [
+   {
+    "url": "https://huggingface.co/datasets/TechWolf/skill-extraction-house/resolve/main/README.md",
+    "file": "downloads/techwolf_skill_extraction_house/README.md",
+    "bytes": 1994,
+    "sha256": "9a7fb319fea413549508388099fbc617120845bee4a70a5b18aacbd489bc961d",
+    "downloaded_utc": "2026-11-29T00:47:26+00:00"
+   },
+   {
+    "url": "https://huggingface.co/datasets/TechWolf/skill-extraction-house/resolve/main/test.csv",
+    "file": "downloads/techwolf_skill_extraction_house/test.csv",
+    "bytes": 223202,
+    "sha256": "2daa75ce244fe9401c8c3e5f3a7d196547a17a2dcb0f5829b82e4cf67c44bdfb",
+    "downloaded_utc": "2026-11-29T00:47:27+00:00"
+   },
+   {
+    "url": "https://huggingface.co/datasets/TechWolf/skill-extraction-house/resolve/main/validation.csv",
+    "file": "downloads/techwolf_skill_extraction_house/validation.csv",
+    "bytes": 78684,
+    "sha256": "e84104698af544e433364fc07f319f403bce74d21195e090f0671c28634b816f",
+    "downloaded_utc": "2026-11-29T00:47:27+00:00"
+   }
+  ]
+ },
+ "techwolf_working_histories": {
+  "repo": "TechWolf/anonymous-working-histories",
+  "kind": "hf",
+  "licence": "CC-BY-4.0",
+  "restricted": true,
+  "files": [
+   {
+    "url": "https://huggingface.co/datasets/TechWolf/anonymous-working-histories/resolve/main/README.md",
+    "file": "downloads/restricted/techwolf_working_histories/README.md",
+    "bytes": 1797,
+    "sha256": "31a91fab4ce42fee8709fac3715032ed0217e0cf95deb584cbeebc95b879012e",
+    "downloaded_utc": "2026-11-29T00:47:28+00:00"
+   },
+   {
+    "url": "https://huggingface.co/datasets/TechWolf/anonymous-working-histories/resolve/main/train.csv",
+    "file": "downloads/restricted/techwolf_working_histories/train.csv",
+    "bytes": 5663074,
+    "sha256": "16e637b3c8addc29f5cd2ae8cba124f6e7f7fb074ab90af5d43f10cc905fcc34",
+    "downloaded_utc": "2026-11-29T00:47:30+00:00"
+   },
+   {
+    "url": "https://huggingface.co/datasets/TechWolf/anonymous-working-histories/resolve/main/validation.csv",
+    "file": "downloads/restricted/techwolf_working_histories/validation.csv",
+    "bytes": 691761,
+    "sha256": "45cab005f41f0ded99a228c6b713bfb73b2300f9fe6fb20680cd4c941680b1b1",
+    "downloaded_utc": "2026-11-29T00:47:31+00:00"
+   },
+   {
+    "url": "https://huggingface.co/datasets/TechWolf/anonymous-working-histories/resolve/main/test.csv",
+    "file": "downloads/restricted/techwolf_working_histories/test.csv",
+    "bytes": 758658,
+    "sha256": "8d8560980cf3b85ee350a86225a6679a273958e445f4197199e795f2683fc26b",
+    "downloaded_utc": "2026-11-29T00:47:31+00:00"
+   }
+  ]
+ },
+ "djinni_cvs_en": {
+  "repo": "lang-uk/recruitment-dataset-candidate-profiles-english",
+  "kind": "hf",
+  "licence": "MIT",
+  "restricted": true,
+  "files": [
+   {
+    "url": "https://huggingface.co/datasets/lang-uk/recruitment-dataset-candidate-profiles-english/resolve/main/README.md",
+    "file": "downloads/restricted/djinni_cvs_en/README.md",
+    "bytes": 4106,
+    "sha256": "7eaa52b9bee0a439176973546da2fcf5fbdeae551f243c45d2fab917010cd6e6",
+    "downloaded_utc": "2026-11-29T00:47:32+00:00"
+   },
+   {
+    "url": "https://huggingface.co/datasets/lang-uk/recruitment-dataset-candidate-profiles-english/resolve/main/data/train-00000-of-00001.parquet",
+    "file": "downloads/restricted/djinni_cvs_en/data/train-00000-of-00001.parquet",
+    "bytes": 237415736,
+    "sha256": "a7b1378e0b231507c377659bf2c80fa4ba60c4e31e1107b13425d103879ecc3b",
+    "downloaded_utc": "2026-11-29T00:48:07+00:00"
+   }
+  ]
+ },
+ "djinni_jds_en": {
+  "repo": "lang-uk/recruitment-dataset-job-descriptions-english",
+  "kind": "hf",
+  "licence": "MIT",
+  "restricted": true,
+  "files": [
+   {
+    "url": "https://huggingface.co/datasets/lang-uk/recruitment-dataset-job-descriptions-english/resolve/main/README.md",
+    "file": "downloads/restricted/djinni_jds_en/README.md",
+    "bytes": 4087,
+    "sha256": "bc28c19bf08c05ea3ce37fbfe7cd10d565c72ad98ac3096179790d5b74bd3dad",
+    "downloaded_utc": "2026-11-29T00:48:07+00:00"
+   },
+   {
+    "url": "https://huggingface.co/datasets/lang-uk/recruitment-dataset-job-descriptions-english/resolve/main/data/train-00000-of-00001.parquet",
+    "file": "downloads/restricted/djinni_jds_en/data/train-00000-of-00001.parquet",
+    "bytes": 145859589,
+    "sha256": "71dddaf0d9660f34ddf946953b67f54f1e7d60e22dcf9a4b8139b6378b18aab9",
+    "downloaded_utc": "2026-11-29T00:48:28+00:00"
+   }
+  ]
+ },
+ "mohler_asag": {
+  "repo": "nkazi/MohlerASAG",
+  "kind": "hf",
+  "licence": "CC-BY-4.0",
+  "restricted": false,
+  "files": [
+   {
+    "url": "https://huggingface.co/datasets/nkazi/MohlerASAG/resolve/main/README-Mohler.pdf",
+    "file": "downloads/mohler_asag/README-Mohler.pdf",
+    "bytes": 89320,
+    "sha256": "74f785a27b0d121fc2919b105ca908518f200ec5243c7f7820fcc87a51849119",
+    "downloaded_utc": "2026-11-29T00:48:30+00:00"
+   },
+   {
+    "url": "https://huggingface.co/datasets/nkazi/MohlerASAG/resolve/main/README.md",
+    "file": "downloads/mohler_asag/README.md",
+    "bytes": 11271,
+    "sha256": "0a1a38237d2c08fcdee62a18cdd349a7779573907e3bac39188f6b60911b4aa6",
+    "downloaded_utc": "2026-11-29T00:48:30+00:00"
+   },
+   {
+    "url": "https://huggingface.co/datasets/nkazi/MohlerASAG/resolve/main/data/annotations-00001.parquet",
+    "file": "downloads/mohler_asag/data/annotations-00001.parquet",
+    "bytes": 15038,
+    "sha256": "9e0783646d9bcb83be2262bc1bac509afb228af20fb61fe44cca61dd121fb38f",
+    "downloaded_utc": "2026-11-29T00:48:32+00:00"
+   },
+   {
+    "url": "https://huggingface.co/datasets/nkazi/MohlerASAG/resolve/main/data/cleaned-ce-00001.parquet",
+    "file": "downloads/mohler_asag/data/cleaned-ce-00001.parquet",
+    "bytes": 12228,
+    "sha256": "0907f7046238a92ec35f60ee1a96fcc887b987ff89c709ea3dc052d84311ad99",
+    "downloaded_utc": "2026-11-29T00:48:32+00:00"
+   },
+   {
+    "url": "https://huggingface.co/datasets/nkazi/MohlerASAG/resolve/main/data/cleaned-oe-00001.parquet",
+    "file": "downloads/mohler_asag/data/cleaned-oe-00001.parquet",
+    "bytes": 153016,
+    "sha256": "f2aff37d7a3c6e6a7267afe0ab29ca4ebfbf90285b8eea77b08da9e1217376b0",
+    "downloaded_utc": "2026-11-29T00:48:33+00:00"
+   },
+   {
+    "url": "https://huggingface.co/datasets/nkazi/MohlerASAG/resolve/main/data/parsed-ce-00001.parquet",
+    "file": "downloads/mohler_asag/data/parsed-ce-00001.parquet",
+    "bytes": 35359,
+    "sha256": "8d2e34003e4724a48e22549e6aa7d79a35fa0a86d62fdea7b19884db7290efad",
+    "downloaded_utc": "2026-11-29T00:48:35+00:00"
+   },
+   {
+    "url": "https://huggingface.co/datasets/nkazi/MohlerASAG/resolve/main/data/parsed-oe-00001.parquet",
+    "file": "downloads/mohler_asag/data/parsed-oe-00001.parquet",
+    "bytes": 554591,
+    "sha256": "2ef977923532812a4a8b586188bc37f112b733fede3690efcc0b27ce4677b012",
+    "downloaded_utc": "2026-11-29T00:48:36+00:00"
+   },
+   {
+    "url": "https://huggingface.co/datasets/nkazi/MohlerASAG/resolve/main/data/raw-ce-00001.parquet",
+    "file": "downloads/mohler_asag/data/raw-ce-00001.parquet",
+    "bytes": 11599,
+    "sha256": "7e7938f9c8b23d295630479962735601b2d805cc71dd9280af62cbfda3683ade",
+    "downloaded_utc": "2026-11-29T00:48:37+00:00"
+   },
+   {
+    "url": "https://huggingface.co/datasets/nkazi/MohlerASAG/resolve/main/data/raw-oe-00001.parquet",
+    "file": "downloads/mohler_asag/data/raw-oe-00001.parquet",
+    "bytes": 150308,
+    "sha256": "6b120a31aac6eb69e5922b954f8dfc27846177394b8d8e6a7590b5741b19cc7c",
+    "downloaded_utc": "2026-11-29T00:48:38+00:00"
+   }
+  ]
+ },
+ "workrb": {
+  "repo": "techwolf-ai/workrb",
+  "kind": "gh",
+  "licence": "Apache-2.0",
+  "restricted": false,
+  "files": [
+   {
+    "url": "https://codeload.github.com/techwolf-ai/workrb/zip/HEAD",
+    "file": "downloads/workrb/workrb.zip",
+    "bytes": 202052,
+    "sha256": "fc347b7897839634007a546798015ef244c2a67743ddc3188a3ec4c9b9e59288",
+    "downloaded_utc": "2026-11-29T00:48:38+00:00"
+   }
+  ]
+ },
+ "mind_tech_ontology": {
+  "repo": "MIND-TechAI/MIND-tech-ontology",
+  "kind": "gh",
+  "licence": "MIT",
+  "restricted": false,
+  "files": [
+   {
+    "url": "https://codeload.github.com/MIND-TechAI/MIND-tech-ontology/zip/HEAD",
+    "file": "downloads/mind_tech_ontology/mind_tech_ontology.zip",
+    "bytes": 312556,
+    "sha256": "a9513931e65cf292378515fd03bd2967b543897c92a4ef1e80ebfdcbde7d9371",
+    "downloaded_utc": "2026-11-29T00:48:39+00:00"
+   }
+  ]
+ },
+ "thirty_seconds_of_interviews": {
+  "repo": "Chalarangelo/30-seconds-of-interviews",
+  "kind": "gh",
+  "licence": "MIT",
+  "restricted": false,
+  "files": [
+   {
+    "url": "https://codeload.github.com/Chalarangelo/30-seconds-of-interviews/zip/HEAD",
+    "file": "downloads/thirty_seconds_of_interviews/thirty_seconds_of_interviews.zip",
+    "bytes": 5652216,
+    "sha256": "8e3247b4ab004101af1f07ea5168c6a82eef5b4c57631c464255cab0edb9cf1b",
+    "downloaded_utc": "2026-11-29T00:48:41+00:00"
+   }
+  ]
+ },
+ "fullstack_interview_questions": {
+  "repo": "ivankupach/fullstack-interview-questions",
+  "kind": "gh",
+  "licence": "MIT",
+  "restricted": false,
+  "files": [
+   {
+    "url": "https://codeload.github.com/ivankupach/fullstack-interview-questions/zip/HEAD",
+    "file": "downloads/fullstack_interview_questions/fullstack_interview_questions.zip",
+    "bytes": 15011478,
+    "sha256": "5ac79ed404676e5dadd3772c825970d6c723cef9ff5993ed19f53416697940d7",
+    "downloaded_utc": "2026-11-29T00:48:44+00:00"
+   }
+  ]
+ },
+ "java_interview_qa": {
+  "repo": "ViacheslavChernyshov/java-interview-questions-and-answers",
+  "kind": "gh",
+  "licence": "MIT",
+  "restricted": false,
+  "files": [
+   {
+    "url": "https://codeload.github.com/ViacheslavChernyshov/java-interview-questions-and-answers/zip/HEAD",
+    "file": "downloads/java_interview_qa/java_interview_qa.zip",
+    "bytes": 10035007,
+    "sha256": "d9758eef48f6f1556a06e89a0749513c580ae88027c081a4b99092462356e973",
+    "downloaded_utc": "2026-11-29T00:48:53+00:00"
+   }
+  ]
+ },
+ "codeprep_questions": {
+  "repo": "codeprepdev/codeprep-questions",
+  "kind": "gh",
+  "licence": "CC-BY-4.0",
+  "restricted": false,
+  "files": [
+   {
+    "url": "https://codeload.github.com/codeprepdev/codeprep-questions/zip/HEAD",
+    "file": "downloads/codeprep_questions/codeprep_questions.zip",
+    "bytes": 48389,
+    "sha256": "db9b62e0c9854d067f39093fb7edf185dda68cdfd0b5c253a83ebfb70a85815a",
+    "downloaded_utc": "2026-11-29T00:48:54+00:00"
+   }
+  ]
+ },
+ "llm_interview_hub": {
+  "repo": "KalyanKS-NLP/LLM-Interview-Questions-and-Answers-Hub",
+  "kind": "gh",
+  "licence": "Apache-2.0",
+  "restricted": false,
+  "files": [
+   {
+    "url": "https://codeload.github.com/KalyanKS-NLP/LLM-Interview-Questions-and-Answers-Hub/zip/HEAD",
+    "file": "downloads/llm_interview_hub/llm_interview_hub.zip",
+    "bytes": 760059,
+    "sha256": "2ff987ae717190a5120b4b716aaad34a8fea441a9b3b65a7720248f102e4b059",
+    "downloaded_utc": "2026-11-29T00:48:54+00:00"
+   }
+  ]
+ },
+ "rag_interview_hub": {
+  "repo": "KalyanKS-NLP/RAG-Interview-Questions-and-Answers-Hub",
+  "kind": "gh",
+  "licence": "Apache-2.0",
+  "restricted": false,
+  "files": [
+   {
+    "url": "https://codeload.github.com/KalyanKS-NLP/RAG-Interview-Questions-and-Answers-Hub/zip/HEAD",
+    "file": "downloads/rag_interview_hub/rag_interview_hub.zip",
+    "bytes": 544782,
+    "sha256": "f117dd458dd179b095f8698c592c2ab0ce6480295e7221bc509e13eaf96f4888",
+    "downloaded_utc": "2026-11-29T00:48:55+00:00"
+   }
+  ]
+ },
+ "amazon_leadership_principles": {
+  "repo": "design-gurus/amazon-leadership-principles",
+  "kind": "gh",
+  "licence": "CC-BY-4.0",
+  "restricted": false,
+  "files": [
+   {
+    "url": "https://codeload.github.com/design-gurus/amazon-leadership-principles/zip/HEAD",
+    "file": "downloads/amazon_leadership_principles/amazon_leadership_principles.zip",
+    "bytes": 303753,
+    "sha256": "693d13a51706522ca38b20e162a288878c4aa37aaa9f517936a7a9326d3d7cb1",
+    "downloaded_utc": "2026-11-29T00:48:56+00:00"
+   }
+  ]
+ },
+ "digiklausur_asag": {
+  "repo": "DigiKlausur/ASAG-Dataset",
+  "kind": "gh",
+  "licence": "MPL-2.0",
+  "restricted": false,
+  "files": [
+   {
+    "url": "https://codeload.github.com/DigiKlausur/ASAG-Dataset/zip/HEAD",
+    "file": "downloads/digiklausur_asag/digiklausur_asag.zip",
+    "bytes": 2852808,
+    "sha256": "28264f60b21c0f15b37e0e61eb72a5f4e3467f9ca3a83a9e267cabac8a4f3c48",
+    "downloaded_utc": "2026-11-29T00:48:58+00:00"
+   }
+  ]
+ }
+}

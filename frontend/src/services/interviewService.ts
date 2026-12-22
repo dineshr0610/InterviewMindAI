@@ -138,8 +138,15 @@ export const interviewService = {
     const response = await api.post('/api/interview/answer', {
       interview_id: request.interview_id,
       answer: request.answer,
+      idempotency_key: request.idempotency_key,
     })
 
+    const resData = response.data
+    return resData.data || resData
+  },
+
+  async getInterview(interviewId: string) {
+    const response = await api.get(`/api/interview/${encodeURIComponent(interviewId)}`)
     const resData = response.data
     return resData.data || resData
   },

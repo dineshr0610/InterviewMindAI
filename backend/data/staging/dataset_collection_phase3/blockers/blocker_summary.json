@@ -1,0 +1,27 @@
+{
+ "qa_accepted_input": 16207,
+ "import_candidates": 1356,
+ "isolated": 14851,
+ "candidates_by_source": {
+  "thirty_seconds_of_interviews": 103,
+  "fullstack_interview_questions": 772,
+  "java_interview_qa": 372,
+  "codeprep_questions": 109
+ },
+ "isolated_by_source_and_reason": {
+  "thirty_seconds_of_interviews|third_party_w3c_content": 1,
+  "fullstack_interview_questions|email_address_in_text": 18,
+  "java_interview_qa|possible_gpl_or_upstream_code": 85,
+  "java_interview_qa|email_address_in_text": 2,
+  "llm_interview_hub|difficulty_not_source_provided": 110,
+  "rag_interview_hub|difficulty_not_source_provided": 104,
+  "amazon_leadership_principles|behavioral_category_needs_schema": 93,
+  "skillspan|benchmark_or_taxonomy_only": 8707,
+  "techwolf_skill_extraction_tech|benchmark_or_taxonomy_only": 526,
+  "techwolf_skill_extraction_house|benchmark_or_taxonomy_only": 403,
+  "mind_tech_ontology|benchmark_or_taxonomy_only": 4307,
+  "digiklausur_asag|benchmark_only_privacy_and_mpl": 495
+ },
+ "review_status_all_pending": true,
+ "note": "Import candidates still need human review; automated QA is not human review."
+}

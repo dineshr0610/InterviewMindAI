@@ -29,14 +29,14 @@ export function Header({ title = 'InterviewMind AI', showHome = true }: HeaderPr
               <p className="hidden text-xs text-text-secondary sm:block">AI-Powered Interview Platform</p>
             </div>
           </div>
-          {showHome && (
-            <nav aria-label="Primary">
+          <nav aria-label="Primary" className="flex items-center gap-2">
+            {showHome && (
               <Button variant="outline" size="sm" onClick={() => navigate('/')}>
                 <Home className="h-4 w-4" aria-hidden />
                 <span>Home</span>
               </Button>
-            </nav>
-          )}
+            )}
+          </nav>
         </div>
       </header>
     </>

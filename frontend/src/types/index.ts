@@ -76,6 +76,8 @@ export interface StartInterviewRequest {
 export interface AnswerRequest {
   interview_id: string
   answer: string
+  /** Stable per question, so a retry of the same answer is replayed but the same text for a new question is not. */
+  idempotency_key?: string
 }
 
 // ---------------------------------------------------------------------------

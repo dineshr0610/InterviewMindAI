@@ -32,7 +32,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 import asyncpg
 from sqlalchemy.exc import DBAPIError, InterfaceError, OperationalError
 
-from app.api.routes import coding_admin_router, coding_router, health_router, interview_router
+from app.api.routes import auth_router, coding_admin_router, coding_router, health_router, interview_router
 from app.core import database as db_module
 from app.core.config import settings
 from app.core.database import close_db, init_db
@@ -67,7 +67,9 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         else:
             logger.info("Database initialized successfully.")
     except Exception as exc:
-        logger.warning("Database initialization skipped: %s", exc)
+        logger.error("Database initialization FAILED for %s (%s): %s. Requests needing the database will answer 503. "
+                     "Check DATABASE_URL / DATABASE_BACKEND, or run `python scripts/supabase_check.py`.",
+                     db_module.describe_target(), db_module.database_backend, type(exc).__name__)
         logger.info("Will connect on first database access.")
 
     if not await _load_dataset_catalog():
@@ -219,6 +221,7 @@ def create_app() -> FastAPI:
 
     # Register routers
     app.include_router(health_router)
+    app.include_router(auth_router)
     app.include_router(interview_router)
     app.include_router(coding_router)
     app.include_router(coding_admin_router)
@@ -291,6 +294,7 @@ def _register_exception_handlers(app: FastAPI) -> None:
                 "message": exc.detail,
                 "error_code": "HTTP_ERROR",
             },
+            headers=getattr(exc, "headers", None),  # Retry-After, WWW-Authenticate
         )
 
     from app.data.catalog import CatalogUnavailable

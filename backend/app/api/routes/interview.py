@@ -35,6 +35,9 @@ from app.utils.resume import (
 )
 
 logger = logging.getLogger("interviewmind.routes.interview")
+from app.core.auth import AuthUser, get_current_user
+from app.core.ratelimit import rate_limit
+
 router = APIRouter(prefix="/api/interview", tags=["Interview"])
 
 
@@ -81,9 +84,12 @@ async def get_normalized_role(
 async def start_interview(
     request: StartInterviewRequest,
     service: InterviewService = Depends(get_interview_service),
+    user: AuthUser = Depends(get_current_user),
+    _rl: None = Depends(rate_limit("start", 20, 60, by_user=True)),
 ) -> dict:
-    """Start a new mock interview session."""
+    """Start a new mock interview session (owned by the signed-in user)."""
     result = await service.start_interview(
+        user_id=user.id,
         candidate_name=request.candidate_name,
         role=request.role,
         topic=request.topic,
@@ -110,6 +116,8 @@ async def start_interview(
 )
 async def upload_resume(
     file: UploadFile = File(...),
+    user: AuthUser = Depends(get_current_user),
+    _rl: None = Depends(rate_limit("upload", 10, 60, by_user=True)),
 ) -> dict:
     """Upload a PDF or DOCX resume and extract its text for personalized interviews."""
     filename = file.filename or "resume.pdf"
@@ -179,6 +187,8 @@ async def upload_resume(
 )
 async def analyze_resume(
     request: Module1AnalysisRequest,
+    user: AuthUser = Depends(get_current_user),
+    _rl: None = Depends(rate_limit("analyze", 30, 60, by_user=True)),
 ) -> dict:
     """Module 1 Endpoint: Analyze resume against a single selected role."""
     if not request.role or not request.role.strip():
@@ -229,12 +239,14 @@ async def start_assessment_explanation(
     interview_id: UUID,
     retry: bool = False,
     service: InterviewService = Depends(get_interview_service),
+    user: AuthUser = Depends(get_current_user),
 ) -> dict:
     from app.domain.ai_report import get_report_explainer
     from app.resume_processing.ai_insights import ai_mode
 
     if ai_mode() == "off":
         raise HTTPException(status_code=409, detail="AI explanations are turned off (RESUME_AI_MODE=off).")
+    await service.ensure_access(interview_id, user)
     data = await service.get_final_assessment(interview_id)
     assessment = data.get("final_assessment")
     if not assessment:
@@ -255,7 +267,7 @@ async def start_assessment_explanation(
     response_model=dict,
     summary="Status and result of a final-report explanation job",
 )
-async def get_assessment_explanation(job_id: str) -> dict:
+async def get_assessment_explanation(job_id: str, user: AuthUser = Depends(get_current_user)) -> dict:
     from app.domain.ai_report import get_report_explainer
 
     info = get_report_explainer().get(job_id)
@@ -269,7 +281,7 @@ async def get_assessment_explanation(job_id: str) -> dict:
     response_model=dict,
     summary="Status and result of the AI resume insights job (local Ollama)",
 )
-async def get_resume_ai_insights(job_id: str) -> dict:
+async def get_resume_ai_insights(job_id: str, user: AuthUser = Depends(get_current_user)) -> dict:
     from app.resume_processing.ai_insights import get_insights_service
 
     info = get_insights_service().get(job_id)
@@ -283,7 +295,7 @@ async def get_resume_ai_insights(job_id: str) -> dict:
     response_model=dict,
     summary="Retry a failed AI resume insights job (no-op for running or finished jobs)",
 )
-async def retry_resume_ai_insights(job_id: str) -> dict:
+async def retry_resume_ai_insights(job_id: str, user: AuthUser = Depends(get_current_user)) -> dict:
     from app.resume_processing.ai_insights import ai_mode, get_insights_service
 
     if ai_mode() == "off":
@@ -304,8 +316,11 @@ async def retry_resume_ai_insights(job_id: str) -> dict:
 async def submit_answer(
     request: AnswerRequest,
     service: InterviewService = Depends(get_interview_service),
+    user: AuthUser = Depends(get_current_user),
+    _rl: None = Depends(rate_limit("answer", 60, 60, by_user=True)),
 ) -> dict:
     """Submit an answer for AI evaluation and receive follow-up question."""
+    await service.ensure_access(request.interview_id, user)
     result = await service.submit_answer(
         interview_id=request.interview_id,
         answer=request.answer,
@@ -327,9 +342,11 @@ async def submit_answer(
 async def get_candidate_progress(
     candidate_name: str,
     service: InterviewService = Depends(get_interview_service),
+    user: AuthUser = Depends(get_current_user),
 ) -> dict:
+    # The name never selects data: a normal user always gets their own completed assessments.
     return success_response(
-        await service.get_candidate_progress(candidate_name=candidate_name)
+        await service.get_candidate_progress(candidate_name=candidate_name, user=user)
     )
 
 
@@ -341,7 +358,9 @@ async def get_candidate_progress(
 async def get_final_assessment(
     interview_id: UUID = Path(..., description="UUID of the interview session"),
     service: InterviewService = Depends(get_interview_service),
+    user: AuthUser = Depends(get_current_user),
 ) -> dict:
+    await service.ensure_access(interview_id, user)
     return success_response(
         await service.get_final_assessment(interview_id=interview_id)
     )
@@ -356,7 +375,9 @@ async def get_coding_problem(
     request: CodingProblemRequest,
     interview_id: UUID = Path(..., description="UUID of the completed interview"),
     service: InterviewService = Depends(get_interview_service),
+    user: AuthUser = Depends(get_current_user),
 ) -> dict:
+    await service.ensure_access(interview_id, user)
     return success_response(
         await service.get_coding_problem(
             interview_id=interview_id,
@@ -375,7 +396,9 @@ async def submit_code(
     request: CodeSubmissionRequest,
     interview_id: UUID = Path(..., description="UUID of the completed interview"),
     service: InterviewService = Depends(get_interview_service),
+    user: AuthUser = Depends(get_current_user),
 ) -> dict:
+    await service.ensure_access(interview_id, user)
     return success_response(
         await service.submit_code(
             interview_id=interview_id,
@@ -396,8 +419,10 @@ async def submit_code(
 async def get_interview(
     interview_id: UUID = Path(..., description="UUID of the interview session"),
     service: InterviewService = Depends(get_interview_service),
+    user: AuthUser = Depends(get_current_user),
 ) -> dict:
     """Get interview details by ID."""
+    await service.ensure_access(interview_id, user)
     result = await service.get_interview(interview_id=interview_id)
     return success_response(result)
 
@@ -412,8 +437,10 @@ async def get_interview(
 async def get_interview_history(
     interview_id: UUID = Path(..., description="UUID of the interview session"),
     service: InterviewService = Depends(get_interview_service),
+    user: AuthUser = Depends(get_current_user),
 ) -> dict:
     """Get full interview Q&A history transcript."""
+    await service.ensure_access(interview_id, user)
     result = await service.get_interview_history(interview_id=interview_id)
     return success_response(result)
 
@@ -428,8 +455,10 @@ async def get_interview_history(
 async def end_interview(
     interview_id: UUID = Path(..., description="UUID of the interview session to end"),
     service: InterviewService = Depends(get_interview_service),
+    user: AuthUser = Depends(get_current_user),
 ) -> dict:
     """End an active interview session."""
+    await service.ensure_access(interview_id, user)
     result = await service.end_interview(interview_id=interview_id)
     logger.info("Interview ended: id=%s", interview_id)
     return success_response(result)

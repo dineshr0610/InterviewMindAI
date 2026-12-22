@@ -1,0 +1,19 @@
+{
+ "repo": "https://github.com/exercism/java",
+ "commit": "e3b3258aae5cad75345f47f39d4c4840b6936170",
+ "fetched": "2026-12-01",
+ "fetched_from": "https://raw.githubusercontent.com/exercism/java/<commit>/exercises/concept/<slug>/",
+ "license": "MIT (LICENSE file saved alongside)",
+ "files": "config.json (track), .meta/config.json, .docs/instructions.md, test files and editor data files listed in .meta/config.json; data only, never executed (Python test data parsed with ast.literal_eval)",
+ "slugs": [
+  "booking-up-for-beauty",
+  "calculator-conundrum",
+  "gotta-snatch-em-all",
+  "international-calling-connoisseur",
+  "karls-languages",
+  "logs-logs-logs",
+  "remote-control-competition",
+  "secrets",
+  "wizards-and-warriors"
+ ]
+}

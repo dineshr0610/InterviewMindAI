@@ -1,0 +1,493 @@
+\documentclass[aspectratio=169]{beamer}
+\usepackage{graphicx}
+\usepackage[table]{xcolor}
+\usepackage{amsmath,amssymb}
+\usepackage{algpseudocode}
+\usepackage{booktabs}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric, arrows.meta, positioning}
+\usepackage{pifont}
+
+% ============================================================================
+% THEME: BLUE & WHITE
+% ============================================================================
+
+\usetheme{Madrid}
+\usecolortheme{default}
+
+\definecolor{primaryblue}{RGB}{13,71,161}
+\definecolor{lightblue}{RGB}{227,242,253}
+\definecolor{accentblue}{RGB}{30,136,229}
+\definecolor{pureWhite}{RGB}{255,255,255}
+
+\setbeamercolor{structure}{fg=primaryblue}
+\setbeamercolor{frametitle}{bg=primaryblue, fg=white}
+\setbeamercolor{title}{bg=primaryblue, fg=white}
+\setbeamercolor{background canvas}{bg=pureWhite}
+\setbeamercolor{block title}{bg=accentblue, fg=white}
+\setbeamercolor{block body}{bg=lightblue, fg=black}
+\setbeamercolor{itemize item}{fg=primaryblue}
+\setbeamercolor{itemize subitem}{fg=accentblue}
+\setbeamercolor{alertblock title}{bg=red!75!black, fg=white}
+\setbeamercolor{alertblock body}{bg=red!5!white, fg=black}
+
+\setbeamertemplate{itemize item}[circle]
+\setbeamertemplate{itemize subitem}[square]
+\setbeamertemplate{navigation symbols}{}
+\setbeamerfont{frametitle}{series=\bfseries}
+
+\setlength{\parskip}{0pt}
+\setlength{\itemsep}{1pt}
+\setlength{\topsep}{1pt}
+
+\newcommand{\cmark}{\textcolor{green!70!black}{\ding{51}}}
+
+% ============================================================================
+% TITLE
+% ============================================================================
+
+\title{InterviewMind AI --- Milestone Presentation}
+\subtitle{Adaptive Technical Interview Intelligence}
+\author{InterviewMind AI Team}
+\date{9 October 2026}
+
+\begin{document}
+
+% ============================================================================
+% WELCOME SLIDE
+% ============================================================================
+
+\begin{frame}
+\centering
+\vspace{0.2cm}
+{\LARGE \textbf{\color{primaryblue} ICS1718 Product Development Phase I}}\\[0.15cm]
+{\Large \textbf{\color{primaryblue} Third Review}}
+\vspace{0.45cm}
+
+{\large \textbf{InterviewMind AI}}\\[0.30cm]
+{\large \textbf{Project Mentor}}\\[0.15cm]
+{\normalsize Dr.T.T. Mirnalinee}
+\vspace{0.35cm}
+
+{\large \textbf{Team Members}}\\[0.2cm]
+{\normalsize
+Kamesh S -- 3122237001021\\[0.12cm]
+Dinesh R -- 3122237001012\\[0.12cm]
+Gunal S -- 3122237001014
+}
+\vspace{0.4cm}
+
+{\small Department of Computer Science and Engineering}\\
+{\small SSN College of Engineering}
+\vspace{0.25cm}
+
+{\small \textbf{9 October 2026}}
+\end{frame}
+
+% ============================================================================
+% PROBLEM STATEMENT
+% ============================================================================
+
+\begin{frame}{Problem Statement}
+\small
+\begin{block}{Existing Problem}
+\footnotesize
+Many students and job seekers prepare for technical interviews using
+static question banks and conventional mock interviews. These approaches
+provide limited personalization and do not continuously adapt to the
+candidate's performance.
+\end{block}
+
+\vspace{0.04cm}
+
+\begin{block}{Identified Gap}
+\footnotesize
+\begin{itemize}
+    \setlength{\itemsep}{1pt}\setlength{\topsep}{0pt}\setlength{\parskip}{0pt}\setlength{\parsep}{0pt}
+    \item Lack of previous-answer-aware adaptive questioning
+    \item Limited semantic question retrieval using candidate and role context
+    \item Lack of performance-driven, stateful interview progression
+    \item Limited integration of technical, coding, and confidence evaluation
+\end{itemize}
+\end{block}
+
+\vspace{0.04cm}
+
+\begin{block}{Objective}
+\footnotesize
+InterviewMind AI analyzes the candidate's profile and interview performance
+to retrieve relevant questions, adapt questioning based on responses,
+evaluate performance, and provide personalized feedback.
+\end{block}
+\end{frame}
+
+% ============================================================================
+% PROPOSED SOLUTION AND OUTCOME
+% ============================================================================
+
+\begin{frame}[t]{Phase I - Proposed Solution \& Final Outcome}
+\footnotesize
+\begin{columns}[T,onlytextwidth]
+\begin{column}{0.48\textwidth}
+\begin{block}{Proposed Solution}
+\footnotesize
+InterviewMind AI provides a personalized technical interview workflow that:
+\begin{itemize}
+    \setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
+    \item Analyzes resumes and selected technical roles
+    \item Identifies candidate skills and knowledge gaps
+    \item Retrieves relevant technical knowledge
+    \item Generates role-specific interview questions
+    \item Evaluates answers and adjusts question difficulty
+\end{itemize}
+\end{block}
+\end{column}
+
+\begin{column}{0.48\textwidth}
+\begin{block}{Phase I Outcome}
+\footnotesize
+The developed prototype successfully implements:
+\begin{itemize}
+    \setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
+    \item Resume analysis and role matching
+    \item Skill extraction and resume scoring
+    \item Documentation-based question retrieval
+    \item LLM-based question generation
+    \item AI answer evaluation and adaptive difficulty adjustment
+    \item Interview scoring and performance feedback
+\end{itemize}
+\end{block}
+\end{column}
+\end{columns}
+
+\vspace{0.08cm}
+
+\begin{alertblock}{Product Outcome}
+\centering
+\footnotesize
+\textbf{Phase I delivers a working AI-driven interview platform
+that analyzes candidate profiles, generates relevant questions,
+evaluates answers, and adapts interview difficulty.}
+\end{alertblock}
+\end{frame}
+
+% ============================================================================
+% DESIGN ARCHITECTURE
+% ============================================================================
+
+\begin{frame}{Design Architecture}
+\centering
+\includegraphics[height=0.80\textheight,keepaspectratio]{overall sysarch4.png}
+\end{frame}
+
+% ============================================================================
+% ALGORITHMS USED IN EACH STAGE
+% ============================================================================
+
+\begin{frame}[t]{Algorithms --- Stage 1: Resume Analysis and Role Matching}
+\scriptsize
+\begin{columns}[T,onlytextwidth]
+\begin{column}{0.60\textwidth}
+\begin{block}{Algorithm 1: Role-match scoring}
+\begin{algorithmic}[1]
+\Require resume file (PDF/DOCX), selected role $R$
+\State Extract and clean the resume text
+\State Extract skills with evidence (skills section, projects, experience) and normalize aliases
+\State Load required, preferred and practical-evidence skill sets of $R$
+\State $s_{req} \gets$ coverage of required skills (matched, partial, missing)
+\State $s_{pref} \gets$ coverage of preferred skills
+\State $s_{prac} \gets$ share of skills backed by project or work evidence
+\State \textbf{return} $100\,(0.60\,s_{req} + 0.15\,s_{pref} + 0.25\,s_{prac})$, with matched, partial and missing areas
+\end{algorithmic}
+\end{block}
+\end{column}
+\begin{column}{0.37\textwidth}
+\begin{block}{Notes}
+\begin{itemize}
+    \setlength{\itemsep}{2pt}
+    \item Fully rule-based: the same resume and role always give the same score
+    \item Optional LLM insights are generated afterwards and never change the score
+    \item Output feeds Stage 2 as candidate context
+\end{itemize}
+\end{block}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}[t]{Algorithms --- Stage 2: Adaptive Technical Interview}
+\scriptsize
+\begin{columns}[T,onlytextwidth]
+\begin{column}{0.54\textwidth}
+\begin{block}{Algorithm 2: Question selection (hybrid RAG)}
+\begin{algorithmic}[1]
+\Require role, skills, topic, difficulty, asked questions
+\State Keep only question-bank entries of the selected role
+\State Score each: technology, skill, topic, difficulty and intent match + keyword overlap + semantic similarity (embeddings)
+\State Remove already-asked questions; take the top candidates
+\State LLM generates one question grounded in the candidates
+\State \textbf{if} validation fails \textbf{then} use the best bank question
+\end{algorithmic}
+\end{block}
+\end{column}
+\begin{column}{0.43\textwidth}
+\begin{block}{Algorithm 3: Evaluation and adaptive difficulty}
+\begin{algorithmic}[1]
+\Require question, candidate answer
+\State LLM returns a structured evaluation: score $0$--$10$, correct and missing points, misconceptions
+\State \textbf{if} LLM unavailable \textbf{then} keyword-coverage score, labelled as fallback
+\State \textbf{if} score $\geq 8$ \textbf{then} raise difficulty
+\State \textbf{else if} score $\leq 4$ \textbf{then} lower difficulty
+\State \textbf{else} keep difficulty
+\end{algorithmic}
+\end{block}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}[t]{Algorithms --- Stage 3: Coding Assessment (in progress)}
+\scriptsize
+\begin{columns}[T,onlytextwidth]
+\begin{column}{0.60\textwidth}
+\begin{block}{Algorithm 4: Coding round and scoring}
+\begin{algorithmic}[1]
+\Require role, difficulty, language
+\State Select a problem for the role and difficulty, avoiding repeated problems
+\State Candidate writes and submits the code
+\State Run the code in an isolated environment against predefined test cases
+\State $c \gets$ fraction of test cases passed
+\State Estimate efficiency and code quality
+\State \textbf{return} coding score $= 70\,c + 15\,\text{efficiency} + 15\,\text{quality}$
+\end{algorithmic}
+\end{block}
+\end{column}
+\begin{column}{0.37\textwidth}
+\begin{block}{Status}
+\begin{itemize}
+    \setlength{\itemsep}{2pt}
+    \item Development in progress
+    \item The score is rule-based; no LLM is used for coding scores
+    \item The result is passed to the final assessment
+\end{itemize}
+\end{block}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}[t]{Algorithms --- Stage 4: Final Assessment and Feedback (in progress)}
+\scriptsize
+\begin{columns}[T,onlytextwidth]
+\begin{column}{0.60\textwidth}
+\begin{block}{Algorithm 5: Overall score and training plan}
+\begin{algorithmic}[1]
+\Require resume, role-match, technical, problem-solving, communication and coding results
+\State Keep only the stages that were actually measured
+\State Overall $=$ weighted average of the measured stages (weights: resume $0.10$, role $0.10$, technical $0.30$, problem solving $0.15$, communication $0.10$, coding $0.25$), re-normalized
+\State Collect weak topics, misconceptions, coding weak areas and missing skills
+\State Rank them by priority and take the top items
+\State Spread the items over a 4-week training plan with a final retake week
+\State Optionally, the LLM explains the report in plain language; it never changes a score
+\end{algorithmic}
+\end{block}
+\end{column}
+\begin{column}{0.37\textwidth}
+\begin{block}{Status}
+\begin{itemize}
+    \setlength{\itemsep}{2pt}
+    \item Development in progress
+    \item The same report always gives the same plan
+    \item A stage that is not measured is marked, not scored as zero
+\end{itemize}
+\end{block}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ============================================================================
+% SUMMARY OF PANEL FEEDBACK - PHASE I
+% ============================================================================
+
+\begin{frame}{Summary of Panel Feedback - Phase I}
+\begin{block}{1. Lack of Strong Differentiation and Novelty}
+\small
+\begin{itemize}
+    \setlength{\itemsep}{3pt}
+    \item The proposed system does not demonstrate sufficient differentiation from existing interview preparation platforms.
+    \item Most of the proposed features, such as resume analysis, question generation, and answer evaluation, are already available in existing solutions.
+    \item A stronger novelty and a clearly differentiated approach need to be established.
+\end{itemize}
+\end{block}
+
+\vspace{0.2cm}
+
+\begin{block}{2. Inadequate Dataset Management and Source Acknowledgement}
+\small
+\begin{itemize}
+    \setlength{\itemsep}{3pt}
+    \item The question datasets are not sufficiently organized and managed across the different technical roles.
+    \item The sources and authenticity of the questions and technical knowledge need to be clearly established.
+    \item Proper dataset organization, quality, and source acknowledgement are required.
+\end{itemize}
+\end{block}
+\end{frame}
+
+% ============================================================================
+% RESPONSE TO PHASE I COMMENTS AND ACTION TAKEN
+% ============================================================================
+
+\begin{frame}{Response to Phase I Comments and Action Taken}
+\begin{block}{1. Improved Differentiation and Proposed Novelty}
+\small
+\begin{itemize}
+    \setlength{\itemsep}{2pt}
+    \item Adopted a hybrid question approach combining question bank retrieval and documentation-grounded LLM generation.
+    \item Implemented LLM-based answer evaluation with structured evaluation results.
+    \item Added deterministic adaptive difficulty adjustment based on candidate performance.
+\end{itemize}
+\end{block}
+
+\vspace{0.15cm}
+
+\begin{block}{2. Dataset Reorganization and Source Acknowledgement}
+\small
+\begin{itemize}
+    \setlength{\itemsep}{2pt}
+    \item Reviewed and cleaned the previous dataset, removing or quarantining records without verified provenance.
+    \item Reorganized the question bank, technical documentation, role information, and skill datasets.
+    \item Integrated official occupational and skill references, including O*NET and ESCO.
+\end{itemize}
+\end{block}
+\end{frame}
+
+% ============================================================================
+% PROGRESS MADE SINCE PHASE I
+% ============================================================================
+
+\begin{frame}[t]{Progress Made Since Phase I}
+\footnotesize
+\begin{columns}[T,onlytextwidth]
+
+\begin{column}{0.49\textwidth}
+\begin{block}{1. Coding Assessment}
+\textbf{Development in Progress}
+\vspace{2pt}
+\begin{enumerate}
+    \setlength{\itemsep}{5pt}\setlength{\parskip}{0pt}
+    \item \textbf{Problem Selection}
+    \begin{itemize}\setlength{\itemsep}{1pt}
+        \item Selects problems based on technical role and difficulty.
+    \end{itemize}
+    \item \textbf{Code Submission}
+    \begin{itemize}\setlength{\itemsep}{1pt}
+        \item Candidate writes and submits code.
+    \end{itemize}
+    \item \textbf{Code Execution}
+    \begin{itemize}\setlength{\itemsep}{1pt}
+        \item Executes code in an isolated environment.
+        \item Runs predefined test cases.
+    \end{itemize}
+    \item \textbf{Result Evaluation}
+    \begin{itemize}\setlength{\itemsep}{1pt}
+        \item Checks test-case results and calculates the coding score.
+    \end{itemize}
+    \item \textbf{Result Storage}
+    \begin{itemize}\setlength{\itemsep}{1pt}
+        \item Stores results for final performance assessment.
+    \end{itemize}
+\end{enumerate}
+\end{block}
+\end{column}
+
+\begin{column}{0.49\textwidth}
+\begin{block}{2. Feedback and Final Performance Assessment}
+\textbf{Development in Progress}
+\vspace{2pt}
+\begin{enumerate}
+    \setlength{\itemsep}{5pt}\setlength{\parskip}{0pt}
+    \item \textbf{Assessment Data Collection}
+    \begin{itemize}\setlength{\itemsep}{1pt}
+        \item Collects resume matching results.
+        \item Collects technical interview results.
+        \item Includes coding assessment results.
+    \end{itemize}
+    \item \textbf{Performance Analysis}
+    \begin{itemize}\setlength{\itemsep}{1pt}
+        \item Identifies candidate strengths and weaknesses.
+        \item Analyzes performance across technical skills.
+    \end{itemize}
+    \item \textbf{Feedback Generation}
+    \begin{itemize}\setlength{\itemsep}{1pt}
+        \item Highlights missing concepts and improvement areas.
+        \item Generates feedback from assessment results.
+    \end{itemize}
+    \item \textbf{Final Report Generation}
+    \begin{itemize}\setlength{\itemsep}{1pt}
+        \item Combines assessment results into a consolidated report.
+        \item Presents the candidate's overall performance.
+    \end{itemize}
+\end{enumerate}
+\end{block}
+\end{column}
+
+\end{columns}
+\end{frame}
+
+% ============================================================================
+% TOOLS
+% ============================================================================
+
+\begin{frame}{List of Tools Explored}
+\small
+\begin{itemize}
+    \setlength{\itemsep}{6pt}
+    \item \textbf{Development Tools:} Visual Studio Code, Git, GitHub
+    \item \textbf{Frontend Development:} React, Vite
+    \item \textbf{Backend Development:} Python, FastAPI
+    \item \textbf{Database:} PostgreSQL (Supabase)
+    \item \textbf{LLM and AI Tools:} Ollama, Qwen3 (4B and 1.7B)
+    \item \textbf{Embedding Model:} Qwen3-Embedding (0.6B)
+    \item \textbf{Dataset and Knowledge Sources:} O*NET, ESCO, Official Technical Documentation
+    \item \textbf{Coding Assessment:} Local isolated code execution with test cases
+\end{itemize}
+\end{frame}
+
+% ============================================================================
+% PLAN OF ACTION
+% ============================================================================
+
+\begin{frame}{Plan of Action Moving Forward}
+\small
+\begin{enumerate}
+    \setlength{\itemsep}{7pt}
+
+    \item \textbf{Enhancement of Adaptive Interview}
+    \begin{itemize}
+        \item Improve resume- and role-based question generation.
+        \item Refine difficulty adjustment using previous answer performance.
+        \item Reduce repetitive questions and improve topic coverage.
+    \end{itemize}
+
+    \item \textbf{Improvement of AI Evaluation}
+    \begin{itemize}
+        \item Expand the human-reviewed evaluation dataset.
+        \item Measure AI evaluation accuracy and consistency.
+        \item Improve the quality of answer feedback.
+    \end{itemize}
+
+    \item \textbf{Dataset and Scoring Improvements}
+    \begin{itemize}
+        \item Maintain verified sources and dataset version information.
+        \item Improve question organization and source traceability.
+        \item Standardize scoring across assessment modules.
+    \end{itemize}
+
+    \item \textbf{System Reliability and Security}
+    \begin{itemize}
+        \item Implement authentication and secure candidate data access.
+        \item Improve automated testing and system performance.
+        \item Complete the coding assessment and final report modules.
+    \end{itemize}
+
+\end{enumerate}
+\end{frame}
+
+\end{document}
