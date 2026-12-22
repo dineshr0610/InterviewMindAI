@@ -322,6 +322,20 @@ describe('Coding round page', () => {
     expect(screen.getByRole('button', { name: 'Next problem' })).toBeInTheDocument()
   })
 
+  // Regression: after a refresh there is no in-memory interview session; the tracker must use the server's flag.
+  it.each([
+    [true, 'Completed'],
+    [false, 'Skipped'],
+  ])('stage tracker on the results page shows Stage 1 from the server (resume_used=%s)', async (resumeUsed, label) => {
+    storeCreds()
+    svc.getSession.mockResolvedValue(makeSession({ status: 'completed', summary_available: true, resume_used: resumeUsed }))
+    svc.getResults.mockResolvedValue(results)
+    renderPage()
+    await screen.findByTestId('coding-results')
+    const stage1 = screen.getByText('Resume & Role Match').closest('li') ?? document.body
+    expect(within(stage1 as HTMLElement).getByText(label)).toBeInTheDocument()
+  })
+
   it('skip asks for confirmation before calling the API and never submits code', async () => {
     await openWorkspace()
     svc.skip.mockResolvedValue({ next: { completed: false, position: 1, adaptive_reason: 'Next problem.' } })

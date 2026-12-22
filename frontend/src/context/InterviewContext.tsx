@@ -6,6 +6,8 @@ interface InterviewContextType {
   session: InterviewSession | null
   isLoading: boolean
   error: string | null
+  restoring: boolean
+  restoreInterview: () => Promise<boolean>
   startInterview: (candidateName: string, jobRole: string, topic?: string, difficulty?: 'Easy' | 'Medium' | 'Hard', resumeText?: string, resumeFile?: string) => Promise<any>
   submitAnswer: (answer: string) => Promise<any>
   endInterview: () => Promise<void>

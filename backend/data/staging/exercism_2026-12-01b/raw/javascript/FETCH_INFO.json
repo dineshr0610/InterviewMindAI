@@ -1,0 +1,20 @@
+{
+ "repo": "https://github.com/exercism/javascript",
+ "commit": "e9f371a689e9393d0903b944da8a2d3deb4a7841",
+ "fetched": "2026-12-01",
+ "fetched_from": "https://raw.githubusercontent.com/exercism/javascript/<commit>/exercises/concept/<slug>/",
+ "license": "MIT (LICENSE file saved alongside)",
+ "files": "config.json (track), .meta/config.json, .docs/instructions.md, test files and editor data files listed in .meta/config.json; data only, never executed (Python test data parsed with ast.literal_eval)",
+ "slugs": [
+  "coordinate-transformation",
+  "elyses-destructured-enchantments",
+  "factory-sensors",
+  "fruit-picker",
+  "high-score-board",
+  "ozans-playlist",
+  "pizza-order",
+  "train-driver",
+  "translation-service",
+  "windowing-system"
+ ]
+}

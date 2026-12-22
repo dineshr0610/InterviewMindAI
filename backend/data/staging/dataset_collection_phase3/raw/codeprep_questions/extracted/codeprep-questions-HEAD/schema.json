@@ -1,0 +1,209 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/codeprepdev/codeprep-questions/blob/main/schema.json",
+  "title": "CodePrep Open Interview Questions",
+  "description": "Schema for data/questions.json — a curated, CC-BY-4.0 sample of software-engineering interview questions.",
+  "type": "object",
+  "required": ["version", "license", "questionCount", "technologies", "types", "questions"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "name": { "type": "string" },
+    "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+    "license": { "const": "CC-BY-4.0" },
+    "attribution": { "type": "string" },
+    "source": { "type": "string", "format": "uri" },
+    "description": { "type": "string" },
+    "questionCount": { "type": "integer", "minimum": 0 },
+    "technologies": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["slug", "name", "count"],
+        "properties": {
+          "slug": { "type": "string" },
+          "name": { "type": "string" },
+          "count": { "type": "integer", "minimum": 0 }
+        },
+        "additionalProperties": false
+      }
+    },
+    "types": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["type", "count"],
+        "properties": {
+          "type": { "$ref": "#/definitions/questionType" },
+          "count": { "type": "integer", "minimum": 0 }
+        },
+        "additionalProperties": false
+      }
+    },
+    "questions": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/question" }
+    }
+  },
+  "additionalProperties": false,
+  "definitions": {
+    "questionType": {
+      "enum": [
+        "MCQ_SINGLE",
+        "MCQ_MULTI",
+        "TRUE_FALSE",
+        "CODE_OUTPUT",
+        "FIND_THE_BUG",
+        "SHORT_ANSWER",
+        "FLASHCARD"
+      ]
+    },
+    "option": {
+      "type": "object",
+      "required": ["id", "text"],
+      "properties": {
+        "id": { "type": "string" },
+        "text": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "question": {
+      "type": "object",
+      "required": [
+        "id",
+        "technology",
+        "technologyName",
+        "difficulty",
+        "difficultyLabel",
+        "type",
+        "tags",
+        "prompt",
+        "answer",
+        "explanation"
+      ],
+      "properties": {
+        "id": { "type": "string" },
+        "technology": { "type": "string" },
+        "technologyName": { "type": "string" },
+        "difficulty": { "type": "integer", "minimum": 1, "maximum": 5 },
+        "difficultyLabel": { "enum": ["intro", "easy", "medium", "hard", "expert"] },
+        "type": { "$ref": "#/definitions/questionType" },
+        "tags": { "type": "array", "items": { "type": "string" } },
+        "prompt": { "type": "string" },
+        "answer": { "type": "object" },
+        "explanation": { "type": "string" }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": { "properties": { "type": { "const": "MCQ_SINGLE" } } },
+          "then": {
+            "properties": {
+              "answer": {
+                "type": "object",
+                "required": ["options", "correctOptionId"],
+                "properties": {
+                  "options": { "type": "array", "items": { "$ref": "#/definitions/option" } },
+                  "correctOptionId": { "type": "string" }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "MCQ_MULTI" } } },
+          "then": {
+            "properties": {
+              "answer": {
+                "type": "object",
+                "required": ["options", "correctOptionIds"],
+                "properties": {
+                  "options": { "type": "array", "items": { "$ref": "#/definitions/option" } },
+                  "correctOptionIds": { "type": "array", "items": { "type": "string" } }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "TRUE_FALSE" } } },
+          "then": {
+            "properties": {
+              "answer": {
+                "type": "object",
+                "required": ["value"],
+                "properties": { "value": { "type": "boolean" } },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "CODE_OUTPUT" } } },
+          "then": {
+            "properties": {
+              "answer": {
+                "type": "object",
+                "required": ["code", "language"],
+                "properties": {
+                  "code": { "type": "string" },
+                  "language": { "type": "string" },
+                  "options": { "type": "array", "items": { "$ref": "#/definitions/option" } },
+                  "correctOptionId": { "type": "string" },
+                  "expectedOutput": { "type": "string" }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "FIND_THE_BUG" } } },
+          "then": {
+            "properties": {
+              "answer": {
+                "type": "object",
+                "required": ["code", "language"],
+                "properties": {
+                  "code": { "type": "string" },
+                  "language": { "type": "string" },
+                  "options": { "type": "array", "items": { "$ref": "#/definitions/option" } },
+                  "correctOptionId": { "type": "string" },
+                  "buggyLines": { "type": "array", "items": { "type": "integer" } }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "SHORT_ANSWER" } } },
+          "then": {
+            "properties": {
+              "answer": {
+                "type": "object",
+                "required": ["sampleAnswer"],
+                "properties": { "sampleAnswer": { "type": "string" } },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "FLASHCARD" } } },
+          "then": {
+            "properties": {
+              "answer": {
+                "type": "object",
+                "required": ["back"],
+                "properties": { "back": { "type": "string" } },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

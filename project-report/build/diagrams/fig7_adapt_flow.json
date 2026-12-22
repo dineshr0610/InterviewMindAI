@@ -1,0 +1,170 @@
+{
+ "id": "fig7_adapt_flow",
+ "type": "flow",
+ "row_gap": 0.5,
+ "rows": [
+  [
+   {
+    "id": "s",
+    "text": "Previous outcome: pass ratio r, efficiency E",
+    "shape": "terminal",
+    "w": 3.2,
+    "x": 0.4
+   }
+  ],
+  [
+   {
+    "id": "d0",
+    "text": "Outcome available?",
+    "shape": "decision",
+    "w": 2.6,
+    "x": 0.4
+   },
+   {
+    "id": "k",
+    "text": "Keep current target",
+    "w": 2.2,
+    "x": 0.85
+   }
+  ],
+  [
+   {
+    "id": "d1",
+    "text": "r = 100% and (E ≥ 12/15 or not assessed)?",
+    "shape": "decision",
+    "w": 3.7,
+    "x": 0.4
+   },
+   {
+    "id": "up",
+    "text": "One step harder (capped at hard)",
+    "w": 2.2,
+    "x": 0.85
+   }
+  ],
+  [
+   {
+    "id": "d2",
+    "text": "r ≥ 50%?",
+    "shape": "decision",
+    "w": 2.4,
+    "x": 0.4
+   },
+   {
+    "id": "same",
+    "text": "Same difficulty",
+    "w": 2.2,
+    "x": 0.85
+   }
+  ],
+  [
+   {
+    "id": "d3",
+    "text": "Last two steps easier, or at floor (start − 1)?",
+    "shape": "decision",
+    "w": 3.6,
+    "x": 0.4
+   },
+   {
+    "id": "hold",
+    "text": "Hold difficulty",
+    "w": 2.2,
+    "x": 0.85
+   }
+  ],
+  [
+   {
+    "id": "down",
+    "text": "One step easier",
+    "w": 2.4,
+    "x": 0.4
+   }
+  ],
+  [
+   {
+    "id": "sel",
+    "text": "Select next problem at the new target; store adaptive reason",
+    "w": 3.4,
+    "x": 0.4
+   }
+  ]
+ ],
+ "edges": [
+  [
+   "s",
+   "d0"
+  ],
+  [
+   "d0",
+   "d1",
+   "yes"
+  ],
+  [
+   "d0",
+   "k",
+   "no"
+  ],
+  [
+   "d1",
+   "up",
+   "yes"
+  ],
+  [
+   "d1",
+   "d2",
+   "no"
+  ],
+  [
+   "d2",
+   "same",
+   "yes"
+  ],
+  [
+   "d2",
+   "d3",
+   "no"
+  ],
+  [
+   "d3",
+   "hold",
+   "yes"
+  ],
+  [
+   "d3",
+   "down",
+   "no"
+  ],
+  [
+   "down",
+   "sel"
+  ],
+  [
+   "k",
+   "sel",
+   "",
+   "solid",
+   "right"
+  ],
+  [
+   "up",
+   "sel",
+   "",
+   "solid",
+   "right"
+  ],
+  [
+   "same",
+   "sel",
+   "",
+   "solid",
+   "right"
+  ],
+  [
+   "hold",
+   "sel",
+   "",
+   "solid",
+   "right"
+  ]
+ ]
+}

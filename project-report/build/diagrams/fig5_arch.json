@@ -1,0 +1,10 @@
+{"id":"fig5_arch","type":"blocks","row_gap":0.65,"col_gap":0.6,
+ "rows":[
+  [{"id":"ui","text":"React Home page: resume upload, role selection, analysis modal","w":4.6}],
+  [{"id":"up","text":"POST /resume/upload (PDF or DOCX, max 5 MB)","w":3.0},{"id":"an","text":"POST /resume/analyze (resume text + role)","w":2.9},{"id":"poll","text":"GET /resume/ai-insights/ {job_id}","w":2.4}],
+  [{"id":"parse","text":"Parser: pypdf, python-docx, cleaning, section detection","w":2.6},{"id":"svc","text":"Resume Processing Service (orchestrator)","w":2.6},{"id":"ai","text":"Insights Service: one background worker, grounding filter","w":2.4}],
+  [{"id":"ext","text":"Technical Extractor + Skill Normalizer","w":2.0},{"id":"match","text":"Role Matcher + evidence model","w":2.0},{"id":"score","text":"Deterministic Scorer (v2.1) + feedback","w":2.0},{"id":"llm","text":"Ollama qwen3:4b (fallback qwen3:1.7b)","shape":"cloud","w":2.7}],
+  [{"id":"cat","text":"Catalogue: 10 roles, 173 skills, aliases, role_skills","shape":"db","w":3.4}]
+ ],
+ "edges":[["ui","up","file"],["ui","an","JSON"],["ui","poll","poll"],["up","parse"],["an","svc"],["svc","ext"],["svc","match"],["svc","score"],["svc","ai","job","dashed"],["poll","ai"],["ai","llm","JSON schema"],["ext","cat","aliases","dashed"],["match","cat","requirements","dashed"]],
+ "groups":[{"label":"Deterministic analysis","members":["ext","match","score"]}]}

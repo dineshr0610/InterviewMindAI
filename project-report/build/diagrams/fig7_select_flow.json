@@ -1,0 +1,154 @@
+{
+ "id": "fig7_select_flow",
+ "type": "flow",
+ "row_gap": 0.5,
+ "rows": [
+  [
+   {
+    "id": "s",
+    "text": "Context, target difficulty, history, session seed",
+    "shape": "terminal",
+    "w": 3.3,
+    "x": 0.4
+   }
+  ],
+  [
+   {
+    "id": "bp",
+    "text": "Load role blueprint weights (role_coding_topics)",
+    "w": 3.3,
+    "x": 0.4
+   }
+  ],
+  [
+   {
+    "id": "d1",
+    "text": "Problem unseen, runnable, mapped to role?",
+    "shape": "decision",
+    "w": 3.1,
+    "x": 0.4
+   },
+   {
+    "id": "x1",
+    "text": "Discard",
+    "w": 1.6,
+    "x": 0.85
+   }
+  ],
+  [
+   {
+    "id": "d2",
+    "text": "Relevance ≥ 0.5 with a matched topic?",
+    "shape": "decision",
+    "w": 3.3,
+    "x": 0.4
+   },
+   {
+    "id": "x2",
+    "text": "Discard",
+    "w": 1.6,
+    "x": 0.85
+   }
+  ],
+  [
+   {
+    "id": "sc",
+    "text": "(rel + 0.6·min(2,new) + 2.5·[weak]) × fit × lang",
+    "w": 3.4,
+    "x": 0.4
+   }
+  ],
+  [
+   {
+    "id": "pen",
+    "text": "Penalties: same primary topic × 0.6; public benchmark × 0.8",
+    "w": 3.4,
+    "x": 0.4
+   }
+  ],
+  [
+   {
+    "id": "d3",
+    "text": "Any candidate left?",
+    "shape": "decision",
+    "w": 2.6,
+    "x": 0.4
+   },
+   {
+    "id": "none",
+    "text": "None: error at start; later the round ends",
+    "w": 2.8,
+    "x": 0.85
+   }
+  ],
+  [
+   {
+    "id": "sort",
+    "text": "Sort by score, ties by SHA-256(seed:id)",
+    "w": 3.3,
+    "x": 0.4
+   }
+  ],
+  [
+   {
+    "id": "e",
+    "text": "Chosen problem + reasons + runner-up",
+    "shape": "terminal",
+    "w": 3.6,
+    "x": 0.4
+   }
+  ]
+ ],
+ "edges": [
+  [
+   "s",
+   "bp"
+  ],
+  [
+   "bp",
+   "d1"
+  ],
+  [
+   "d1",
+   "d2",
+   "yes"
+  ],
+  [
+   "d1",
+   "x1",
+   "no"
+  ],
+  [
+   "d2",
+   "sc",
+   "yes"
+  ],
+  [
+   "d2",
+   "x2",
+   "no"
+  ],
+  [
+   "sc",
+   "pen"
+  ],
+  [
+   "pen",
+   "d3"
+  ],
+  [
+   "d3",
+   "sort",
+   "yes"
+  ],
+  [
+   "d3",
+   "none",
+   "no"
+  ],
+  [
+   "sort",
+   "e"
+  ]
+ ]
+}

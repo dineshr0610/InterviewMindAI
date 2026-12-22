@@ -1,0 +1,10 @@
+{"id":"fig4_3_workflow","type":"flow",
+ "rows":[[{"id":"s","text":"Start","shape":"terminal","w":1.4}],
+ [{"id":"s1","text":"Stage 1: upload resume (PDF/DOCX), choose role, evidence-based match","w":3.4}],
+ [{"id":"s2","text":"Stage 2: adaptive technical interview (each answer stored and evaluated)","w":3.4}],
+ [{"id":"r1","text":"Interview ended: Stage 4 report built, coding not measured","w":3.4}],
+ [{"id":"d","text":"Start coding round?","shape":"decision"}],
+ [{"id":"s3","text":"Stage 3: adaptive coding round (3 problems, 75 min)","w":2.8,"x":0.28},{"id":"skip","text":"Report kept without coding score","w":2.4,"x":0.76}],
+ [{"id":"s4","text":"Stage 4: report rebuilt with coding score and training plan","w":3.4,"x":0.28}],
+ [{"id":"e","text":"End","shape":"terminal","w":1.4}]],
+ "edges":[["s","s1"],["s1","s2","resume_match"],["s2","r1","end interview"],["r1","d"],["d","s3","yes"],["d","skip","no"],["s3","s4","coding_result"],["skip","e"],["s4","e"]]}

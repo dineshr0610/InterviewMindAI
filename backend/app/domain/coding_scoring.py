@@ -59,11 +59,23 @@ def _expression_rank(expr: str) -> int:
     return max((_single_rank(f"o({t})") for t in terms if t), default=2)
 
 
+# "O(1) per call", "O(log n) amortised per operation", "O(k) per get/put request" ...
+_PER_OPERATION = re.compile(
+    r"^\s*(?:amorti[sz]ed\s+)?(?:time\s+)?(?:per|for each|each)\s+(?:[\w/-]+\s+)?"
+    r"(?:call|operation|op|query|request|event|message|update|insert|lookup|access|command|item|step|tick|packet)s?\b")
+# A per-operation cost applies to each of n operations; the function under test processes all of them, so the
+# comparable whole-function cost is one growth class higher (O(1)/call -> O(n), O(log n)/op -> O(n log n)).
+_TIMES_N = {0: 2, 1: 3, 2: 4, 3: 4, 4: 5, 5: 5, 6: 6}
+
+
 def reference_rank(reference: str) -> int:
-    """Rank the expected complexity text of a problem; when it names several O(...) costs (e.g. per query and
-    per build), the largest one counts."""
+    """Rank the expected complexity text of a problem for comparison with the whole-function static estimate.
+
+    When it names several O(...) costs (e.g. per query and per build), the largest one counts. A cost stated per
+    call / per operation is multiplied by the number of operations, because the estimate measures the function that
+    processes every operation (otherwise an optimal O(1)-per-call solution would look "worse" than expected)."""
     low = (reference or "").lower()
-    bodies = []
+    ranks = []
     for match in re.finditer(r"\bo\s*\(", low):
         depth = 0
         for i in range(match.end(), len(low)):
@@ -71,10 +83,13 @@ def reference_rank(reference: str) -> int:
                 depth += 1
             elif low[i] == ")":
                 if depth == 0:
-                    bodies.append(low[match.end():i])
+                    rank = _expression_rank(low[match.end():i])
+                    if _PER_OPERATION.match(low[i + 1:i + 60]):
+                        rank = _TIMES_N[rank]
+                    ranks.append(rank)
                     break
                 depth -= 1
-    return max(_expression_rank(b) for b in bodies) if bodies else _single_rank(low)
+    return max(ranks) if ranks else _single_rank(low)
 
 
 # ----------------------------------------------------------------------------- static analysis
@@ -251,9 +266,20 @@ def evaluate(problem: Dict[str, Any], language: str, source: str, report: Dict[s
         eff_notes.append("All queries completed within the limits on the provided data.")
     elif est:
         est_rank = COMPLEXITY_RANK.get(est, 2)
-        efficiency = WEIGHTS["efficiency"] if est_rank <= ref_rank else max(0.0, WEIGHTS["efficiency"] - 5.0 * (est_rank - ref_rank))
+        gap = max(0, est_rank - ref_rank)
+        # Graded, not all-or-nothing: each growth class above the expected one costs 3 of the 15 points.
+        efficiency = max(0.0, WEIGHTS["efficiency"] - 3.0 * gap)
         eff_status = "estimated"
         eff_notes.append(f"Estimated time complexity {est} (static loop analysis) vs expected {ref or 'n/a'}.")
+        if gap and passed == total and total:
+            # The static estimate is a heuristic (it cannot see early exits, bounded inputs or library calls). When
+            # every test, hidden ones included, ran inside the limits, that is real evidence the solution is fast
+            # enough, so a correct solution is never scored as if it were inefficient.
+            floor = round(0.6 * WEIGHTS["efficiency"], 2)
+            if efficiency < floor:
+                efficiency = floor
+            eff_notes.append("All tests, including the hidden ones, passed within the time and memory limits, so the "
+                             "static estimate is not treated as a failure.")
     else:
         efficiency, eff_status = None, "not_assessed"
         eff_notes.append("Not assessed: the code could not be analysed.")

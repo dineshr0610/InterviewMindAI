@@ -65,6 +65,7 @@ class InterviewService:
         difficulty: str = "Easy",
         max_questions: int = settings.DEFAULT_MAX_QUESTIONS,
         resume_text: Optional[str] = None,
+        user_id: Optional[uuid.UUID] = None,
     ) -> Dict[str, Any]:
         """Create a profile-aware assessment and persist its baseline question."""
         role_config = resolve_role(role)
@@ -156,6 +157,7 @@ class InterviewService:
             role_snapshot=role_config,
             resume_match=resume_match,
             assessment_state=state,
+            **({"user_id": user_id} if user_id is not None else {}),
         )
 
         state["interview_id"] = str(interview.id)
@@ -230,7 +232,10 @@ class InterviewService:
             raise InterviewNotActiveException(str(interview_id))
 
         fingerprint = self._answer_fingerprint(interview_id, stripped_answer, idempotency_key)
-        replay = await self._find_idempotent_answer(interview_id, fingerprint)
+        # Without a client key the fingerprint is scoped to the pending question further down; replaying "by answer
+        # text alone" returned the stale result (and an already-asked next question) when a candidate gave the same
+        # text, e.g. "I don't know", to two different questions.
+        replay = await self._find_idempotent_answer(interview_id, fingerprint) if idempotency_key else None
         if replay is not None:
             if replay.answer != stripped_answer:
                 raise DuplicateAnswerException(
@@ -274,6 +279,10 @@ class InterviewService:
                 )
                 messages = [*messages, pending_message]
 
+        if not idempotency_key:
+            fingerprint = self._answer_fingerprint(
+                interview_id, stripped_answer, None, question_scope=str(getattr(pending_message, "id", "") or "")
+            )
         pending_message = await self._claim_pending_answer(
             pending_message,
             stripped_answer,
@@ -717,8 +726,27 @@ class InterviewService:
             "final_assessment": final_assessment,
         }
 
-    async def get_candidate_progress(self, candidate_name: str) -> Dict[str, Any]:
-        interviews = await self.repository.list_completed_by_candidate(candidate_name)
+    async def ensure_access(self, interview_id: uuid.UUID, user: Any) -> Any:
+        """Ownership check. Another user's interview is reported as *not found* (no existence oracle).
+
+        Interviews without an owner (created before accounts existed) are visible to administrators only.
+        """
+        interview = await self.repository.get_interview(interview_id)
+        owner = getattr(interview, "user_id", None) if interview is not None else None
+        if interview is None or (not user.is_admin and not user.is_guest and owner != user.id):
+            raise InterviewNotFoundException(str(interview_id))
+        return interview
+
+    async def get_candidate_progress(self, candidate_name: str, user: Any = None) -> Dict[str, Any]:
+        """Completed assessments of the signed-in user. The name is only a label: it never selects other people's data
+        (administrators may look up any name)."""
+        if user is not None and not user.is_admin and not user.is_guest:
+            interviews = await self.repository.list_completed_for_user(user.id)
+            candidate_name = user.display_name
+        elif user is not None:
+            interviews = await self.repository.list_completed_by_candidate(candidate_name)
+        else:
+            interviews = []
         history = []
         for interview in interviews:
             if interview.final_assessment:
@@ -903,9 +931,12 @@ class InterviewService:
         if hasattr(self.repository, "list_completed_by_candidate"):
             try:
                 cand_name = getattr(interview, "candidate_name", "")
+                owner = getattr(interview, "user_id", None)
+                kwargs = {"user_id": owner} if owner is not None else {}
                 res = self.repository.list_completed_by_candidate(
                     cand_name,
                     exclude_id=getattr(interview, "id", None),
+                    **kwargs,
                 )
                 import inspect
                 if inspect.isawaitable(res):
@@ -964,8 +995,9 @@ class InterviewService:
         interview_id: uuid.UUID,
         answer: str,
         idempotency_key: Optional[str],
+        question_scope: str = "",
     ) -> str:
-        material = idempotency_key.strip() if idempotency_key else f"answer:{answer.strip()}"
+        material = idempotency_key.strip() if idempotency_key else f"answer:{question_scope}:{answer.strip()}"
         return hashlib.sha256(f"{interview_id}:{material}".encode("utf-8")).hexdigest()
 
     @staticmethod

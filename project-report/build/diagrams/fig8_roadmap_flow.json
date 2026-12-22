@@ -1,0 +1,134 @@
+{
+ "id": "fig8_roadmap_flow",
+ "type": "flow",
+ "row_gap": 0.45,
+ "rows": [
+  [
+   {
+    "id": "s",
+    "text": "Measured evidence from Stages 1-3",
+    "shape": "terminal",
+    "w": 3.6
+   }
+  ],
+  [
+   {
+    "id": "a",
+    "text": "P1: interview topics ≤ 5/10, target ≥ 7/10",
+    "w": 2.7
+   },
+   {
+    "id": "b",
+    "text": "P1: misconceptions, correction task",
+    "w": 2.7
+   }
+  ],
+  [
+   {
+    "id": "c",
+    "text": "P1: coding weak areas (< 50/100), role-mapped problems, target ≥ 70 on two",
+    "w": 3.6
+   }
+  ],
+  [
+   {
+    "id": "d",
+    "text": "P2: complexity met < 60%",
+    "w": 2.2
+   },
+   {
+    "id": "f",
+    "text": "P2: missing resume skills",
+    "w": 2.2
+   },
+   {
+    "id": "g",
+    "text": "P2: communication < 60/100",
+    "w": 2.5
+   }
+  ],
+  [
+   {
+    "id": "h",
+    "text": "P3: weak concepts reported by the evaluator",
+    "w": 3.2
+   }
+  ],
+  [
+   {
+    "id": "k",
+    "text": "De-duplicate, link catalogue resources, sort by priority, keep 8",
+    "w": 3.6
+   }
+  ],
+  [
+   {
+    "id": "w",
+    "text": "Spread over 4 weeks + retake week",
+    "w": 3.0
+   }
+  ],
+  [
+   {
+    "id": "e",
+    "text": "Training plan: focus, reason, target, practice",
+    "shape": "terminal",
+    "w": 3.4
+   }
+  ]
+ ],
+ "edges": [
+  [
+   "s",
+   "a"
+  ],
+  [
+   "s",
+   "b"
+  ],
+  [
+   "a",
+   "c"
+  ],
+  [
+   "b",
+   "c"
+  ],
+  [
+   "c",
+   "d"
+  ],
+  [
+   "c",
+   "f"
+  ],
+  [
+   "c",
+   "g"
+  ],
+  [
+   "d",
+   "h"
+  ],
+  [
+   "f",
+   "h"
+  ],
+  [
+   "g",
+   "h"
+  ],
+  [
+   "h",
+   "k"
+  ],
+  [
+   "k",
+   "w"
+  ],
+  [
+   "w",
+   "e"
+  ]
+ ]
+}

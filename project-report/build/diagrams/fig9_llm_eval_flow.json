@@ -1,0 +1,12 @@
+{"id":"fig9_llm_eval_flow","type":"flow","row_gap":0.6,
+ "rows":[
+  [{"id":"in","text":"Question + candidate answer (fenced in [ANSWER] tags) + optional unverified reference notes","w":4.4}],
+  [{"id":"call","text":"Ollama chat, temperature 0, JSON schema of TechnicalEvaluation","w":3.6}],
+  [{"id":"model","text":"Model error on primary model?","shape":"decision","w":3.0}],
+  [{"id":"fb","text":"Retry once with fallback model qwen3:1.7b","w":2.6,"x":0.78}],
+  [{"id":"val","text":"Pydantic validation: clamp scores 0-10, clean lists, non-empty feedback","w":3.6}],
+  [{"id":"ok","text":"Valid?","shape":"decision","w":2.2}],
+  [{"id":"retry","text":"Ask once more: return valid JSON","w":2.4,"x":0.2},{"id":"fc","text":"Correctness <= 3, on topic, no misconception listed?","w":3.0,"x":0.72}],
+  [{"id":"heur","text":"Heuristic keyword fallback, labelled heuristic_fallback","w":2.8,"x":0.2},{"id":"sp","text":"Second pass: list false claims","w":2.4,"x":0.72}],
+  [{"id":"out","text":"Evaluation stored with evaluation_source (llm or heuristic_fallback)","w":3.8,"shape":"terminal"}]],
+ "edges":[["in","call"],["call","model"],["model","fb","yes"],["model","val","no"],["fb","val"],["val","ok"],["ok","retry","no"],["ok","fc","yes"],["retry","heur","still invalid"],["fc","sp","yes"],["fc","out","no"],["heur","out"],["sp","out"]]}

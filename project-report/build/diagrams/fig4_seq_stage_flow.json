@@ -1,0 +1,23 @@
+{"id":"fig4_seq_stage_flow","type":"sequence","col_w":3.1,
+ "participants":[{"id":"c","label":"Candidate","kind":"actor"},{"id":"fe","label":"React frontend"},{"id":"ia","label":"Interview API"},{"id":"ca","label":"Coding API"},{"id":"db","label":"PostgreSQL","kind":"db"}],
+ "messages":[
+  {"section":"Stage 1: resume analysis"},
+  {"from":"c","to":"fe","text":"upload resume, choose role"},
+  {"from":"fe","to":"ia","text":"POST /resume/upload, /resume/analyze"},
+  {"from":"ia","to":"fe","text":"resume_text, role match, evidence","dashed":true},
+  {"section":"Stage 2: technical interview"},
+  {"from":"fe","to":"ia","text":"POST /start (name, role, resume_text)"},
+  {"from":"ia","to":"db","text":"insert interview: resume_match, state"},
+  {"from":"fe","to":"ia","text":"POST /answer (answer, idempotency key)"},
+  {"from":"ia","to":"db","text":"store evaluation, update assessment_state"},
+  {"from":"fe","to":"ia","text":"POST /{id}/end"},
+  {"from":"ia","to":"db","text":"store final_assessment (coding not measured)"},
+  {"section":"Stage 3: coding round"},
+  {"from":"fe","to":"ca","text":"POST /api/coding/sessions (interview_id)"},
+  {"from":"ca","to":"db","text":"read Stage 1/2 context, create session"},
+  {"from":"ca","to":"fe","text":"session token (returned once)","dashed":true},
+  {"from":"ca","to":"db","text":"on finish: coding_result, rebuild report"},
+  {"section":"Stage 4: final report"},
+  {"from":"fe","to":"ia","text":"GET /{id}/assessment"},
+  {"from":"ia","to":"fe","text":"stage scores, gaps, training plan","dashed":true}
+ ]}

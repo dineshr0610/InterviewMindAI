@@ -1,0 +1,472 @@
+﻿[DIR] .launcher
+  [FILE] pids.json
+[DIR] .vscode
+  [FILE] settings.json
+[DIR] archive
+  [DIR] docs
+    [DIR] history
+      [FILE] DATA_REPAIR_PROGRESS.md
+      [FILE] FINAL_VERIFICATION_REPORT.md
+      [FILE] OVERNIGHT_PROGRESS.md
+      [FILE] SUPABASE_MIGRATION_PLAN.md
+    [FILE] RUN_PROJECT.md
+    [FILE] SETUP.md
+  [DIR] legacy_datasets
+    [DIR] knowledge_base
+      [FILE] real_technical_dataset.json
+      [FILE] real_technical_dataset.jsonl
+      [FILE] real_technical_dataset.sql
+      [FILE] technical_knowledge_5000.json
+      [FILE] technical_knowledge_5000.jsonl
+      [FILE] technical_knowledge_5000.sql
+    [FILE] curated_question_bank_v1.csv
+    [FILE] curated_question_bank_v1.jsonl
+    [FILE] interview_question_bank_v2.csv
+    [FILE] interview_question_bank_v2.jsonl
+    [FILE] interview_question_bank_v2_generated.jsonl
+    [FILE] interview_question_bank_v2_generated.pre_role_normalization.jsonl
+  [DIR] obsolete_code
+    [DIR] backend
+      [DIR] ai_engine
+        [DIR] chains
+          [FILE] __init__.py
+          [FILE] evaluation_chain.py
+          [FILE] question_chain.py
+          [FILE] rag_chain.py
+        [DIR] prompts
+          [FILE] __init__.py
+          [FILE] evaluation_prompt.py
+          [FILE] prompt_template.py
+          [FILE] question_prompt.py
+        [DIR] rag
+          [FILE] __init__.py
+          [FILE] dataset_generator.py
+          [FILE] download_and_clean_real_dataset.py
+          [FILE] ingest.py
+          [FILE] ingest_bulk.py
+          [FILE] rag_pipeline.py
+        [FILE] main.py
+      [DIR] alembic
+        [FILE] pgvector_setup.sql
+      [DIR] app
+        [DIR] resume_processing
+          [FILE] ai_analyzer.py
+        [DIR] utils
+          [FILE] parser.py
+      [DIR] scripts
+        [FILE] execute_db_migration.py
+      [DIR] tests
+        [FILE] test_ai_contract_and_fallback.py
+        [FILE] test_ai_resume_analyzer.py
+        [FILE] test_resume_ai_background.py
+    [DIR] frontend
+      [DIR] src
+        [DIR] components
+          [DIR] interview
+            [FILE] AnswerForm.tsx
+            [FILE] EvaluationPanel.tsx
+            [FILE] InterviewResults.tsx
+            [FILE] PreInterviewAnalysisModal_backup.tsx
+            [FILE] QuestionCard.tsx
+  [FILE] README.md
+[DIR] backend
+  [DIR] ai_engine
+    [DIR] embeddings
+      [FILE] __init__.py
+      [FILE] embedding_provider.py
+    [DIR] graphs
+      [FILE] __init__.py
+      [FILE] interview_graph.py
+      [FILE] interview_nodes.py
+      [FILE] interview_state.py
+    [DIR] models
+      [FILE] __init__.py
+      [FILE] llm.py
+    [DIR] providers
+      [FILE] __init__.py
+      [FILE] ai_queue.py
+      [FILE] ollama_client.py
+    [DIR] services
+      [FILE] __init__.py
+      [FILE] evaluation_service.py
+      [FILE] interview_service.py
+      [FILE] local_vector_index.py
+      [FILE] question_bank_service.py
+      [FILE] question_controller.py
+      [FILE] rag_service.py
+      [FILE] semantic_duplicate_detector.py
+    [DIR] utils
+      [FILE] __init__.py
+      [FILE] question_extractor.py
+    [DIR] vectorstores
+      [FILE] __init__.py
+      [FILE] supabase_store.py
+    [FILE] __init__.py
+  [DIR] alembic
+    [DIR] versions
+      [FILE] 001_initial_schema.py
+      [FILE] 002_add_interview_question_limit.py
+      [FILE] 003_add_resume_and_safety_limit.py
+      [FILE] 004_assessment_extensions.py
+      [FILE] 005_canonical_dataset_catalog.py
+      [FILE] 006_catalog_links_and_security.py
+      [FILE] 007_lock_down_public_schema.py
+    [FILE] env.py
+    [FILE] pgvector_ollama_migration.sql
+    [FILE] script.py.mako
+  [DIR] app
+    [DIR] api
+      [DIR] routes
+        [FILE] __init__.py
+        [FILE] health.py
+        [FILE] interview.py
+      [FILE] __init__.py
+    [DIR] core
+      [FILE] __init__.py
+      [FILE] config.py
+      [FILE] database.py
+      [FILE] dependencies.py
+      [FILE] exceptions.py
+      [FILE] logging.py
+      [FILE] middleware.py
+      [FILE] timing.py
+    [DIR] data
+      [FILE] __init__.py
+      [FILE] bundle.py
+      [FILE] catalog.py
+      [FILE] importer.py
+    [DIR] domain
+      [FILE] __init__.py
+      [FILE] adaptive.py
+      [FILE] ai_report.py
+      [FILE] assessment.py
+      [FILE] code_sandbox.py
+      [FILE] coding.py
+      [FILE] communication.py
+      [FILE] evaluation.py
+      [FILE] questions.py
+      [FILE] resume_match.py
+      [FILE] resume_profile.py
+      [FILE] roles.py
+      [FILE] training_plan.py
+    [DIR] models
+      [FILE] __init__.py
+      [FILE] catalog.py
+      [FILE] code_submission.py
+      [FILE] interview.py
+      [FILE] message.py
+    [DIR] providers
+      [FILE] __init__.py
+      [FILE] ai_provider.py
+    [DIR] repositories
+      [FILE] __init__.py
+      [FILE] interview_repository.py
+    [DIR] resume_processing
+      [DIR] data
+        [FILE] scoring_config.json
+      [DIR] schemas
+        [FILE] module1_output_schema.json
+      [FILE] __init__.py
+      [FILE] ai_insights.py
+      [FILE] config.py
+      [FILE] evidence.py
+      [FILE] extractor.py
+      [FILE] feedback.py
+      [FILE] matcher.py
+      [FILE] normalizer.py
+      [FILE] parser.py
+      [FILE] schemas.py
+      [FILE] scorer.py
+      [FILE] service.py
+    [DIR] schemas
+      [FILE] __init__.py
+      [FILE] interview.py
+      [FILE] message.py
+    [DIR] services
+      [FILE] __init__.py
+      [FILE] interview_service.py
+    [DIR] utils
+      [FILE] __init__.py
+      [FILE] response.py
+      [FILE] resume.py
+    [FILE] __init__.py
+  [DIR] data
+    [DIR] cache
+      [DIR] embeddings
+        [FILE] qwen3_embedding_0_6b_1024_5474175f0150.npz
+    [DIR] import_reports
+      [FILE] final_apply_pooler.json
+      [FILE] final_plan_pooler.json
+      [FILE] import-20261128-084559.json
+      [FILE] import-20261128-084609.json
+      [FILE] import-20261128-091822.json
+      [FILE] import-20261128-094632.json
+      [FILE] import-20261128-094705.json
+      [FILE] import-20261128-100323.json
+      [FILE] import-20261128-100340.json
+      [FILE] import-20261128-100351.json
+      [FILE] import-20261128-100405.json
+      [FILE] import-20261128-100414.json
+      [FILE] import-20261128-113330.json
+      [FILE] import-20261128-113354.json
+      [FILE] import-20261128-113705.json
+      [FILE] import-20261128-113737.json
+      [FILE] import-20261128-113753.json
+      [FILE] import-20261128-113801.json
+      [FILE] import-20261128-120612.json
+      [FILE] import-20261128-131740.json
+      [FILE] legacy_document_embeddings_reconciliation.json
+      [FILE] supabase_apply_1.json
+      [FILE] supabase_apply_2.json
+      [FILE] supabase_plan_after_apply.json
+    [DIR] sources
+      [DIR] coding
+        [DIR] solutions
+          [FILE] debounce.py
+          [FILE] flatten_nested.py
+          [FILE] group_by_key.py
+          [FILE] latest_per_key.py
+          [FILE] log_levels.py
+          [FILE] longest_unique.py
+          [FILE] lru_cache.py
+          [FILE] merge_intervals.py
+          [FILE] most_similar.py
+          [FILE] moving_average.py
+          [FILE] normalize_path.py
+          [FILE] precision_recall.py
+          [FILE] rate_limiter.py
+          [FILE] top_k_frequent.py
+          [FILE] two_sum.py
+          [FILE] valid_parentheses.py
+        [FILE] coding_problems.json
+        [FILE] topic_skills.json
+      [DIR] evaluation
+        [FILE] answer_evaluation_cases.jsonl
+      [DIR] questions
+        [FILE] canonical_questions.jsonl
+        [FILE] manifest.json
+        [FILE] quarantine_questions.jsonl
+        [FILE] reference_answers.jsonl
+        [FILE] statistics.json
+        [FILE] validation_report.json
+      [DIR] roles
+        [FILE] role_catalog.json
+        [FILE] role_requirement_overrides.json
+        [FILE] role_requirements_esco.json
+        [FILE] skill_aliases.json
+        [FILE] technical_roles.json
+      [DIR] training
+        [FILE] learning_resources.json
+        [FILE] topic_skills.json
+    [FILE] dataset_audit.json
+    [FILE] smoke_results.json
+  [DIR] docs
+    [FILE] OLLAMA_MIGRATION.md
+  [DIR] scripts
+    [FILE] audit_datasets.py
+    [FILE] backfill_ollama_embeddings.py
+    [FILE] build_coding_dataset.py
+    [FILE] build_reference_answers.py
+    [FILE] build_training_dataset.py
+    [FILE] e2e_interview_smoke.py
+    [FILE] evaluate_resume_analysis.py
+    [FILE] import_datasets.py
+    [FILE] reconcile_legacy_embeddings.py
+    [FILE] supabase_backup.py
+    [FILE] supabase_check.py
+    [FILE] tcp_fault_proxy.py
+    [FILE] validate_question_bank.py
+    [FILE] with_supabase_direct.py
+  [DIR] tests
+    [DIR] fixtures
+      [FILE] resume_cases.py
+    [DIR] integration
+      [FILE] __init__.py
+      [FILE] test_ollama_smoke.py
+    [FILE] __init__.py
+    [FILE] conftest.py
+    [FILE] test_adaptive_interview.py
+    [FILE] test_adaptive_misconceptions.py
+    [FILE] test_adaptive_selection.py
+    [FILE] test_ai_insights.py
+    [FILE] test_ai_report.py
+    [FILE] test_coding_dataset.py
+    [FILE] test_conversational_interviewer.py
+    [FILE] test_dataset_pipeline.py
+    [FILE] test_deterministic_scoring_v3.py
+    [FILE] test_e2e_four_stages.py
+    [FILE] test_evaluation_dataset.py
+    [FILE] test_evaluation_pipeline.py
+    [FILE] test_fallback_evaluation.py
+    [FILE] test_health.py
+    [FILE] test_intelligence_improvements.py
+    [FILE] test_interview.py
+    [FILE] test_langgraph_runtime.py
+    [FILE] test_local_vector_index.py
+    [FILE] test_module1_resume_processing.py
+    [FILE] test_ollama_provider.py
+    [FILE] test_pdf_artifacts_and_fallback.py
+    [FILE] test_pdf_normalization.py
+    [FILE] test_phase4b_ai_integration.py
+    [FILE] test_phase9b_adaptive.py
+    [FILE] test_question_bank_fallback.py
+    [FILE] test_question_extraction.py
+    [FILE] test_question_generation_parsing.py
+    [FILE] test_rag.py
+    [FILE] test_rag_candidates.py
+    [FILE] test_resume_and_unlimited.py
+    [FILE] test_resume_documents_and_metrics.py
+    [FILE] test_resume_integration.py
+    [FILE] test_resume_real_world_regressions.py
+    [FILE] test_semantic_duplicates.py
+    [FILE] test_stage1_matching_quality.py
+    [FILE] test_supabase_integration.py
+    [FILE] test_week1_lifecycle.py
+  [FILE] .env
+  [FILE] .env.example
+  [FILE] .gitignore
+  [FILE] alembic.ini
+  [FILE] interviewmind_local.db
+  [FILE] main.py
+  [FILE] pytest.ini
+  [FILE] README.md
+  [FILE] requirements.txt
+[DIR] backups
+  [DIR] 20261128-084544
+    [FILE] interviewmind_local.db
+  [DIR] 20261128T100330
+    [FILE] interviewmind_local.db
+  [DIR] 20261128T113745
+    [FILE] interviewmind_local.db
+  [DIR] supabase
+    [DIR] 20261128T034706Z
+      [FILE] code_submissions.jsonl
+      [FILE] document_embeddings.jsonl
+      [FILE] interview_messages.jsonl
+      [FILE] interviews.jsonl
+      [FILE] manifest.json
+    [FILE] pre_migration_snapshot_20261128T091605.json
+[DIR] frontend
+  [DIR] public
+    [DIR] assets
+      [DIR] images
+        [FILE] avatar.jpeg
+  [DIR] src
+    [DIR] components
+      [DIR] common
+        [FILE] LoadingSpinner.tsx
+        [FILE] Toast.tsx
+      [DIR] interview
+        [FILE] AiInsightsPanel.tsx
+        [FILE] AIInterviewer.tsx
+        [FILE] AiReportPanel.tsx
+        [FILE] CandidateCamera.tsx
+        [FILE] ChatTimeline.tsx
+        [FILE] CodingTest.tsx
+        [FILE] EndInterviewDialog.tsx
+        [FILE] FinalReport.tsx
+        [FILE] InterviewControls.tsx
+        [FILE] InterviewRoom.tsx
+        [FILE] InterviewStatus.tsx
+        [FILE] MediaReadinessGate.tsx
+        [FILE] PerformanceAnalysis.tsx
+        [FILE] PerformancePanel.tsx
+        [FILE] PreInterviewAnalysisModal.tsx
+        [FILE] QuestionPanel.tsx
+        [FILE] QuestionTimer.tsx
+        [FILE] ResponsePanel.tsx
+        [FILE] StageProgress.tsx
+      [DIR] layout
+        [FILE] Footer.tsx
+        [FILE] Header.tsx
+      [DIR] ui
+        [FILE] Button.tsx
+        [FILE] Card.tsx
+        [FILE] Input.tsx
+        [FILE] JobRoleCombobox.tsx
+        [FILE] TextArea.tsx
+    [DIR] context
+      [FILE] InterviewContext.tsx
+    [DIR] hooks
+      [FILE] useInterview.ts
+      [FILE] useInterviewerState.ts
+      [FILE] useMediaDevices.ts
+      [FILE] useSpeechToText.ts
+      [FILE] useTextToSpeech.ts
+    [DIR] pages
+      [DIR] Home
+        [FILE] index.tsx
+      [DIR] Interview
+        [FILE] index.tsx
+      [DIR] NotFound
+        [FILE] index.tsx
+    [DIR] router
+      [FILE] index.tsx
+    [DIR] services
+      [FILE] api.ts
+      [FILE] interviewService.ts
+    [DIR] types
+      [FILE] index.ts
+      [FILE] interviewRoom.ts
+    [DIR] utils
+      [FILE] cn.ts
+      [FILE] parser.ts
+    [FILE] App.tsx
+    [FILE] index.css
+    [FILE] main.tsx
+  [FILE] .env
+  [FILE] .env.example
+  [FILE] .gitignore
+  [FILE] index.html
+  [FILE] package.json
+  [FILE] package-lock.json
+  [FILE] postcss.config.js
+  [FILE] README.md
+  [FILE] tsconfig.json
+  [FILE] tsconfig.node.json
+  [FILE] tsconfig.tsbuildinfo
+  [FILE] vercel.json
+  [FILE] vite.config.ts
+[DIR] meadia
+  [FILE] avatar.jpeg
+  [FILE] Dinesh_Resume.pdf
+[DIR] RESUME
+  [FILE] 1.Full Stack Developer Resume - Kanimozhi Selvaraj.pdf
+  [FILE] 2.Frontend Developer Resume - Soundarya Vijayakumar.pdf
+  [FILE] 3.Backend Developer Resume - Anitha Rajendran.pdf
+  [FILE] AI Engineer Resume - Priyadharshini Sivakumar.pdf
+  [FILE] Data Analyst Resume - Vignesh Natarajan.pdf
+  [FILE] Database Developer Resume - Meenakshi Sundaram.pdf
+  [FILE] DevOps Cloud Engineer Resume - Saravanan Murugan.pdf
+  [FILE] Java Developer Resume - Muthuvel Pandian.pdf
+  [FILE] Machine Learning Engineer Resume - Senthil Nathan.pdf
+[DIR] scripts
+  [FILE] launcher.ps1
+[FILE] .gitignore
+[FILE] algorithm.txt
+[FILE] check.bat
+[FILE] DATABASE_SECURITY_REPORT.md
+[FILE] DATABASE_STRUCTURE_REPORT.md
+[FILE] DATASET_ARCHITECTURE.md
+[FILE] DATASET_AUDIT.md
+[FILE] DATASET_CONSOLIDATION_REPORT.md
+[FILE] DEPLOYMENT.md
+[FILE] FINAL_DATABASE_VERIFICATION_REPORT.md
+[FILE] FINAL_PROJECT_VERIFICATION_REPORT.md
+[FILE] OLLAMA_AI_OPTIMIZATION_REPORT.md
+[FILE] PROJECT_CLEANUP_REPORT.md
+[FILE] PROJECT_FILE_DEPENDENCY_AUDIT.md
+[FILE] PROJECT_STRUCTURE.txt
+[FILE] README.md
+[FILE] REPOSITORY_CLEANUP_AUDIT.md
+[FILE] RESUME_AI_ANALYSIS_VERIFICATION.md
+[FILE] RESUME_ANALYSIS_AUDIT.md
+[FILE] RESUME_REAL_WORLD_DEBUG_REPORT.md
+[FILE] ROLE_DATASET_COVERAGE_REPORT.md
+[FILE] run.bat
+[FILE] start-all.bat
+[FILE] start-backend.bat
+[FILE] start-frontend.bat
+[FILE] stop.bat
+[FILE] SUPABASE_INTEGRATION_TEST_REPORT.md
+[FILE] SUPABASE_MIGRATION_REPORT.md

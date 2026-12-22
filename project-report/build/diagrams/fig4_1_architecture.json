@@ -1,0 +1,10 @@
+{"id":"fig4_1_architecture","type":"blocks","row_gap":0.7,
+ "rows":[
+  [{"id":"cand","text":"Candidate (web browser)","shape":"actor"}],
+  [{"id":"fe","text":"React 18 + TypeScript single-page app (Vite): Home (Stage 1), Interview (Stages 2 and 4), Coding (Stage 3, Monaco editor)","w":5.6}],
+  [{"id":"api","text":"FastAPI routers: /api/interview, /api/coding, /api/admin/coding, /api/health","w":4.2},{"id":"exec","text":"Code execution engine (server-side judging)","w":2.6}],
+  [{"id":"svc","text":"Services and domain logic: resume analysis, adaptive interview, coding round, assessment, training plan","w":4.2},{"id":"sandbox","text":"Local OS sandbox (AppContainer + Job Object)","w":2.4},{"id":"judge0","text":"Judge0 CE (remote)","shape":"cloud","w":1.8}],
+  [{"id":"llm","text":"Ollama local LLM (qwen3:4b chat, qwen3-embedding)","shape":"cloud","w":2.6},{"id":"db","text":"Supabase PostgreSQL (catalogue, interviews, coding sessions)","shape":"db","w":3.0},{"id":"ds","text":"Versioned dataset files (questions, coding problems)","shape":"doc","w":2.4}]
+ ],
+ "edges":[["cand","fe","HTTPS"],["fe","api","JSON / REST"],["api","svc"],["api","exec","run / submit"],["exec","sandbox"],["exec","judge0","HTTP"],["svc","db","SQLAlchemy async"],["svc","llm","HTTP prompts"],["ds","db","idempotent import","dashed"]],
+ "groups":[{"label":"Python backend","members":["api","svc","exec","sandbox"]}]}

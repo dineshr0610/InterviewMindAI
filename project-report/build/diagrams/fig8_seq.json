@@ -1,0 +1,103 @@
+{
+ "id": "fig8_seq",
+ "type": "sequence",
+ "col_w": 2.7,
+ "participants": [
+  {
+   "id": "c",
+   "label": "Candidate",
+   "kind": "actor"
+  },
+  {
+   "id": "fe",
+   "label": "Report page"
+  },
+  {
+   "id": "api",
+   "label": "Interview API"
+  },
+  {
+   "id": "cs",
+   "label": "Coding round service"
+  },
+  {
+   "id": "as",
+   "label": "Assessment + training plan"
+  },
+  {
+   "id": "db",
+   "label": "PostgreSQL",
+   "kind": "db"
+  }
+ ],
+ "messages": [
+  {
+   "section": "On completion (all problems, finish early, time limit)"
+  },
+  {
+   "from": "cs",
+   "to": "cs",
+   "text": "build_summary"
+  },
+  {
+   "from": "cs",
+   "to": "db",
+   "text": "store coding_result"
+  },
+  {
+   "from": "cs",
+   "to": "as",
+   "text": "rebuild report"
+  },
+  {
+   "from": "as",
+   "to": "db",
+   "text": "store final_assessment"
+  },
+  {
+   "section": "Viewing the report (also after refresh)"
+  },
+  {
+   "from": "c",
+   "to": "fe",
+   "text": "Open report"
+  },
+  {
+   "from": "fe",
+   "to": "api",
+   "text": "GET .../assessment"
+  },
+  {
+   "from": "api",
+   "to": "db",
+   "text": "read stored final_assessment"
+  },
+  {
+   "from": "api",
+   "to": "fe",
+   "text": "stored report",
+   "dashed": true
+  },
+  {
+   "from": "fe",
+   "to": "c",
+   "text": "render report",
+   "dashed": true
+  },
+  {
+   "section": "Optional"
+  },
+  {
+   "from": "fe",
+   "to": "api",
+   "text": "POST ai-explanation, poll",
+   "dashed": false
+  },
+  {
+   "from": "api",
+   "to": "fe",
+   "text": "AI text, scores unchanged",
+   "dashed": true
+  }
+ ]
+}

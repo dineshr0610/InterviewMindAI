@@ -1,0 +1,10 @@
+{"id":"fig10_stack","type":"blocks","row_gap":0.75,"col_gap":0.4,
+ "rows":[
+  [{"id":"f1","text":"React 18.3 + TypeScript 5","w":2.3},{"id":"f2","text":"Vite 5 build and dev server","w":2.3},{"id":"f3","text":"Tailwind CSS 4, framer-motion, lucide-react","w":2.3},{"id":"f4","text":"React Router 6, axios, Monaco editor","w":2.3}],
+  [{"id":"b1","text":"Python 3.12, FastAPI, Uvicorn (ASGI)","w":2.3},{"id":"b2","text":"Pydantic v2 + pydantic-settings","w":2.3},{"id":"b3","text":"pypdf, python-docx, numpy","w":2.3},{"id":"b4","text":"httpx, LangGraph, langchain-core","w":2.3}],
+  [{"id":"d1","text":"SQLAlchemy 2 (async ORM)","w":2.3},{"id":"d2","text":"Alembic migrations 001-013","w":2.3},{"id":"d3","text":"asyncpg / aiosqlite drivers","w":2.3},{"id":"d4","text":"Supabase PostgreSQL; SQLite for tests","shape":"db","w":2.3}],
+  [{"id":"a1","text":"Ollama server (local HTTP API)","shape":"cloud","w":2.3},{"id":"a2","text":"qwen3:4b chat, qwen3:1.7b fallback","w":2.3},{"id":"a3","text":"qwen3-embedding:0.6b (1024-d)","w":2.3},{"id":"a4","text":"Local sandbox and Judge0 CE","shape":"cloud","w":2.3}],
+  [{"id":"t1","text":"pytest + pytest-asyncio","w":2.3},{"id":"t2","text":"Vitest 2 + Testing Library + jsdom","w":2.3},{"id":"t3","text":"tsc --noEmit type check","w":2.3},{"id":"t4","text":"Git / GitHub version control","w":2.3}]
+ ],
+ "edges":[],
+ "groups":[{"label":"Frontend","members":["f1","f2","f3","f4"]},{"label":"Backend","members":["b1","b2","b3","b4"]},{"label":"Data","members":["d1","d2","d3","d4"]},{"label":"AI and code execution","members":["a1","a2","a3","a4"]},{"label":"Testing and tooling","members":["t1","t2","t3","t4"]}]}

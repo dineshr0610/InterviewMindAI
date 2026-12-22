@@ -123,7 +123,11 @@ async def test_endpoint_requires_a_report(async_client, monkeypatch):
         return {"final_assessment": None}
 
     monkeypatch.setenv("RESUME_AI_MODE", "on")
+    async def allowed(self, interview_id, user):  # ownership is covered in test_auth_authorization.py
+        return None
+
     monkeypatch.setattr(svc.InterviewService, "get_final_assessment", no_report)
+    monkeypatch.setattr(svc.InterviewService, "ensure_access", allowed)
     res = await async_client.post(f"/api/interview/{uuid.uuid4()}/assessment/ai-explanation")
     assert res.status_code == 409
     missing = await async_client.get("/api/interview/assessment/ai-explanation/nope")

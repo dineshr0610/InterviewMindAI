@@ -11,6 +11,13 @@ from httpx import AsyncClient, ASGITransport
 from main import app
 
 
+@pytest.fixture(autouse=True)
+def _service_is_mocked_so_skip_the_ownership_lookup():
+    """These are route-contract tests with a mocked service; ownership is tested in test_auth_authorization.py."""
+    with patch("app.services.interview_service.InterviewService.ensure_access", new_callable=AsyncMock):
+        yield
+
+
 @pytest.fixture
 def client() -> AsyncClient:
     """Create an async test client for the FastAPI app."""

@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from enum import Enum as PyEnum
 from typing import TYPE_CHECKING, List
 
-from sqlalchemy import DateTime, Enum as SQLEnum, Integer, JSON, String, Text, UUID
+from sqlalchemy import DateTime, Enum as SQLEnum, ForeignKey, Integer, JSON, String, Text, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
 
@@ -43,6 +43,9 @@ class Interview(Base):
         default=uuid.uuid4,
         index=True,
     )
+    # Owner (users.id). NULL only for rows created before authentication existed: those are admin-only.
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     candidate_name: Mapped[str] = mapped_column(
         String(255),
         nullable=False,

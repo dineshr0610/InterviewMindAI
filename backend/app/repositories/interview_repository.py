@@ -50,6 +50,7 @@ class InterviewRepository:
         role_snapshot: Optional[dict] = None,
         resume_match: Optional[dict] = None,
         assessment_state: Optional[dict] = None,
+        user_id: Optional[uuid.UUID] = None,
     ) -> Interview:
         """
         Create a new interview session.
@@ -66,6 +67,7 @@ class InterviewRepository:
             The created Interview instance.
         """
         interview = Interview(
+            user_id=user_id,
             candidate_name=candidate_name,
             role=role,
             topic=topic,
@@ -218,6 +220,7 @@ class InterviewRepository:
         self,
         candidate_name: str,
         exclude_id: Optional[uuid.UUID] = None,
+        user_id: Optional[uuid.UUID] = None,
     ) -> List[Interview]:
         stmt = (
             select(Interview)
@@ -230,8 +233,16 @@ class InterviewRepository:
         )
         if exclude_id is not None:
             stmt = stmt.where(Interview.id != exclude_id)
+        if user_id is not None:
+            stmt = stmt.where(Interview.user_id == user_id)
         result = await self.session.execute(stmt)
         return list(result.scalars().all())
+
+    async def list_completed_for_user(self, user_id: uuid.UUID) -> List[Interview]:
+        stmt = (select(Interview).where(Interview.user_id == user_id, Interview.status == InterviewStatus.COMPLETED,
+                                        Interview.final_assessment.isnot(None))
+                .order_by(Interview.started_at.desc()))
+        return list((await self.session.execute(stmt)).scalars().all())
 
     # ------------------------------------------------------------------
     # Message CRUD

@@ -1,0 +1,82 @@
+{
+ "date": "2026-11-29",
+ "resume_extraction": {
+  "data": "20 synthetic author-labelled resumes x 10 roles (tests/fixtures/resume_cases.py)",
+  "seconds": 15.1,
+  "cases": 20,
+  "recall": 1.0,
+  "strong_precision": 1.0,
+  "false_positives_confirmed": 0,
+  "false_positives_partial": 0,
+  "implied_reported_as_confirmed": 0,
+  "role_checks_passed": "20/21"
+ },
+ "question_fallback": {
+  "roles": 10,
+  "found": 10,
+  "role_matches": 0,
+  "max_ms": 278.6,
+  "rows": [
+   {
+    "role": "frontend_developer",
+    "found": true,
+    "role_matches": false,
+    "ms": 278.6
+   },
+   {
+    "role": "backend_developer",
+    "found": true,
+    "role_matches": false,
+    "ms": 6.6
+   },
+   {
+    "role": "full_stack_developer",
+    "found": true,
+    "role_matches": false,
+    "ms": 15.9
+   },
+   {
+    "role": "python_developer",
+    "found": true,
+    "role_matches": false,
+    "ms": 10.9
+   },
+   {
+    "role": "java_developer",
+    "found": true,
+    "role_matches": false,
+    "ms": 11.0
+   },
+   {
+    "role": "data_analyst",
+    "found": true,
+    "role_matches": false,
+    "ms": 10.0
+   },
+   {
+    "role": "machine_learning_engineer",
+    "found": true,
+    "role_matches": false,
+    "ms": 12.9
+   },
+   {
+    "role": "ai_engineer",
+    "found": true,
+    "role_matches": false,
+    "ms": 10.2
+   },
+   {
+    "role": "database_developer",
+    "found": true,
+    "role_matches": false,
+    "ms": 8.6
+   },
+   {
+    "role": "devops_cloud_engineer",
+    "found": true,
+    "role_matches": false,
+    "ms": 5.5
+   }
+  ]
+ }
+}

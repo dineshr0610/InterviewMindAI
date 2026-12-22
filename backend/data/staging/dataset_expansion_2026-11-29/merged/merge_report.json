@@ -1,0 +1,47 @@
+{
+ "existing_canonical_questions": 3146,
+ "candidates_by_source": {
+  "ai_generated": 70,
+  "adithegod": 4526,
+  "grigorev": 439
+ },
+ "ai_generated_candidates": 70,
+ "candidate_reference_answers": {
+  "community_written": 439,
+  "ai_generated": 46
+ },
+ "candidate_evaluation_cases": 18,
+ "candidate_job_descriptions": 10,
+ "rejected_by_reason": {
+  "out_of_scope_subject": 280,
+  "no_community_answer": 14,
+  "near_duplicate": 61,
+  "exact_duplicate": 10
+ },
+ "rejected_total": 365,
+ "candidates_per_role": {
+  "*": 174,
+  "ai_engineer": 441,
+  "backend_developer": 981,
+  "data_analyst": 450,
+  "database_developer": 154,
+  "devops_cloud_engineer": 513,
+  "frontend_developer": 1,
+  "full_stack_developer": 679,
+  "java_developer": 526,
+  "machine_learning_engineer": 590,
+  "python_developer": 526
+ },
+ "candidates_by_intent": {
+  "behavioral": 174,
+  "fundamentals": 3972,
+  "architecture": 450,
+  "concept": 439
+ },
+ "candidates_by_difficulty": {
+  "easy": 1288,
+  "medium": 2939,
+  "hard": 808
+ },
+ "verification": "all candidates pending_review; nothing written to data/sources or the database"
+}

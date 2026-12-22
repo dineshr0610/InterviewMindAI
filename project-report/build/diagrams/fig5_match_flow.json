@@ -1,0 +1,13 @@
+{"id":"fig5_match_flow","type":"flow","row_gap":0.5,
+ "rows":[
+  [{"id":"s","text":"Matched + partial areas, role requirements","shape":"terminal","w":3.2}],
+  [{"id":"b","text":"Best evidence per skill: (confidence, section); repeats add nothing","w":3.6}],
+  [{"id":"u","text":"Required units: each required skill = 1; group 'any k of' = k units","w":3.6}],
+  [{"id":"R","text":"R = credit / units (best k members per group)","w":2.4},{"id":"P","text":"P = mean confidence of preferred skills","w":2.4},{"id":"E","text":"E = credit shown in Projects or Work / units","w":2.4}],
+  [{"id":"d","text":"Role has preferred skills?","shape":"decision","w":2.6}],
+  [{"id":"w1","text":"Score = 0.60 R + 0.15 P + 0.25 E","w":2.6,"x":0.28},{"id":"w2","text":"Score = 0.70 R + 0.30 E","w":2.4,"x":0.72}],
+  [{"id":"c","text":"Scale × 100, clamp to [0, 100], round to 1 decimal","w":3.4}],
+  [{"id":"x","text":"Also: category breakdown, project/work split, completeness (not in score), explanation lines","w":4.2}],
+  [{"id":"e","text":"Role match score + explanation","shape":"terminal","w":3.0}]
+ ],
+ "edges":[["s","b"],["b","u"],["u","R"],["u","P"],["u","E"],["R","d"],["P","d"],["E","d"],["d","w1","yes"],["d","w2","no"],["w1","c"],["w2","c"],["c","x"],["x","e"]]}

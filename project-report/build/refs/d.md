@@ -1,0 +1,18 @@
+fastapi | S. Ramírez, "FastAPI," official documentation. [Online]. Available: https://fastapi.tiangolo.com/ | https://fastapi.tiangolo.com/
+react | Meta Open Source, "React," official documentation. [Online]. Available: https://react.dev/ | https://react.dev/
+monaco | Microsoft, "Monaco Editor," official documentation. [Online]. Available: https://microsoft.github.io/monaco-editor/ | https://microsoft.github.io/monaco-editor/
+judge0 | Judge0, "Judge0: robust, fast, scalable and sandboxed open-source online code execution system," GitHub repository and documentation. [Online]. Available: https://github.com/judge0/judge0 | https://github.com/judge0/judge0
+dosilovic2020judge0 | H. Z. Došilović and I. Mekterović, "Robust and scalable online code execution system," in Proc. 43rd Int. Conv. Information, Communication and Electronic Technology (MIPRO), Opatija, Croatia, 2020, pp. 1627–1632, doi: 10.23919/MIPRO48935.2020.9245310. | https://doi.org/10.23919/MIPRO48935.2020.9245310
+chen2021humaneval | M. Chen et al., "Evaluating large language models trained on code," arXiv preprint arXiv:2107.03374, 2021. | https://arxiv.org/abs/2107.03374
+austin2021mbpp | J. Austin et al., "Program synthesis with large language models," arXiv preprint arXiv:2108.07732, 2021. | https://arxiv.org/abs/2108.07732
+exercism_specs | Exercism, "problem-specifications: shared metadata for Exercism exercises," GitHub repository (MIT licence). [Online]. Available: https://github.com/exercism/problem-specifications | https://github.com/exercism/problem-specifications
+pep578 | S. Dower and C. Heimes, "PEP 578 – Python runtime audit hooks," Python Enhancement Proposals, 2018. [Online]. Available: https://peps.python.org/pep-0578/ | https://peps.python.org/pep-0578/
+python_ast | Python Software Foundation, "ast — Abstract syntax trees," Python 3 documentation. [Online]. Available: https://docs.python.org/3/library/ast.html | https://docs.python.org/3/library/ast.html
+ms_appcontainer | Microsoft, "AppContainer isolation," Win32 security and identity documentation. [Online]. Available: https://learn.microsoft.com/en-us/windows/win32/secauthz/appcontainer-isolation | https://learn.microsoft.com/en-us/windows/win32/secauthz/appcontainer-isolation
+ms_jobobjects | Microsoft, "Job objects," Win32 processes and threads documentation. [Online]. Available: https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects | https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects
+node_permissions | OpenJS Foundation, "Permissions," Node.js API documentation. [Online]. Available: https://nodejs.org/api/permissions.html | https://nodejs.org/api/permissions.html
+jep411 | S. Mullan and R. Pressler, "JEP 411: Deprecate the Security Manager for removal," OpenJDK, 2021. [Online]. Available: https://openjdk.org/jeps/411 | https://openjdk.org/jeps/411
+sqlite_authorizer | SQLite, "Compile-time authorization callbacks (sqlite3_set_authorizer)," SQLite C interface documentation. [Online]. Available: https://www.sqlite.org/c3ref/set_authorizer.html | https://www.sqlite.org/c3ref/set_authorizer.html
+postgresql | The PostgreSQL Global Development Group, "PostgreSQL documentation." [Online]. Available: https://www.postgresql.org/docs/current/ | https://www.postgresql.org/docs/current/
+supabase_rls | Supabase, "Row level security," Supabase documentation. [Online]. Available: https://supabase.com/docs/guides/database/postgres/row-level-security | https://supabase.com/docs/guides/database/postgres/row-level-security
+owasp_top10 | OWASP Foundation, "OWASP Top Ten." [Online]. Available: https://owasp.org/www-project-top-ten/ | https://owasp.org/www-project-top-ten/

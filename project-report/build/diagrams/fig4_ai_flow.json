@@ -1,0 +1,165 @@
+{
+ "id": "fig4_ai_flow",
+ "type": "flow",
+ "row_gap": 0.7,
+ "width": 15,
+ "rows": [
+  [
+   {
+    "id": "ev",
+    "text": "Stage 2: answer evaluation",
+    "w": 2.2,
+    "x": 0.08
+   },
+   {
+    "id": "ri",
+    "text": "Stage 1: resume AI insights job",
+    "w": 2.0,
+    "x": 0.235
+   },
+   {
+    "id": "rx",
+    "text": "Stage 4: report explanation job",
+    "w": 2.0,
+    "x": 0.38
+   },
+   {
+    "id": "qg",
+    "text": "Stage 2: question generation",
+    "w": 2.4,
+    "x": 0.635
+   }
+  ],
+  [
+   {
+    "id": "el",
+    "text": "Evaluation limit 150 s (JSON schema output)",
+    "w": 2.2,
+    "x": 0.08
+   },
+   {
+    "id": "q",
+    "text": "Single background worker (ai_queue)",
+    "w": 2.4,
+    "x": 0.3
+   },
+   {
+    "id": "bud",
+    "text": "25 s question budget, no fallback model",
+    "w": 2.3,
+    "x": 0.465
+   },
+   {
+    "id": "vi",
+    "text": "Local vector index: cosine similarity in ranking",
+    "w": 2.3,
+    "x": 0.635
+   },
+   {
+    "id": "dup",
+    "text": "Semantic duplicate check (cosine 0.85)",
+    "w": 2.3,
+    "x": 0.81
+   }
+  ],
+  [
+   {
+    "id": "oc",
+    "text": "OllamaClient: connect 5 s, request 120 s, 2 retries for transport / 5xx",
+    "w": 4.2,
+    "x": 0.3
+   },
+   {
+    "id": "emb",
+    "text": "EmbeddingProvider (LRU cache, 1024-d guard)",
+    "w": 3.2,
+    "x": 0.72
+   }
+  ],
+  [
+   {
+    "id": "ol",
+    "text": "Ollama /api/chat: qwen3:4b (fallback qwen3:1.7b on model / memory error)",
+    "shape": "cloud",
+    "w": 4.2,
+    "x": 0.3
+   },
+   {
+    "id": "ole",
+    "text": "Ollama /api/embed: qwen3-embedding:0.6b (CPU)",
+    "shape": "cloud",
+    "w": 3.2,
+    "x": 0.72
+   }
+  ],
+  [
+   {
+    "id": "fb",
+    "text": "Labelled fallbacks: bank question, heuristic evaluation, 'AI unavailable' status",
+    "shape": "terminal",
+    "w": 5.0,
+    "x": 0.3
+   }
+  ]
+ ],
+ "edges": [
+  [
+   "ev",
+   "el"
+  ],
+  [
+   "ri",
+   "q"
+  ],
+  [
+   "rx",
+   "q"
+  ],
+  [
+   "qg",
+   "bud"
+  ],
+  [
+   "qg",
+   "vi"
+  ],
+  [
+   "qg",
+   "dup"
+  ],
+  [
+   "el",
+   "oc"
+  ],
+  [
+   "q",
+   "oc"
+  ],
+  [
+   "bud",
+   "oc"
+  ],
+  [
+   "vi",
+   "emb"
+  ],
+  [
+   "dup",
+   "emb"
+  ],
+  [
+   "oc",
+   "ol"
+  ],
+  [
+   "emb",
+   "ole"
+  ],
+  [
+   "ol",
+   "fb",
+   "error / timeout",
+   "dashed"
+  ]
+ ]
+}

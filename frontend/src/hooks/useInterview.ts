@@ -2,11 +2,14 @@ import { useState, useCallback, useRef } from 'react'
 import { InterviewSession, ChatMessage, InterviewHistory } from '../types'
 import { interviewService } from '../services/interviewService'
 import { parseEvaluation } from '../utils/parser'
+import { clearActiveInterview, getActiveInterviewId, setActiveInterviewId } from '../services/activeInterview'
 
 export function useInterview() {
   const [session, setSession] = useState<InterviewSession | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // true while a refresh is rebuilding the interview from the server
+  const [restoring, setRestoring] = useState<boolean>(() => getActiveInterviewId() !== null)
 
   const submittingRef = useRef(false)
 
@@ -52,6 +55,7 @@ export function useInterview() {
           },
         ]
 
+        setActiveInterviewId(response.interview_id)
         setSession({
           id: response.interview_id,
           candidateName,
@@ -145,6 +149,8 @@ export function useInterview() {
         const response = await interviewService.submitAnswer({
           interview_id: session.id,
           answer: trimmedAnswer,
+          // One key per question number: retries are replayed, an identical answer to the next question is not.
+          idempotency_key: `${session.id}:answer:${answeredQuestionCount + 1}`,
         })
 
         const evaluation = parseEvaluation(
@@ -249,6 +255,7 @@ export function useInterview() {
 
         if (response.status === 'completed') {
           const results: InterviewHistory | undefined = await interviewService.getHistory(session.id)
+          clearActiveInterview()
           setSession((prev) => prev ? { ...prev, endTime: Date.now(), results } : null)
         }
 
@@ -296,6 +303,7 @@ export function useInterview() {
         console.warn('[useInterview] History fetch failed after end:', err)
       }
 
+      clearActiveInterview()
       setSession((prev) => (prev ? { ...prev, endTime: Date.now(), results } : null))
     } catch (err) {
       const errorMsg =
@@ -312,16 +320,85 @@ export function useInterview() {
   }, [session])
 
   const resetSession = useCallback(() => {
+    clearActiveInterview()
     submittingRef.current = false
     setSession(null)
     setError(null)
     setIsLoading(false)
   }, [])
 
+  /**
+   * Rebuild the interview in progress after a browser refresh: the transcript, the evaluations and the question that
+   * is still waiting for an answer come from the server. Completed (or unknown / foreign) interviews are never resumed.
+   */
+  const restoreInterview = useCallback(async (): Promise<boolean> => {
+    const id = getActiveInterviewId()
+    if (!id) {
+      setRestoring(false)
+      return false
+    }
+    try {
+      const [detail, history] = await Promise.all([interviewService.getInterview(id), interviewService.getHistory(id)])
+      if (String(detail.status).toLowerCase() !== 'active') {
+        clearActiveInterview()
+        return false
+      }
+      const rows: any[] = Array.isArray(history.messages) ? history.messages : []
+      const messages: ChatMessage[] = []
+      const base = Date.now()
+      let n = 0
+      rows.forEach((row) => {
+        const diff = row.question_difficulty || row.difficulty || detail.difficulty
+        messages.push({ id: `question-${++n}-${row.id}`, type: 'question', content: row.question, timestamp: base + n, difficulty: diff })
+        if (row.answer) {
+          messages.push({ id: `answer-${n}-${row.id}`, type: 'answer', content: row.answer, timestamp: base + n })
+          const evaluation = parseEvaluation(row)
+          evaluation.difficulty = detail.difficulty
+          messages.push({
+            id: `evaluation-${n}-${row.id}`, type: 'evaluation',
+            content: evaluation.feedback || `Score: ${evaluation.score}/10`, timestamp: base + n,
+            difficulty: detail.difficulty, evaluation,
+          })
+        }
+      })
+      const pending = rows.find((r) => !r.answer)
+      if (!pending && detail.current_question) {
+        messages.push({ id: `question-${++n}-current`, type: 'question', content: detail.current_question, timestamp: base + n, difficulty: detail.difficulty })
+      }
+      const lastEval = [...messages].reverse().find((m) => m.type === 'evaluation')?.evaluation
+      const resumeText: string | undefined = detail.resume_used ? '(restored)' : undefined
+      setSession({
+        id,
+        candidateName: detail.candidate_name,
+        role: detail.role,
+        topic: detail.topic,
+        difficulty: detail.difficulty,
+        currentDifficulty: detail.difficulty,
+        previousDifficulty: detail.difficulty,
+        difficultyShift: 'unchanged',
+        startTime: detail.started_at ? new Date(detail.started_at.endsWith('Z') ? detail.started_at : `${detail.started_at}Z`).getTime() : Date.now(),
+        messages,
+        currentEvaluation: lastEval,
+        isLoading: false,
+        resumeContext: resumeText,
+        resumeUsed: Boolean(detail.resume_used),
+      })
+      return true
+    } catch (err) {
+      // 404 (not yours / deleted), 401 (signed out) or a network error: do not keep trying a dead id.
+      clearActiveInterview()
+      return false
+    } finally {
+      setRestoring(false)
+    }
+  }, [])
+
   return {
     session,
     isLoading,
     error,
+    restoring,
+    restoreInterview,
     startInterview,
     submitAnswer,
     endInterview,

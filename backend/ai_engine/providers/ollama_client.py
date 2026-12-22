@@ -217,6 +217,9 @@ class OllamaClient:
         self._transport = transport
         self._client: Optional[httpx.Client] = None
         self._lock = threading.Lock()
+        # Monotonic time until which the server counts as down after a connection failure (see _post).
+        self._down_until = 0.0
+        self._down_error: Optional[OllamaUnavailableError] = None
 
     # -- transport ---------------------------------------------------------
     def _http(self) -> httpx.Client:
@@ -236,6 +239,10 @@ class OllamaClient:
                 self._client = None
 
     def _post(self, path: str, payload: Dict[str, Any], timeout: Optional[float] = None) -> Dict[str, Any]:
+        # Fail fast while the server is known to be down: without this every AI call of one answer (evaluation,
+        # question generation, embeddings) repeats the full retry/backoff, so an answer took ~30 s with Ollama stopped.
+        if self._down_error is not None and time.monotonic() < self._down_until:
+            raise OllamaUnavailableError(str(self._down_error))
         attempts = self.config.max_retries + 1
         last_exc: Optional[Exception] = None
         for attempt in range(attempts):
@@ -253,6 +260,7 @@ class OllamaClient:
                 )
                 last_exc.__cause__ = exc
             else:
+                self._down_error = None
                 if response.status_code < 400:
                     try:
                         return response.json()
@@ -274,6 +282,9 @@ class OllamaClient:
                 logger.warning("Ollama %s failed (%s); retry %d/%d in %.1fs", path, last_exc, attempt + 1, attempts - 1, delay)
                 time.sleep(delay)
         assert last_exc is not None
+        if isinstance(last_exc, OllamaUnavailableError):
+            self._down_error = last_exc
+            self._down_until = time.monotonic() + _env_float("OLLAMA_DOWN_COOLDOWN_SECONDS", 15.0)
         raise last_exc
 
     @staticmethod

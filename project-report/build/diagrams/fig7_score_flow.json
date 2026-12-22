@@ -1,0 +1,175 @@
+{
+ "id": "fig7_score_flow",
+ "type": "flow",
+ "row_gap": 0.5,
+ "rows": [
+  [
+   {
+    "id": "s",
+    "text": "Engine report, source code, problem metadata",
+    "shape": "terminal",
+    "w": 3.2,
+    "x": 0.5
+   }
+  ],
+  [
+   {
+    "id": "c",
+    "text": "Correctness C = 70 × passed / total (all tests)",
+    "w": 3.3,
+    "x": 0.5
+   }
+  ],
+  [
+   {
+    "id": "d1",
+    "text": "Run completed and at least one test passed?",
+    "shape": "decision",
+    "w": 3.5,
+    "x": 0.5
+   },
+   {
+    "id": "na",
+    "text": "Efficiency not assessed; quality 0",
+    "w": 2.2,
+    "x": 0.88
+   }
+  ],
+  [
+   {
+    "id": "t",
+    "text": "E = 0 if failures ≥ total/3, else 5",
+    "w": 2.3,
+    "x": 0.12
+   },
+   {
+    "id": "d2",
+    "text": "Time or memory limit exceeded?",
+    "shape": "decision",
+    "w": 3.3,
+    "x": 0.5
+   }
+  ],
+  [
+   {
+    "id": "d3",
+    "text": "SQL problem?",
+    "shape": "decision",
+    "w": 2.4,
+    "x": 0.5
+   },
+   {
+    "id": "q",
+    "text": "E = 15",
+    "w": 1.6,
+    "x": 0.88
+   }
+  ],
+  [
+   {
+    "id": "est",
+    "text": "Static estimate vs expected: E = max(0, 15 − 5 × rank gap)",
+    "w": 3.4,
+    "x": 0.5
+   }
+  ],
+  [
+   {
+    "id": "scale",
+    "text": "Partly correct: E × pass ratio",
+    "w": 3.0,
+    "x": 0.5
+   }
+  ],
+  [
+   {
+    "id": "ql",
+    "text": "Quality Q = 15 × checks / 10 (0 if nothing passed)",
+    "w": 3.4,
+    "x": 0.5
+   }
+  ],
+  [
+   {
+    "id": "e",
+    "text": "Score = C + E + Q (0-100)",
+    "shape": "terminal",
+    "w": 3.0,
+    "x": 0.5
+   }
+  ]
+ ],
+ "edges": [
+  [
+   "s",
+   "c"
+  ],
+  [
+   "c",
+   "d1"
+  ],
+  [
+   "d1",
+   "d2",
+   "yes"
+  ],
+  [
+   "d1",
+   "na",
+   "no"
+  ],
+  [
+   "d2",
+   "t",
+   "yes"
+  ],
+  [
+   "d2",
+   "d3",
+   "no"
+  ],
+  [
+   "d3",
+   "q",
+   "yes"
+  ],
+  [
+   "d3",
+   "est",
+   "no"
+  ],
+  [
+   "est",
+   "scale"
+  ],
+  [
+   "t",
+   "scale",
+   "",
+   "solid",
+   "left"
+  ],
+  [
+   "q",
+   "scale",
+   "",
+   "solid",
+   "right"
+  ],
+  [
+   "scale",
+   "ql"
+  ],
+  [
+   "ql",
+   "e"
+  ],
+  [
+   "na",
+   "e",
+   "",
+   "solid",
+   "right"
+  ]
+ ]
+}

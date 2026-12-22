@@ -399,11 +399,14 @@ async def test_languages_endpoint_reports_real_availability(api):
 
 
 @pytest.mark.parametrize("text,rank", [
-    ("O(n)", 2), ("O(n log n)", 3), ("O(1)", 0), ("O(log n) amortised per operation", 1),
+    ("O(n)", 2), ("O(n log n)", 3), ("O(1)", 0), ("O(log n) amortised per operation", 3),
     ("O(V + E)", 2), ("O((V + E) log V)", 3), ("O(m*n)", 4), ("O(n^3)", 5), ("O(2^n)", 6),
     # several input sizes and several O(...) costs: every size counts as n, the largest cost wins
     ("O(D log D + R * k) where k is the size of a tenant", 4), ("O(total payload size * log k)", 3),
     ("O(n) regex scans plus O(n log n) to order the spans", 3),
+    # a cost stated per call/operation applies to each of n operations: compare with the whole-function estimate
+    ("O(1) per call", 2), ("O(1) amortized per get/put operation", 2), ("O(log n) per query", 3),
+    ("O(n) per query", 4),
 ])
 def test_expected_complexity_with_several_input_sizes_is_ranked(text, rank):
     from app.domain.coding_scoring import reference_rank
@@ -425,3 +428,19 @@ def test_skipped_problems_count_zero_in_the_round_but_are_not_skill_weaknesses()
     only_skipped = {catalog.coding_topics[t]["name"] for t in set(skipped["topics"]) - set(solved["topics"])}
     assert only_skipped and only_skipped <= set(summary["not_assessed_areas"]) <= names
     assert not only_skipped & set(summary["skill_performance"]) and not only_skipped & set(summary["weak_areas"])
+
+
+
+def test_optimal_per_call_solution_gets_full_efficiency():
+    """Regression: an O(n) solution to an "O(1) per call" problem used to lose 10 of 15 efficiency points."""
+    from app.domain.coding_scoring import COMPLEXITY_RANK, reference_rank
+
+    assert COMPLEXITY_RANK["O(n)"] <= reference_rank("O(1) per call")
+    assert COMPLEXITY_RANK["O(n^2)"] > reference_rank("O(1) per call")  # a quadratic scan is still penalised
+
+
+async def test_session_reports_stage1_status_from_the_server(api):
+    """The coding page's stage tracker reads resume_used from the session (it survives refreshes)."""
+    iid = await _completed_interview(api.factory)  # interview without a resume: Stage 1 was skipped
+    sid, headers = await _start(api, iid)
+    assert ok(await api.get(f"/api/coding/sessions/{sid}", headers=headers))["resume_used"] is False

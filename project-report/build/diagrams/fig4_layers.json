@@ -1,0 +1,177 @@
+{
+ "id": "fig4_layers",
+ "type": "blocks",
+ "row_gap": 0.8,
+ "col_gap": 0.45,
+ "rows": [
+  [
+   {
+    "id": "pg",
+    "text": "Pages: Home, Interview, Coding, NotFound (React Router)",
+    "w": 2.6
+   },
+   {
+    "id": "cmp",
+    "text": "Components: interview room, final report, Monaco editor",
+    "w": 2.6
+   },
+   {
+    "id": "cli",
+    "text": "Services: api.ts (axios), interviewService, codingService",
+    "w": 2.6
+   }
+  ],
+  [
+   {
+    "id": "rt",
+    "text": "Routers: interview.py, coding.py, health.py",
+    "w": 2.6
+   },
+   {
+    "id": "mw",
+    "text": "Middleware: CORS, request logging, X-Request-ID",
+    "w": 2.6
+   },
+   {
+    "id": "eh",
+    "text": "Exception handlers: uniform JSON error envelope",
+    "w": 2.6
+   }
+  ],
+  [
+   {
+    "id": "is",
+    "text": "Interview service and repository",
+    "w": 2.4
+   },
+   {
+    "id": "rp",
+    "text": "Resume processing pipeline (Stage 1)",
+    "w": 2.6
+   },
+   {
+    "id": "cs",
+    "text": "Coding round service and execution engine",
+    "w": 2.4
+   },
+   {
+    "id": "dm",
+    "text": "Domain rules: adaptive, assessment, training plan",
+    "w": 2.4
+   }
+  ],
+  [
+   {
+    "id": "ap",
+    "text": "AIProvider (LangGraph graph, ai_engine services)",
+    "w": 2.6
+   },
+   {
+    "id": "oc",
+    "text": "OllamaClient (chat, structured JSON, embed)",
+    "w": 2.6
+   },
+   {
+    "id": "vi",
+    "text": "Local vector index (numpy .npz cache)",
+    "w": 2.6
+   }
+  ],
+  [
+   {
+    "id": "orm",
+    "text": "SQLAlchemy 2 async engine (asyncpg, aiosqlite)",
+    "w": 2.8
+   },
+   {
+    "id": "pgdb",
+    "text": "Supabase PostgreSQL (SQLite for tests)",
+    "shape": "db",
+    "w": 2.8
+   },
+   {
+    "id": "cat",
+    "text": "In-memory catalogue (loaded at startup)",
+    "w": 2.8
+   }
+  ]
+ ],
+ "edges": [
+  [
+   "cli",
+   "rt",
+   "HTTP JSON"
+  ],
+  [
+   "rt",
+   "is"
+  ],
+  [
+   "rt",
+   "cs"
+  ],
+  [
+   "is",
+   "ap",
+   "AI calls"
+  ],
+  [
+   "ap",
+   "oc"
+  ],
+  [
+   "is",
+   "orm",
+   "ORM queries",
+   "solid",
+   "left"
+  ],
+  [
+   "orm",
+   "pgdb"
+  ]
+ ],
+ "groups": [
+  {
+   "label": "Presentation layer (frontend)",
+   "members": [
+    "pg",
+    "cmp",
+    "cli"
+   ]
+  },
+  {
+   "label": "API layer (FastAPI)",
+   "members": [
+    "rt",
+    "mw",
+    "eh"
+   ]
+  },
+  {
+   "label": "Service and domain layer",
+   "members": [
+    "is",
+    "rp",
+    "cs",
+    "dm"
+   ]
+  },
+  {
+   "label": "AI integration layer",
+   "members": [
+    "ap",
+    "oc",
+    "vi"
+   ]
+  },
+  {
+   "label": "Data layer",
+   "members": [
+    "orm",
+    "cat",
+    "pgdb"
+   ]
+  }
+ ]
+}

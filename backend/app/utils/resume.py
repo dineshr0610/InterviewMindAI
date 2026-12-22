@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import io
 import re
+import unicodedata
 from typing import Optional
 
 
@@ -63,11 +64,32 @@ def extract_text_from_pdf(file_content: bytes) -> Optional[str]:
         return None
 
 
+_LIGATURES = {"\ufb00": "ff", "\ufb01": "fi", "\ufb02": "fl", "\ufb03": "ffi", "\ufb04": "ffl", "\ufb05": "st", "\ufb06": "st"}
+_LIGATURE_RE = re.compile("[" + "".join(_LIGATURES) + "]")
+# Unicode spaces become a plain space; zero-width characters and the soft hyphen (PDF line-break artefacts) vanish.
+_SPACES_RE = re.compile("[\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]")
+_INVISIBLE_RE = re.compile("[\u200b-\u200d\u2060\ufeff\u00ad]")
+
+
+def normalize_unicode(text: str) -> str:
+    """Make extracted text comparable with the skill catalogue: ligatures expanded ("Notification" not "Noti\ufb01cation"),
+    exotic spaces and invisible characters removed, composed form (NFC).
+
+    Deliberately NOT NFKC: it would rewrite characters that are part of real terms and symbols. Nothing here touches
+    "C++", "C#", ".NET", "Node.js", "CI/CD" or similar tokens."""
+    if not text:
+        return ""
+    text = _LIGATURE_RE.sub(lambda m: _LIGATURES[m.group()], text)
+    text = _INVISIBLE_RE.sub("", text)
+    text = _SPACES_RE.sub(" ", text)
+    return unicodedata.normalize("NFC", text)
+
+
 def clean_resume_text(text: str) -> str:
     """
     Clean extracted resume text while preserving useful content.
     """
-    text = re.sub(r'\x00', '', text)
+    text = normalize_unicode(re.sub(r'\x00', '', text))
     
     # 1. Normalize icon-font ligatures and artifacts
     text = re.sub(r'[\u2640-\u2642\u00b6\u2322/]+laptop-code', '', text, flags=re.IGNORECASE)

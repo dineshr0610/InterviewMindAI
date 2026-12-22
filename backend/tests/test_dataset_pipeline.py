@@ -305,3 +305,15 @@ async def test_connection_level_db_errors_return_503_database_unavailable(async_
         res = await async_client.post("/api/interview/start", json={
             "candidate_name": "Test Candidate", "role": "Backend Developer", "topic": "Backend Development", "difficulty": "Medium"})
         assert res.status_code == 503 and res.json()["error_code"] == "DATABASE_UNAVAILABLE"
+
+
+def test_catalog_failure_messages_distinguish_connection_from_missing_data():
+    from app.data.catalog import _describe_load_failure as describe
+
+    timeout = describe(TimeoutError(), "database")
+    assert "Cannot connect" in timeout and "alembic" not in timeout and "import_datasets" not in timeout
+    missing = describe(RuntimeError('relation "job_roles" does not exist'), "database")
+    assert "catalogue tables are missing" in missing and "alembic upgrade head" in missing
+    denied = describe(RuntimeError("permission denied for table job_roles"), "database")
+    assert "may not read" in denied and "alembic" not in denied
+    assert "postgresql://" not in timeout

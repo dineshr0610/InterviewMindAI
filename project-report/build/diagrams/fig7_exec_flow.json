@@ -1,0 +1,13 @@
+{"id":"fig7_exec_flow","type":"flow","row_gap":0.5,
+ "rows":[
+  [{"id":"s","text":"Code, language and test inputs received","shape":"terminal","w":3.0,"x":0.38}],
+  [{"id":"d1","text":"Execution enabled and language probed?","shape":"decision","w":2.9,"x":0.38},{"id":"e1","text":"Refuse (HTTP 503); nothing is scored","w":2.4,"x":0.82}],
+  [{"id":"d2","text":"Source passes pre-checks?","shape":"decision","w":2.7,"x":0.38},{"id":"e2","text":"Status 'rejected'; tests not run","w":2.4,"x":0.82}],
+  [{"id":"p","text":"Fresh workspace, harness + code, minimal environment","w":3.2,"x":0.38}],
+  [{"id":"d3","text":"Compiles and loads?","shape":"decision","w":2.6,"x":0.38},{"id":"e3","text":"Status 'compile_error'; tests not run","w":2.4,"x":0.82}],
+  [{"id":"r","text":"Run remaining tests in the sandbox with a new random nonce","w":3.2,"x":0.38}],
+  [{"id":"j","text":"Parse nonce frames; judge each result in the API process","w":3.2,"x":0.38}],
+  [{"id":"d4","text":"Every test has a verdict?","shape":"decision","w":2.7,"x":0.38},{"id":"m","text":"First missing test: timeout, memory limit or crash","w":2.4,"x":0.82}],
+  [{"id":"rep","text":"Report: verdicts, counts, wall/CPU time, peak memory","shape":"terminal","w":3.2,"x":0.38}]
+ ],
+ "edges":[["s","d1"],["d1","d2","yes"],["d1","e1","no"],["d2","p","yes"],["d2","e2","no"],["p","d3"],["d3","r","yes"],["d3","e3","no"],["r","j"],["j","d4"],["d4","rep","yes"],["d4","m","no"],["m","r","restart after it","dashed","right"]]}

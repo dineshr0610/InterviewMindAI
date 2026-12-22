@@ -24,6 +24,8 @@ from app.core.dependencies import get_db_session
 from app.services.coding_round_service import CodingRoundError, CodingRoundService, config
 from app.utils.response import success_response
 
+from app.core.auth import AuthUser, get_current_user
+
 router = APIRouter(prefix="/api/coding", tags=["Coding round (Stage 3)"])
 admin_router = APIRouter(prefix="/api/admin/coding", tags=["Coding administration"])
 
@@ -44,8 +46,9 @@ def _error(exc: CodingRoundError) -> JSONResponse:
     return JSONResponse(status_code=exc.status, content={"success": False, "message": exc.message, "error_code": exc.code})
 
 
-async def get_service(db: AsyncSession = Depends(get_db_session, scope="function")) -> CodingRoundService:
-    return CodingRoundService(db)
+async def get_service(db: AsyncSession = Depends(get_db_session, scope="function"),
+                      user: AuthUser = Depends(get_current_user)) -> CodingRoundService:
+    return CodingRoundService(db, user)
 
 
 Token = Header(default=None, alias="X-Coding-Session-Token", description="Session token returned when the session started")
@@ -180,7 +183,15 @@ async def session_results(session_id: uuid.UUID, token: Optional[str] = Token,
 
 # ============================================================================= admin API
 
-async def require_admin(x_admin_key: Optional[str] = Header(default=None, alias="X-Admin-Key")) -> None:
+async def require_admin(x_admin_key: Optional[str] = Header(default=None, alias="X-Admin-Key"),
+                        authorization: Optional[str] = Header(default=None),
+                        db: AsyncSession = Depends(get_db_session)) -> None:
+    """Administrators: a signed-in user with role=admin, or the X-Admin-Key (ADMIN_API_KEY) for scripts."""
+    if authorization and authorization.lower().startswith("bearer ") and not x_admin_key:
+        user = await get_current_user(authorization=authorization, db=db)
+        if not user.is_admin:
+            raise HTTPException(status_code=403, detail="Administrator access required.")
+        return
     expected = os.environ.get("ADMIN_API_KEY", "")
     if len(expected) < 16:
         raise HTTPException(status_code=503, detail="The admin API is disabled (set ADMIN_API_KEY, at least 16 characters).")

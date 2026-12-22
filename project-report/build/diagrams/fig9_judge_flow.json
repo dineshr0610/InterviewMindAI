@@ -1,0 +1,12 @@
+{"id":"fig9_judge_flow","type":"flow","row_gap":0.6,
+ "rows":[
+  [{"id":"src","text":"Candidate source + language + problem id","w":3.0}],
+  [{"id":"chk","text":"Source checks (size, forbidden headers) and language availability","w":3.6}],
+  [{"id":"route","text":"Provider for language?","shape":"decision","w":2.6}],
+  [{"id":"loc","text":"Local OS sandbox: fresh workspace, minimal env, CPU / memory / time caps","w":3.5,"x":0.27},{"id":"j0","text":"Judge0 CE (remote)","shape":"cloud","w":2.0,"x":0.8}],
+  [{"id":"run","text":"Harness runs test inputs only; prints results framed with a per-run random nonce","w":4.2}],
+  [{"id":"parse","text":"Parse frames; duplicates fail; timeout / memory / crash per test","w":3.6}],
+  [{"id":"cmp","text":"Server-side comparison with expected output (exact, unordered, float, sql_rows, text)","w":4.2}],
+  [{"id":"score","text":"Score = 70 correctness + 15 efficiency + 15 quality","w":3.4}],
+  [{"id":"out","text":"Public report: hidden tests show pass/fail and a generic error only","w":3.6,"shape":"terminal"}]],
+ "edges":[["src","chk"],["chk","route"],["route","loc","local"],["route","j0","judge0"],["loc","run"],["j0","run"],["run","parse"],["parse","cmp"],["cmp","score"],["score","out"]]}
